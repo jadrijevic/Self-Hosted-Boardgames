@@ -66,7 +66,7 @@ test('nästa del börjar när alla är klara eller tiden är ute, och visar kant
   const s = g.room.gubben;
   g.as('rod', { t: 'stroke', points: stroke() });
   g.as('rod', { t: 'donePart' });
-  assert.equal(g.as('rod', { t: 'stroke', points: stroke() }), 'delen är klar');
+  assert.equal(g.as('rod', { t: 'stroke', points: stroke() }), null, 'ett sent streck ignoreras tyst');
   assert.equal(s.part, 0);
   assert.equal(tick(g.room, g.clock.now + DRAW_MS), true);
   assert.equal(s.part, 1);

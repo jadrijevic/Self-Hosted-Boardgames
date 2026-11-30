@@ -6,7 +6,9 @@ import { lag, col, fmt, clock, winners, others, endButton } from './vy.js';
 export const judge = false; // Grottan har ingen kontrollant
 
 const GEM = '<svg class="gem" viewBox="0 0 60 60" aria-hidden="true"><path d="M14 8H46L56 24L30 54L4 24Z" fill="#2BB3A3"/><path d="M14 8H46L38 24H22Z" fill="#fff" opacity=".42"/></svg>';
-const WARN = '<svg class="warn" viewBox="0 0 60 60" aria-hidden="true"><path d="M30 8L54 50H6Z" fill="#E4572E" stroke="#E4572E" stroke-width="7" stroke-linejoin="round"/><rect x="27" y="22" width="6" height="16" rx="3" fill="#fff"/><circle cx="30" cy="45" r="3.6" fill="#fff"/></svg>';
+// Varje fara har en egen bild och färg, så att två lika faror syns utan att man läser.
+const HAZ = { ras: ['🪨', '#6B5B4B'], orm: ['🐍', '#2E7D4F'], spindel: ['🕷️', '#4B3B6B'], eld: ['🔥', '#B8461F'], vatten: ['🌊', '#2563A8'] };
+const haz = (id) => HAZ[id] ?? ['!', '#3A2620'];
 const RULES = 'Alla lag går in i grottan. Efter varje kort väljer ni i hemlighet: stanna kvar eller gå hem. Skatter delas lika mellan lagen som är kvar. Kommer samma fara två gånger tappar lagen i grottan allt de bär. Det ni har burit hem är ert.';
 
 export function action(d) {
@@ -26,7 +28,7 @@ export function locked(s) {
 const head = (g) => `Expedition ${g.expedition + 1} av ${g.expeditions}`;
 const card = (c, hot) => (c.kind === 'skatt'
   ? `<div class="gcard"><b>${c.value}</b>${c.left ? `<small>${c.left} kvar</small>` : ''}</div>`
-  : `<div class="gcard fara${hot ? ' hot' : ''}">${WARN}<small>${esc(c.name)}</small></div>`);
+  : `<div class="gcard fara${hot ? ' hot' : ''}" style="background:${haz(c.hazard)[1]}"><span class="hz">${haz(c.hazard)[0]}</span><small>${esc(c.name)}</small></div>`);
 // Stigen: de senaste korten. Äldre kort räknas ihop, och farorna som har synts står ovanför.
 const SHOWN = 9;
 function path(g) {
@@ -34,7 +36,7 @@ function path(g) {
   const cards = g.path.slice(hidden).map((c, i) => card(c, g.step === 'bust' && hidden + i === g.path.length - 1)).join('');
   return `<div class="gpath">${hidden ? `<div class="gcard more"><b>+${hidden}</b><small>kort</small></div>` : ''}${cards}</div>`;
 }
-const hazards = (g) => (g.seen.length ? `<span class="pill hot">${g.seen.map((h) => esc(g.path.find((c) => c.hazard === h)?.name ?? h)).join(', ')}</span>` : '');
+const hazards = (g) => g.seen.map((h) => `<span class="pill hz" style="background:${haz(h)[1]}">${haz(h)[0]} ${esc(g.path.find((c) => c.hazard === h)?.name ?? h)}</span>`).join('');
 
 function status(g, id) {
   if (g.inside.includes(id)) {
@@ -59,8 +61,10 @@ function news(s, g) {
     if (!g.left.length) return 'Alla stannade kvar.';
     return g.left.map((l) => `${lag(s, l.team)} gick hem med ${fmt(l.got)}.`).join(' ');
   }
-  if (g.step === 'bust') return `${esc(g.bust.name)} igen! Lagen i grottan tappar det de bar.`;
-  if (g.step === 'camp') return 'Expeditionen är slut. Värden startar nästa.';
+  // Vid ras: vilka lag som var kvar och tappade. Efter expeditionen: varför den tog slut.
+  const lost = (b) => Object.keys(b.lost).map((id) => lag(s, id)).join(', ');
+  if (g.step === 'bust') return `${esc(g.bust.name)} igen! ${lost(g.bust) || 'Lagen i grottan'} tappar det de bar.`;
+  if (g.step === 'camp') return `${g.bust ? `${esc(g.bust.name)} två gånger.` : 'Alla gick hem.'} Expeditionen är slut. Värden startar nästa.`;
   const last = g.path.at(-1);
   if (!last) return '';
   return last.kind === 'skatt' ? `Skatt: ${last.value}. Delas på ${g.inside.length} lag${last.left ? `, ${last.left} blir kvar på stigen` : ''}.` : `Fara: ${esc(last.name)}. Kommer den igen tappar ni det ni bär.`;
@@ -106,7 +110,7 @@ export function player(s, now) {
   if (g.step === 'intro') return `${top}<section class="card2"><p class="lbl">Stanna kvar, eller gå hem?</p><p class="txt">${RULES}</p></section>`;
   if (g.step === 'end') {
     const row = mine ? g.standings.find((r) => r.team === mine) : null;
-    return `${top}<section class="card2"><p class="lbl">${winners(s, g.standings)}</p>${row ? `<p class="txt">Ni bar hem ${fmt(row.score)} skatter.</p>` : ''}</section>${others(s, g.standings, 'skatter')}`;
+    return `${top}<section class="card2"><p class="lbl">${winners(s, g.standings)}</p>${row?.score ? `<p class="txt">Ni bar hem ${fmt(row.score)} skatter.</p>` : ''}</section>${others(s, g.standings, 'skatter')}`;
   }
   const last = g.path.at(-1);
   let mid = '';

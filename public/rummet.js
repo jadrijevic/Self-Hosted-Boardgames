@@ -37,9 +37,13 @@ function rows(s, g) {
   return `<div class="rrows tight${s.teams.length > 4 ? ' two' : ''}">${s.teams.map((t) => {
     const x = g.guesses[t.id];
     const p = g.points?.[t.id];
-    const right = g.step === 'score' ? (x?.locked ? `${fmt(Math.abs(x.value - g.count))} ifrån` : 'ingen gissning') : g.step === 'guess' ? (x?.locked ? 'har låst' : 'gissar …') : (x?.locked ? 'gissar' : 'ingen gissning');
-    const big = g.step === 'guess' ? (x?.value ?? '') : x?.locked ? x.value : '–';
-    return `<div class="rrow" style="--c:${col(s, t.id)}"><div class="rn">${lag(s, t.id)}</div><div class="rd">${right}${p ? ` · <span class="pos">+${p}</span>` : ''}</div><b>${g.step === 'guess' && x?.value == null ? '' : fmt(big)}</b></div>`;
+    // Gissningen står i mitten. Till höger står bara det som räknas: poängen när de finns.
+    let mid;
+    if (g.step === 'guess') mid = x?.locked ? 'har låst' : 'gissar …';
+    else if (!x?.locked) mid = 'ingen gissning';
+    else mid = `gissade <b class="rg">${fmt(x.value)}</b>${g.step === 'score' ? ` · ${fmt(Math.abs(x.value - g.count))} ifrån` : ''}`;
+    const own = g.step === 'guess' && x?.value != null ? fmt(x.value) : '';
+    return `<div class="rrow" style="--c:${col(s, t.id)}"><div class="rn">${lag(s, t.id)}</div><div class="rd">${mid}</div><b class="pos">${p ? `+${p}` : own}</b></div>`;
   }).join('')}</div>`;
 }
 // Ställningen. Med after räknas rondens poäng in redan innan värden går vidare.
@@ -75,7 +79,7 @@ export function player(s, now) {
   if (g.step === 'intro') return `${top}<section class="card2"><p class="lbl">Hur många här har …?</p><p class="txt">${RULES}</p></section>`;
   if (g.step === 'end') {
     const row = mine ? g.standings.find((r) => r.team === mine) : null;
-    return `${top}<section class="card2"><p class="lbl">${winners(s, g.standings)}</p>${row ? `<p class="txt">Ni fick ${fmt(row.score)} poäng.</p>` : ''}</section>${others(s, g.standings, 'poäng')}`;
+    return `${top}<section class="card2"><p class="lbl">${winners(s, g.standings)}</p>${row?.score ? `<p class="txt">Ni fick ${fmt(row.score)} poäng.</p>` : ''}</section>${others(s, g.standings, 'poäng')}`;
   }
   const q = `<section class="card2"><p class="lbl">${ask(g.question)}</p>${g.step === 'guess' ? clock(g.endsAt, now) : ''}`;
   if (g.step === 'guess' && mine) {

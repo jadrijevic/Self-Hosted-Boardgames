@@ -140,6 +140,8 @@ export function apply(room, ctx, msg, now = Date.now(), rng = Math.random) {
     case 'undoStroke':
     case 'clearPart':
     case 'donePart': {
+      // Ett streck som kommer efter tiden eller efter "klar" var på väg från fingret. Det ignoreras tyst.
+      if (msg.t === 'stroke' && (g.step !== 'draw' || g.done[team])) return null;
       if (g.step !== 'draw') return 'det är inte dags att rita';
       if (!team || !Object.hasOwn(g.drawings, team)) return 'bara ett lag kan rita';
       const part = g.drawings[team][g.part];

@@ -101,6 +101,7 @@ export function apply(room, ctx, msg, now = Date.now(), rng = Math.random) {
         const n = Number(msg.value);
         if (!Number.isInteger(n) || n < 0 || n > g.people) return `gissa 0–${g.people}`;
         x.value = n;
+        x.touched = true;
         return null;
       }
       x.locked = true;
@@ -132,7 +133,7 @@ export function apply(room, ctx, msg, now = Date.now(), rng = Math.random) {
     case 'next': {
       if (!host) return 'bara värden går vidare';
       if (g.step === 'intro') beginGuess(room, now);
-      else if (g.step === 'guess') toHands(room); // tiden är ute: den som inte låst är utan gissning
+      else if (g.step === 'guess') toHands(room); // värden visar gissningarna nu
       else if (g.step === 'hands') { g.points = scoreQuestion(g.guesses, g.count); g.step = 'score'; }
       else if (g.step === 'score') {
         for (const [id, p] of Object.entries(g.points)) {
@@ -149,8 +150,12 @@ export function apply(room, ctx, msg, now = Date.now(), rng = Math.random) {
   }
 }
 
+// Gissningarna visas. Ett lag som har ställt in ett tal men inte hunnit låsa får det talet låst.
+// Ett lag som inte har rört talet är utan gissning.
 function toHands(room) {
   const g = room.rummet;
+  for (const x of Object.values(g.guesses)) if (x.touched) x.locked = true;
+  g.count = 0; // värden räknar från noll, så att antalet inte kan godkännas utan att någon har räknat
   g.step = 'hands';
   g.endsAt = null;
 }
