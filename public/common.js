@@ -33,7 +33,13 @@ export function connect(kind, handlers = {}) {
         if (m.key) store.set('adminKey', m.key);
         handlers.onStatus?.(true);
       } else if (m.t === 'pong') offset = m.s - (m.c + Date.now()) / 2;
-      else if (m.t === 'state') handlers.onState?.(m.state);
+      else if (m.t === 'state') {
+        // Läget i korthet på sidan, så att robotspelarna (tools/robots) kan se att alla skärmar är ikapp.
+        const g = m.state[m.state.game];
+        document.documentElement.dataset.v = m.state.v;
+        document.documentElement.dataset.step = `${m.state.game}:${m.state.phase}:${g?.step ?? ''}`;
+        handlers.onState?.(m.state);
+      }
       else if (m.t === 'denied') handlers.onDenied?.();
       else if (m.t === 'error') handlers.onError?.(m.error);
     };

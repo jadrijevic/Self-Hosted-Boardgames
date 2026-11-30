@@ -58,6 +58,33 @@ jobs:
       - run: python -m playwright install --with-deps chromium
       - run: python tools/layoutcheck/check.py
 
+  # Robotspelare: hela kvällar i alla spel genom sidorna, med mobiler som laddar om, tappar nätet och trycker fel.
+  robotar:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install playwright
+      - run: python -m playwright install --with-deps chromium
+      - run: python tools/robots/robots.py
+        env:
+          BILDER: robotbilder
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: robotbilder
+          path: robotbilder
+          retention-days: 14
+
   # En pull request bygger avbilden och provar den som i drift: en trasig avbild ska inte nå main,
   # eftersom servern hämtar den nya avbilden inom en timme efter en merge.
   image-check:
