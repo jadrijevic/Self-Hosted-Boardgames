@@ -164,6 +164,30 @@ for (const id of ['viskningen', 'alfabetet', 'tystnaden']) {
   snap(g, 'end');
 }
 
+// 6. Rummet svarar med sex lag och långa namn, och den längsta frågan.
+{
+  const g = setup(6, 2);
+  longNames(g);
+  g.admin({ t: 'setGame', game: 'rummet' });
+  g.admin({ t: 'start' });
+  g.admin({ t: 'setPeople', value: 40 });
+  snap(g, 'intro');
+  g.admin({ t: 'next' });
+  const s = g.room.rummet;
+  s.questions[0] = 'ettben';
+  g.as(g.room.teams[1].id, { t: 'guess', value: 38 }); g.as(g.room.teams[1].id, { t: 'lockGuess' });
+  snap(g, 'guess');
+  for (const t of g.room.teams) { g.as(t.id, { t: 'guess', value: 30 + t.id.length }); g.as(t.id, { t: 'lockGuess' }); }
+  snap(g, 'hands');
+  g.admin({ t: 'count', value: 33 });
+  g.admin({ t: 'next' });
+  snap(g, 'score');
+  s.scores = Object.fromEntries(g.room.teams.map((t, i) => [t.id, [24, 24, 11, 5, 2, 0][i]]));
+  s.round = s.questions.length - 1;
+  g.admin({ t: 'next' });
+  snap(g, 'end');
+}
+
 const lobby = setup(6, 5);
 longNames(lobby);
 
