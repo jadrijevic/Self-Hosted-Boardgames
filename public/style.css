@@ -216,6 +216,15 @@ input{font:inherit;padding:10px 12px;border-radius:12px;border:2px solid var(--l
 .stage .gmid{display:flex;align-items:center;justify-content:space-between;gap:3vw}
 .stage .gnews{font-size:5vh}
 .stage .gmid .clock{font-size:10vh}
-.stage .gboard.two{grid-template-columns:1fr 1fr;column-gap:2vw}
-.stage .gboard.two .rn{width:auto;flex:1}
-.stage .gboard.two .rd{flex:none}
+.stage .rrows.two{grid-template-columns:1fr 1fr;column-gap:2vw}
+.stage .rrows.two .rn{width:auto;flex:1}
+.stage .rrows.two .rd{flex:none}
+/* Rummet svarar */
+.rq{font-size:1.4rem;font-weight:900;line-height:1.2}
+.stage .rq{font-size:7vh;letter-spacing:-.01em;line-height:1.1}
+.rcount{font-weight:800}
+.stage .rcount{font-size:5vh}
+.stage .rcount b{font-size:12vh;font-weight:900}
+.stepper.rstep{grid-template-columns:1fr 1fr 1.4fr 1fr 1fr;gap:6px}
+.stepper.rstep button{height:60px;font-size:1.3rem;border-radius:16px}
+.stepper.rstep .num{text-align:center;font-size:3rem}

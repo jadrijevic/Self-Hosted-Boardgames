@@ -2,8 +2,9 @@
 // och har en vy för sidorna i public/<id>.js. Värden väljer spel i lobbyn.
 import * as syna from '../games/syna/game.js';
 import * as grottan from '../games/grottan/game.js';
+import * as rummet from '../games/rummet/game.js';
 
-export const GAMES = { syna, grottan };
+export const GAMES = { syna, grottan, rummet };
 
 // Det sidorna behöver för att visa valet: namn, en rad om spelet och hur många lag det tar.
 export const GAME_LIST = Object.entries(GAMES).map(([id, g]) => ({ id, ...g.meta }));
