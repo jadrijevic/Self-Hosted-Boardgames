@@ -161,3 +161,11 @@ test('värden går till finalen direkt från övningsronden, och alla sidor går
     assert.deepEqual(g.room.records, {}, 'och inga rekord');
   }
 });
+
+test('masstestet för spelen utöver Syna: kvällar där allt krånglar, och inget är fel efteråt', async () => {
+  const { runOthers, DRIVERS } = await import('../tools/storm/others.js');
+  const report = runOthers(60, 5);
+  assert.deepEqual(report.violations, {}, JSON.stringify(report.violations, null, 1).slice(0, 1500));
+  assert.equal(report.finished + report.rescued, 60 * Object.keys(DRIVERS).length, 'varje kväll kom i mål');
+  assert.ok(report.restarts > 50, JSON.stringify(report));
+});

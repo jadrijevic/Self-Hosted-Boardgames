@@ -12,6 +12,12 @@ const cases = [];
 
 function snap(g, name) {
   const { room, clock } = g;
+  if (room.game !== 'syna') {
+    // De andra spelen: storbild, värd, ett lag och publiken.
+    const phones = { publik: viewFor(room, 'tok-aud', 'player'), lag: viewFor(room, `tok-${room.teams[0].id}`, 'player') };
+    cases.push({ name: `${room.game}-${name}`, now: clock.now, stage: viewFor(room, null, 'stage'), phones, admin: viewFor(room, null, 'admin') });
+    return;
+  }
   const s = room.syna;
   const duel = s ? s.practice?.duel ?? s.schedule[s.round] : [];
   const watcher = room.teams.map((t) => t.id).find((id) => !duel.includes(id));
@@ -125,6 +131,37 @@ for (const id of ['viskningen', 'alfabetet', 'tystnaden']) {
   snap(g, 'övning-result');
   g.as('judge', { t: 'next' });
   snap(g, 'övning-score');
+}
+
+// 5. Grottan med sex lag, långa namn och den längsta stigen: alla skatter och fem faror, en av varje.
+{
+  const g = setup(6, 2);
+  longNames(g);
+  g.admin({ t: 'setGame', game: 'grottan' });
+  g.admin({ t: 'start' });
+  snap(g, 'intro');
+  g.admin({ t: 'next' });
+  const s = g.room.grottan;
+  const cards = [17, 15, 14, 13, 11, 11, 9, 7, 7, 5, 5, 4, 3, 2, 1].map((value) => ({ kind: 'skatt', value }));
+  ['ras', 'orm', 'spindel', 'eld', 'vatten'].forEach((hazard, i) => cards.splice(2 + i * 3, 0, { kind: 'fara', hazard }));
+  s.path = []; s.deck = [...cards, { kind: 'fara', hazard: 'vatten' }];
+  for (const id of s.inside) s.pack[id] = 0;
+  s.step = 'turn';
+  g.admin({ t: 'next' });
+  snap(g, 'choose-första');
+  g.as(s.inside[1], { t: 'home' });
+  while (s.step === 'choose' || s.step === 'turn') {
+    if (s.step === 'turn') { if (s.path.length === 10) snap(g, 'turn'); g.admin({ t: 'next' }); continue; }
+    if (s.path.length === 19) snap(g, 'choose-lång');
+    for (const id of [...s.inside]) if (s.step === 'choose') g.as(id, { t: 'stay' });
+  }
+  snap(g, 'bust');
+  g.admin({ t: 'next' });
+  snap(g, 'camp');
+  s.expedition = 3; s.tent = Object.fromEntries(g.room.teams.map((t, i) => [t.id, [120, 120, 87, 45, 3, 0][i]]));
+  s.step = 'turn'; s.inside = [];
+  g.admin({ t: 'next' });
+  snap(g, 'end');
 }
 
 const lobby = setup(6, 5);

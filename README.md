@@ -10,6 +10,7 @@ Det här fungerar:
 
 - Startsida som länkar till allt och visar hur kvällen startas (`/start`). Det är den enda adressen att minnas.
 - Värden väljer spel överst på värdsidan. Storbilden visar det valda spelets namn i lobbyn.
+- Grottan: alla lag samtidigt, stanna kvar eller gå hem efter varje kort. Reglerna står i `games/grottan/REGLER.md`.
 - Storbild med QR-kod och lagens status (`/scen`), för tv eller projektor. Med ett gästnät inställt visar den två koder: först wifi, sedan spelet.
 - Mobilvy där man väljer lag, publik eller kontrollant (`/`).
 - Värdvy bakom pinkod: antal lag (2–6), lagnamn, ta bort mobiler, nollställ (`/admin`).

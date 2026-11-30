@@ -1,0 +1,157 @@
+// Masstest för spelen utöver Syna: kvällar där allt krånglar, med kontroller efter varje meddelande.
+// Varje spel har en förare nedan: hur kvällen förs framåt, hur någon krånglar, och vad som alltid ska gälla.
+// Gemensamt för alla spel: spellogiken kastar aldrig, sidorna går att rita, ett lagnamn blir aldrig HTML,
+// läget är detsamma efter att ha sparats och lästs, händelseloggen går att skriva och värden tar kvällen i mål.
+//
+//   node tools/storm/others.js [kvällar per spel] [frö]
+
+import { pathToFileURL } from 'node:url';
+import { newRoom, addDevice, apply, viewFor, normalize, tick, logEntry } from '../../server/room.js';
+import { GAMES } from '../../server/games.js';
+import { rng32 } from './scenarios.js';
+
+const VIEWS = {};
+for (const id of Object.keys(GAMES)) if (id !== 'syna') VIEWS[id] = await import(`../../public/${id}.js`);
+
+// Förarna. play gör ett vettigt drag, check returnerar brott mot spelets regler.
+export const DRIVERS = {
+  grottan: {
+    play(ctx) {
+      const { room, send, admin, teamDev, chance } = ctx;
+      const g = room.grottan;
+      if (g.step === 'choose') {
+        const id = g.inside[Math.floor(ctx.rnd() * g.inside.length)];
+        const t = chance(0.3) ? 'home' : 'stay';
+        return chance(0.8) && teamDev(id) ? send(teamDev(id).token, { t }) : admin({ t, team: id });
+      }
+      return admin({ t: 'next' });
+    },
+    junk: (pick) => pick([{ t: 'stay' }, { t: 'home' }, { t: 'home', team: 'rod' }, { t: 'next' }, { t: 'stay', team: '__proto__' }]),
+    check(room, before, views, own) {
+      const out = [];
+      const g = room.grottan;
+      if (before) for (const [id, v] of Object.entries(before.tent)) if (g.tent[id] < v) out.push(`det burna hem minskade för ${id}: ${v} → ${g.tent[id]}`);
+      for (const [id, v] of Object.entries(g.pack)) if (!(v >= 0)) out.push(`ryggsäcken är ${v} för ${id}`);
+      if (g.step === 'choose' && !g.inside.length) out.push('ingen är kvar men lagen väljer');
+      // Ett lags val syns bara för laget självt och värden tills alla har valt.
+      for (const [team, v] of Object.entries(views)) {
+        for (const [id, c] of Object.entries(v.grottan.choices)) if (c && c !== 'valt' && id !== team) out.push(`ett annat lags val syns för ${team}`);
+      }
+      return out;
+    },
+    snap: (room) => ({ tent: { ...room.grottan.tent } }),
+  },
+};
+
+export function runOthers(evenings = 100, seed = 1) {
+  const report = { evenings: 0, sent: 0, finished: 0, rescued: 0, restarts: 0, steps: {}, violations: {} };
+  for (const [id, drv] of Object.entries(DRIVERS)) {
+    for (let e = 0; e < evenings; e++) evening(id, drv, seed * 1000 + e, report);
+  }
+  return report;
+}
+
+function evening(id, drv, seed, report) {
+  const rnd = rng32(seed);
+  const chance = (p) => rnd() < p;
+  const pick = (list) => list[Math.floor(rnd() * list.length)];
+  report.evenings += 1;
+  const fail = (type, detail) => {
+    const v = report.violations[`${id}: ${type}`] ??= { count: 0, examples: [] };
+    v.count += 1;
+    if (v.examples.length < 3) v.examples.push({ seed, detail: String(detail).slice(0, 220) });
+  };
+  let room = newRoom(2 + Math.floor(rnd() * 5));
+  room.teams[0].name = '<b>Fet</b>'; // ska alltid visas som text
+  let now = 1_000_000;
+  const devices = [];
+  const join = (role, team) => {
+    const token = `tok-${devices.length}-${seed}`;
+    addDevice(room, token, `d${devices.length}`);
+    apply(room, token, { t: 'choose', role, team });
+    devices.push({ token, home: team });
+  };
+  for (const t of room.teams) if (chance(0.85)) join('team', t.id);
+  join('audience');
+  const teamDev = (team) => devices.find((d) => room.devices[d.token]?.role === 'team' && room.devices[d.token]?.team === team);
+  let before = null;
+  const check = () => {
+    const g = room[id];
+    if (room.phase !== 'game' || !g) { before = null; return; }
+    report.steps[`${id}:${g.step}`] = (report.steps[`${id}:${g.step}`] ?? 0) + 1;
+    try {
+      const own = {};
+      for (const d of devices) {
+        const dev = room.devices[d.token];
+        const v = viewFor(room, d.token, 'player');
+        if (dev?.role === 'team' && v[id]) own[dev.team] = v;
+        const html = VIEWS[id].player(v, now);
+        if (html.includes('<b>Fet</b>')) fail('ett lagnamn blev HTML', 'mobilen');
+      }
+      const stage = viewFor(room, null, 'stage');
+      const hosted = viewFor(room, null, 'admin');
+      if (VIEWS[id].stage(stage, now).includes('<b>Fet</b>') || VIEWS[id].admin(hosted, now, '').includes('<b>Fet</b>')) fail('ett lagnamn blev HTML', 'storbild eller värd');
+      own.__stage = stage;
+      for (const v of drv.check(room, before, Object.fromEntries(Object.entries(own).filter(([k]) => k !== '__stage')), stage)) fail(v.split(':')[0], v);
+      JSON.stringify(logEntry(room));
+      before = drv.snap(room);
+    } catch (err) {
+      fail('en vy eller kontroll kastade', err.stack?.split('\n').slice(0, 2).join(' '));
+    }
+  };
+  const send = (token, msg, isAdmin = false) => {
+    report.sent += 1;
+    let error;
+    try {
+      error = apply(room, token, msg, isAdmin, now, rnd);
+    } catch (err) {
+      fail('spellogiken kastade', `${JSON.stringify(msg)}: ${err.message}`);
+    }
+    check();
+    return error;
+  };
+  const admin = (msg) => send(null, msg, true);
+  send(null, { t: 'setGame', game: id }, true);
+  admin({ t: 'start' });
+  const ctx = { room: null, send, admin, teamDev, chance, pick, rnd, now: () => now };
+  for (let i = 0; i < 600 && room.phase === 'game' && room[id]?.step !== 'end'; i++) {
+    ctx.room = room;
+    const r = rnd();
+    if (r < 0.62) drv.play(ctx);
+    else if (r < 0.75) { now += pick([1000, 6000, 30_000, 120_000]); try { if (tick(room, now)) check(); } catch (err) { fail('klockan kastade', err.message); } }
+    else if (r < 0.85) { const d = pick(devices); send(d.token, drv.junk(pick)); }
+    else if (r < 0.9) { const d = pick(devices); send(d.token, pick([{ t: 'leave' }, { t: 'choose', role: 'team', team: pick(room.teams).id }, { t: 'choose', role: 'audience' }])); }
+    else if (r < 0.95) {
+      // Omstart: läget sparas och läses. Alla ska se samma sak efteråt.
+      const views = devices.map((d) => JSON.stringify(viewFor(room, d.token, 'player')));
+      room = normalize(JSON.parse(JSON.stringify(room)));
+      if (devices.some((d, k) => JSON.stringify(viewFor(room, d.token, 'player')) !== views[k])) fail('läget ändras av att sparas och läsas', '');
+      report.restarts += 1;
+    } else if (r < 0.97) { const d = pick(devices); send(d.token, pick([{ t: 'next' }, { t: 'endGame' }, { t: 'start' }, { t: 'setGame', game: 'syna' }, { t: 'reset' }])); }
+    else join(pick(['team', 'audience']), pick(room.teams).id);
+  }
+  if (room.phase === 'game' && room[id]?.step === 'end') { report.finished += 1; return; }
+  if (room.phase !== 'game') return;
+  // Värden ensam ska kunna ta kvällen i mål.
+  for (let k = 0; k < 2000 && room[id].step !== 'end'; k++) {
+    ctx.room = room;
+    if (k % 3 === 2) { now += 60_000; tick(room, now); check(); } else drv.play(ctx);
+  }
+  if (room[id].step === 'end') report.rescued += 1;
+  else fail('kvällen kom aldrig i mål', room[id].step);
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const started = Date.now();
+  const r = runOthers(Number(process.argv[2]) || 200, Number(process.argv[3]) || 1);
+  console.log(`${r.evenings} kvällar i ${Object.keys(DRIVERS).join(', ')}, ${r.sent} meddelanden, ${((Date.now() - started) / 1000).toFixed(1)} s`);
+  console.log(`i mål av sig själva: ${r.finished} · i mål med värdens hjälp: ${r.rescued} · omstarter: ${r.restarts}`);
+  console.log(`steg: ${Object.entries(r.steps).map(([k, v]) => `${k} ${v}`).join(', ')}`);
+  const kinds = Object.entries(r.violations);
+  if (!kinds.length) console.log('Inga fel.');
+  for (const [type, v] of kinds) {
+    console.log(`\nFEL ${v.count} gånger: ${type}`);
+    for (const e of v.examples) console.log(`    frö ${e.seed}: ${e.detail}`);
+  }
+  process.exit(kinds.length ? 1 : 0);
+}
