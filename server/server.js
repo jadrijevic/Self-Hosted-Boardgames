@@ -15,7 +15,7 @@ import { createLog, summary } from './log.js';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const PUBLIC = path.join(ROOT, 'public');
-const PAGES = { '/': 'index.html', '/scen': 'scen.html', '/admin': 'admin.html', '/start': 'start.html' };
+const PAGES = { '/': 'index.html', '/scen': 'scen.html', '/admin': 'admin.html', '/start': 'start.html', '/galleri': 'galleri.html' };
 // Sidor som en QR-kod får peka på, utöver mobilsidan.
 const QR_TARGETS = { admin: '/admin', scen: '/scen', start: '/start' };
 const TYPES = {
@@ -156,6 +156,8 @@ export async function startServer({ port = 8080, dataDir = './data', adminPin, p
         res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
         return res.end(pathname === '/logg' ? summary(text) : text);
       }
+      // Släktens galleri: gubbarna från Gubben, de senaste först. Sidan /galleri.html ritar dem.
+      if (pathname === '/galleri.json') return reply(res, 200, 'application/json; charset=utf-8', JSON.stringify(room.gallery ?? []));
       if (pathname === '/adress') return reply(res, 200, 'text/plain; charset=utf-8', joinUrl(req));
       if (pathname === '/qr.svg') {
         const target = joinUrl(req) + (QR_TARGETS[searchParams.get('till')] ?? '');

@@ -228,3 +228,36 @@ input{font:inherit;padding:10px 12px;border-radius:12px;border:2px solid var(--l
 .stepper.rstep{grid-template-columns:1fr 1fr 1.4fr 1fr 1fr;gap:6px}
 .stepper.rstep button{height:60px;font-size:1.3rem;border-radius:16px}
 .stepper.rstep .num{text-align:center;font-size:3rem}
+/* Gubben */
+.ink polyline{fill:none;stroke:#1B2430;stroke-width:9;stroke-linecap:round;stroke-linejoin:round}
+.gub{display:block;width:100%;height:100%;border-radius:12px}
+.gword{margin:0;font-size:2.2rem;font-weight:900}
+.gpad-wrap{display:grid;gap:0}
+.gstrip{display:block;width:100%;height:28px;background:#EEE7DA;border-radius:12px 12px 0 0}
+.gpad{display:block;width:100%;height:auto;touch-action:none;border:3px solid var(--ink);border-radius:12px;background:#fff}
+.gstrip+.gpad{border-radius:0 0 12px 12px}
+.gphone{max-width:180px;margin:0 auto;aspect-ratio:1/1.8;box-shadow:0 0 0 2px var(--line);border-radius:12px}
+.gopts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.gopts .opt{text-transform:capitalize;font-size:1rem;padding:14px 6px;min-width:0;overflow-wrap:anywhere}
+.gwords{display:grid;gap:8px}
+.gw{display:grid;background:#fff;border-radius:14px;padding:10px 14px}
+.gw small{font-weight:700;color:var(--muted)}
+.gw b{font-size:1.4rem;font-weight:900;text-transform:capitalize}
+.gw span{color:var(--muted);font-weight:600}
+.gall{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px}
+.gall figure{margin:0;display:grid;gap:6px}
+.gall figure .gub{aspect-ratio:1/1.8;height:auto;box-shadow:0 0 0 3px var(--c)}
+.gall figcaption{font-weight:800;display:grid}
+.gall figcaption small{font-weight:600;color:var(--muted)}
+.stage .gshow{display:grid;grid-template-columns:auto 1fr;gap:4vw;align-items:center;min-height:0}
+.stage .gshow .gub{height:72vh;width:40vh;box-shadow:0 1vh 3vh rgba(27,36,48,.12)}
+.stage .gside{display:grid;gap:2vh;align-content:center}
+.stage .gwords{gap:1.6vh}
+.stage .gw{padding:1.4vh 2vw;border-radius:2vh}
+.stage .gw small{font-size:var(--min)}
+.stage .gw b{font-size:6vh}
+.stage .gw span{font-size:var(--min)}
+.stage .gall{grid-template-columns:repeat(6,minmax(0,1fr));gap:2vw;align-items:end}
+.stage .gall figure{min-width:0}
+.stage .gall .gub{width:100%;height:auto;aspect-ratio:1/1.8}
+.stage .gall figcaption{font-size:var(--min);text-align:center;overflow-wrap:anywhere}

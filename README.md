@@ -12,6 +12,7 @@ Det här fungerar:
 - Värden väljer spel överst på värdsidan. Storbilden visar det valda spelets namn i lobbyn.
 - Grottan: alla lag samtidigt, stanna kvar eller gå hem efter varje kort. Reglerna står i `games/grottan/REGLER.md`.
 - Rummet svarar: lagen gissar hur många i rummet som har gjort något, sedan räcker alla upp handen. Reglerna står i `games/rummet/REGLER.md`.
+- Gubben: varje lag ritar en gubbe i tre delar med hemliga ord, och de andra lagen gissar orden. Gubbarna sparas i galleriet på `/galleri`. Reglerna står i `games/gubben/REGLER.md`.
 - Storbild med QR-kod och lagens status (`/scen`), för tv eller projektor. Med ett gästnät inställt visar den två koder: först wifi, sedan spelet.
 - Mobilvy där man väljer lag, publik eller kontrollant (`/`).
 - Värdvy bakom pinkod: antal lag (2–6), lagnamn, ta bort mobiler, nollställ (`/admin`).

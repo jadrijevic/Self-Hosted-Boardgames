@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sällskapsspel – galleriet</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body class="admin gallery">
+<main>
+  <h1>Galleriet</h1>
+  <p class="muted">Gubbarna från Gubben, de senaste först. Orden står under varje gubbe.</p>
+  <div class="gall" id="gall"><p class="muted">Laddar …</p></div>
+</main>
+<script type="module">
+import { esc } from '/common.js';
+import { figure } from '/gubben.js';
+const list = await fetch('/galleri.json').then((r) => r.json()).catch(() => []);
+document.getElementById('gall').innerHTML = list.length
+  ? list.map((x) => `<figure style="--c:${esc(x.color)}">${figure(x.parts)}<figcaption>Lag ${esc(x.team)} · ${esc(x.date)}<small>${x.words.map(esc).join(' · ')}</small></figcaption></figure>`).join('')
+  : '<p class="muted">Inga gubbar ännu. De sparas när en omgång Gubben är slut.</p>';
+</script>
+</body>
+</html>

@@ -188,6 +188,36 @@ for (const id of ['viskningen', 'alfabetet', 'tystnaden']) {
   snap(g, 'end');
 }
 
+// 7. Gubben med sex lag och långa namn, med teckningar i alla delar och de längsta orden.
+{
+  const g = setup(6, 2);
+  longNames(g);
+  g.admin({ t: 'setGame', game: 'gubben' });
+  g.admin({ t: 'start' });
+  snap(g, 'intro');
+  g.admin({ t: 'next' });
+  const s = g.room.gubben;
+  const ids = g.room.teams.map((t) => t.id);
+  const wave = (k) => Array.from({ length: 120 }, (_, i) => (i % 2 ? 300 + Math.round(200 * Math.sin(i / 9 + k)) : 40 + i * 7.5 | 0));
+  for (const id of ids) { s.words[id] = ['prinsessa', 'pepparkaka', 'rullskridskor']; s.options[id] = [['prinsessa', 'snögubbe', 'katt', 'drake'], ['pepparkaka', 'sköldpadda', 'astronaut', 'ballerina'], ['rullskridskor', 'dinosaurie', 'sjöjungfru', 'bläckfisk']]; }
+  for (let k = 0; k < 3; k++) {
+    for (const id of ids) for (let n = 0; n < 4; n++) g.as(id, { t: 'stroke', points: wave(n + k) });
+    if (k === 1) snap(g, 'draw');
+    for (const id of ids.slice(1)) g.as(id, { t: 'donePart' });
+    if (k === 1) snap(g, 'draw-väntar');
+    g.as(ids[0], { t: 'donePart' });
+  }
+  // Det första laget har ritat gubben som visas. Laget som snap visar på mobilen gissar därför på nästa.
+  g.admin({ t: 'next' });
+  g.admin({ t: 'next' });
+  g.as(ids[2], { t: 'answer', part: 0, word: 'drake' });
+  snap(g, 'guess');
+  for (const id of ids.filter((x) => x !== ids[1])) for (let k = 0; k < 3; k++) g.as(id, { t: 'answer', part: k, word: s.options[ids[1]][k][0] });
+  snap(g, 'reveal');
+  for (let i = 0; i < 20 && s.step !== 'end'; i++) g.admin({ t: 'next' });
+  snap(g, 'end');
+}
+
 const lobby = setup(6, 5);
 longNames(lobby);
 
