@@ -1,7 +1,7 @@
 // Spelläget för en kväll: lag, enheter och fas.
 // Ren logik utan nätverk, så att den går att testa för sig.
 
-import { GAMES } from './games.js';
+import { GAMES, GAME_LIST, DEFAULT_GAME } from './games.js';
 
 export const TEAM_PRESETS = [
   { id: 'rod', name: 'Röd', color: '#E4572E' },
@@ -19,7 +19,7 @@ export function newRoom(teamCount = 4) {
   const n = Math.min(MAX_TEAMS, Math.max(MIN_TEAMS, Math.trunc(Number(teamCount)) || 4));
   return {
     v: 0,
-    game: 'syna',
+    game: DEFAULT_GAME,
     phase: 'lobby',
     teams: TEAM_PRESETS.slice(0, n).map((t) => ({ ...t })),
     devices: {}, // hemlig token -> { id, role, team, name }
@@ -34,6 +34,8 @@ export function normalize(room) {
   room.settings.long ??= false;
   room.settings.practice ??= true;
   room.records ??= {};
+  // Ett spel som inte finns längre, eller ett läge från före valet av spel, får förvalt spel.
+  if (!Object.hasOwn(GAMES, room.game)) { room.phase = 'lobby'; room.game = DEFAULT_GAME; }
   if (room.phase !== 'game' || !room[room.game]) room.phase = 'lobby';
   return room;
 }
@@ -122,10 +124,26 @@ export function apply(room, token, msg, isAdmin = false, now = Date.now(), rng =
       room.settings[{ setMaterial: 'material', setLong: 'long', setPractice: 'practice' }[msg.t]] = Boolean(msg.on);
       return null;
     }
+    case 'setGame': {
+      if (!isAdmin) return 'bara värden får välja spel';
+      if (room.phase !== 'lobby') return 'spelet kan bara väljas i lobbyn';
+      if (typeof msg.game !== 'string' || !Object.hasOwn(GAMES, msg.game)) return 'okänt spel';
+      room.game = msg.game;
+      return null;
+    }
     case 'start': {
       if (!isAdmin) return 'bara värden får starta';
       if (room.phase !== 'lobby') return 'spelet är redan igång';
+      const [min, max] = GAMES[room.game].meta.teams;
+      if (room.teams.length < min || room.teams.length > max) return `${GAMES[room.game].meta.name} spelas med ${min}–${max} lag`;
       return GAMES[room.game].start(room, now, rng);
+    }
+    case 'endGame': {
+      if (!isAdmin) return 'bara värden får avsluta';
+      if (room.phase !== 'game') return 'inget spel pågår';
+      room.phase = 'lobby';
+      room[room.game] = null;
+      return null;
     }
     default:
       // Allt annat hör till spelet som pågår.
@@ -152,6 +170,7 @@ export function viewFor(room, token, kind, online = new Set()) {
     judges: entries.filter(([, d]) => d.role === 'judge').map(pub),
     me: me ? { id: me.id, role: me.role, team: me.team, name: me.name } : null,
     settings: room.settings,
+    games: GAME_LIST,
   };
   if (room.phase === 'game') {
     view[room.game] = GAMES[room.game].view(room, { device: me, isAdmin: kind === 'admin' });

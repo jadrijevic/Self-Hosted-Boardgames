@@ -66,6 +66,13 @@ export function popups() {
   }
 }
 
+// Vyerna för ett spel ligger i /<spelets id>.js och hämtas första gången spelet behövs.
+const modules = {};
+export function loadGame(id) {
+  if (!/^[a-z]+$/.test(String(id))) return Promise.reject(new Error('okänt spel'));
+  return (modules[id] ??= import(`/${id}.js`));
+}
+
 // Nedräkningar: element med data-ends räknar ner mot serverns sluttid.
 export function runClocks(now) {
   setInterval(() => {

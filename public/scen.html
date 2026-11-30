@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Syna – scen</title>
+<title>Sällskapsspel – storbild</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="/style.css">
 </head>
 <body class="stage">
-<header><div class="brand">SYNA</div><div class="sub">Släktens egen spelshow</div>
+<header><div class="brand" id="brand">SÄLLSKAPSSPEL</div><div class="sub" id="sub"></div>
   <nav class="ctls"><a class="ctl" href="/start" target="syna-start">Kom igång</a><a class="ctl" href="/admin" target="syna-vard" data-popup>Värd</a><button class="ctl" id="voice">Slå på husets röst</button></nav>
 </header>
 <main id="lobby">
@@ -32,8 +32,7 @@
 </main>
 <section id="game" hidden></section>
 <script type="module">
-import { connect, esc, popups, runClocks } from '/common.js';
-import { stage } from '/syna.js';
+import { connect, esc, popups, runClocks, loadGame } from '/common.js';
 
 const teams = document.getElementById('teams');
 const others = document.getElementById('others');
@@ -57,13 +56,12 @@ voice.addEventListener('click', () => {
   voice.textContent = voiceOn ? 'Husets röst är på' : 'Slå på husets röst';
   say('Husets röst är på.');
 });
-function announce(g) {
-  const key = `${g.practice ? 'övning' : g.round}:${g.task.id}:${g.step}`;
-  if (key === spoken) return;
-  spoken = key;
-  if (g.step === 'intro') say(`${g.practice ? 'Övningsrond. Den räknas inte. ' : ''}${g.task.name}. ${g.task.text} ${g.task.role}${g.topic ? ` ${g.task.topicLabel ?? 'Ämne'}: ${g.topic}.` : ''}`);
-  else if (g.step === 'result') say('Tiden är ute.');
-  else if (g.step === 'final') say(`Finalen. ${g.final.name}. ${g.final.text}`);
+// Spelets vyer säger vad rösten ska läsa. Nyckeln ändras när det finns något nytt att säga.
+function announce(m, s) {
+  const line = m.speech?.(s[s.game]);
+  if (!line || `${s.game}:${line.key}` === spoken) return;
+  spoken = `${s.game}:${line.key}`;
+  if (line.text) say(line.text);
 }
 
 fetch('/adress').then((r) => r.text()).then((u) => {
@@ -80,14 +78,24 @@ fetch('/wifi').then((r) => r.json()).then(({ ssid }) => {
   document.getElementById('wificode').hidden = false;
 }).catch(() => {});
 
+let last = null;
 const link = connect('stage', {
   onState(s) {
-    const inGame = s.phase === 'game';
+    last = s;
+    loadGame(s.game).then((m) => { if (s === last) draw(m, s); }, () => {});
+  },
+});
+function draw(m, s) {
+  const inGame = s.phase === 'game';
+  const chosen = s.games.find((g) => g.id === s.game);
+  document.getElementById('brand').textContent = (chosen?.name ?? 'Sällskapsspel').toUpperCase();
+  document.getElementById('sub').textContent = chosen?.tagline ?? '';
+  {
     document.body.classList.toggle('ingame', inGame);
     game.hidden = !inGame;
     if (inGame) {
-      game.innerHTML = stage(s, link.now());
-      announce(s.syna);
+      game.innerHTML = m.stage(s, link.now());
+      announce(m, s);
       return;
     }
     document.body.classList.toggle('few', s.teams.length <= 4); // få lag: lagen i en kolumn, mer plats åt koderna
@@ -97,9 +105,9 @@ const link = connect('stage', {
       return `<div class="tile${ready ? ' ready' : ''}" style="--c:${esc(t.color)}"><div class="n">Lag ${esc(t.name)}</div><div class="s">${status}</div></div>`;
     }).join('');
     const judge = s.judges.some((d) => d.online) ? 'klar' : 'saknas';
-    others.textContent = `Publik: ${s.audience.filter((d) => d.online).length}  ·  Kontrollant: ${judge}`;
-  },
-});
+    others.textContent = `Publik: ${s.audience.filter((d) => d.online).length}${m.judge === false ? '' : `  ·  Kontrollant: ${judge}`}`;
+  }
+}
 runClocks(link.now);
 </script>
 </body>

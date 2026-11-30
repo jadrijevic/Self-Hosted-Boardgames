@@ -61,7 +61,7 @@ MEASURE = """
 
 STAGE = """
 async ({ state, now }) => {
-  const m = await import('/syna.js');
+  const m = await import(`/${state.game}.js`);
   document.body.classList.add('ingame');
   const game = document.getElementById('game');
   game.hidden = false;
@@ -74,7 +74,7 @@ async ({ state, now }) => {
 
 PHONE = """
 async ({ state, now, host }) => {
-  const m = await import('/syna.js');
+  const m = await import(`/${state.game}.js`);
   const app = document.getElementById('app');
   app.innerHTML = host
     ? '<h1>Värd</h1>' + m.admin(state, now, false)

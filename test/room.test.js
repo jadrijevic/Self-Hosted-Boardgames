@@ -35,12 +35,13 @@ test('bara värden får ändra antal lag, och lag som tas bort tömmer sina mobi
 });
 
 test('vyn läcker aldrig andras token', () => {
-  const room = roomWith('hemlig-a', 'hemlig-b');
-  apply(room, 'hemlig-a', { t: 'choose', role: 'team', team: 'rod' });
-  apply(room, 'hemlig-b', { t: 'choose', role: 'audience' });
+  // Tokens som inget annat i vyn kan råka innehålla, till exempel en spelbeskrivning.
+  const room = roomWith('tok9q-a', 'tok9q-b');
+  apply(room, 'tok9q-a', { t: 'choose', role: 'team', team: 'rod' });
+  apply(room, 'tok9q-b', { t: 'choose', role: 'audience' });
   for (const kind of ['stage', 'player', 'admin']) {
-    const text = JSON.stringify(viewFor(room, 'hemlig-a', kind, new Set(['hemlig-a', 'hemlig-b'])));
-    assert.ok(!text.includes('hemlig'), kind);
+    const text = JSON.stringify(viewFor(room, 'tok9q-a', kind, new Set(['tok9q-a', 'tok9q-b'])));
+    assert.ok(!text.includes('tok9q'), kind);
   }
 });
 
