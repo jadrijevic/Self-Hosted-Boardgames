@@ -3,22 +3,23 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Syna – värd</title>
+<title>Sällskapsspel – värd</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="/style.css">
 </head>
 <body class="admin">
 <main id="app"><p class="muted">Ansluter …</p></main>
 <script type="module">
-import { connect, esc, store, runClocks } from '/common.js';
-import { admin as gamePanel, action } from '/syna.js';
+import { connect, esc, store, runClocks, loadGame } from '/common.js';
 
 const app = document.getElementById('app');
 let state = null;
+let mod = null; // vyerna för spelet som är valt
+let modFor = '';
 let denied = false;
 let armed = ''; // det som kräver två tryck och väntar på det andra: reset, endGame eller undo
 let armedFor = ''; // läget som knappen gällde när den trycktes första gången
-const stepOf = (s) => JSON.stringify([s?.phase, s?.syna?.round, s?.syna?.step, s?.syna?.back]);
+const stepOf = (s) => { const g = s?.[s?.game]; return JSON.stringify([s?.phase, s?.game, g?.round, g?.step, g?.turn, g?.back]); };
 let error = '';
 
 const link = connect('admin', {
@@ -27,6 +28,8 @@ const link = connect('admin', {
     if (armed && stepOf(s) !== armedFor) armed = '';
     state = s;
     denied = false;
+    // Vyerna för spelet hämtas första gången det väljs. Tills dess ritas sidan med det som redan finns.
+    if (modFor !== s.game) loadGame(s.game).then((m) => { mod = m; modFor = s.game; render(); }, () => {});
     render();
   },
   onDenied() { denied = true; state = null; render(); },
@@ -55,22 +58,27 @@ function render() {
     return;
   }
   if (!state) return;
+  const ready = mod && modFor === state.game;
   if (state.phase === 'game') {
-    app.innerHTML = `<h1>Värd</h1><div class="err">${esc(error)}</div>${gamePanel(state, link.now(), armed)}`;
+    app.innerHTML = `<h1>Värd</h1><div class="err">${esc(error)}</div>${ready ? mod.admin(state, link.now(), armed) : '<p class="muted">Laddar …</p>'}`;
     return;
   }
+  const chosen = state.games.find((g) => g.id === state.game);
   app.innerHTML = `
     <h1>Värd</h1>
     <div class="err">${esc(error)}</div>
     <section class="card">
-      <h2>Starta Syna</h2>
+      <h2>Välj spel</h2>
+      <div class="games">${state.games.map((g) => `
+        <button class="game${g.id === state.game ? ' on' : ''}" data-do="setGame" data-game="${esc(g.id)}">
+          <b>${esc(g.name)}</b><span>${esc(g.about)}</span>
+        </button>`).join('')}
+      </div>
+    </section>
+    <section class="card">
+      <h2>Starta ${esc(chosen?.name)}</h2>
       <button class="btn big2" data-do="start">Starta spelet</button>
-      <button class="btn ghost" data-do="setMaterial" data-on="${state.settings.material ? 0 : 1}">Uppdrag med material: ${state.settings.material ? 'på' : 'av'}</button>
-      <p class="muted">Utan material väljs bara uppdrag som inte kräver några saker.</p>
-      <button class="btn ghost" data-do="setPractice" data-on="${state.settings.practice === false ? 1 : 0}">Övningsrond: ${state.settings.practice === false ? 'av' : 'på'}</button>
-      <p class="muted">En första rond med Masken som inte räknas. Den lär ut bud och syn.</p>
-      <button class="btn ghost" data-do="setLong" data-on="${state.settings.long ? 0 : 1}">Långa uppdrag: ${state.settings.long ? 'på' : 'av'}</button>
-      <p class="muted">Väskan och Ryggen tar över fem minuter per rond och är avslagna från början.</p>
+      ${ready && mod.lobby ? mod.lobby(state) : ''}
     </section>
     <section class="card">
       <h2>Antal lag</h2>
@@ -79,7 +87,7 @@ function render() {
         <span>${state.teams.length}</span>
         <button class="btn" data-do="teams" data-n="${state.teams.length + 1}">+</button>
       </div>
-      <p class="muted">Två till sex lag. Fyra passar bäst. Med fem eller sex avgör synen mer än uppdragen, och med tre är vinnaren ofta klar i förväg.</p>
+      <p class="muted">${esc(chosen?.name)} spelas med ${chosen?.teams[0]}–${chosen?.teams[1]} lag.</p>
     </section>
     ${state.teams.map((t) => `
       <section class="card" style="--c:${esc(t.color)}">
@@ -120,12 +128,14 @@ app.addEventListener('click', (e) => {
   armed = twice && !confirmed ? act : '';
   armedFor = stepOf(state);
   if (act === 'teams') link.send({ t: 'setTeamCount', count: Number(b.dataset.n) });
+  else if (act === 'setGame') link.send({ t: 'setGame', game: b.dataset.game });
+  else if (act === 'start') link.send({ t: 'start' });
   else if (act === 'kick') link.send({ t: 'kick', device: b.dataset.device });
   else if (twice) {
-    if (confirmed) link.send(act === 'undo' ? action(b.dataset) : { t: act });
+    if (confirmed) link.send(act === 'undo' ? mod.action(b.dataset) : { t: act });
     render();
   } else {
-    const msg = action(b.dataset);
+    const msg = mod?.action(b.dataset);
     if (msg) link.send(msg);
   }
 });

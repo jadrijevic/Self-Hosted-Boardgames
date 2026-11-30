@@ -9,6 +9,7 @@ Syna går att spela från start till slut: lobby, sex ronder, final och resultat
 Det här fungerar:
 
 - Startsida som länkar till allt och visar hur kvällen startas (`/start`). Det är den enda adressen att minnas.
+- Värden väljer spel överst på värdsidan. Storbilden visar det valda spelets namn i lobbyn.
 - Storbild med QR-kod och lagens status (`/scen`), för tv eller projektor. Med ett gästnät inställt visar den två koder: först wifi, sedan spelet.
 - Mobilvy där man väljer lag, publik eller kontrollant (`/`).
 - Värdvy bakom pinkod: antal lag (2–6), lagnamn, ta bort mobiler, nollställ (`/admin`).
@@ -45,7 +46,7 @@ Servern äger hela spelläget. Mobilerna skickar avsikter över en WebSocket ("v
 | `test/` | Tester som körs med `npm test`. `test/stubs/` är en låtsas-docker för skripten. |
 | `tools/` | Layoutkontroll i webbläsare. Används inte när spelet körs. |
 
-Nya spel får en egen mapp under `games/` och återanvänder servern och lobbyn.
+Nya spel får en egen mapp under `games/` och återanvänder servern och lobbyn. Ett spel läggs till i `server/games.js` och exporterar `meta` (namn, en rad, beskrivning, antal lag), `start`, `apply`, `view` och `tick`. Sidorna hämtar spelets vyer från `public/<id>.js`, som exporterar `stage`, `player`, `admin` och `action`, och kan exportera `lobby` (inställningar i lobbyn), `speech` (husets röst) och `locked` (när mobilen inte får byta plats). Att avsluta ett spel sköts av servern för alla spel.
 
 ## Köra lokalt
 

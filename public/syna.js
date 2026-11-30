@@ -12,6 +12,38 @@ const sign = (n) => (n > 0 ? `+${fmt(n)}` : fmt(n));
 const secs = (g, now) => Math.max(0, Math.ceil((g.endsAt - now) / 1000));
 const clock = (g, now) => `<div class="clock" data-ends="${g.endsAt}">${secs(g, now)}</div>`;
 
+// Inställningarna för Syna i lobbyn, på värdsidan.
+export function lobby(s) {
+  const st = s.settings;
+  return `
+      <button class="btn ghost" data-do="setMaterial" data-on="${st.material ? 0 : 1}">Uppdrag med material: ${st.material ? 'på' : 'av'}</button>
+      <p class="muted">Utan material väljs bara uppdrag som inte kräver några saker.</p>
+      <button class="btn ghost" data-do="setPractice" data-on="${st.practice === false ? 1 : 0}">Övningsrond: ${st.practice === false ? 'av' : 'på'}</button>
+      <p class="muted">En första rond med Masken som inte räknas. Den lär ut bud och syn.</p>
+      <button class="btn ghost" data-do="setLong" data-on="${st.long ? 0 : 1}">Långa uppdrag: ${st.long ? 'på' : 'av'}</button>
+      <p class="muted">Väskan och Ryggen tar över fem minuter per rond och är avslagna från början.</p>
+      <p class="muted">Fyra lag passar bäst. Med fem eller sex avgör synen mer än uppdragen, och med tre är vinnaren ofta klar i förväg.</p>`;
+}
+
+// Det husets röst läser upp på storbilden. Nyckeln ändras när det finns något nytt att säga.
+export function speech(g) {
+  const key = `${g.practice ? 'övning' : g.round}:${g.task.id}:${g.step}`;
+  let text = '';
+  if (g.step === 'intro') text = `${g.practice ? 'Övningsrond. Den räknas inte. ' : ''}${g.task.name}. ${g.task.text} ${g.task.role}${g.topic ? ` ${g.task.topicLabel ?? 'Ämne'}: ${g.topic}.` : ''}`;
+  else if (g.step === 'result') text = 'Tiden är ute.';
+  else if (g.step === 'final') text = `Finalen. ${g.final.name}. ${g.final.text}`;
+  return { key, text };
+}
+
+// Medan lagets val är hemligt går det inte att byta plats på mobilen.
+export function locked(s) {
+  const g = s.syna;
+  const me = s.me;
+  if (me?.role !== 'team' || !g) return false;
+  const dueling = g.duel.includes(me.team);
+  return (g.step === 'bid' && dueling) || (g.step === 'call' && !dueling);
+}
+
 // Gör om en knapps data-attribut till ett meddelande till servern.
 export function action(d) {
   switch (d.do) {
@@ -23,7 +55,7 @@ export function action(d) {
     case 'setResult': return { t: 'setResult', team: d.team, value: Number(d.v) };
     case 'finalResult': return { t: 'finalResult', success: d.ok === '1' };
     case 'setMaterial': case 'setLong': case 'setPractice': return { t: d.do, on: d.on === '1' };
-    case 'next': case 'swapTask': case 'skipPractice': case 'toFinal': case 'start': case 'endGame': return { t: d.do };
+    case 'next': case 'swapTask': case 'skipPractice': case 'toFinal': case 'endGame': return { t: d.do };
     // Steget följer med, så att servern säger nej om läget har hunnit ändras.
     case 'undo': return { t: 'undo', step: d.step };
     default: return null;
