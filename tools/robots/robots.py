@@ -1,0 +1,356 @@
+#!/usr/bin/env python3
+"""Robotspelare: hela kvällar i alla spel, spelade genom sidorna i riktiga webbläsare mot en riktig server.
+
+Varje mobil är en egen webbläsare med en roll: den snabba, den långsamma, sexåringen som trycker
+på allt, den som tappar kontakten och laddar om, en kontrollant och publiken. Värden spelar från
+värdsidan och storbilden står på. Robotarna trycker bara på det som syns på skärmen.
+
+Kontrolleras hela tiden:
+- inga fel i sidornas skript
+- alla skärmar kommer ikapp serverns läge inom tre sekunder
+- kvällen står inte still: något händer inom 40 sekunder
+- en mobil som laddas om, somnar eller tappar nätet får tillbaka sin plats
+- mobilens sida ryms i bredd
+- varje kväll kommer i mål
+
+Skärmbilder sparas för varje steg och roll, en per steg, till granskning.
+
+    python3 tools/robots/robots.py [spel ...]          (standard: alla)
+
+Miljövariabler: CHROME, PORT (8098), BILDER (mapp för skärmbilderna), FRO (frö), LAG (antal lag, 4).
+"""
+import importlib.util
+import json
+import os
+import pathlib
+import random
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.request
+from collections import Counter
+
+from playwright.sync_api import sync_playwright
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+PORT = os.environ.get("PORT", "8098")
+URL = f"http://127.0.0.1:{PORT}"
+SHOTS = pathlib.Path(os.environ.get("BILDER") or tempfile.mkdtemp(prefix="robotar-"))
+RNG = random.Random(int(os.environ.get("FRO", "2026")))
+TEAMS = ["rod", "bla", "gron", "gul", "lila", "rosa"][: int(os.environ.get("LAG", "4"))]
+GAMES = sys.argv[1:] or ["syna", "grottan", "rummet", "gubben"]
+LIMIT_S = {"syna": 420, "grottan": 240, "rummet": 300, "gubben": 360}
+
+# Måtten från layoutkontrollen: ingenting får sticka ut i sidled på mobilen.
+spec = importlib.util.spec_from_file_location("check", ROOT / "tools/layoutcheck/check.py")
+check = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(check)
+
+# Knappar robotarna inte trycker på av sig själva: de avslutar kvällen eller tar bort andra.
+DANGER = {"endGame", "reset", "kick", "leave"}
+
+
+def usable(page, sel="button[data-do]"):
+    # Knappar som syns och går att trycka på. Sidan ritas om när läget ändras, så en knapp kan
+    # försvinna mellan att den hittas och att den kontrolleras. Den räknas då inte.
+    out = []
+    for b in page.query_selector_all(sel):
+        try:
+            if b.is_visible() and b.is_enabled() and b.get_attribute("data-do") not in DANGER:
+                out.append(b)
+        except Exception:
+            pass
+    return out
+
+
+def lage():
+    with urllib.request.urlopen(URL + "/lage", timeout=2) as r:
+        return json.loads(r.read())
+
+
+class Report:
+    def __init__(self):
+        self.errors = Counter()
+        self.examples = {}
+        self.toasts = Counter()
+        self.counts = Counter()
+
+    def fail(self, kind, detail):
+        self.errors[kind] += 1
+        self.examples.setdefault(kind, []).append(detail[:200])
+
+
+class Phone:
+    """En mobil med en roll. Mobilen är en egen webbläsare med eget minne, alltså en egen enhet."""
+
+    def __init__(self, browser, name, persona, role, team, rep):
+        self.browser, self.name, self.persona, self.role, self.team, self.rep = browser, name, persona, role, team, rep
+        self.offline_until = 0
+        self.open()
+
+    def open(self):
+        self.ctx = self.browser.new_context(viewport={"width": 390, "height": 844}, has_touch=True)
+        self.page = self.ctx.new_page()
+        self.page.on("pageerror", lambda e: self.rep.fail("fel i sidans skript", f"{self.name}: {e}"))
+        self.page.goto(URL + "/")
+        self.page.wait_for_selector("html[data-v]")
+        self.join()
+
+    def join(self):
+        if self.role == "team":
+            self.click(f"button[data-role=team][data-team={self.team}]")
+        else:
+            self.click(f"button[data-role={self.role}]")
+
+    def click(self, sel):
+        try:
+            self.page.click(sel, timeout=1500)
+            return True
+        except Exception:
+            return False
+
+    def buttons(self):
+        return usable(self.page)
+
+    def act(self):
+        now = time.time()
+        if now < self.offline_until:
+            return
+        if self.offline_until:
+            self.ctx.set_offline(False)
+            self.offline_until = 0
+            self.expect_seat("efter att nätet kom tillbaka")
+        p = self.persona
+        if p == "långsam" and RNG.random() > 0.15:
+            return
+        if p == "tappar":
+            r = RNG.random()
+            if r < 0.04:
+                self.rep.counts["omladdningar"] += 1
+                self.page.reload()
+                self.page.wait_for_selector("html[data-v]")
+                self.expect_seat("efter omladdning")
+                return
+            if r < 0.06:
+                self.rep.counts["tappat nätet"] += 1
+                self.ctx.set_offline(True)
+                self.offline_until = now + RNG.uniform(2, 6)
+                return
+        if self.page.query_selector("h1") and "Vilka är ni" in (self.page.inner_text("h1") or ""):
+            self.join()
+            return
+        if p == "barn" and RNG.random() < 0.05:
+            # Sexåringen trycker på länken längst ner. Spelet ska antingen låsa platsen eller låta laget välja igen.
+            link = self.page.query_selector("button.link[data-do=leave]")
+            if link and link.is_visible():
+                self.rep.counts["bytte plats"] += 1
+                link.click()
+                self.page.wait_for_timeout(300)
+                if RNG.random() < 0.3 and self.role == "team":
+                    other = RNG.choice(TEAMS)
+                    self.click(f"button[data-role=team][data-team={other}]")
+                    self.page.wait_for_timeout(300)
+                self.join()
+                return
+        pad = self.page.query_selector("[data-pad]")
+        if pad and RNG.random() < 0.7:
+            self.draw(pad)
+            return
+        bs = self.buttons()
+        if bs:
+            RNG.choice(bs).click(timeout=1500)
+            self.rep.counts["tryck"] += 1
+        toast = self.page.query_selector("#toast:not([hidden])")
+        if toast:
+            self.rep.toasts[toast.inner_text()] += 1
+
+    def draw(self, pad):
+        box = pad.bounding_box()
+        if not box:
+            return
+        m = self.page.mouse
+        x, y = box["x"] + RNG.uniform(10, box["width"] - 10), box["y"] + RNG.uniform(10, box["height"] - 10)
+        m.move(x, y)
+        m.down()
+        for _ in range(RNG.randint(3, 25)):
+            x = min(box["x"] + box["width"] - 2, max(box["x"] + 2, x + RNG.uniform(-40, 40)))
+            y = min(box["y"] + box["height"] - 2, max(box["y"] + 2, y + RNG.uniform(-30, 30)))
+            m.move(x, y)
+        m.up()
+        self.rep.counts["streck"] += 1
+
+    def expect_seat(self, when):
+        # Mobilen ska få tillbaka sin plats: ingen fråga om lag, och rätt lagnamn överst.
+        try:
+            self.page.wait_for_function("document.documentElement.dataset.v", timeout=5000)
+            self.page.wait_for_timeout(400)
+        except Exception:
+            self.rep.fail("mobilen kom inte tillbaka", f"{self.name} {when}")
+            return
+        h1 = self.page.query_selector("h1")
+        if h1 and "Vilka är ni" in h1.inner_text() and self.persona != "barn":
+            self.rep.fail("mobilen tappade sin plats", f"{self.name} {when}")
+
+    def close(self):
+        self.ctx.close()
+
+
+def main():
+    data = tempfile.mkdtemp(prefix="robotar-data-")
+    env = dict(os.environ, PORT=PORT, DATA_DIR=data, ADMIN_PIN="1234")
+    server = subprocess.Popen(["node", "server/index.js"], cwd=ROOT, env=env, stdout=subprocess.DEVNULL)
+    rep = Report()
+    results = {}
+    shots = set()
+    try:
+        for _ in range(50):
+            try:
+                lage()
+                break
+            except OSError:
+                time.sleep(0.1)
+        SHOTS.mkdir(parents=True, exist_ok=True)
+        with sync_playwright() as p:
+            browser = p.chromium.launch(executable_path=os.environ.get("CHROME") or None, args=["--no-sandbox"])
+            host_ctx = browser.new_context(viewport={"width": 480, "height": 900})
+            host = host_ctx.new_page()
+            host.on("pageerror", lambda e: rep.fail("fel i sidans skript", f"värd: {e}"))
+            host.goto(URL + "/admin")
+            host.fill("#pinform input", "1234")
+            host.click("#pinform button")
+            host.wait_for_selector("button[data-do=setGame]")
+            stage = browser.new_context(viewport={"width": 1280, "height": 720}).new_page()
+            stage.on("pageerror", lambda e: rep.fail("fel i sidans skript", f"storbild: {e}"))
+            stage.goto(URL + "/scen")
+            # Lagen: en snabb, en långsam, en sexåring och en som tappar kontakten, sedan om igen.
+            want = len(TEAMS)
+            while host.inner_text(".step span") != str(want):
+                host.click("button[data-do=teams][data-n='%d']" % (int(host.inner_text(".step span")) + (1 if int(host.inner_text(".step span")) < want else -1)))
+                host.wait_for_timeout(200)
+            personas = ["snabb", "långsam", "barn", "tappar"]
+            phones = [Phone(browser, f"Lag {t} ({personas[i % 4]})", personas[i % 4], "team", t, rep) for i, t in enumerate(TEAMS)]
+            phones.append(Phone(browser, "Lag rod, andra mobilen (barn)", "barn", "team", TEAMS[0], rep))
+            phones.append(Phone(browser, "kontrollant", "snabb", "judge", None, rep))
+            phones.append(Phone(browser, "publik (tappar)", "tappar", "audience", None, rep))
+            pages = {"storbild": stage, "värd": host, **{ph.name: ph.page for ph in phones}}
+
+            def shoot(game):
+                step = host.evaluate("document.documentElement.dataset.step || ''")
+                for role, pg, ph in (("storbild", stage, None), ("värd", host, None), ("lag", phones[0].page, phones[0]), ("publik", phones[-1].page, phones[-1])):
+                    key = (step, role)
+                    # En mobil som är utan nät visar ett gammalt läge. Den fotograferas när den är ikapp.
+                    if key in shots or (ph and ph.offline_until):
+                        continue
+                    try:
+                        pg.wait_for_function(f"Number(document.documentElement.dataset.v) >= {lage()['v']}", timeout=3000)
+                    except Exception:
+                        continue
+                    shots.add(key)
+                    pg.screenshot(path=str(SHOTS / f"{step.replace(':', '-')}-{role}.png"), full_page=role != "storbild")
+                    if role in ("lag", "publik", "värd"):
+                        for bad in pg.evaluate(check.PAGE)["bad"]:
+                            rep.fail("sidan ryms inte i bredd", f"{step} {role}: {bad}")
+
+            def caught_up():
+                # Alla skärmar ska visa serverns läge inom tre sekunder.
+                v = lage()["v"]
+                deadline = time.time() + 3
+                lag = []
+                for name, pg in pages.items():
+                    ph = next((x for x in phones if x.page is pg), None)
+                    if ph and ph.offline_until:
+                        continue
+                    while True:
+                        try:
+                            got = int(pg.evaluate("document.documentElement.dataset.v || -1"))
+                        except Exception:
+                            got = -1
+                        if got >= v or time.time() > deadline:
+                            break
+                        pg.wait_for_timeout(100)
+                    if got < v:
+                        lag.append(f"{name} visar {got}, servern {v}")
+                return lag
+
+            for game in GAMES:
+                host.click(f"button[data-do=setGame][data-game={game}]")
+                host.wait_for_selector(f"button.game.on[data-game={game}]")
+                host.click("button[data-do=start]")
+                started = time.time()
+                last_v, last_change = -1, time.time()
+                last_step, step_since = '', time.time()
+                clicks = 0
+                while True:
+                    step = host.evaluate("document.documentElement.dataset.step || ''")
+                    if step.endswith(":end"):
+                        break
+                    if time.time() - started > LIMIT_S[game]:
+                        rep.fail("kvällen blev inte klar i tid", f"{game} står i {step}")
+                        break
+                    # Värden väntar in lagen: stora knappen trycks först när steget har stått en stund,
+                    # som en värd som ser att alla är klara. Ibland trycker värden på något annat.
+                    if step != last_step:
+                        last_step, step_since = step, time.time()
+                    patient = time.time() - step_since > RNG.uniform(4, 12)
+                    if RNG.random() < 0.35 and (patient or RNG.random() < 0.1):
+                        big = next(iter(usable(host, "button.big2[data-do]")), None)
+                        others = [b for b in usable(host) if b.get_attribute("data-do") != "toFinal"]
+                        target = big if big and RNG.random() < 0.75 else (RNG.choice(others) if others else None)
+                        if target:
+                            try:
+                                target.click(timeout=1500)
+                                clicks += 1
+                            except Exception:
+                                pass
+                    for ph in phones:
+                        try:
+                            ph.act()
+                        except Exception as e:
+                            rep.counts["tryck som missade"] += 1
+                    shoot(game)
+                    v = lage()["v"]
+                    if v != last_v:
+                        last_v, last_change = v, time.time()
+                    elif time.time() - last_change > 40:
+                        rep.fail("kvällen står still", f"{game} i {step} i 40 sekunder")
+                        host.screenshot(path=str(SHOTS / f"star-still-{game}.png"), full_page=True)
+                        break
+                    if RNG.random() < 0.08:
+                        for lagging in caught_up():
+                            rep.fail("en skärm kom inte ikapp", f"{game} {step}: {lagging}")
+                shoot(game)
+                ended = host.evaluate("document.documentElement.dataset.step || ''").endswith(":end")
+                results[game] = {"klar": ended, "sekunder": round(time.time() - started), "värdens tryck": clicks}
+                for lagging in caught_up():
+                    rep.fail("en skärm kom inte ikapp", f"{game} slutet: {lagging}")
+                # Värden avslutar med två tryck och väljer nästa spel.
+                host.click("button[data-do=endGame]")
+                host.click("button[data-do=endGame]")
+                host.wait_for_selector("button[data-do=setGame]")
+            for ph in phones:
+                ph.close()
+            browser.close()
+    finally:
+        server.terminate()
+
+    print(f"Robotspelare: {len(TEAMS)} lag, {len(TEAMS) + 3} mobiler, värd och storbild. Skärmbilder i {SHOTS}")
+    for game, r in results.items():
+        print(f"  {game:8} {'i mål' if r['klar'] else 'INTE i mål'} på {r['sekunder']} s, värden tryckte {r['värdens tryck']} gånger")
+    print("  " + ", ".join(f"{k} {v}" for k, v in rep.counts.most_common()))
+    if rep.toasts:
+        print("Fel som servern svarade mobilerna (oftast tryck som kom efter att läget ändrats):")
+        for text, n in rep.toasts.most_common(12):
+            print(f"  {n:4}  {text}")
+    if not rep.errors:
+        print("Inga fel.")
+        return 0
+    for kind, n in rep.errors.most_common():
+        print(f"\nFEL {n} gånger: {kind}")
+        for e in rep.examples[kind][:4]:
+            print(f"    {e}")
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

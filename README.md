@@ -161,6 +161,10 @@ De två första körs av CI på varje pull request och avslutar med fel om någo
 
 Servern skyddar sig mot en klient som bråkar: en förbindelse kan bara säga hej en gång, ändringar som kommer tätt går ut som en uppdatering, en mobil som inte läser hoppas över, och pausen efter en felaktig pinkod fördubblas upp till en halv minut. Den som öppnar hundratals egna förbindelser kan fortfarande fylla platserna. Det skyddar spelet inte mot.
 
+### Robotspelare
+
+`python3 tools/robots/robots.py` spelar hela kvällar i alla spel genom sidorna, i riktiga webbläsare mot en riktig server. Varje mobil har en roll: den snabba, den långsamma, en sexåring som trycker på allt och byter plats, och en som laddar om och tappar nätet. Värden väntar in lagen och trycker ibland fel, och storbilden står på. Robotarna kontrollerar att inga skript fel uppstår, att alla skärmar kommer ikapp serverns läge inom tre sekunder, att kvällen aldrig står still, att en mobil får tillbaka sin plats och att mobilens sida ryms i bredd. De sparar en skärmbild per steg och roll. CI kör dem på varje pull request och sparar bilderna i en artefakt i 14 dagar. Robotarna säger inget om spelet går att förstå eller är roligt.
+
 ### Layout
 
 Layouten provas för sig i en riktig webbläsare, och av CI på varje pull request. Kontrollen ritar varje uppdrag i varje steg, plus de trängsta fallen med sex lag, och mäter att inget hamnar utanför bilden, att ingen text på storbilden är för liten och att typsnittet som följer med appen är laddat. Lobbyn provas med fyra och sex lag, med wifi-kod och utan, och startsidan provas på mobil och dator. Lokalt kräver den Python med Playwright och Chrome eller Chromium:
