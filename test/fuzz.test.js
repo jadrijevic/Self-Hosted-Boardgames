@@ -85,3 +85,43 @@ test('spellogiken kastar aldrig, vilka meddelanden som än kommer', () => {
     assert.ok(steps.has(step), `steget ${step} nåddes aldrig`);
   }
 });
+
+test('spelen utöver Syna kastar aldrig, vilka meddelanden som än kommer', async () => {
+  const { GAMES } = await import('../server/games.js');
+  const rnd = seeded(77);
+  const pick = (list) => list[Math.floor(rnd() * list.length)];
+  // Alla spels meddelandetyper och några till. Varje spel får också de andras.
+  const types = ['next', 'endGame', 'start', 'reset', 'stay', 'home', 'guess', 'lockGuess', 'answer', 'stroke', 'undoStroke', 'clearPart', 'donePart', 'pick', 'setPeople', 'choose', 'leave', 'setGame', 'hello'];
+  const keys = ['team', 'value', 'points', 'part', 'word', 'option', 'count', 'game', 'role', 'on'];
+  const odd = [undefined, null, 0, -1, 1, 3, 1e9, NaN, '', 'x', 'rod', 'bla', '__proto__', 'constructor', [], {}, [[1, 2, 3]], [[0, 0, 1000, 1000]], true];
+  for (const id of Object.keys(GAMES).filter((g) => g !== 'syna')) {
+    for (let game = 0; game < 30; game++) {
+      const room = newRoom(2 + Math.floor(rnd() * 5));
+      const tokens = room.teams.map((t) => {
+        addDevice(room, `tok-${t.id}`, `dev-${t.id}`);
+        apply(room, `tok-${t.id}`, { t: 'choose', role: 'team', team: t.id });
+        return `tok-${t.id}`;
+      });
+      apply(room, null, { t: 'setGame', game: id }, true);
+      apply(room, null, { t: 'start' }, true);
+      let now = 1_000_000;
+      for (let i = 0; i < 400; i++) {
+        const msg = { t: pick(types) };
+        for (let k = 0; k < 3; k++) if (rnd() < 0.7) msg[pick(keys)] = pick(odd);
+        const wired = JSON.parse(JSON.stringify(msg));
+        const isAdmin = rnd() < 0.4;
+        now += Math.floor(rnd() * 20_000);
+        const where = `${id}, spel ${game}, drag ${i}: ${JSON.stringify(wired).slice(0, 100)}`;
+        assert.doesNotThrow(() => apply(room, isAdmin ? null : pick([...tokens, 'okänd', null]), wired, isAdmin, now, rnd), where);
+        assert.doesNotThrow(() => tick(room, now), `klockan efter ${where}`);
+        assert.doesNotThrow(() => {
+          JSON.stringify(viewFor(room, null, 'stage'));
+          JSON.stringify(viewFor(room, null, 'admin'));
+          for (const t of tokens) JSON.stringify(viewFor(room, t, 'player'));
+          JSON.stringify(logEntry(room));
+          logKey(room);
+        }, `vyerna efter ${where}`);
+      }
+    }
+  }
+});

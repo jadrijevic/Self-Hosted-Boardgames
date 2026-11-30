@@ -1,0 +1,25 @@
+// Delat mellan spelens vyer: lagnamn, färger och slutet, som visar vinnaren utan att peka ut någon sist.
+import { esc } from './common.js';
+
+export const team = (s, id) => s.teams.find((t) => t.id === id);
+export const lag = (s, id) => `Lag ${esc(team(s, id)?.name)}`;
+export const col = (s, id) => esc(team(s, id)?.color ?? '#1B2430');
+export const fmt = (n) => (n == null ? '–' : String(n).replace('.', ',').replace('-', '−'));
+export const secs = (endsAt, now) => Math.max(0, Math.ceil((endsAt - now) / 1000));
+export const clock = (endsAt, now) => `<div class="clock" data-ends="${endsAt}">${secs(endsAt, now)}</div>`;
+
+// Vinnaren, eller vinnarna om de delar. Övriga lag står med sina poäng i lagens ordning, utan plats.
+export function winners(s, rows) {
+  const top = rows.filter((r) => r.place === 1).map((r) => lag(s, r.team));
+  return top.length === 1 ? `${top[0]} vinner` : `${top.slice(0, -1).join(', ')} och ${top.at(-1)} delar segern`;
+}
+export function others(s, rows, unit) {
+  const rest = s.teams.filter((t) => !rows.some((r) => r.team === t.id && r.place === 1));
+  if (!rest.length) return '';
+  return `<div class="board">${rest.map((t) => `<div class="brow" style="--c:${esc(t.color)}">Lag ${esc(t.name)} <b>${fmt(rows.find((r) => r.team === t.id)?.score)}</b> ${esc(unit)}</div>`).join('')}</div>`;
+}
+
+// Värdens knapp för att avsluta, med två tryck.
+export const endButton = (armed) => `<section class="card"><h2>Avsluta</h2>
+  <button class="btn warn" data-do="endGame" data-arm="1">${armed === 'endGame' ? 'Säker? Tryck igen' : 'Avsluta spelet'}</button>
+  <p class="muted">Tillbaka till lobbyn.</p></section>`;

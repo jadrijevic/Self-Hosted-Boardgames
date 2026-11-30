@@ -32,7 +32,9 @@ jobs:
       # Masstesterna: 1 500 kvällar där allt krånglar genom spellogiken, och en laststorm mot en riktig server.
       # Båda avslutar med fel om något inte håller.
       - name: Masstest av spellogiken
-        run: node tools/storm/scenarios.js 1500
+        run: |
+          node tools/storm/scenarios.js 1500
+          node tools/storm/others.js 300
       - name: Laststorm mot servern
         run: node tools/storm/load.js
 
