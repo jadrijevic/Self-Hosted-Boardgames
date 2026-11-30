@@ -51,6 +51,19 @@ spec.loader.exec_module(check)
 DANGER = {"endGame", "reset", "kick", "leave"}
 
 
+def usable(page, sel="button[data-do]"):
+    # Knappar som syns och går att trycka på. Sidan ritas om när läget ändras, så en knapp kan
+    # försvinna mellan att den hittas och att den kontrolleras. Den räknas då inte.
+    out = []
+    for b in page.query_selector_all(sel):
+        try:
+            if b.is_visible() and b.is_enabled() and b.get_attribute("data-do") not in DANGER:
+                out.append(b)
+        except Exception:
+            pass
+    return out
+
+
 def lage():
     with urllib.request.urlopen(URL + "/lage", timeout=2) as r:
         return json.loads(r.read())
@@ -98,7 +111,7 @@ class Phone:
             return False
 
     def buttons(self):
-        return [b for b in self.page.query_selector_all("button[data-do]") if b.is_visible() and b.is_enabled() and b.get_attribute("data-do") not in DANGER]
+        return usable(self.page)
 
     def act(self):
         now = time.time()
@@ -224,9 +237,14 @@ def main():
 
             def shoot(game):
                 step = host.evaluate("document.documentElement.dataset.step || ''")
-                for role, pg in (("storbild", stage), ("värd", host), ("lag", phones[0].page), ("publik", phones[-1].page)):
+                for role, pg, ph in (("storbild", stage, None), ("värd", host, None), ("lag", phones[0].page, phones[0]), ("publik", phones[-1].page, phones[-1])):
                     key = (step, role)
-                    if key in shots:
+                    # En mobil som är utan nät visar ett gammalt läge. Den fotograferas när den är ikapp.
+                    if key in shots or (ph and ph.offline_until):
+                        continue
+                    try:
+                        pg.wait_for_function(f"Number(document.documentElement.dataset.v) >= {lage()['v']}", timeout=3000)
+                    except Exception:
                         continue
                     shots.add(key)
                     pg.screenshot(path=str(SHOTS / f"{step.replace(':', '-')}-{role}.png"), full_page=role != "storbild")
@@ -276,8 +294,8 @@ def main():
                         last_step, step_since = step, time.time()
                     patient = time.time() - step_since > RNG.uniform(4, 12)
                     if RNG.random() < 0.35 and (patient or RNG.random() < 0.1):
-                        big = host.query_selector("button.big2[data-do]")
-                        others = [b for b in host.query_selector_all("button[data-do]") if b.is_visible() and b.is_enabled() and b.get_attribute("data-do") not in DANGER | {"toFinal"}]
+                        big = next(iter(usable(host, "button.big2[data-do]")), None)
+                        others = [b for b in usable(host) if b.get_attribute("data-do") != "toFinal"]
                         target = big if big and RNG.random() < 0.75 else (RNG.choice(others) if others else None)
                         if target:
                             try:
