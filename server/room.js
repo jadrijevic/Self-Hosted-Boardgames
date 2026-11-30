@@ -25,6 +25,7 @@ export function newRoom(teamCount = 4) {
     devices: {}, // hemlig token -> { id, role, team, name }
     settings: { material: false, long: false, practice: true },
     records: {}, // rekordboken: uppdrag -> { value, team, date }. Följer med mellan kvällarna.
+    gallery: [], // släktens galleri: gubbarna från Gubben. Följer med mellan kvällarna.
   };
 }
 
@@ -34,6 +35,7 @@ export function normalize(room) {
   room.settings.long ??= false;
   room.settings.practice ??= true;
   room.records ??= {};
+  room.gallery ??= []; // släktens galleri: gubbarna från Gubben
   // Ett spel som inte finns längre, eller ett läge från före valet av spel, får förvalt spel.
   if (!Object.hasOwn(GAMES, room.game)) { room.phase = 'lobby'; room.game = DEFAULT_GAME; }
   if (room.phase !== 'game' || !room[room.game]) room.phase = 'lobby';

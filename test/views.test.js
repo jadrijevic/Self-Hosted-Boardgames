@@ -200,7 +200,7 @@ test('storbilden drar ihop raderna när fler än två lag har synat', () => {
 test('varje element som sidornas skript hämtar finns i sidan', () => {
   const dir = new URL('../public/', import.meta.url);
   const pages = readdirSync(dir).filter((f) => f.endsWith('.html'));
-  assert.deepEqual(pages.sort(), ['admin.html', 'index.html', 'scen.html', 'start.html']);
+  assert.deepEqual(pages.sort(), ['admin.html', 'galleri.html', 'index.html', 'scen.html', 'start.html']);
   for (const page of pages) {
     const html = readFileSync(new URL(page, dir), 'utf8');
     const ids = [...html.matchAll(/getElementById\('([^']+)'\)/g)].map((m) => m[1]);

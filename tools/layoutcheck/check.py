@@ -252,6 +252,39 @@ def main():
             failures += [f"värdsidan under finalen efter nödutgången: {b}" for b in host.evaluate(PAGE)["bad"]]
             if SHOTS:
                 host.screenshot(path=str(SHOTS / "vard-finalen-i-fortid.png"), full_page=True)
+
+            # Valet av spel och ritytan i Gubben, med riktiga knappar och ett riktigt finger.
+            host.click("button[data-do=endGame]")
+            host.click("button[data-do=endGame]")
+            host.wait_for_selector("button[data-do=setGame][data-game=gubben]")
+            host.click("button[data-do=setGame][data-game=gubben]")
+            host.wait_for_selector("button.game.on[data-game=gubben]")
+            phone = browser.new_context(viewport={"width": 390, "height": 844}, has_touch=True).new_page()
+            phone.on("pageerror", lambda e: errors.append(f"/ (Gubben): {e}"))
+            phone.goto(URL + "/")
+            phone.click("button[data-role=team][data-team=rod]")
+            phone.wait_for_selector(".seat")
+            host.click("button[data-do=start]")
+            host.wait_for_selector("button[data-do=next]")
+            host.click("button[data-do=next]")
+            phone.wait_for_selector("[data-pad]")
+            box = phone.locator("[data-pad]").bounding_box()
+            for stroke in range(2):
+                y = box["y"] + box["height"] * (0.3 + 0.3 * stroke)
+                phone.mouse.move(box["x"] + 20, y)
+                phone.mouse.down()
+                for k in range(1, 20):
+                    phone.mouse.move(box["x"] + 20 + k * (box["width"] - 40) / 19, y + (k % 4) * 6)
+                phone.mouse.up()
+                phone.wait_for_function(f"document.querySelectorAll('[data-pad] > .ink:not(.live) polyline').length === {stroke + 1}")
+            phone.click("button[data-do=undoStroke]")
+            phone.wait_for_function("document.querySelectorAll('[data-pad] > .ink:not(.live) polyline').length === 1")
+            failures += [f"mobilen när Gubben ritas: {b}" for b in phone.evaluate(PAGE)["bad"]]
+            if SHOTS:
+                phone.screenshot(path=str(SHOTS / "mobil-gubben-ritar.png"), full_page=True)
+            phone.click("button[data-do=donePart]")
+            phone.wait_for_selector("text=Väntar på de andra lagen")
+            phone.context.close()
             host.context.close()
             browser.close()
             failures += [f"fel i sidan: {e}" for e in errors]
