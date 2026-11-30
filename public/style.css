@@ -237,7 +237,8 @@ input{font:inherit;padding:10px 12px;border-radius:12px;border:2px solid var(--l
 /* Gubben */
 .ink polyline{fill:none;stroke:#1B2430;stroke-width:16;stroke-linecap:round;stroke-linejoin:round}
 .seam{stroke:#D8CFC0;stroke-width:4;stroke-dasharray:24 18}
-.pic{font-style:normal;margin-right:.3em;font-size:1.5em;vertical-align:-.15em}
+.pic{font-style:normal;margin-right:.3em}
+.opt .pic,.gword .pic{font-size:1.5em;vertical-align:-.15em}
 .dots{letter-spacing:.15em}
 .gub{display:block;width:100%;height:100%;border-radius:12px}
 .gword{margin:0;font-size:2.2rem;font-weight:900}
