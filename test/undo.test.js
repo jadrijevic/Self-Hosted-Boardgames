@@ -39,7 +39,7 @@ function toReady(taskId, teams = 4) {
 }
 
 test('att ångra lägger tillbaka exakt läget före varje steg: bud, syn, resultat, poäng och rekord', () => {
-  for (const [taskId, results] of [['kedjan', (a, b) => ({ [a]: 12, [b]: 9 })], ['balansen', (a, b) => ({ [a]: 20, [b]: 35 })], ['tystnaden', (a, b) => ({ [a]: 40, [b]: null })]]) {
+  for (const [taskId, results] of [['kedjan', (a, b) => ({ [a]: 12, [b]: 9 })], ['balansen', (a, b) => ({ [a]: 20, [b]: 35 })], ['tystnaden', (a, b) => ({ [a]: 8, [b]: null })]]) {
     const g = setup(4, 9);
     g.admin({ t: 'start' });
     const s = g.room.syna;

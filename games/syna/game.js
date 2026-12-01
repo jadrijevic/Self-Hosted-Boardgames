@@ -190,11 +190,12 @@ function finishRound(room, now) {
   if (s.practice) { s.step = 'score'; return; }
   for (const [t, p] of Object.entries(points)) s.scores[t] = (s.scores[t] ?? 0) + p;
 
-  // Rekordboken gäller resultatet, inte budet. Bara rondens bästa lag kan ta rekordet.
+  // Rekordboken gäller hela resultatet, men bara för ett lag som klarade sitt bud: ett missat bud
+  // är inget att fira. Bara rondens bästa lag kan ta rekordet.
   const better = (x, y) => (task.direction === 'low' ? x < y : x > y);
   let best = null;
   for (const t of [a, b]) {
-    if (s.results[t] != null && (best === null || better(s.results[t], s.results[best]))) best = t;
+    if (made[t] && s.results[t] != null && (best === null || better(s.results[t], s.results[best]))) best = t;
   }
   const old = room.records[task.id];
   s.newRecord = null;

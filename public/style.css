@@ -106,6 +106,7 @@ input{font:inherit;padding:10px 12px;border-radius:12px;border:2px solid var(--l
 .stage .clockw small{font-size:var(--min)}
 .stage .clock{font-size:11vh;font-weight:900;line-height:1}
 .over{margin:0;font-size:7vh;font-weight:900;color:var(--red)}
+.over.good{color:#2E8B57}
 
 /* ---- rondens rader och ställningen: delas av storbild, mobil och värd ---- */
 .rrows{display:grid}

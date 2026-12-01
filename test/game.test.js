@@ -271,3 +271,16 @@ test('två lag hoppar över synen, och udda antal lag har inga dubbla poäng', (
     assert.equal(g.room.syna.hideFrom, g.room.syna.schedule.length - 1);
   }
 });
+
+test('ett missat bud sätter inget rekord, inte ens med rondens bästa resultat', () => {
+  const g = setup();
+  g.admin({ t: 'start' });
+  const s = g.room.syna;
+  s.tasks[0] = 'tornet';
+  beginRound(g.room, g.rng);
+  const [a, b] = s.schedule[0];
+  // a bjöd 12 och fick 10: bäst i ronden men missat. b klarade 6 med 7.
+  playRound(g, { bids: { [a]: 12, [b]: 6 }, results: { [a]: 10, [b]: 7 } });
+  assert.equal(s.newRecord, b);
+  assert.equal(g.room.records.tornet.value, 7);
+});
