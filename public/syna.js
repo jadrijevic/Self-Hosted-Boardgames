@@ -30,7 +30,7 @@ export function speech(g) {
   const key = `${g.practice ? 'övning' : g.round}:${g.task.id}:${g.step}`;
   let text = '';
   if (g.step === 'intro') text = `${g.practice ? 'Övningsrond. Den räknas inte. ' : ''}${g.task.name}. ${g.task.text} ${g.task.role}${g.topic ? ` ${g.task.topicLabel ?? 'Ämne'}: ${g.topic}.` : ''}`;
-  else if (g.step === 'result') text = 'Tiden är ute.';
+  else if (g.step === 'result') text = `${resultTitle(g)}.`;
   else if (g.step === 'final') text = `Finalen. ${g.final.name}. ${g.final.text}`;
   return { key, text };
 }
@@ -67,6 +67,17 @@ function result(g, t) {
   if (r == null) return g.task.measure === 'time' ? 'inte i mål' : '0';
   return `${fmt(r)} ${esc(g.task.unit)}`;
 }
+
+// Rubriken när försöket är över. Hålla hela tiden är ett lyckat resultat och sägs som det.
+function resultTitle(g, s = null) {
+  if (g.task.measure !== 'time') return 'Tiden är ute';
+  const held = g.task.direction === 'high' ? g.duel.filter((t) => g.results[t] != null && g.results[t] >= g.task.seconds) : [];
+  if (!held.length) return 'Klockan har stannat';
+  return `${s ? held.map((t) => lag(s, t)).join(' och ') : held.length > 1 ? 'Båda lagen' : 'Laget'} höll hela tiden`;
+}
+const heldAll = (g) => g.task.measure === 'time' && g.task.direction === 'high' && g.duel.some((t) => g.results[t] >= g.task.seconds);
+// Vem som har knappen för tiden: kontrollanten om det finns en, annars värden.
+const starter = (s) => (s.judges?.length ? 'Kontrollanten' : 'Värden');
 
 function live(g, t) {
   const r = g.results[t];
@@ -106,7 +117,7 @@ function callers(s, g, t) {
 const deciding = (s, g) => g.watchers.map((w) => `${lag(s, w)} ${g.calls[w] ? 'har bestämt sig' : 'funderar …'}`).join(' · ');
 const TURNS = 'Ett lag i taget. Lag två får inte upprepa lag ett.';
 const finalNote = (g) => (g.final.tries ? 'Försök igen. Ni klarar det.' : 'Alla tillsammans. Ställningen är dold tills ni har klarat det.');
-const winners = (s, g) => `${g.standings.filter((r) => r.place === 1).map((r) => lag(s, r.team)).join(' och ')} vinner`;
+const winners = (s, g) => `${g.standings.filter((r) => r.place === 1).map((r) => `<span style="color:${col(s, r.team)}">${lag(s, r.team)}</span>`).join(' och ')} vinner`;
 
 function scoreboard(s, g) {
   if (g.practice) return '<p class="hiddenscore">Så hade poängen blivit. Övningen räknas inte: nu börjar spelet.</p>';
@@ -115,12 +126,22 @@ function scoreboard(s, g) {
   return `<div class="board">${rows.map((t) => `<div class="brow" style="--c:${esc(t.color)}"><span>Lag ${esc(t.name)}</span><b>${fmt(g.scores[t.id])}</b></div>`).join('')}</div>`;
 }
 
+// Varifrån ett lags poäng kommer: budet och fel syn mot laget.
+function why(g, t) {
+  if (!(g.points[t] > 0)) return '';
+  const each = g.double ? 2 : 1;
+  const wrong = g.watchers.filter((w) => g.calls[w] === t).length * (g.made[t] ? each : 0);
+  const fromBid = g.points[t] - wrong;
+  const parts = [fromBid > 0 ? `${fmt(fromBid)} för budet` : '', wrong > 0 ? `${fmt(wrong)} för fel syn` : ''].filter(Boolean);
+  return parts.length > 1 ? ` · ${parts.join(' + ')}` : '';
+}
+
 function roundRows(s, g) {
   const [a, b] = g.duel;
   const duel = [a, b].map((t) => `
     <div class="rrow" style="--c:${col(s, t)}">
       <span class="rn">${lag(s, t)}</span>
-      <span class="rd">bud ${fmt(g.bids[t].value)} · ${g.made[t] ? 'klarade' : 'missade'} (${result(g, t)})</span>
+      <span class="rd">bud ${fmt(g.bids[t].value)} · ${g.made[t] ? 'klarade' : 'missade'} (${result(g, t)})${why(g, t)}</span>
       <b class="${g.points[t] > 0 ? 'pos' : ''}">${sign(g.points[t])}</b>
     </div>`).join('');
   const calls = g.watchers.filter((w) => g.calls[w] && g.calls[w] !== 'pass').map((w) => `
@@ -144,8 +165,9 @@ function duelRows(s, g, value) {
     </div>`).join('')}</div>`;
 }
 
+// Slutet visar vinnaren först och de andra lagen utan placeringar.
 function standings(s, g) {
-  return `<div class="board">${g.standings.map((r) => `<div class="brow" style="--c:${col(s, r.team)}"><span>${r.place}. ${lag(s, r.team)}</span><b>${fmt(r.score)}</b></div>`).join('')}</div>`;
+  return `<div class="board">${g.standings.map((r) => `<div class="brow" style="--c:${col(s, r.team)}"><span>${lag(s, r.team)}</span><b>${fmt(r.score)}</b></div>`).join('')}</div>`;
 }
 
 /* ---------------- storbild ---------------- */
@@ -181,16 +203,16 @@ export function stage(s, now) {
     case 'bid': return `${head}${line}${g.topic ? `<p class="topic">${topicText(g)}</p>` : ''}
       ${tiles((t) => `<div class="dv small">${g.bids[t].locked ? 'Låst' : 'Budar …'}</div>`)}
       <p class="foot2">Buden visas när båda lagen har låst.</p>`;
-    case 'call': return `${head}${line}${tiles(bid)}
+    case 'call': return `${head}<p class="tasktext">Vem missar sitt bud? Rätt syn ger 2 poäng. Fel syn ger det synade laget 1.</p>${tiles(bid)}
       <p class="foot2">${deciding(s, g)}</p>`;
     case 'ready': return `${head}${line}${g.topic ? `<p class="topic">${topicText(g)}</p>` : ''}
       ${tiles((t) => bid(t) + callers(s, g, t))}
-      <p class="foot2">${task.mode === 'turns' ? `${lag(s, g.order[g.turn])} står på tur.` : 'Båda lagen samtidigt.'} Kontrollanten startar tiden.</p>`;
+      <p class="foot2">${task.mode === 'turns' ? `${lag(s, g.order[g.turn])} står på tur.` : 'Båda lagen samtidigt.'} ${starter(s)} startar tiden.</p>`;
     case 'play': return `${head}${line}${g.topic ? `<p class="topic">${topicText(g)}</p>` : ''}${clock(g, now)}
       ${tiles((t) => `<div class="dv${task.measure === 'time' && g.results[t] == null ? ' small' : ''}">${live(g, t)}</div><div class="ds">bud ${fmt(g.bids[t].value)} ${esc(task.unit)}</div>${callers(s, g, t)}`)}`;
-    case 'result': return `${head}<p class="over">Tiden är ute</p>
+    case 'result': return `${head}<p class="over${heldAll(g) ? ' good' : ''}">${resultTitle(g, s)}</p>
       ${tiles((t) => `<div class="dv small">${result(g, t)}</div><div class="ds">bud ${fmt(g.bids[t].value)} ${esc(task.unit)}</div>${callers(s, g, t)}`)}
-      <p class="foot2">Kontrollanten bekräftar resultatet.</p>`;
+      <p class="foot2">${starter(s)} bekräftar resultatet.</p>`;
     case 'score': return `${head}${roundRows(s, g)}${scoreboard(s, g)}`;
     default: return head;
   }
@@ -296,7 +318,7 @@ export function player(s, now) {
   if (g.step === 'final') return head + card(esc(g.final.name), esc(g.final.text), finalNote(g));
   if (g.step === 'end') {
     const row = mine ? g.standings.find((r) => r.team === mine) : null;
-    return head + card(winners(s, g), row ? `Ni kom på plats ${row.place} med ${fmt(row.score)} poäng.` : '') + standings(s, g);
+    return head + card(winners(s, g), row?.score ? `Ni fick ${fmt(row.score)} poäng.` : '') + standings(s, g);
   }
 
   const topic = g.topic && g.step !== 'result' && g.step !== 'score' ? `<p class="ptopic">${topicText(g)}</p>` : '';
@@ -321,11 +343,11 @@ export function player(s, now) {
       if (mine && !inDuel) return top + callPanel(s, mine);
       return top + card('Buden är visade', ...g.watchers.map((w) => `${lag(s, w)} ${g.calls[w] ? 'har bestämt sig' : 'funderar …'}`)) + duelRows(s, g);
     case 'ready':
-      return top + card(task.mode === 'turns' ? `${lag(s, g.order[g.turn])} står på tur` : 'Båda lagen samtidigt', 'Kontrollanten startar tiden.') + duelRows(s, g);
+      return top + card(task.mode === 'turns' ? `${lag(s, g.order[g.turn])} står på tur` : 'Båda lagen samtidigt', `${starter(s)} startar tiden.`) + duelRows(s, g);
     case 'play':
       return top + `<section class="card2">${clock(g, now)}</section>` + duelRows(s, g, (t) => live(g, t));
     case 'result':
-      return top + card('Tiden är ute', 'Kontrollanten bekräftar resultatet.') + duelRows(s, g, (t) => short(g, t));
+      return top + card(resultTitle(g, s), `${starter(s)} bekräftar resultatet.`) + duelRows(s, g, (t) => short(g, t));
     case 'score': {
       const p = mine ? g.points[mine] : null;
       const title = g.practice ? (p == null ? 'Övningen är klar' : `Det hade gett er ${sign(p)} poäng`) : (p == null ? 'Ronden är klar' : `Ni fick ${sign(p)} poäng`);

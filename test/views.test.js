@@ -79,7 +79,7 @@ test('mobilen visar allt som behövs i varje steg av en rond', () => {
       for (const who of others) assert.ok(phoneHtml(g, who).includes('data-ends='), `${who} ser klockan`);
     }
     if (step === 'result') {
-      for (const who of others) assert.ok(phone(g, who).includes('Tiden är ute'));
+      for (const who of others) assert.match(phone(g, who), task.measure === 'time' ? /Klockan har stannat|höll hela tiden/ : /Tiden är ute/);
       assert.ok(phone(g, 'judge').includes('Godkänn resultatet'));
     }
     if (step === 'score') {
@@ -135,11 +135,12 @@ test('mobilen visar ställningen efter varje rond, döljer den i sista varvet oc
   for (const who of [...g.room.teams.map((t) => t.id), 'judge', 'aud']) {
     const text = phone(g, who);
     assert.ok(text.includes(`${winner} vinner`), `${who} ser vinnaren`);
-    for (const row of rows) assert.ok(text.includes(`${row.place}. ${lag(g, row.team)} ${num(row.score)}`), `${who} ser hela slutställningen`);
+    for (const row of rows) assert.ok(text.includes(`${lag(g, row.team)} ${num(row.score)}`), `${who} ser hela slutställningen`);
+    assert.doesNotMatch(text, /\d\. Lag |plats \d/, `${who} ser inga placeringar`);
     assert.doesNotMatch(text, /(?<!\p{L})tv(?!\p{L})|storbild/iu);
   }
   const last = rows.at(-1);
-  assert.ok(phone(g, last.team).includes(`Ni kom på plats ${last.place} med ${num(last.score)} poäng.`));
+  if (last.score) assert.ok(phone(g, last.team).includes(`Ni fick ${num(last.score)} poäng.`));
 });
 
 test('ämnet står på mobilen när uppdraget har ett ämne', () => {
@@ -219,4 +220,20 @@ test('ingen text på storbilden är mindre än 3,5 % av bildhöjden', () => {
   }
   // Värdens egna knappar syns bara i lobbyn.
   assert.deepEqual(small, ['.ctl']);
+});
+
+test('storbilden säger att laget höll hela tiden, vem som har tidsknappen och varifrån poängen kommer', () => {
+  const g = setup(4, 3);
+  g.admin({ t: 'start' });
+  const s = g.room.syna;
+  s.tasks[0] = 'masken';
+  beginRound(g.room, g.rng);
+  const [a, b] = s.schedule[0];
+  const w = s.schedule[0] && Object.keys(s.scores).find((t) => t !== a && t !== b);
+  const scen = () => strip(stage(viewFor(g.room, null, 'stage'), g.clock.now));
+  playRound(g, { bids: { [a]: 20, [b]: 30 }, results: { [a]: 60, [b]: 10 }, calls: { [w]: a } }, (step) => {
+    if (step === 'result') assert.match(scen(), new RegExp(`${lag(g, a)} höll hela tiden`));
+  });
+  // a: 1 för budet + 2 för djärvaste klarade budet, och 1 för fel syn.
+  assert.match(scen(), /3 för budet \+ 1 för fel syn/);
 });
