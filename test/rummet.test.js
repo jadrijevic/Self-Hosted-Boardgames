@@ -94,3 +94,16 @@ test('en hel kväll, och alla vyer går att rita i varje steg', () => {
   assert.match(html, /vinner|delar segern/);
   for (const step of ['intro', 'guess', 'hands', 'score']) assert.ok(seen.has(step), step);
 });
+
+test('när tiden tar slut låses ett inställt tal, ett orört lag blir utan gissning, och räkningen börjar på noll', () => {
+  const g = rummet(3);
+  const s = g.room.rummet;
+  g.admin({ t: 'next' });
+  g.as('rod', { t: 'guess', value: 4 });
+  assert.equal(tick(g.room, g.clock.now + GUESS_MS), true);
+  assert.equal(s.step, 'hands');
+  assert.equal(s.count, 0);
+  const locked = Object.fromEntries(Object.entries(s.guesses).map(([id, x]) => [id, Boolean(x.locked)]));
+  assert.equal(locked.rod, true);
+  assert.equal(Object.values(locked).filter(Boolean).length, 1, 'bara laget som rörde talet får en gissning');
+});

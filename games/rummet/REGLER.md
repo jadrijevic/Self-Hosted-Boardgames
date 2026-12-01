@@ -5,7 +5,7 @@ En fråga om dem som är i rummet. Lagen gissar hur många det stämmer på, sed
 ## En fråga
 
 1. Storbilden visar en fråga som börjar med "Hur många här …". Husets röst läser den.
-2. Varje lag gissar ett tal från 0 till antalet i rummet och låser. Gissningarna är hemliga tills alla har låst, eller tills 45 sekunder har gått. Ett lag som inte har låst är utan gissning.
+2. Varje lag gissar ett tal från 0 till antalet i rummet och låser. Gissningarna är hemliga tills alla har låst, eller tills 45 sekunder har gått. Ett lag som har ställt in ett tal men inte låst får det talet låst. Ett lag som inte har rört talet är utan gissning.
 3. Alla i rummet räcker upp handen om frågan stämmer på dem, också de som inte spelar. Vissa frågor prövas på plats: den som klarar det räcker upp handen.
 4. Barnen räknar händerna. Värden skriver in antalet.
 5. Närmast får 2 poäng. Exakt rätt ger 1 till. Är flera lag lika nära får alla poängen.

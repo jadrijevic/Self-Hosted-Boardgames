@@ -87,6 +87,7 @@ input{font:inherit;padding:10px 12px;border-radius:12px;border:2px solid var(--l
 .pill.role{background:#FFE7A3}
 .taskbig{font-size:13vh;font-weight:900;letter-spacing:-.02em;line-height:1}
 .tasktext{margin:0;font-size:4.4vh;font-weight:600;line-height:1.25;max-width:82vw}
+.taskline{margin:0;font-size:var(--min);font-weight:600;color:var(--muted);line-height:1.25;max-width:88vw;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .topic{margin:0;font-size:4.4vh;font-weight:800;color:var(--red)}
 .pills{display:flex;flex-wrap:wrap;gap:1.4vh 1vw}
 .vs{margin:0;font-size:4vh;font-weight:800}
@@ -100,7 +101,10 @@ input{font:inherit;padding:10px 12px;border-radius:12px;border:2px solid var(--l
 .ds{font-size:var(--min);font-weight:700;color:var(--muted)}
 .stamp{display:inline-block;margin-top:1.6vh;padding:.4vh 1.4vw;border:.6vh solid var(--red);border-radius:1.4vh;color:var(--red);font-size:var(--min);font-weight:900;letter-spacing:.04em;text-transform:uppercase;transform:rotate(-3deg)}
 .foot2{margin:0;font-size:var(--min);font-weight:700;color:var(--muted)}
-.stage .clock{align-self:center;font-size:16vh;font-weight:900;line-height:1}
+.clockw{display:grid;justify-items:center;align-self:center;gap:2px}
+.clockw small{font-weight:700;color:var(--muted)}
+.stage .clockw small{font-size:var(--min)}
+.stage .clock{font-size:11vh;font-weight:900;line-height:1}
 .over{margin:0;font-size:7vh;font-weight:900;color:var(--red)}
 
 /* ---- rondens rader och ställningen: delas av storbild, mobil och värd ---- */
@@ -108,7 +112,7 @@ input{font:inherit;padding:10px 12px;border-radius:12px;border:2px solid var(--l
 .rrow{background:#fff;border-left:solid var(--c)}
 .rn{font-weight:800}
 .rd{font-weight:600;color:var(--muted)}
-.rrow b{font-weight:900}
+.rrow>b{font-weight:900}
 .pos{color:var(--green)}
 .neg{color:var(--red)}
 .newrec{background:#FFE7A3;font-weight:800;text-align:center}
@@ -120,7 +124,7 @@ input{font:inherit;padding:10px 12px;border-radius:12px;border:2px solid var(--l
 .stage .rrow{display:flex;align-items:center;gap:2vw;padding:2vh 2.4vw;border-radius:2.4vh;border-left-width:1.2vw;box-shadow:0 1.2vh 3vh rgba(27,36,48,.08)}
 .stage .rn{font-size:4vh;width:24vw}
 .stage .rd{flex:1;font-size:var(--min)}
-.stage .rrow b{font-size:6vh}
+.stage .rrow>b{font-size:6vh}
 .stage .newrec{padding:1.6vh 2vw;border-radius:2vh;font-size:var(--min)}
 .stage .board{display:flex;flex-wrap:wrap;gap:1.4vh 1.4vw}
 .stage .brow{display:flex;align-items:baseline;gap:1.2vw;padding:1.2vh 1.8vw;border-radius:2vh;border-left-width:.9vw;font-size:var(--min)}
@@ -130,14 +134,14 @@ input{font:inherit;padding:10px 12px;border-radius:12px;border:2px solid var(--l
 .stage .rrows.tight{gap:1vh}
 .stage .rrows.tight .rrow{padding:.9vh 2.4vw}
 .stage .rrows.tight .rn{font-size:3.6vh}
-.stage .rrows.tight .rrow b{font-size:4.6vh}
+.stage .rrows.tight .rrow>b{font-size:4.6vh}
 .stage .rrows.tight .newrec{padding:.9vh 2vw}
 
 .player .rrows,.admin .rrows{gap:8px}
 .player .rrow,.admin .rrow{display:grid;grid-template-columns:1fr auto;grid-template-areas:"n p" "d p";align-items:center;gap:2px 12px;padding:12px 14px;border-radius:16px;border-left-width:8px;box-shadow:0 6px 16px rgba(27,36,48,.08)}
 .player .rn,.admin .rn{grid-area:n;font-size:1.1rem}
 .player .rd,.admin .rd{grid-area:d;font-size:.95rem}
-.player .rrow b,.admin .rrow b{grid-area:p;font-size:1.7rem}
+.player .rrow>b,.admin .rrow>b{grid-area:p;font-size:1.7rem}
 .player .newrec,.admin .newrec{padding:10px 12px;border-radius:14px}
 .player .board,.admin .board{display:grid;gap:6px}
 .player .brow,.admin .brow{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;border-radius:14px;border-left-width:8px;font-size:1.05rem}
@@ -166,7 +170,7 @@ input{font:inherit;padding:10px 12px;border-radius:12px;border:2px solid var(--l
 .opt small{display:block;font-size:.9rem;font-weight:600;color:var(--muted)}
 .opt.on{background:var(--ink);color:#fff}
 .opt.on small{color:#fff;opacity:.85}
-.player .clock,.admin .clock{font-size:4rem;font-weight:900;line-height:1;text-align:center}
+.player .clock,.admin .clock{font-size:3rem;font-weight:900;line-height:1;text-align:center}
 .jbox{display:grid;gap:14px;padding:18px;border-radius:22px;background:#fff;box-shadow:0 10px 24px rgba(27,36,48,.10)}
 .jteam{display:grid;gap:10px;padding:14px;border-radius:18px;border:3px solid var(--c)}
 .jn{font-weight:800;font-size:1.15rem;color:var(--c)}
@@ -201,7 +205,8 @@ input{font:inherit;padding:10px 12px;border-radius:12px;border:2px solid var(--l
 .gpath{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
 .gpath .gcard{height:64px;font-size:1.2rem}
 .gpath .gcard small{font-size:.7rem}
-.gpath .warn{width:22px;height:22px}
+.gcard .hz{line-height:1}
+.pill.hz{color:#fff}
 .gnews{margin:0;font-weight:800}
 .gproxy{display:grid;gap:6px;padding:6px 0}
 .gtwo{display:grid;grid-template-columns:1fr 1fr;gap:8px}
@@ -212,13 +217,14 @@ input{font:inherit;padding:10px 12px;border-radius:12px;border:2px solid var(--l
 .stage .gpath{grid-template-columns:repeat(10,minmax(0,1fr));gap:1vw}
 .stage .gpath .gcard{height:13vh;font-size:6vh;border-radius:2vh}
 .stage .gpath .gcard small{font-size:var(--min)}
-.stage .gpath .warn{width:5vh;height:5vh}
+.stage .gpath .hz{font-size:6vh}
 .stage .gmid{display:flex;align-items:center;justify-content:space-between;gap:3vw}
 .stage .gnews{font-size:5vh}
-.stage .gmid .clock{font-size:10vh}
+.stage .gmid .clock{font-size:8vh}
 .stage .rrows.two{grid-template-columns:1fr 1fr;column-gap:2vw}
 .stage .rrows.two .rn{width:auto;flex:1}
-.stage .rrows.two .rd{flex:none}
+.stage .rrows.two .rd{flex:0 1 auto;min-width:0;overflow-wrap:anywhere}
+.rg{font-weight:900;color:#1B2430}
 /* Rummet svarar */
 .rq{font-size:1.4rem;font-weight:900;line-height:1.2}
 .stage .rq{font-size:7vh;letter-spacing:-.01em;line-height:1.1}
@@ -229,7 +235,11 @@ input{font:inherit;padding:10px 12px;border-radius:12px;border:2px solid var(--l
 .stepper.rstep button{height:60px;font-size:1.3rem;border-radius:16px}
 .stepper.rstep .num{text-align:center;font-size:3rem}
 /* Gubben */
-.ink polyline{fill:none;stroke:#1B2430;stroke-width:9;stroke-linecap:round;stroke-linejoin:round}
+.ink polyline{fill:none;stroke:#1B2430;stroke-width:16;stroke-linecap:round;stroke-linejoin:round}
+.seam{stroke:#D8CFC0;stroke-width:4;stroke-dasharray:24 18}
+.pic{font-style:normal;margin-right:.3em}
+.opt .pic,.gword .pic{font-size:1.5em;vertical-align:-.15em}
+.dots{letter-spacing:.15em}
 .gub{display:block;width:100%;height:100%;border-radius:12px}
 .gword{margin:0;font-size:2.2rem;font-weight:900}
 .gpad-wrap{display:grid;gap:0}
@@ -261,3 +271,4 @@ input{font:inherit;padding:10px 12px;border-radius:12px;border:2px solid var(--l
 .stage .gall figure{min-width:0}
 .stage .gall .gub{width:100%;height:auto;aspect-ratio:1/1.8}
 .stage .gall figcaption{font-size:var(--min);text-align:center;overflow-wrap:anywhere}
+.stage .gall figcaption small{font-size:var(--min)}

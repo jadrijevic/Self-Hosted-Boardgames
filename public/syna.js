@@ -10,7 +10,7 @@ const col = (s, id) => esc(T(s, id)?.color ?? '#1B2430');
 const fmt = (n) => (n == null ? '–' : String(n).replace('.', ',').replace('-', '−'));
 const sign = (n) => (n > 0 ? `+${fmt(n)}` : fmt(n));
 const secs = (g, now) => Math.max(0, Math.ceil((g.endsAt - now) / 1000));
-const clock = (g, now) => `<div class="clock" data-ends="${g.endsAt}">${secs(g, now)}</div>`;
+const clock = (g, now) => `<div class="clockw"><div class="clock" data-ends="${g.endsAt}">${secs(g, now)}</div><small>sekunder kvar</small></div>`;
 
 // Inställningarna för Syna i lobbyn, på värdsidan.
 export function lobby(s) {
@@ -168,6 +168,8 @@ export function stage(s, now) {
   const head = `<div class="ghead"><span>${roundLabel(g)}</span>${g.step === 'intro' ? '' : `<span class="tn">${esc(task.name)}</span>`}${g.practice ? '<span class="pill role">Räknas inte</span>' : ''}${g.double ? '<span class="pill hot">Dubbla poäng</span>' : ''}</div>`;
   const tiles = (inner) => `<div class="duel">${[a, b].map((t) => `<div class="dt${g.step === 'play' && !g.performing.includes(t) ? ' dim' : ''}" style="--c:${col(s, t)}"><div class="dn">${lag(s, t)}</div>${inner(t)}</div>`).join('')}</div>`;
   const bid = (t) => `<div class="dv">${fmt(g.bids[t].value)}</div><div class="ds">${esc(task.unit)}</div>`;
+  // Uppdraget står kvar som en kort rad, så att den som kom in sent ser vad lagen gör.
+  const line = `<p class="taskline">${esc(task.text)}</p>`;
   switch (g.step) {
     case 'intro': return `${head}
       <div class="taskbig">${esc(task.name)}</div>
@@ -176,15 +178,15 @@ export function stage(s, now) {
       <div class="pills"><span class="pill role">${esc(task.role)}</span>${task.needs ? `<span class="pill">Material: ${esc(task.needs)}</span>` : ''}${task.mode === 'turns' ? `<span class="pill">${TURNS}</span>` : ''}</div>
       <p class="vs">${lag(s, a)} mot ${lag(s, b)}</p>
       <p class="rec">${recordLine(g)}</p>`;
-    case 'bid': return `${head}${g.topic ? `<p class="topic">${topicText(g)}</p>` : ''}
+    case 'bid': return `${head}${line}${g.topic ? `<p class="topic">${topicText(g)}</p>` : ''}
       ${tiles((t) => `<div class="dv small">${g.bids[t].locked ? 'Låst' : 'Budar …'}</div>`)}
       <p class="foot2">Buden visas när båda lagen har låst.</p>`;
-    case 'call': return `${head}${tiles(bid)}
+    case 'call': return `${head}${line}${tiles(bid)}
       <p class="foot2">${deciding(s, g)}</p>`;
-    case 'ready': return `${head}${g.topic ? `<p class="topic">${topicText(g)}</p>` : ''}
+    case 'ready': return `${head}${line}${g.topic ? `<p class="topic">${topicText(g)}</p>` : ''}
       ${tiles((t) => bid(t) + callers(s, g, t))}
       <p class="foot2">${task.mode === 'turns' ? `${lag(s, g.order[g.turn])} står på tur.` : 'Båda lagen samtidigt.'} Kontrollanten startar tiden.</p>`;
-    case 'play': return `${head}${g.topic ? `<p class="topic">${topicText(g)}</p>` : ''}${clock(g, now)}
+    case 'play': return `${head}${line}${g.topic ? `<p class="topic">${topicText(g)}</p>` : ''}${clock(g, now)}
       ${tiles((t) => `<div class="dv${task.measure === 'time' && g.results[t] == null ? ' small' : ''}">${live(g, t)}</div><div class="ds">bud ${fmt(g.bids[t].value)} ${esc(task.unit)}</div>${callers(s, g, t)}`)}`;
     case 'result': return `${head}<p class="over">Tiden är ute</p>
       ${tiles((t) => `<div class="dv small">${result(g, t)}</div><div class="ds">bud ${fmt(g.bids[t].value)} ${esc(task.unit)}</div>${callers(s, g, t)}`)}
