@@ -143,7 +143,7 @@ def main():
 
             def check_lobby(w, h, teams, wifi):
                 size, label = f"{w}x{h}", f"lobbyn med {teams} lag" + (" och wifi-kod" if wifi else "")
-                page = open_page("/scen", w, h, "body.wifi #wificode:not([hidden])" if wifi else ".tile", wifi)
+                page = open_page("/scen", w, h, "body.wifi #wificode:not([hidden])" if wifi else "#lobby .others:not(:empty)", wifi)
                 page.wait_for_function(f"document.querySelectorAll('.tile').length === {teams}")
                 res = page.evaluate(LOBBY)
                 lobby[size, wifi] = min(res["margin"], lobby.get((size, wifi), 100))
@@ -197,6 +197,48 @@ def main():
             for w, h in STAGE_SIZES:
                 check_lobby(w, h, 4, True).context.close()
                 check_lobby(w, h, 4, False).context.close()
+
+            # Omröstningen: två mobiler röstar olika, så att tavlan och sedan lyckohjulet visas.
+            voters = []
+            for game in ("rummet", "slutstation"):
+                phone = open_page("/", 390, 844, "button.big")
+                phone.click("button.big >> nth=0")
+                phone.wait_for_selector(f"button[data-game={game}]")
+                phone.click(f"button[data-game={game}]")
+                phone.wait_for_selector(f"button.vrow.mine[data-game={game}]")
+                voters.append(phone)
+            failures += [f"mobil 390x844, omröstningen: {b}" for b in voters[0].evaluate(PAGE)["bad"]]
+            for w, h in STAGE_SIZES:
+                for wifi in (True, False):
+                    page = check_lobby(w, h, 4, wifi)
+                    page.wait_for_selector(".vrow")
+                    res = page.evaluate(LOBBY)
+                    failures += [f"storbild {w}x{h}, omröstningen{' med wifi-kod' if wifi else ''}: {b}" for b in res["bad"]]
+                    if SHOTS and w == 1920 and not wifi:
+                        page.screenshot(path=str(SHOTS / "scen-omrostning.png"))
+                    page.context.close()
+            host = open_page("/admin", 390, 844, "#pinform")
+            host.fill("#pinform input", "1234")
+            host.click("#pinform button")
+            host.click("button[data-do=voteClose]")
+            for w, h in STAGE_SIZES:
+                page = check_lobby(w, h, 4, False)
+                page.wait_for_selector(".vwheel", timeout=20000)
+                page.wait_for_timeout(5000 if w == 1920 else 300)
+                res = page.evaluate(LOBBY)
+                failures += [f"storbild {w}x{h}, lyckohjulet: {b}" for b in res["bad"]]
+                if SHOTS and w == 1920:
+                    page.screenshot(path=str(SHOTS / "scen-lyckohjul.png"))
+                page.context.close()
+            if SHOTS:
+                voters[0].screenshot(path=str(SHOTS / "mobil-lyckohjul.png"), full_page=True)
+            failures += [f"mobil 390x844, lyckohjulet: {b}" for b in voters[0].evaluate(PAGE)["bad"]]
+            # Tillbaka till Syna och utan röster, som resten av kontrollen väntar sig.
+            host.click("button[data-do=voteReset]")
+            host.click("button[data-do=setGame][data-game=syna]")
+            host.wait_for_selector("button.game.on[data-game=syna]")
+            for pg in voters + [host]:
+                pg.context.close()
 
             # Länkarna som gör att bara startsidans adress behöver kommas ihåg.
             for path, link, target in (("/scen", "a[href='/admin']", "/admin"), ("/scen", "a[href='/start']", "/start"),

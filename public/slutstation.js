@@ -186,7 +186,7 @@ export function stage(s, now) {
       <ol class="ss-rules"><li>Vid varje station kommer en ledtråd. Den blir lättare och lättare.</li>
       <li>Välj resmål på mobilen och håll in spaken när ni tror att ni vet.</li>
       <li>Ju tidigare, desto fler poäng. Fel svar ger noll, aldrig minus.</li>
-      <li>Varannan resa är en barnresa. Då svarar barnen.</li></ol>
+      <li>${{ blandat: 'Varannan resa är en barnresa. Då svarar barnen.', vuxen: 'Alla resor är vuxenresor.', barn: 'Alla resor är barnresor. Barnen svarar.' }[g.lage ?? 'blandat']}</li></ol>
       <p class="ss-sub">Första tåget går om <span data-ends="${g.endsAt ?? ''}">${g.endsAt ? Math.max(0, Math.ceil((g.endsAt - now) / 1000)) : '–'}</span> sekunder${g.paused ? ' (stoppat)' : ''}</p></div>`;
   }
   if (g.step === 'end') {
@@ -281,7 +281,7 @@ export function player(s, now) {
   const sub = g.step === 'intro' ? 'snart går tåget' : g.step === 'end' ? 'slutstation' : `${head(g)} · ${kindName(g.kind)}`;
   const top = `<div class="phead" style="--c:${mine ? col(s, mine) : '#1B2430'}"><b>${role}</b><span>Slutstation · ${sub}</span></div>`;
   if (g.step === 'intro') {
-    return `${top}<section class="card2"><p class="lbl">Vart är vi på väg?</p><p class="txt">Vid varje station kommer en ledtråd, och den blir lättare och lättare. Välj resmål och håll in spaken när ni tror att ni vet. Ju tidigare, desto fler poäng. Fel svar ger noll.</p><p class="txt">Varannan resa är en barnresa. Då svarar barnen, och de vuxna får bara peka.</p></section>
+    return `${top}<section class="card2"><p class="lbl">Vart är vi på väg?</p><p class="txt">Vid varje station kommer en ledtråd, och den blir lättare och lättare. Välj resmål och håll in spaken när ni tror att ni vet. Ju tidigare, desto fler poäng. Fel svar ger noll.</p><p class="txt">${{ blandat: 'Varannan resa är en barnresa. Då svarar barnen, och de vuxna får bara peka.', vuxen: 'Alla resor är vuxenresor.', barn: 'Alla resor är barnresor. Barnen svarar, och de vuxna får bara peka.' }[g.lage ?? 'blandat']}</p></section>
       ${me.role === 'judge' ? '<section class="card2"><p class="lbl">Du är konduktör</p><p class="txt">Läs varje ledtråd högt för alla. Du tävlar inte.</p></section>' : ''}`;
   }
   if (g.step === 'end') {
@@ -383,6 +383,7 @@ export function action(d) {
     }
     case 'next': case 'pause': case 'endGame': return { t: d.do };
     case 'setResor': return { t: 'setResor', n: Number(d.n) };
+    case 'setLage': return { t: 'setLage', lage: d.lage };
     case 'setPlats': return { t: 'setPlats', on: d.on === '1' };
     case 'klar': return { t: 'klar' };
     case 'ljud': return { t: 'ljud', ok: false };
@@ -402,9 +403,14 @@ export function lobby(s) {
   const ljud = !plats || !sp.length ? '' : `<p class="lbl">Musiken i frågan på plats</p><div class="gtwo">${[{ id: '', name: 'Inbyggda melodier' }, ...sp]
     .map((h) => `<button class="btn ghost${valt === h.id ? ' on' : ''}" data-do="setHogtalare" data-id="${esc(h.id)}">${esc(h.name)}</button>`).join('')}</div>
     <p class="muted">${valt ? 'Riktiga låtar spelas på högtalaren. Gissa året eller var artisten kommer ifrån.' : 'Storbilden spelar enkla melodier själv.'}</p>`;
-  return `<div class="gtwo">${[4, 6].map((k) => `<button class="btn ghost${n === k ? ' on' : ''}" data-do="setResor" data-n="${k}">${k} resor</button>`).join('')}</div>
+  const lage = s.settings.lage ?? 'blandat';
+  const LAGE = { blandat: 'Blandat', vuxen: 'Bara vuxna', barn: 'Bara barn' };
+  const resor = { blandat: 'varannan barnresa', vuxen: 'bara vuxenresor', barn: 'bara barnresor' }[lage];
+  const fragor = lage === 'barn' ? 'peka på kartan eller melodin' : 'peka på kartan, gissa året eller melodin';
+  return `<div class="gthree">${Object.entries(LAGE).map(([k, t]) => `<button class="btn ghost${lage === k ? ' on' : ''}" data-do="setLage" data-lage="${k}">${t}</button>`).join('')}</div>
+    <div class="gtwo">${[4, 6].map((k) => `<button class="btn ghost${n === k ? ' on' : ''}" data-do="setResor" data-n="${k}">${k} resor</button>`).join('')}</div>
     <button class="btn ghost" data-do="setPlats" data-on="${plats ? 0 : 1}">Fråga på plats: ${plats ? 'på' : 'av'}</button>
-    <p class="muted">${n} resor, varannan barnresa${plats ? ', och efter varje resa en fråga där närmast vinner: peka på kartan, gissa året eller melodin' : ''}. Räkna med ${n === 4 ? (plats ? '30' : '25') : (plats ? '40–45' : '35–40')} minuter. Sista resan ger dubbla poäng.</p>${ljud}`;
+    <p class="muted">${n} resor, ${resor}${plats ? `, och efter varje resa en fråga där närmast vinner: ${fragor}` : ''}. Räkna med ${n === 4 ? (plats ? '30' : '25') : (plats ? '40–45' : '35–40')} minuter. Sista resan ger dubbla poäng.</p>${ljud}`;
 }
 
 export function admin(s, now, armed) {

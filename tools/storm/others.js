@@ -17,7 +17,8 @@ for (const id of Object.keys(GAMES)) if (id !== 'syna') VIEWS[id] = await import
 export const DRIVERS = {
   slutstation: {
     // Varannan kväll har värden valt en högtalare, så att låtfrågorna och reservmelodin också prövas.
-    lobby({ room, admin, chance }) {
+    lobby({ room, admin, chance, pick }) {
+      admin({ t: 'setLage', lage: pick(['blandat', 'blandat', 'vuxen', 'barn']) });
       if (!chance(0.5)) return;
       room.speakers = [{ id: 'media_player.koket', name: 'Köket' }, { id: 'media_player.vardagsrum', name: 'Vardagsrummet' }];
       admin({ t: 'setHogtalare', id: 'media_player.koket' });
@@ -46,7 +47,7 @@ export const DRIVERS = {
       }
       return admin({ t: 'next' });
     },
-    junk: (pick) => pick([{ t: 'pick' }, { t: 'pick', id: 'rom' }, { t: 'pick', id: '' }, { t: 'pick', id: '__proto__' }, { t: 'brake' }, { t: 'brake', team: 'rod' }, { t: 'pause' }, { t: 'next' }, { t: 'setResor', n: 4 }, { t: 'svar', lat: 'x' }, { t: 'svar', year: 1.5 }, { t: 'svar', lat: 91, lon: 0 }, { t: 'klar' }, { t: 'ljud', ok: false }, { t: 'ljud' }, { t: 'setHogtalare', id: 'media_player.koket' }, { t: 'setHogtalare', id: 'switch.lampa' }]),
+    junk: (pick) => pick([{ t: 'pick' }, { t: 'pick', id: 'rom' }, { t: 'pick', id: '' }, { t: 'pick', id: '__proto__' }, { t: 'brake' }, { t: 'brake', team: 'rod' }, { t: 'pause' }, { t: 'next' }, { t: 'setResor', n: 4 }, { t: 'svar', lat: 'x' }, { t: 'svar', year: 1.5 }, { t: 'svar', lat: 91, lon: 0 }, { t: 'klar' }, { t: 'ljud', ok: false }, { t: 'ljud' }, { t: 'setHogtalare', id: 'media_player.koket' }, { t: 'setHogtalare', id: 'switch.lampa' }, { t: 'setLage', lage: 'barn' }, { t: 'vote', game: 'syna' }]),
     check(room, before, views, stage) {
       const out = [];
       const g = room.slutstation;
@@ -251,7 +252,7 @@ function evening(id, drv, seed, report) {
   };
   const admin = (msg) => send(null, msg, true);
   send(null, { t: 'setGame', game: id }, true);
-  drv.lobby?.({ room, admin, chance });
+  drv.lobby?.({ room, admin, chance, pick });
   admin({ t: 'start' });
   const ctx = { room: null, send, admin, teamDev, chance, pick, rnd, now: () => now };
   for (let i = 0; i < 600 && room.phase === 'game' && room[id]?.step !== 'end'; i++) {

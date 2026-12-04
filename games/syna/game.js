@@ -12,7 +12,7 @@ import { TASKS, FINALS, taskById, finalById } from './tasks.js';
 const pick = (list, rng) => list[Math.floor(rng() * list.length)];
 // Övningsronden spelas före rond 1 och ligger utanför schemat: s.practice = { task, duel } medan den pågår.
 // Den går som en vanlig rond, men ger inga poäng och inga rekord.
-export const meta = { name: 'Syna', tagline: 'Släktens egen spelshow', about: 'Två lag i taget gör uppdrag i rummet med hemliga bud. De andra synar. 25–40 minuter.', teams: [2, 6] };
+export const meta = { icon: '🎯', name: 'Syna', tagline: 'Släktens egen spelshow', about: 'Två lag i taget gör uppdrag i rummet med hemliga bud. De andra synar. 25–40 minuter.', teams: [2, 6] };
 export const PRACTICE_TASK = 'masken';
 const duelOf = (s) => (s.practice ? s.practice.duel : s.schedule[s.round]);
 const taskOf = (s) => taskById(s.practice ? s.practice.task : s.tasks[s.round]);

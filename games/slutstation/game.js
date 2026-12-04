@@ -8,11 +8,12 @@
 import { RESMAL } from './resmal.js';
 import { BARNMAL, EGENSKAPER } from './barn.js';
 import { PLACE } from '../../public/slutstation-platser.js';
-import { boxAround } from '../../public/slutstation-projektion.js';
+import { boxAround, project, SIZE } from '../../public/slutstation-projektion.js';
 import { AR, PEKA, MELODIER, LATAR } from './platsfragor.js';
 import * as R from './rakna.js';
 
 export const meta = {
+  icon: '🚂',
   name: 'Slutstation',
   tagline: 'Vart är vi på väg?',
   about: 'Ledtrådar från svåra till lätta. Dra i spaken när ni tror att ni vet vart tåget ska. Barnresor med bilder och vuxenresor med fakta, varannan gång. 25–40 minuter.',
@@ -29,6 +30,14 @@ export const JOURNEYS = [4, 6];
 export const REMEMBER = 200; // så många resor sparas i resedagboken, så att samma resmål inte kommer för ofta
 // På plats: en fråga efter varje resa som alla lag svarar på samtidigt. Närmast får PLATS_POINTS.
 export const PLATS_KINDS = ['karta', 'ar', 'melodi'];
+export const PLATS_KINDS_BARN = ['karta', 'melodi']; // bara barn: inga årtal
+export const LAGEN = ['blandat', 'vuxen', 'barn']; // blandat: varannan resa barn, varannan vuxen
+// Hela världen, för barnens kartfråga: alla barnresmål från Hawaii till Japan och Australien.
+const WORLD = (() => {
+  const [, top] = project(72, 0);
+  const [, bottom] = project(-46, 0);
+  return [0, top, SIZE, bottom - top];
+})();
 export const PLATS_MS = { karta: 30_000, ar: 30_000, melodi: 45_000, musik: 45_000 };
 export const SVAR_MS = 12_000;
 export const PLATS_POINTS = 2;
@@ -133,12 +142,14 @@ export function start(room, now = Date.now(), rng = Math.random) {
   const [min, max] = meta.teams;
   if (ids.length < min || ids.length > max) return `Slutstation spelas med ${min}–${max} lag`;
   const journeys = JOURNEYS.includes(room.settings.resor) ? room.settings.resor : 6;
-  const kinds = Array.from({ length: journeys }, (_, i) => (i % 2 ? 'vuxen' : 'barn'));
+  const lage = LAGEN.includes(room.settings.lage) ? room.settings.lage : 'blandat';
+  const kinds = Array.from({ length: journeys }, (_, i) => (lage === 'blandat' ? (i % 2 ? 'vuxen' : 'barn') : lage));
   const travelled = room.travelled ?? [];
   room.slutstation = {
     step: 'intro',
     journey: 0,
     journeys,
+    lage, // blandat, vuxen eller barn
     kinds,
     plan: {
       vuxen: choose(RESMAL, travelled, journeys, rng),
@@ -230,11 +241,19 @@ function advance(room, now) {
 // Frågan på plats. Sorten turas om. Kartfrågan pekar ut en ort i närheten av resmålet,
 // årsfrågan hör till resmålet om det finns en sådan, och melodin är en av de fria melodierna.
 export function platsQuestion(g, rng, { noMusic = false } = {}) {
-  let kind = PLATS_KINDS[g.journey % PLATS_KINDS.length];
+  const kids = g.lage === 'barn';
+  const kinds = kids ? PLATS_KINDS_BARN : PLATS_KINDS;
+  let kind = kinds[g.journey % kinds.length];
   if (kind === 'melodi' && g.musik && !noMusic) kind = 'musik';
   const t = g.trip;
   const here = t.kind === 'vuxen' ? PLACE[t.id] : BARNMAL.find((b) => b.id === t.id);
   const fresh = (list, key) => list.filter((x) => !g.usedQ.includes(`${kind}:${x[key]}`));
+  // Barnen pekar ut ett av de andra barnresmålen på en karta över hela världen.
+  if (kind === 'karta' && kids) {
+    const pool = fresh(BARNMAL, 'id').filter((b) => b.id !== t.id);
+    const b = pick(pool.length ? pool : BARNMAL.filter((x) => x.id !== t.id), rng);
+    return { kind, input: 'map', key: b.id, text: `Peka ut ${b.name} på kartan.`, answer: { name: b.name, lat: b.lat, lon: b.lon }, box: WORLD };
+  }
   if (kind === 'karta') {
     const near = (lo, hi) => fresh(PEKA.map((id) => PLACE[id]), 'id').filter((p) => p.id !== t.id && R.distanceKm(here, p) >= lo && R.distanceKm(here, p) <= hi);
     const pool = near(300, 2500).length ? near(300, 2500) : near(0, 6000).length ? near(0, 6000) : PEKA.map((id) => PLACE[id]);
@@ -252,8 +271,10 @@ export function platsQuestion(g, rng, { noMusic = false } = {}) {
     return { kind, input: 'year', key: a.text, text: a.text, answer: { year: a.year } };
   }
   if (kind === 'musik') {
-    const s = pick(fresh(LATAR, 'title').length ? fresh(LATAR, 'title') : LATAR, rng);
-    const which = pick(s.fragor ?? ['ar', 'karta'], rng);
+    // Barnen gissar aldrig årtal: bara låtar som har kartfrågan.
+    const songs = kids ? LATAR.filter((s) => (s.fragor ?? ['ar', 'karta']).includes('karta')) : LATAR;
+    const s = pick(fresh(songs, 'title').length ? fresh(songs, 'title') : songs, rng);
+    const which = kids ? 'karta' : pick(s.fragor ?? ['ar', 'karta'], rng);
     const answer = { title: s.title, artist: s.artist, year: s.year, name: s.ort, lat: s.lat, lon: s.lon };
     return which === 'ar'
       ? { kind, input: 'year', key: s.title, text: 'Vilket år kom låten?', track: { artist: s.artist, title: s.title }, answer }
@@ -441,6 +462,7 @@ export function view(room, ctx) {
     journeys: g.journeys,
     kind: g.step === 'intro' ? g.kinds[0] : t?.kind ?? null,
     kinds: g.kinds,
+    lage: g.lage ?? 'blandat',
     double: mult(g) === 2,
     station: g.station,
     points: POINTS.map((p) => p * mult(g)),

@@ -14,6 +14,7 @@
 <div id="toast" hidden></div>
 <script type="module">
 import { connect, esc, keepAwake, runClocks, loadGame } from '/common.js';
+import { voteBoard } from '/rosta.js';
 
 const app = document.getElementById('app');
 const conn = document.getElementById('conn');
@@ -79,6 +80,7 @@ function render() {
       <div class="who">${who}</div>
       <p>Spelet börjar när värden startar.</p>
     </section>
+    ${state.vote ? voteBoard(state, link.now(), true) : ''}
     <button class="link" data-do="leave">Byt lag eller roll</button>`;
 }
 
@@ -90,6 +92,8 @@ app.addEventListener('click', (e) => {
     keepAwake();
   } else if (b.dataset.do === 'leave') {
     link.send({ t: 'leave' });
+  } else if (b.dataset.do === 'vote') {
+    link.send({ t: 'vote', game: b.dataset.game });
   } else {
     const msg = mod?.action(b.dataset);
     if (msg) link.send(msg);

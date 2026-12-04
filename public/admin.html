@@ -64,14 +64,25 @@ function render() {
     return;
   }
   const chosen = state.games.find((g) => g.id === state.game);
+  // Omröstningen: mobilerna röstar, värden stänger den. Vinnaren blir valt spel, och värden startar som vanligt.
+  const v = state.vote;
+  const total = v ? Object.values(v.counts).reduce((a, b) => a + b, 0) : 0;
+  const voteText = !v ? '' : v.result ? `Avgjord: ${esc(state.games.find((g) => g.id === v.result.game)?.name)}${v.result.tied.length > 1 ? ', efter lottning mellan de som fick lika' : ''}.`
+    : v.endsAt ? `Stänger om <span data-ends="${v.endsAt}">${Math.max(0, Math.ceil((v.endsAt - link.now()) / 1000))}</span> s.`
+      : total ? `${total} ${total === 1 ? 'röst' : 'röster'} hittills.` : 'Mobilerna kan rösta på spel. Ingen har röstat än.';
+  const voteButtons = !v ? '' : `${total && !v.endsAt && !v.result ? '<button class="btn" data-do="voteClose">Stäng röstningen om 10 sekunder</button>' : ''}${total || v.result ? '<button class="btn ghost" data-do="voteReset">Rösta om från början</button>' : ''}`;
   app.innerHTML = `
     <h1>Värd</h1>
     <div class="err">${esc(error)}</div>
     <section class="card">
+      <h2>Omröstning</h2>
+      <p class="muted">${voteText}</p>${voteButtons}
+    </section>
+    <section class="card">
       <h2>Välj spel</h2>
       <div class="games">${state.games.map((g) => `
         <button class="game${g.id === state.game ? ' on' : ''}" data-do="setGame" data-game="${esc(g.id)}">
-          <b>${esc(g.name)}</b><span>${esc(g.about)}</span>
+          <b>${g.icon} ${esc(g.name)}${v?.counts[g.id] ? ` · ${v.counts[g.id]} ${v.counts[g.id] === 1 ? 'röst' : 'röster'}` : ''}</b><span>${esc(g.about)}</span>
         </button>`).join('')}
       </div>
     </section>
@@ -130,6 +141,7 @@ app.addEventListener('click', (e) => {
   if (act === 'teams') link.send({ t: 'setTeamCount', count: Number(b.dataset.n) });
   else if (act === 'setGame') link.send({ t: 'setGame', game: b.dataset.game });
   else if (act === 'start') link.send({ t: 'start' });
+  else if (act === 'voteClose' || act === 'voteReset') link.send({ t: act });
   else if (act === 'kick') link.send({ t: 'kick', device: b.dataset.device });
   else if (twice) {
     if (confirmed) link.send(act === 'undo' ? mod.action(b.dataset) : { t: act });

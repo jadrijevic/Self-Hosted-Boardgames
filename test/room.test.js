@@ -63,3 +63,71 @@ test('enheter utan roll som inte är anslutna rensas bort', () => {
   prune(room, new Set(['b']));
   assert.deepEqual(Object.keys(room.devices).sort(), ['a', 'b']);
 });
+
+import { VOTE_MS, tick, normalize } from '../server/room.js';
+
+test('omröstningen: en röst per mobil, värden stänger, flest röster vinner och lika lottas', () => {
+  const room = newRoom(4);
+  for (const [tok, team] of [['a', 'rod'], ['b', 'rod'], ['c', 'bla'], ['d', null]]) {
+    addDevice(room, tok, `id-${tok}`);
+    apply(room, tok, team ? { t: 'choose', role: 'team', team } : { t: 'choose', role: 'audience' });
+  }
+  assert.equal(apply(room, null, { t: 'voteClose' }, true), 'ingen har röstat än');
+  assert.equal(apply(room, 'a', { t: 'vote', game: 'finns-inte' }), 'okänt spel');
+  assert.equal(apply(room, 'a', { t: 'vote', game: '__proto__' }), 'okänt spel');
+  assert.equal(apply(room, 'okänd', { t: 'vote', game: 'syna' }), 'okänd enhet');
+  apply(room, 'a', { t: 'vote', game: 'grottan' });
+  apply(room, 'a', { t: 'vote', game: 'slutstation' }); // ändrad röst
+  apply(room, 'b', { t: 'vote', game: 'gubben' });
+  apply(room, 'c', { t: 'vote', game: 'slutstation' });
+  apply(room, 'd', { t: 'vote', game: 'gubben' });
+  const seen = viewFor(room, 'a', 'player').vote;
+  assert.equal(seen.counts.slutstation, 2);
+  assert.equal(seen.counts.gubben, 2);
+  assert.equal(seen.counts.grottan, 0);
+  assert.equal(seen.mine, 'slutstation');
+  assert.deepEqual(seen.dots.gubben, ['#9AA3AE', '#E4572E'], 'en prick per röst i lagets färg, grå för publik');
+  assert.ok(!JSON.stringify(viewFor(room, null, 'stage').vote).includes('id-'), 'vem som röstade syns inte');
+  assert.equal(apply(room, 'a', { t: 'voteClose' }), 'bara värden får göra det');
+  assert.equal(apply(room, null, { t: 'voteClose' }, true, 1000), null);
+  assert.equal(apply(room, null, { t: 'voteClose' }, true, 1000), 'omröstningen stänger redan');
+  assert.equal(tick(room, 1000 + VOTE_MS - 1), false);
+  // Lika: servern lottar mellan gubben och slutstation, i spellistans ordning.
+  assert.equal(tick(room, 1000 + VOTE_MS, () => 0.99), true);
+  assert.deepEqual(room.vote.result.tied, ['gubben', 'slutstation']);
+  assert.equal(room.vote.result.game, 'slutstation');
+  assert.equal(room.game, 'slutstation');
+  assert.equal(apply(room, 'b', { t: 'vote', game: 'syna' }), 'omröstningen är avgjord');
+  // Spelet startar och omröstningen börjar om. I spelet går det inte att rösta.
+  assert.equal(apply(room, null, { t: 'start' }, true), null);
+  assert.deepEqual(room.vote, { votes: {}, endsAt: null, result: null });
+  assert.equal(apply(room, 'a', { t: 'vote', game: 'syna' }), 'man röstar i lobbyn');
+  assert.equal(viewFor(room, 'a', 'player').vote, undefined);
+});
+
+test('omröstningen: en klar vinnare, röster från mobiler som har gått räknas inte, och den går att börja om', () => {
+  const room = newRoom(4);
+  for (const tok of ['a', 'b', 'c']) { addDevice(room, tok, `id-${tok}`); apply(room, tok, { t: 'choose', role: 'audience' }); }
+  apply(room, 'a', { t: 'vote', game: 'rummet' });
+  apply(room, 'b', { t: 'vote', game: 'rummet' });
+  apply(room, 'c', { t: 'vote', game: 'grottan' });
+  delete room.devices.b; // mobilen rensades bort
+  apply(room, 'a', { t: 'vote', game: 'grottan' });
+  apply(room, null, { t: 'voteClose' }, true, 0);
+  tick(room, VOTE_MS, () => 0);
+  assert.deepEqual(room.vote.result.tied, ['grottan']);
+  assert.equal(room.game, 'grottan');
+  assert.equal(apply(room, null, { t: 'voteReset' }, true), null);
+  assert.equal(room.vote.result, null);
+  assert.equal(room.game, 'grottan', 'valt spel ligger kvar');
+  // Alla som röstade har gått: inget avgörs.
+  apply(room, 'c', { t: 'vote', game: 'syna' });
+  apply(room, null, { t: 'voteClose' }, true, 0);
+  delete room.devices.c;
+  assert.equal(tick(room, VOTE_MS), true);
+  assert.equal(room.vote.result, null);
+  // Ett läge från före omröstningen går att läsa.
+  delete room.vote;
+  normalize(room);
+  assert.deepEqual(room.vote, { votes: {}, endsAt: null, result: null });
+});

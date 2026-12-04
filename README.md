@@ -10,10 +10,11 @@ Det här fungerar:
 
 - Startsida som länkar till allt och visar hur kvällen startas (`/start`). Det är den enda adressen att minnas.
 - Värden väljer spel överst på värdsidan. Storbilden visar det valda spelets namn i lobbyn.
+- Omröstning om spelet: i lobbyn röstar varje mobil på ett spel, och storbilden visar en prick per röst i lagets färg. Värden stänger röstningen med tio sekunders nedräkning. Flest röster vinner; vid lika lottar servern och ett lyckohjul landar på det lottade spelet. Vem som röstade på vad syns inte.
 - Grottan: alla lag samtidigt, stanna kvar eller gå hem efter varje kort. Reglerna står i `games/grottan/REGLER.md`.
 - Rummet svarar: lagen gissar hur många i rummet som har gjort något, sedan räcker alla upp handen. Reglerna står i `games/rummet/REGLER.md`.
 - Gubben: varje lag ritar en gubbe i tre delar med hemliga ord, och de andra lagen gissar orden. Gubbarna sparas i galleriet på `/galleri`. Reglerna står i `games/gubben/REGLER.md`.
-- Slutstation: ett tåg mot ett hemligt resmål, ledtrådar för 10, 8, 6, 4 och 2 poäng, och lagen drar i spaken när de tror att de vet. Barnresor med bildbiljetter och vuxenresor med fakta och ledtrådar som räknas ut för dagen. Efter varje resa en fråga på plats: peka på kartan, gissa året eller en låt (riktig musik via Home Assistant, annars en inbyggd melodi). Foton ur Wikipedia via Kiwix. Reglerna står i `games/slutstation/REGLER.md`.
+- Slutstation: ett tåg mot ett hemligt resmål, ledtrådar för 10, 8, 6, 4 och 2 poäng, och lagen drar i spaken när de tror att de vet. Barnresor med bildbiljetter och vuxenresor med fakta och ledtrådar som räknas ut för dagen. Blandat, bara vuxna eller bara barn. Efter varje resa en fråga på plats: peka på kartan, gissa året eller en låt (riktig musik via Home Assistant, annars en inbyggd melodi). Foton ur Wikipedia via Kiwix. Reglerna står i `games/slutstation/REGLER.md`.
 - Storbild med QR-kod och lagens status (`/scen`), för tv eller projektor. Med ett gästnät inställt visar den två koder: först wifi, sedan spelet.
 - Mobilvy där man väljer lag, publik eller kontrollant (`/`).
 - Värdvy bakom pinkod: antal lag (2–6), lagnamn, ta bort mobiler, nollställ (`/admin`).
@@ -50,7 +51,7 @@ Servern äger hela spelläget. Mobilerna skickar avsikter över en WebSocket ("v
 | `test/` | Tester som körs med `npm test`. `test/stubs/` är en låtsas-docker för skripten. |
 | `tools/` | Layoutkontroll i webbläsare. Används inte när spelet körs. |
 
-Nya spel får en egen mapp under `games/` och återanvänder servern och lobbyn. Ett spel läggs till i `server/games.js` och exporterar `meta` (namn, en rad, beskrivning, antal lag), `start`, `apply`, `view` och `tick`. Sidorna hämtar spelets vyer från `public/<id>.js`, som exporterar `stage`, `player`, `admin` och `action`, och kan exportera `lobby` (inställningar i lobbyn), `speech` (husets röst) och `locked` (när mobilen inte får byta plats). Att avsluta ett spel sköts av servern för alla spel.
+Nya spel får en egen mapp under `games/` och återanvänder servern och lobbyn. Ett spel läggs till i `server/games.js` och exporterar `meta` (ikon, namn, en rad, beskrivning, antal lag), `start`, `apply`, `view` och `tick`. Sidorna hämtar spelets vyer från `public/<id>.js`, som exporterar `stage`, `player`, `admin` och `action`, och kan exportera `lobby` (inställningar i lobbyn), `speech` (husets röst) och `locked` (när mobilen inte får byta plats). Att avsluta ett spel sköts av servern för alla spel.
 
 ## Köra lokalt
 
