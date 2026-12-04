@@ -42,6 +42,7 @@ const WORLD = (() => {
 export const PLATS_MS = { karta: 30_000, ar: 30_000, melodi: 45_000, musik: 45_000 };
 export const SVAR_MS = 12_000;
 export const PLATS_POINTS = 2;
+export const FIRST_BONUS = 1; // till laget som drog i spaken först av dem som hade rätt
 export const LOK_MS = { arrive: 7000, platssvar: 6000 }; // så länge visas ankomsten och svaren innan lokföraren får trycka
 // Om lokföraren får trycka nu. Samma regel ritar knappen på storbilden.
 export function lokReady(g, now) {
@@ -238,6 +239,15 @@ function arrive(room, now) {
     g.scores[team] += points;
     const at = spot(t.kind, l.id);
     guesses[team] = { id: l.id, name: nameOf(t.kind, l.id), station: l.station, right, points, km: at && target ? Math.round(R.distanceKm(at, target)) : null, lat: at?.lat, lon: at?.lon, auto: Boolean(l.auto) };
+  }
+  // Laget som drog i spaken först av dem som hade rätt får en poäng extra. Ett val som låstes av sig
+  // självt vid ankomsten räknas inte som att dra i spaken.
+  const first = Object.entries(guesses).filter(([team, x]) => x?.right && !x.auto && g.locked[team].at != null)
+    .sort((a, b) => g.locked[a[0]].at - g.locked[b[0]].at)[0];
+  if (first) {
+    first[1].first = true;
+    first[1].points += FIRST_BONUS;
+    g.scores[first[0]] += FIRST_BONUS;
   }
   g.results.push({ kind: t.kind, id: t.id, name: target.name, lat: target.lat, lon: target.lon, guesses, at: now });
   room.travelled ??= [];
