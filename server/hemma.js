@@ -25,7 +25,21 @@ export function firstPhoto(html) {
   return null;
 }
 
-export function createHemma({ haUrl = '', haToken = '', kiwixUrl = '', fetchImpl = globalThis.fetch } = {}) {
+// Lamporna i varje högtalares rum (område i Home Assistant): de som går att dimma, och om de kan byta färg.
+// Lampor som bara kan slås av och på, eller som inte svarar, tas inte med.
+export const LIGHTS_TEMPLATE = (ids) => `{% set ns = namespace(out={}) %}{% for p in ${JSON.stringify(ids)} %}{% set a = area_id(p) %}{% set l = namespace(v=[]) %}{% if a %}{% for e in area_entities(a) if e.startswith('light.') and states(e) not in ['unavailable','unknown'] %}{% set m = state_attr(e, 'supported_color_modes') or [] %}{% if m | reject('eq', 'onoff') | list | count > 0 %}{% set l.v = l.v + [{'id': e, 'color': m | select('in', ['hs','xy','rgb','rgbw','rgbww']) | list | count > 0}] %}{% endif %}{% endfor %}{% endif %}{% set ns.out = dict(ns.out, **{p: {'area': area_name(p), 'lights': l.v}}) %}{% endfor %}{{ ns.out | tojson }}`;
+
+// Hur lamporna lyser i resans olika delar: ljusstyrka för alla, och färg för de som kan byta färg.
+export const MOODS = {
+  intro: { brightness_pct: 70, rgb_color: [255, 190, 120] },
+  ride: { brightness_pct: 30, rgb_color: [255, 150, 70] },
+  arrive: { brightness_pct: 100, rgb_color: [255, 205, 60] },
+  plats: { brightness_pct: 70, rgb_color: [90, 140, 255] },
+  end: { brightness_pct: 100, rgb_color: [255, 205, 60] },
+};
+const SCENE = 'boardgames_fore'; // ögonblicksbilden av lamporna före spelet
+
+export function createHemma({ haUrl = '', haToken = '', kiwixUrl = '', tts = 'tts.piper', fetchImpl = globalThis.fetch } = {}) {
   const ha = haUrl && haToken ? { url: haUrl.replace(/\/+$/, ''), token: haToken } : null;
   const kiwix = kiwixUrl ? kiwixUrl.replace(/\/+$/, '') : '';
 
@@ -45,10 +59,23 @@ export function createHemma({ haUrl = '', haToken = '', kiwixUrl = '', fetchImpl
     if (!ha) return [];
     const res = await call(`${ha.url}/api/states`, { headers: { Authorization: `Bearer ${ha.token}` } });
     const all = await res.json();
-    return all
+    const list = all
       .filter((s) => s.entity_id.startsWith('media_player.') && s.attributes?.app_id === 'music_assistant' && s.state !== 'unavailable')
       .map((s) => ({ id: s.entity_id, name: String(s.attributes.friendly_name ?? s.entity_id).slice(0, 40) }))
       .sort((a, b) => a.name.localeCompare(b.name, 'sv'));
+    // Rummet och lamporna till varje högtalare. Går det inte blir det inga lampor, men högtalarna finns kvar.
+    let rooms = {};
+    try {
+      const reply = await call(`${ha.url}/api/template`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${ha.token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ template: LIGHTS_TEMPLATE(list.map((s) => s.id)) }),
+      });
+      rooms = JSON.parse(await reply.text());
+    } catch (e) {
+      console.error('Kunde inte hämta lamporna från Home Assistant:', e.message);
+    }
+    return list.map((s) => ({ ...s, area: rooms[s.id]?.area ?? null, lights: (rooms[s.id]?.lights ?? []).map((l) => ({ id: String(l.id), color: Boolean(l.color) })) }));
   }
 
   // Spelar en låt från början på högtalaren. Music Assistant söker själv upp den hos Spotify.
@@ -60,6 +87,36 @@ export function createHemma({ haUrl = '', haToken = '', kiwixUrl = '', fetchImpl
   async function stop(player) {
     if (!ha) return;
     await haPost('media_player/media_pause', { entity_id: player });
+  }
+
+  // Konduktören: Piper läser upp texten i högtalaren. Music Assistant spelar den som ett utrop,
+  // med sin ding-dong före och den musik som spelades efteråt.
+  async function say(player, text) {
+    if (!ha) return;
+    await haPost('tts/speak', { entity_id: tts, media_player_entity_id: player, message: text, language: 'sv_SE', cache: true }, PLAY_TIMEOUT_MS);
+  }
+
+  // Lamporna: en ögonblicksbild före spelet, stämningar under resan, lagets färg vid nödbromsen, och tillbaka.
+  async function snapshot(ids) {
+    if (!ha) return;
+    await haPost('scene/create', { scene_id: SCENE, snapshot_entities: ids });
+  }
+  async function restore() {
+    if (!ha) return;
+    await haPost('scene/turn_on', { entity_id: `scene.${SCENE}`, transition: 2 });
+  }
+  async function mood(lights, mode) {
+    if (!ha || !lights.length) return;
+    const m = MOODS[mode] ?? MOODS.intro;
+    const dim = lights.filter((l) => !l.color).map((l) => l.id);
+    const color = lights.filter((l) => l.color).map((l) => l.id);
+    if (dim.length) await haPost('light/turn_on', { entity_id: dim, brightness_pct: m.brightness_pct, transition: 3 });
+    if (color.length) await haPost('light/turn_on', { entity_id: color, brightness_pct: Math.max(40, m.brightness_pct), rgb_color: m.rgb_color, transition: 1 });
+  }
+  async function flash(lights, hex) {
+    if (!ha || !lights.length) return;
+    const rgb = [1, 3, 5].map((i) => parseInt(String(hex).slice(i, i + 2), 16) || 255);
+    await haPost('light/turn_on', { entity_id: lights.map((l) => l.id), brightness_pct: 100, rgb_color: rgb, transition: 0 });
   }
 
   // Kiwix: vilket arkiv som är svenska Wikipedia letas upp en gång.
@@ -98,5 +155,5 @@ export function createHemma({ haUrl = '', haToken = '', kiwixUrl = '', fetchImpl
     return cache.get(article);
   }
 
-  return { music: Boolean(ha), pictures: Boolean(kiwix), speakers, play, stop, photo };
+  return { music: Boolean(ha), pictures: Boolean(kiwix), speakers, play, stop, say, snapshot, restore, mood, flash, photo };
 }

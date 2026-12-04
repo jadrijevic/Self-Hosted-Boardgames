@@ -28,12 +28,13 @@ export function newRoom(teamCount = 4) {
     phase: 'lobby',
     teams: TEAM_PRESETS.slice(0, n).map((t) => ({ ...t })),
     devices: {}, // hemlig token -> { id, role, team, name }
-    settings: { material: false, long: false, practice: true, resor: 6, plats: true, hogtalare: '', lage: 'blandat' },
+    settings: { material: false, long: false, practice: true, resor: 6, plats: true, hogtalare: '', lage: 'blandat', konduktor: true, ljus: false, hemresa: true },
     records: {}, // rekordboken: uppdrag -> { value, team, date }. Följer med mellan kvällarna.
     gallery: [], // släktens galleri: gubbarna från Gubben. Följer med mellan kvällarna.
     travelled: [], // resedagboken: resmålen i Slutstation, så att samma resmål inte kommer för ofta
     speakers: [], // högtalarna som Home Assistant har, hämtade av servern
     vote: freshVote(), // omröstningen om nästa spel
+    hemresor: [], // familjens egna resmål till hemresan i Slutstation. Följer med mellan kvällarna.
   };
 }
 
@@ -48,6 +49,10 @@ export function normalize(room) {
   room.settings.plats ??= true; // frågan på plats efter varje resa i Slutstation
   room.settings.hogtalare ??= ''; // högtalaren som spelar musiken i Slutstation, eller ingen
   room.settings.lage ??= 'blandat'; // Slutstation: blandat, bara vuxna eller bara barn
+  room.settings.konduktor ??= true; // Slutstation: konduktören läser upp i högtalaren
+  room.settings.ljus ??= false; // Slutstation: lamporna i högtalarens rum följer resan
+  room.settings.hemresa ??= true; // Slutstation: hemresan efter slutställningen
+  room.hemresor ??= []; // familjens egna resmål
   room.speakers ??= []; // högtalarna som Home Assistant har, hämtade av servern
   room.travelled ??= []; // resedagboken i Slutstation
   room.vote ??= freshVote(); // omröstningen om nästa spel
@@ -158,10 +163,13 @@ export function apply(room, token, msg, isAdmin = false, now = Date.now(), rng =
     case 'setMaterial':
     case 'setLong':
     case 'setPractice':
-    case 'setPlats': {
+    case 'setPlats':
+    case 'setKonduktor':
+    case 'setLjus':
+    case 'setHemresa': {
       if (!isAdmin) return 'bara värden får göra det';
       if (room.phase !== 'lobby') return 'inställningen kan bara ändras i lobbyn';
-      room.settings[{ setMaterial: 'material', setLong: 'long', setPractice: 'practice', setPlats: 'plats' }[msg.t]] = Boolean(msg.on);
+      room.settings[{ setMaterial: 'material', setLong: 'long', setPractice: 'practice', setPlats: 'plats', setKonduktor: 'konduktor', setLjus: 'ljus', setHemresa: 'hemresa' }[msg.t]] = Boolean(msg.on);
       return null;
     }
     case 'setResor': {
@@ -169,6 +177,27 @@ export function apply(room, token, msg, isAdmin = false, now = Date.now(), rng =
       if (room.phase !== 'lobby') return 'inställningen kan bara ändras i lobbyn';
       if (![4, 6].includes(msg.n)) return 'antal resor måste vara 4 eller 6';
       room.settings.resor = msg.n;
+      return null;
+    }
+    // Familjens egna resmål till hemresan: ett namn, en plats och en till tre ledtrådar med egna ord.
+    case 'hemresaAdd': {
+      if (!isAdmin) return 'bara värden får göra det';
+      if (room.phase !== 'lobby') return 'resmål läggs till i lobbyn';
+      const name = clean(msg.name, 30);
+      const clues = (Array.isArray(msg.clues) ? msg.clues : []).map((c) => clean(c, 70)).filter(Boolean).slice(0, 3);
+      if (!name) return 'resmålet behöver ett namn';
+      if (!clues.length) return 'skriv minst en ledtråd';
+      if (!Number.isFinite(msg.lat) || !Number.isFinite(msg.lon) || Math.abs(msg.lat) > 85 || Math.abs(msg.lon) > 180) return 'tryck på kartan där resmålet ligger';
+      if (room.hemresor.length >= 10) return 'det får plats tio egna resmål';
+      room.hemresor.push({ id: `h${Date.now().toString(36)}${rng().toString(36).slice(2, 6)}`, name, lat: Math.round(msg.lat * 1e4) / 1e4, lon: Math.round(msg.lon * 1e4) / 1e4, clues });
+      return null;
+    }
+    case 'hemresaDel': {
+      if (!isAdmin) return 'bara värden får göra det';
+      if (room.phase !== 'lobby') return 'resmål tas bort i lobbyn';
+      const i = room.hemresor.findIndex((h) => h.id === msg.id);
+      if (i < 0) return 'okänt resmål';
+      room.hemresor.splice(i, 1);
       return null;
     }
     case 'setLage': {
@@ -242,6 +271,7 @@ export function viewFor(room, token, kind, online = new Set()) {
   if (kind === 'admin') {
     view.unseated = entries.filter(([tok, d]) => !d.role && online.has(tok)).length;
     view.speakers = room.speakers ?? [];
+    view.hemresor = room.hemresor ?? []; // bara värden ser familjens resmål i förväg
   }
   return view;
 }

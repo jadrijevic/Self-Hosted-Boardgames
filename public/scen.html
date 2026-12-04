@@ -9,7 +9,7 @@
 </head>
 <body class="stage">
 <header><div class="brand" id="brand">SÄLLSKAPSSPEL</div><div class="sub" id="sub"></div>
-  <nav class="ctls"><a class="ctl" href="/start" target="syna-start">Kom igång</a><a class="ctl" href="/admin" target="syna-vard" data-popup>Värd</a><button class="ctl" id="voice">Slå på husets röst</button></nav>
+  <nav class="ctls"><a class="ctl" href="/start" target="syna-start">Kom igång</a><a class="ctl" href="/admin" target="syna-vard" data-popup>Värd</a><button class="ctl" id="voice">Slå på ljud och röst</button></nav>
 </header>
 <main id="lobby">
   <section class="join">
@@ -56,7 +56,7 @@ function say(text) {
 if (!('speechSynthesis' in window)) voice.hidden = true;
 voice.addEventListener('click', () => {
   voiceOn = !voiceOn;
-  voice.textContent = voiceOn ? 'Husets röst är på' : 'Slå på husets röst';
+  voice.textContent = voiceOn ? 'Ljud och röst är på' : 'Slå på ljud och röst';
   say('Husets röst är på.');
 });
 // Spelets vyer säger vad rösten ska läsa. Nyckeln ändras när det finns något nytt att säga.
@@ -82,6 +82,18 @@ fetch('/wifi').then((r) => r.json()).then(({ ssid }) => {
 }).catch(() => {});
 
 let last = null;
+let current = null; // spelets vyer som ritade storbilden senast
+// Storbildens egna knappar och tangenter, till exempel lokförarens i Slutstation. Spelet avgör vad som skickas.
+document.addEventListener('keydown', (e) => {
+  if (e.target.closest?.('input, textarea')) return;
+  const msg = last?.phase === 'game' ? current?.stageKey?.(e.key, last) : null;
+  if (msg) { e.preventDefault(); link.send(msg); }
+});
+game.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-stage]');
+  const msg = b && last?.phase === 'game' ? current?.stageKey?.(b.dataset.stage, last) : null;
+  if (msg) link.send(msg);
+});
 const link = connect('stage', {
   onState(s) {
     last = s;
@@ -89,6 +101,7 @@ const link = connect('stage', {
   },
 });
 function draw(m, s) {
+  current = m;
   const inGame = s.phase === 'game';
   const chosen = s.games.find((g) => g.id === s.game);
   document.getElementById('brand').textContent = (chosen?.name ?? 'Sällskapsspel').toUpperCase();
@@ -99,7 +112,7 @@ function draw(m, s) {
     if (inGame) {
       game.innerHTML = m.stage(s, link.now());
       announce(m, s);
-      m.onStage?.(s); // ljud som spelet spelar på storbilden, till exempel en melodi
+      m.onStage?.(s, link.now()); // ljud som spelet spelar på storbilden, till exempel en melodi
       return;
     }
     document.body.classList.toggle('few', s.teams.length <= 4); // få lag: lagen i en kolumn, mer plats åt koderna

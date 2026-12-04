@@ -110,32 +110,29 @@ export async function startServer({ port = 8080, dataDir = './data', adminPin, p
     effects();
   }
 
-  // Det spelet vill ska hända utanför servern, just nu musiken. Spelet säger vad (effect), och här görs det,
-  // en gång per ny önskan. Går det inte får spelet veta det och väljer något annat; spelet stannar aldrig.
-  let wanted = 'null';
+  // Det spelet vill ska hända i huset: musik, konduktörens röst och lamporna. Spelet säger vad (effect),
+  // och här görs det, en gång per ny önskan. Går musiken inte att spela får spelet veta det och väljer
+  // något annat. Inget här får stoppa spelet: varje anrop har en tidsgräns och ett fel skrivs bara i loggen.
+  const done = { play: 'null', say: '', lights: '', flash: '' };
   let playing = null; // högtalaren som spelar för spelets räkning
+  let lightJob = Promise.resolve(); // lampornas anrop görs i tur och ordning
+  const warn = (what) => (e) => console.error(`${what}:`, e.message);
   // Låten hörs inte: frågan byts mot en av melodierna som storbilden spelar själv.
   function silent(key, why) {
     console.error(`Musiken gick inte att spela: ${why}`);
-    if (wanted !== key) return; // frågan är redan över
+    if (done.play !== key) return; // frågan är redan över
     try {
       if (!logic.apply(room, null, { t: 'ljud', ok: false }, true, Date.now())) changed('ljud');
     } catch (err) {
       console.error('Fel i spellogiken (ljud):', err);
     }
   }
-  function effects() {
-    let want = null;
-    try {
-      want = room.phase === 'game' ? GAMES[room.game].effect?.(room) ?? null : null;
-    } catch (e) {
-      console.error('Fel i spelets effekt:', e);
-    }
-    const key = JSON.stringify(want);
-    if (key === wanted) return;
-    wanted = key;
-    if (want?.play) {
-      const { player, artist, title } = want.play;
+  function music(play) {
+    const key = JSON.stringify(play ?? null);
+    if (key === done.play) return;
+    done.play = key;
+    if (play) {
+      const { player, artist, title } = play;
       if (!hemma?.music) return queueMicrotask(() => silent(key, 'Home Assistant är inte inställt'));
       playing = player;
       hemma.play(player, { artist, title }).catch((e) => {
@@ -146,7 +143,64 @@ export async function startServer({ port = 8080, dataDir = './data', adminPin, p
     } else if (playing) {
       const player = playing;
       playing = null;
-      hemma.stop(player).catch((e) => console.error('Musiken gick inte att stoppa:', e.message));
+      hemma?.stop(player).catch(warn('Musiken gick inte att stoppa'));
+    }
+  }
+  function speak(say) {
+    if (!say || say.key === done.say || !hemma?.music) return;
+    done.say = say.key;
+    const go = () => {
+      try {
+        Promise.resolve(hemma.say(say.player, say.text)).catch(warn('Konduktören kom inte fram'));
+      } catch (e) {
+        console.error('Konduktören kom inte fram:', e.message);
+      }
+    };
+    if (say.delay) setTimeout(go, say.delay).unref?.();
+    else go();
+  }
+  // Lamporna: ögonblicksbild före första ändringen, och tillbaka till den när spelet är slut.
+  // Att bilden är tagen sparas i läget, så att en omstart mitt i spelet inte tar en ny bild av de dimmade lamporna.
+  function lamps(lights, flash) {
+    if (!hemma?.music) return;
+    const mode = lights ? lights.mode : '';
+    if (mode !== done.lights) {
+      done.lights = mode;
+      lightJob = lightJob.then(async () => {
+        if (lights) {
+          if (!room.lampor) {
+            await hemma.snapshot(lights.lights.map((l) => l.id));
+            room.lampor = true;
+          }
+          await hemma.mood(lights.lights, lights.mode);
+        } else if (room.lampor) {
+          await hemma.restore();
+          room.lampor = false;
+        }
+      }).catch(warn('Lamporna svarade inte'));
+    }
+    if (flash && flash.key !== done.flash && lights) {
+      done.flash = flash.key;
+      const color = lights.lights.filter((l) => l.color);
+      if (color.length) {
+        lightJob = lightJob.then(() => hemma.flash(color, flash.color)).catch(warn('Lamporna svarade inte'));
+        const back = mode;
+        setTimeout(() => {
+          if (done.lights === back) lightJob = lightJob.then(() => hemma.mood(color, back)).catch(warn('Lamporna svarade inte'));
+        }, 2500).unref?.();
+      }
+    }
+  }
+  function effects() {
+    let want = null;
+    try {
+      want = room.phase === 'game' ? GAMES[room.game].effect?.(room) ?? null : null;
+    } catch (e) {
+      console.error('Fel i spelets effekt:', e);
+    }
+    // Ett fel här, till exempel en tjänst som saknar en funktion, får aldrig stoppa ett meddelande.
+    for (const [what, run] of [['musiken', () => music(want?.play)], ['konduktören', () => speak(want?.say)], ['lamporna', () => lamps(want?.lights, want?.flash)]]) {
+      try { run(); } catch (e) { console.error(`Fel i ${what}:`, e); }
     }
   }
 
@@ -308,7 +362,10 @@ export async function startServer({ port = 8080, dataDir = './data', adminPin, p
       // Ett fel i spellogiken får inte fälla servern mitt i en kväll. Felet loggas och spelet går vidare.
       let err;
       try {
-        err = logic.apply(room, c.token, m, c.isAdmin, Date.now());
+        // Lokföraren trycker på storbilden. Storbilden får bara skicka det här meddelandet, och spelet
+        // släpper bara fram det när en paus ändå är på väg att ta slut.
+        if (m.t === 'lok') err = c.kind === 'stage' || c.isAdmin ? logic.apply(room, null, { t: 'lok' }, true, Date.now()) : 'bara storbilden har lokförarens knapp';
+        else err = logic.apply(room, c.token, m, c.isAdmin, Date.now());
       } catch (e) {
         console.error(`Fel i spellogiken (${String(m.t).slice(0, 30)}):`, e);
         return send(ws, { t: 'error', error: 'serverfel, försök igen' });

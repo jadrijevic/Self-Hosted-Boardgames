@@ -1,7 +1,7 @@
 // Kontakten med Home Assistant och Kiwix, prövad mot påhittade svar i stället för riktiga tjänster.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createHemma, firstPhoto } from '../server/hemma.js';
+import { createHemma, firstPhoto, MOODS } from '../server/hemma.js';
 
 // Ett påhittat nät: svaren väljs efter adressen, och varje anrop sparas.
 function fakeNet(routes) {
@@ -45,18 +45,63 @@ test('högtalarna är Music Assistants spelare som går att nå, sorterade efter
     { entity_id: 'media_player.altan', state: 'playing', attributes: { app_id: 'music_assistant', friendly_name: 'Altanen' } },
     { entity_id: 'light.lampa', state: 'on', attributes: { app_id: 'music_assistant' } },
   ];
-  const net = fakeNet([['/api/states', { body: JSON.stringify(states) }]]);
+  const rooms = { 'media_player.koket': { area: 'Kök', lights: [{ id: 'light.tak', color: false }, { id: 'light.ring', color: true }] }, 'media_player.altan': { area: null, lights: [] } };
+  const net = fakeNet([['/api/states', { body: JSON.stringify(states) }], ['/api/template', { body: JSON.stringify(rooms) }]]);
   const h = createHemma({ haUrl: 'http://ha:8123/', haToken: 'hemlig', fetchImpl: net.fetchImpl });
   assert.equal(h.music, true);
-  assert.deepEqual(await h.speakers(), [{ id: 'media_player.altan', name: 'Altanen' }, { id: 'media_player.koket', name: 'Köket' }]);
+  assert.deepEqual(await h.speakers(), [
+    { id: 'media_player.altan', name: 'Altanen', area: null, lights: [] },
+    { id: 'media_player.koket', name: 'Köket', area: 'Kök', lights: rooms['media_player.koket'].lights },
+  ]);
   assert.equal(net.calls[0].url, 'http://ha:8123/api/states');
   assert.equal(net.calls[0].init.headers.Authorization, 'Bearer hemlig');
+  // Mallen frågar efter rummen till just de högtalare som går att nå.
+  const template = JSON.parse(net.calls[1].init.body).template;
+  assert.ok(template.includes('["media_player.altan","media_player.koket"]'), template.slice(0, 120));
+  // Går lamporna inte att hämta finns högtalarna kvar, utan lampor.
+  const broken = fakeNet([['/api/states', { body: JSON.stringify(states) }], ['/api/template', { status: 500 }]]);
+  const original = console.error;
+  console.error = () => {};
+  try {
+    const list = await createHemma({ haUrl: 'http://ha:8123', haToken: 't', fetchImpl: broken.fetchImpl }).speakers();
+    assert.deepEqual(list.map((s) => [s.id, s.lights.length]), [['media_player.altan', 0], ['media_player.koket', 0]]);
+  } finally {
+    console.error = original;
+  }
   // Utan adress eller token finns ingen musik, och inget anrop görs.
   const none = createHemma({ haUrl: 'http://ha:8123', haToken: '', fetchImpl: net.fetchImpl });
   assert.equal(none.music, false);
   assert.deepEqual(await none.speakers(), []);
   await assert.rejects(none.play('media_player.koket', { artist: 'ABBA', title: 'Dancing Queen' }));
-  assert.equal(net.calls.length, 1);
+  assert.equal(net.calls.length, 2);
+});
+
+test('konduktören och lamporna går till rätt tjänster i Home Assistant', async () => {
+  const net = fakeNet([['/api/services/', { body: '[]' }]]);
+  const h = createHemma({ haUrl: 'http://ha:8123', haToken: 't', tts: 'tts.piper', fetchImpl: net.fetchImpl });
+  const body = (i) => JSON.parse(net.calls[i].init.body);
+  const svc = (i) => net.calls[i].url.replace('http://ha:8123/api/services/', '');
+  await h.say('media_player.vardagsrum', 'För 10 poäng. Här finns en gruva.');
+  assert.equal(svc(0), 'tts/speak');
+  assert.deepEqual(body(0), { entity_id: 'tts.piper', media_player_entity_id: 'media_player.vardagsrum', message: 'För 10 poäng. Här finns en gruva.', language: 'sv_SE', cache: true });
+  await h.snapshot(['light.tak', 'light.ring']);
+  assert.equal(svc(1), 'scene/create');
+  assert.deepEqual(body(1), { scene_id: 'boardgames_fore', snapshot_entities: ['light.tak', 'light.ring'] });
+  const lights = [{ id: 'light.tak', color: false }, { id: 'light.ring', color: true }];
+  await h.mood(lights, 'ride');
+  assert.deepEqual([svc(2), body(2)], ['light/turn_on', { entity_id: ['light.tak'], brightness_pct: MOODS.ride.brightness_pct, transition: 3 }]);
+  assert.deepEqual(body(3).entity_id, ['light.ring']);
+  assert.deepEqual(body(3).rgb_color, MOODS.ride.rgb_color);
+  await h.flash([lights[1]], '#E4572E');
+  assert.deepEqual(body(4), { entity_id: ['light.ring'], brightness_pct: 100, rgb_color: [228, 87, 46], transition: 0 });
+  await h.restore();
+  assert.deepEqual([svc(5), body(5)], ['scene/turn_on', { entity_id: 'scene.boardgames_fore', transition: 2 }]);
+  // Utan Home Assistant händer ingenting.
+  const none = createHemma({ fetchImpl: net.fetchImpl });
+  await none.say('media_player.x', 'hej');
+  await none.mood(lights, 'ride');
+  await none.restore();
+  assert.equal(net.calls.length, 6);
 });
 
 test('låten spelas och stoppas via Home Assistant, och ett fel från Home Assistant syns', async () => {

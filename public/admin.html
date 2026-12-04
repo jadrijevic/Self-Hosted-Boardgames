@@ -61,6 +61,7 @@ function render() {
   const ready = mod && modFor === state.game;
   if (state.phase === 'game') {
     app.innerHTML = `<h1>Värd</h1><div class="err">${esc(error)}</div>${ready ? mod.admin(state, link.now(), armed) : '<p class="muted">Laddar …</p>'}`;
+    if (ready) mod.adminAfter?.(app, state, link);
     return;
   }
   const chosen = state.games.find((g) => g.id === state.game);
@@ -118,6 +119,7 @@ function render() {
       <button class="btn warn" data-do="reset">${armed === 'reset' ? 'Säker? Tryck igen' : 'Nollställ kvällen'}</button>
       <p class="muted">Alla mobiler får välja lag på nytt.</p>
     </section>`;
+  if (ready) mod.adminAfter?.(app, state, link); // spelets egna fält och kartor på värdsidan
 }
 
 app.addEventListener('submit', (e) => {

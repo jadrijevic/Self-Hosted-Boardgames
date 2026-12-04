@@ -9,6 +9,9 @@ import { pathToFileURL } from 'node:url';
 import { newRoom, addDevice, apply, viewFor, normalize, tick, logEntry } from '../../server/room.js';
 import { GAMES } from '../../server/games.js';
 import { rng32 } from './scenarios.js';
+import { PLACE } from '../../public/slutstation-platser.js';
+
+const PLACE_NAME = (id) => PLACE[id]?.name ?? id;
 
 const VIEWS = {};
 for (const id of Object.keys(GAMES)) if (id !== 'syna') VIEWS[id] = await import(`../../public/${id}.js`);
@@ -19,9 +22,13 @@ export const DRIVERS = {
     // Varannan kväll har värden valt en högtalare, så att låtfrågorna och reservmelodin också prövas.
     lobby({ room, admin, chance, pick }) {
       admin({ t: 'setLage', lage: pick(['blandat', 'blandat', 'vuxen', 'barn']) });
+      // Två kvällar av tre har egna resmål till hemresan.
+      if (chance(0.67)) admin({ t: 'hemresaAdd', name: pick(['Mormors stuga', '<b>Fet</b>', 'Lissabon 2023']), lat: 40 + chance(0.5) * 20, lon: pick([-9, 13, 150]), clues: ['Här fyllde mormor 70.', pick(['', 'Hit åker vi och plockar svamp.'])] });
       if (!chance(0.5)) return;
-      room.speakers = [{ id: 'media_player.koket', name: 'Köket' }, { id: 'media_player.vardagsrum', name: 'Vardagsrummet' }];
+      room.speakers = [{ id: 'media_player.koket', name: 'Köket', area: 'Kök', lights: [{ id: 'light.tak', color: false }, { id: 'light.ring', color: true }] }, { id: 'media_player.vardagsrum', name: 'Vardagsrummet', area: null, lights: [] }];
       admin({ t: 'setHogtalare', id: 'media_player.koket' });
+      admin({ t: 'setLjus', on: chance(0.5) });
+      admin({ t: 'setKonduktor', on: chance(0.8) });
     },
     play(ctx) {
       const { room, send, admin, teamDev, chance, pick } = ctx;
@@ -45,9 +52,19 @@ export const DRIVERS = {
         const dev = teamDev(id);
         return dev && chance(0.8) ? send(dev.token, msg) : admin({ ...msg, team: id });
       }
+      // Lokföraren trycker ibland på storbilden, för tidigt eller i rätt tid.
+      if (['intro', 'arrive', 'platssvar'].includes(g.step) && chance(0.15)) return admin({ t: 'lok' });
+      // Hemresan: lagen sätter nålar, ibland flera gånger.
+      if (g.step === 'hem' && chance(0.7)) {
+        const id = pick(Object.keys(g.scores));
+        const msg = { t: 'hemsvar', lat: -60 + ctx.rnd() * 140, lon: -170 + ctx.rnd() * 340 };
+        const dev = teamDev(id);
+        return dev && chance(0.8) ? send(dev.token, msg) : admin({ ...msg, team: id });
+      }
       return admin({ t: 'next' });
     },
-    junk: (pick) => pick([{ t: 'pick' }, { t: 'pick', id: 'rom' }, { t: 'pick', id: '' }, { t: 'pick', id: '__proto__' }, { t: 'brake' }, { t: 'brake', team: 'rod' }, { t: 'pause' }, { t: 'next' }, { t: 'setResor', n: 4 }, { t: 'svar', lat: 'x' }, { t: 'svar', year: 1.5 }, { t: 'svar', lat: 91, lon: 0 }, { t: 'klar' }, { t: 'ljud', ok: false }, { t: 'ljud' }, { t: 'setHogtalare', id: 'media_player.koket' }, { t: 'setHogtalare', id: 'switch.lampa' }, { t: 'setLage', lage: 'barn' }, { t: 'vote', game: 'syna' }]),
+    done: (g) => g.step === 'hemma' || (g.step === 'end' && !(g.hem && !g.hemDone)),
+    junk: (pick) => pick([{ t: 'lok' }, { t: 'hemsvar', lat: 1, lon: 1 }, { t: 'hemsvar', lat: 'x' }, { t: 'hemresaAdd', name: 'x', lat: 1, lon: 1, clues: ['a'] }, { t: 'pick' }, { t: 'pick', id: 'rom' }, { t: 'pick', id: '' }, { t: 'pick', id: '__proto__' }, { t: 'brake' }, { t: 'brake', team: 'rod' }, { t: 'pause' }, { t: 'next' }, { t: 'setResor', n: 4 }, { t: 'svar', lat: 'x' }, { t: 'svar', year: 1.5 }, { t: 'svar', lat: 91, lon: 0 }, { t: 'klar' }, { t: 'ljud', ok: false }, { t: 'ljud' }, { t: 'setHogtalare', id: 'media_player.koket' }, { t: 'setHogtalare', id: 'switch.lampa' }, { t: 'setLage', lage: 'barn' }, { t: 'vote', game: 'syna' }]),
     check(room, before, views, stage) {
       const out = [];
       const g = room.slutstation;
@@ -68,9 +85,21 @@ export const DRIVERS = {
       // Fotot och musiken: fotot först från sin station, och musiken bara medan låtfrågan pågår.
       const game = GAMES.slutstation;
       if (g.step === 'ride' && g.station < game.PHOTO_STATION[g.trip.kind] && (st.photo || game.picture(room))) out.push('fotot syns före sin station');
-      const play = game.effect(room)?.play;
+      const want = game.effect(room) ?? {};
+      const play = want.play;
       if (play && (g.step !== 'plats' || g.q.kind !== 'musik' || play.player !== room.settings.hogtalare)) out.push('musik spelas utanför låtfrågan');
+      // Konduktören säger bara det storbilden får visa: aldrig resmålet under resan, aldrig svaret på plats i förväg.
+      if (want.say && g.step === 'ride' && g.trip.kind === 'vuxen' && want.say.text.includes(PLACE_NAME(g.trip.id))) out.push('konduktören säger resmålet under resan');
+      if (want.say && g.step === 'plats' && g.q.answer?.name && g.q.input === 'map' && want.say.text.includes(`Här ligger ${g.q.answer.name}`)) out.push('konduktören säger svaret på plats');
+      if (want.say && g.step === 'plats' && ['musik', 'melodi'].includes(g.q.kind)) out.push('konduktören pratar i musiken');
+      if (want.lights && !g.ljus) out.push('lamporna styrs fast de är avslagna');
       if (g.step === 'plats' && g.q.kind === 'musik' && JSON.stringify(st).includes(g.q.track.title)) out.push('låtens namn syns före svaret');
+      if (g.step === 'hem') {
+        const seen = JSON.stringify(stage.slutstation);
+        if (seen.includes(`"${g.hem.name}"`) || seen.includes(`"lat":${g.hem.lat},"lon":${g.hem.lon}`)) out.push('hemresans resmål syns före ankomsten');
+        for (const [team, v] of Object.entries(views)) if (v.slutstation.hem.mine && JSON.stringify(v.slutstation.hem.mine) !== JSON.stringify(g.hemPins[team] ?? null)) out.push(`fel nål visas för ${team}`);
+      }
+      if (before && JSON.stringify(before.scores) !== JSON.stringify(g.scores) && ['hem', 'hemma'].includes(g.step)) out.push('hemresan ändrade poängen');
       if (g.step === 'plats') {
         if (st.q.answer) out.push('svaret på plats syns före tiden');
         if (Object.keys(st.svar).length) out.push('lagens svar på plats syns på storbilden');
@@ -255,7 +284,9 @@ function evening(id, drv, seed, report) {
   drv.lobby?.({ room, admin, chance, pick });
   admin({ t: 'start' });
   const ctx = { room: null, send, admin, teamDev, chance, pick, rnd, now: () => now };
-  for (let i = 0; i < 600 && room.phase === 'game' && room[id]?.step !== 'end'; i++) {
+  // Kvällen är slut när spelet säger det (Slutstation har hemresan efter slutställningen), annars vid end.
+  const over = () => room[id] && (drv.done ? drv.done(room[id]) : room[id].step === 'end');
+  for (let i = 0; i < 600 && room.phase === 'game' && !over(); i++) {
     ctx.room = room;
     const r = rnd();
     if (r < 0.62) drv.play(ctx);
@@ -271,14 +302,14 @@ function evening(id, drv, seed, report) {
     } else if (r < 0.97) { const d = pick(devices); send(d.token, pick([{ t: 'next' }, { t: 'endGame' }, { t: 'start' }, { t: 'setGame', game: 'syna' }, { t: 'reset' }])); }
     else join(pick(['team', 'audience']), pick(room.teams).id);
   }
-  if (room.phase === 'game' && room[id]?.step === 'end') { report.finished += 1; return; }
+  if (room.phase === 'game' && over()) { report.finished += 1; return; }
   if (room.phase !== 'game') return;
   // Värden ensam ska kunna ta kvällen i mål.
-  for (let k = 0; k < 2000 && room[id].step !== 'end'; k++) {
+  for (let k = 0; k < 2000 && !over(); k++) {
     ctx.room = room;
     if (k % 3 === 2) { now += 60_000; tick(room, now); check(); } else drv.play(ctx);
   }
-  if (room[id].step === 'end') report.rescued += 1;
+  if (over()) report.rescued += 1;
   else fail('kvällen kom aldrig i mål', room[id].step);
 }
 

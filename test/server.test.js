@@ -465,12 +465,20 @@ test('servern spelar låten på högtalaren, byter till en melodi när den inte 
   const dataDir = mkdtempSync(path.join(tmpdir(), 'boardgames-'));
   const plays = [];
   const stops = [];
+  const said = [];
+  const lamps = [];
+  const LIGHTS = [{ id: 'light.tak', color: false }, { id: 'light.ring', color: true }];
   const hemma = {
     music: true,
     pictures: true,
-    speakers: async () => [{ id: 'media_player.koket', name: 'Köket' }],
+    speakers: async () => [{ id: 'media_player.koket', name: 'Köket', area: 'Kök', lights: LIGHTS }],
     play: async (player, track) => { plays.push({ player, ...track }); throw new Error('Spotify svarar inte'); },
     stop: async (player) => { stops.push(player); },
+    say: async (player, text) => { said.push({ player, text }); },
+    snapshot: async (ids) => { lamps.push(`bild:${ids.join(',')}`); },
+    restore: async () => { lamps.push('tillbaka'); },
+    mood: async (lights, mode) => { lamps.push(`${mode}:${lights.length}`); },
+    flash: async (lights, color) => { lamps.push(`blink:${color}`); },
     photo: async (article) => ({ type: 'image/jpeg', body: Buffer.from(`foto av ${article}`) }),
   };
   const original = console.error;
@@ -481,7 +489,7 @@ test('servern spelar låten på högtalaren, byter till en melodi när den inte 
   try {
     const host = client(app.port, { kind: 'admin', pin: '4321' });
     let state = (await host.next((m) => m.t === 'state' && m.state.speakers?.length)).state;
-    assert.deepEqual(state.speakers, [{ id: 'media_player.koket', name: 'Köket' }]);
+    assert.deepEqual(state.speakers, [{ id: 'media_player.koket', name: 'Köket', area: 'Kök', lights: LIGHTS }]);
     // Varje meddelande ger en ny version av läget.
     const send = async (m) => {
       const v = state.v;
@@ -491,6 +499,7 @@ test('servern spelar låten på högtalaren, byter till en melodi när den inte 
     };
     await send({ t: 'setGame', game: 'slutstation' });
     await send({ t: 'setHogtalare', id: 'media_player.koket' });
+    await send({ t: 'setLjus', on: true });
     assert.equal(state.settings.hogtalare, 'media_player.koket');
     await send({ t: 'start' });
     await send({ t: 'next' });
@@ -516,6 +525,19 @@ test('servern spelar låten på högtalaren, byter till en melodi när den inte 
     await new Promise((resolve) => setTimeout(resolve, 50));
     assert.deepEqual(stops, ['media_player.koket'], 'högtalaren tystnar när frågan är över');
     assert.equal(plays.length, 1, 'låten spelas bara en gång');
+    // Konduktören läste upp introt och varje station en gång, i den valda högtalaren, men inte under melodin.
+    assert.ok(said.every((x) => x.player === 'media_player.koket'));
+    assert.equal(said.filter((x) => x.text.startsWith('Slutstation. Vid varje station')).length, 1);
+    assert.equal(said.filter((x) => x.text.startsWith('Resa 1. Barnresa')).length, 1);
+    assert.ok(!said.some((x) => x.text.includes('melodin')), 'konduktören tiger när melodin spelas');
+    assert.equal(state.slutstation.konduktor, true, 'storbilden vet att konduktören läser');
+    // Lamporna: en ögonblicksbild först, sedan resans stämningar, och tillbaka när spelet är slut.
+    await send({ t: 'endGame' });
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    assert.equal(lamps[0], 'bild:light.tak,light.ring');
+    assert.equal(lamps.filter((x) => x.startsWith('bild:')).length, 1);
+    for (const mode of ['intro:2', 'ride:2', 'arrive:2', 'plats:2']) assert.ok(lamps.includes(mode), mode);
+    assert.equal(lamps.at(-1), 'tillbaka');
     host.ws.close();
   } finally {
     console.error = original;
@@ -553,5 +575,28 @@ test('utan Home Assistant blir en låtfråga en melodi direkt', async () => {
     await app.close();
   } finally {
     console.error = original;
+  }
+});
+
+test('lokförarens knapp tas emot från storbilden men inte från en mobil', async () => {
+  const dataDir = mkdtempSync(path.join(tmpdir(), 'boardgames-'));
+  const app = await startServer({ port: 0, dataDir, adminPin: '4321' });
+  try {
+    const host = client(app.port, { kind: 'admin', pin: '4321' });
+    await host.next((m) => m.t === 'state');
+    host.send({ t: 'setGame', game: 'slutstation' });
+    host.send({ t: 'start' });
+    await host.next((m) => m.t === 'state' && m.state.slutstation?.step === 'intro');
+    const phone = client(app.port, { kind: 'player' });
+    await phone.next((m) => m.t === 'state');
+    phone.send({ t: 'lok' });
+    assert.equal((await phone.next((m) => m.t === 'error')).error, 'bara storbilden har lokförarens knapp');
+    const stage = client(app.port, { kind: 'stage' });
+    await stage.next((m) => m.t === 'state');
+    stage.send({ t: 'lok' });
+    await host.next((m) => m.t === 'state' && m.state.slutstation?.step === 'ride');
+    for (const c of [host, phone, stage]) c.ws.close();
+  } finally {
+    await app.close();
   }
 });
