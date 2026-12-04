@@ -101,7 +101,7 @@ const hemma = createHemma({ haUrl: process.env.HA_URL || '', haToken: process.en
 if (hemma.music) {
   try {
     const list = await hemma.speakers();
-    if (list.length) ok(`Home Assistant: ${list.length} högtalare att välja i lobbyn (${list.map((s) => s.name).join(', ')})`);
+    if (list.length) ok(`Home Assistant: ${list.length} högtalare att välja i lobbyn (${list.map((s) => `${s.name}${s.lights?.length ? `: ${s.lights.length} lampor i ${s.area}` : ''}`).join(', ')})`);
     else varn('Home Assistant svarar, men har inga högtalare från Music Assistant');
   } catch (e) {
     varn(`Home Assistant går inte att nå (${e.cause?.code ?? e.message}). Frågan med musik får de inbyggda melodierna`);

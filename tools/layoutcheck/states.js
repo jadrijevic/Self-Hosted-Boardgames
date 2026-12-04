@@ -228,6 +228,8 @@ for (const id of ['viskningen', 'alfabetet', 'tystnaden']) {
   // En högtalare med långt namn, så att den tredje frågan blir en riktig låt.
   g.room.speakers = [{ id: 'media_player.vardagsrummet', name: 'Vardagsrummets stora högtalare' }];
   g.admin({ t: 'setHogtalare', id: 'media_player.vardagsrummet' });
+  // Hemresan med det längsta namnet och de längsta ledtrådarna som går att skriva in.
+  g.admin({ t: 'hemresaAdd', name: 'Farmor och farfars sommarstuga', lat: 59.75, lon: 13.2, clues: ['Här firade vi midsommar varje år när pappa och farbror Anders var små.', 'Kort ledtråd.'] });
   g.admin({ t: 'start' });
   snap(g, 'intro');
   const s = g.room.slutstation;
@@ -283,6 +285,13 @@ for (const id of ['viskningen', 'alfabetet', 'tystnaden']) {
   s.scores = Object.fromEntries(ids.map((id, i) => [id, [48, 48, 30, 12, 2, 0][i]]));
   while (s.step !== 'end') g.admin({ t: 'next' }); // förbi frågan på plats
   snap(g, 'end');
+  // Hemresan: nålar från hälften av lagen, sista ledtråden, och framme.
+  g.admin({ t: 'next' });
+  ids.slice(0, 3).forEach((id, i) => g.as(id, { t: 'hemsvar', lat: 59 + i * 0.4, lon: 13 + i * 0.6 }));
+  while (s.station < s.hemClues.length - 1) g.admin({ t: 'next' });
+  snap(g, 'hem');
+  g.admin({ t: 'next' });
+  snap(g, 'hemma');
 }
 
 const lobby = setup(6, 5);

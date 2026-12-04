@@ -56,12 +56,49 @@ Finns Kiwix (Wikipedia offline) på servern visas ett foto ur resmålets artikel
 - Rätt svar ger stationens poäng. Fel svar och inget svar ger noll. Närmast på plats ger 2. Ingen ställning sjunker.
 - Mest poäng efter sista resan vinner. Vid lika delar lagen segern.
 - Slutet visar vinnaren och kvällens resor på kartan. Övriga lag visas med sina poäng, utan plats.
+- Mellan resorna visas ställningen som tåg på var sitt spår som rullar fram till lagets poäng.
+
+## Passet
+
+Varje lag får en stämpel i sitt pass på slutet, räknad ur kvällens svar. Varje utmärkelse går till ett lag, och alla är positiva:
+
+- Tidigast i spaken: rätt svar vid flest poäng.
+- Närmast på plats: flest gånger närmast i frågan på plats.
+- Barnens stjärnor: flest rätt i barnresorna.
+- Flest rätt.
+- Bäst kartkänsla: närmast i snitt när svaret var fel.
+- Alltid med: svarade på varje resa.
+
+Ett lag som inte får någon av dem får Bästa resesällskapet.
+
+## Hemresan
+
+Kvällen kan sluta med en resa till ett av familjens egna resmål, efter att vinnaren är korad.
+
+- Värden lägger in resmålen i lobbyn på värdsidan: ett namn, ett tryck på kartan och en till tre ledtrådar med egna ord. Högst tio resmål sparas, och ett väljs per kväll, helst ett som inte har varit med förut.
+- Värden startar hemresan från slutställningen. Den går att slå av i lobbyn.
+- Ledtrådarna börjar med riktning och avstånd från Säffle och slutar med värdens egna. En ledtråd kommer var 25:e sekund.
+- Lagen sätter en nål på kartan i mobilen och kan flytta den tills tåget är framme. Ingen ser de andras nålar innan dess.
+- Hemresan ger inga poäng. Laget som är närmast får guldnålen.
+- Storbilden och mobilerna ser inte resmålen i förväg, bara värden.
+
+## Lokföraren
+
+Ett barn kan vara lokförare. I introt, och när ankomsten och svaren på plats har visats en stund, syns en knapp på storbilden. Ett tryck på den, eller på mellanslag, får tåget att tuta och gå. Trycker ingen går tåget av sig självt som vanligt.
+
+## Ljud, konduktör och lampor
+
+- Storbilden har egna ljud: ångvissla, rälsdunk, ding-dong vid varje station, gnissel när ett lag drar i spaken, trumvirvel och fanfar vid ankomsten. Det finns inga ljud för fel svar. Ljudet slås på med knappen Slå på ljud och röst.
+- När ett lag drar i spaken blinkar storbilden i lagets färg och skakar.
+- Vid ankomsten klickar namnet fram på en flipptavla, rutten ritas från Säffle, vykortet faller in, och lagen som hade rätt får konfetti.
+- Med en högtalare vald läser konduktören upp det storbilden visar, i högtalaren, efter en ding-dong. Storbilden tiger då. Konduktören tiger medan låten eller melodin spelas.
+- Lamporna i högtalarens rum kan följa resan: de dimmas när tåget går och lyser upp vid ankomsten. Lampor som kan byta färg blinkar i lagets färg vid nödbromsen. Efter spelet blir lamporna som de var före. Det slås på i lobbyn och är avslaget från början.
 
 ## Roller
 
 - Varje lag behöver en mobil. Värden kan välja och bromsa åt ett lag utan mobil.
 - Kontrollanten är konduktör: läser ledtrådarna högt och tävlar inte.
-- Storbilden läser upp ledtrådarna med husets röst. Mobilen har en knapp som läser upp ledtråden.
+- Storbilden läser upp ledtrådarna med husets röst, eller konduktören i högtalaren. Mobilen har en knapp som läser upp ledtråden.
 
 ## Resmålen
 

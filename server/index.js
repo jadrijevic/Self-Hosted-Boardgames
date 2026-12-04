@@ -9,7 +9,7 @@ const app = await startServer({
   publicUrl: (process.env.PUBLIC_URL || '').replace(/\/+$/, ''),
   wifi: process.env.WIFI_SSID ? { ssid: process.env.WIFI_SSID, password: process.env.WIFI_PASSWORD || '' } : null,
   // Musik via Home Assistant och bilder ur Kiwix, om de är inställda i .env.
-  hemma: createHemma({ haUrl: process.env.HA_URL || '', haToken: process.env.HA_TOKEN || '', kiwixUrl: process.env.KIWIX_URL || '' }),
+  hemma: createHemma({ haUrl: process.env.HA_URL || '', haToken: process.env.HA_TOKEN || '', kiwixUrl: process.env.KIWIX_URL || '', tts: process.env.HA_TTS || 'tts.piper' }),
 });
 
 console.log(`Lyssnar på port ${app.port}. Start: /start  Storbild: /scen  Värd: /admin  Mobiler: /`);

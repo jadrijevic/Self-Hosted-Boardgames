@@ -442,14 +442,15 @@ test('låtfrågan: musiken spelas bara medan frågan pågår, och låten syns f�
     const g = musikspel(seed);
     const { s, ids } = g;
     while (s.journey < 2) {
-      if (s.step !== 'plats') assert.equal(effect(g.room), null, `ingen musik i steget ${s.step}`);
+      if (s.step !== 'plats') assert.equal(effect(g.room)?.play, undefined, `ingen musik i steget ${s.step}`);
       g.admin({ t: 'next' });
     }
     while (s.step !== 'plats') g.admin({ t: 'next' });
     assert.equal(s.q.kind, 'musik');
     inputs.add(s.q.input);
     const want = effect(g.room);
-    assert.deepEqual(want.play, { player: 'media_player.koket', artist: s.q.track.artist, title: s.q.track.title });
+    assert.deepEqual(want.play, { player: 'media_player.koket', artist: s.q.track.artist, title: s.q.track.title, journey: 2 });
+    assert.equal(want.say, undefined, 'konduktören tiger medan låten spelas');
     const stage = viewFor(g.room, null, 'stage').slutstation;
     assert.ok(!JSON.stringify(stage).includes(s.q.track.title), 'låtens namn syns inte under frågan');
     assert.equal(stage.q.answer, null);
@@ -457,7 +458,7 @@ test('låtfrågan: musiken spelas bara medan frågan pågår, och låten syns f�
     else g.as(ids[0], { t: 'svar', lat: s.q.answer.lat, lon: s.q.answer.lon });
     g.admin({ t: 'next' });
     assert.equal(s.step, 'platssvar');
-    assert.equal(effect(g.room), null, 'musiken slutar när svaren visas');
+    assert.equal(effect(g.room)?.play, undefined, 'musiken slutar när svaren visas');
     assert.equal(viewFor(g.room, null, 'stage').slutstation.q.answer.title, s.q.track.title);
     assert.equal(s.scores[ids[0]] >= PLATS_POINTS, true);
   }
@@ -480,7 +481,7 @@ test('hörs inte låten blir frågan en melodi, med full tid och utan gamla svar
   assert.equal(s.q.input, 'map');
   assert.deepEqual(s.answers, {});
   assert.equal(s.endsAt, g.clock.now + PLATS_MS.melodi);
-  assert.equal(effect(g.room), null);
+  assert.equal(effect(g.room)?.play, undefined);
   assert.ok(s.usedQ.some((k) => k.startsWith('melodi:')));
   // Utan högtalare blir det melodin direkt.
   const h = game();
@@ -580,4 +581,200 @@ test('barnläget med högtalare: låtfrågan är alltid kartan', () => {
     assert.equal(s.q.kind, 'musik');
     assert.equal(s.q.input, 'map');
   }
+});
+
+import { hemLadder, HEM_MS, awards } from '../games/slutstation/game.js';
+import { speechLine } from '../public/slutstation-repliker.js';
+
+// Ett spel med ett eller flera egna resmål, spelat fram till slutställningen.
+function hemspel(hemresor, seed = 2) {
+  const g = setup(4, seed);
+  g.admin({ t: 'setGame', game: 'slutstation' });
+  g.admin({ t: 'setResor', n: 4 });
+  for (const h of hemresor) assert.equal(g.admin({ t: 'hemresaAdd', ...h }), null);
+  g.admin({ t: 'start' });
+  const s = g.room.slutstation;
+  while (s.step !== 'end') g.admin({ t: 'next' });
+  return { ...g, s, ids: g.room.teams.map((t) => t.id) };
+}
+const STUGAN = { name: 'Mormors stuga', lat: 59.75, lon: 13.2, clues: ['Här fyllde mormor 70.', 'Hit åker vi och plockar svamp.'] };
+
+test('hemresans resmål: värden lägger till och tar bort i lobbyn, och felaktiga avvisas', () => {
+  const g = setup(4, 1);
+  for (const [msg, err] of [
+    [{ ...STUGAN, name: '  ' }, 'resmålet behöver ett namn'],
+    [{ ...STUGAN, clues: ['', ' '] }, 'skriv minst en ledtråd'],
+    [{ ...STUGAN, lat: undefined }, 'tryck på kartan där resmålet ligger'],
+    [{ ...STUGAN, lat: 95 }, 'tryck på kartan där resmålet ligger'],
+  ]) assert.equal(g.admin({ t: 'hemresaAdd', ...msg }), err);
+  assert.equal(apply(g.room, 'tok-rod', { t: 'hemresaAdd', ...STUGAN }), 'bara värden får göra det');
+  assert.equal(g.admin({ t: 'hemresaAdd', ...STUGAN, clues: ['a', 'b', 'c', 'd'], name: 'x'.repeat(50) }), null);
+  const h = g.room.hemresor[0];
+  assert.equal(h.clues.length, 3);
+  assert.equal(h.name.length, 30);
+  assert.deepEqual(viewFor(g.room, null, 'admin').hemresor, g.room.hemresor);
+  assert.equal(viewFor(g.room, null, 'stage').hemresor, undefined, 'storbilden ser inte resmålen i förväg');
+  assert.equal(viewFor(g.room, 'tok-rod', 'player').hemresor, undefined);
+  assert.equal(g.admin({ t: 'hemresaDel', id: 'finns-inte' }), 'okänt resmål');
+  assert.equal(g.admin({ t: 'hemresaDel', id: h.id }), null);
+  for (let i = 0; i < 10; i++) g.admin({ t: 'hemresaAdd', ...STUGAN });
+  assert.equal(g.admin({ t: 'hemresaAdd', ...STUGAN }), 'det får plats tio egna resmål');
+  const old = JSON.parse(JSON.stringify(g.room));
+  delete old.hemresor;
+  delete old.settings.hemresa;
+  normalize(old);
+  assert.deepEqual(old.hemresor, []);
+  assert.equal(old.settings.hemresa, true);
+});
+
+test('hemresan: efter slutställningen, ledtrådar från riktning till egna, egna nålar och guldnålen utan poäng', () => {
+  const g = hemspel([STUGAN]);
+  const { s, ids } = g;
+  const view = () => viewFor(g.room, null, 'stage').slutstation;
+  assert.equal(view().hemNext, true);
+  const scores = { ...s.scores };
+  assert.deepEqual(hemLadder(s.hem), ['Resmålet ligger åt norr från Säffle.', 'Det är 7 mil dit fågelvägen.', ...STUGAN.clues]);
+  g.admin({ t: 'next' });
+  assert.equal(s.step, 'hem');
+  assert.equal(g.as(ids[0], { t: 'hemsvar', lat: 'x', lon: 1 }), 'ogiltig plats');
+  g.as(ids[0], { t: 'hemsvar', lat: 59.7, lon: 13.1 });
+  g.as(ids[1], { t: 'hemsvar', lat: 58, lon: 15 });
+  assert.equal(g.as(ids[0], { t: 'brake' }), 'tåget har inte gått än');
+  // Resmålet och de andra lagens nålar syns inte under resan.
+  assert.ok(!JSON.stringify(view()).includes('Mormors stuga'));
+  assert.deepEqual(view().hem.placed, { [ids[0]]: true, [ids[1]]: true });
+  assert.equal(view().hem.mine, null);
+  assert.deepEqual(viewFor(g.room, `tok-${ids[0]}`, 'player').slutstation.hem.mine, { lat: 59.7, lon: 13.1 });
+  assert.deepEqual(view().hem.clues, [hemLadder(s.hem)[0]]);
+  assert.equal(speechLine(view()).text, 'Hemresan. Utan poäng, bara för nöjes skull. Resmålet ligger åt norr från Säffle.');
+  // Klockan går vidare av sig själv, en ledtråd i taget.
+  for (let i = 1; i < 4; i++) {
+    g.clock.add(HEM_MS);
+    tick(g.room, g.clock.now);
+    assert.equal(view().hem.clues.length, i + 1);
+  }
+  g.clock.add(HEM_MS);
+  tick(g.room, g.clock.now);
+  assert.equal(s.step, 'hemma');
+  const h = view().hemma;
+  assert.equal(h.name, 'Mormors stuga');
+  assert.deepEqual(h.best, [ids[0]]);
+  assert.ok(h.pins[ids[0]].km < h.pins[ids[1]].km);
+  assert.deepEqual(s.scores, scores, 'hemresan ger inga poäng');
+  assert.equal(speechLine(view()).text, 'Framme! Vi är i Mormors stuga.');
+  assert.equal(g.admin({ t: 'next' }), 'resan är slut');
+  assert.ok(g.room.travelled.some((t) => t.kind === 'hem' && t.id === s.hem.id));
+});
+
+test('hemresan: nästa kväll väljs ett annat resmål, och utan resmål eller avslagen blir det ingen', () => {
+  const two = [STUGAN, { name: 'Lissabon 2023', lat: 38.72, lon: -9.14, clues: ['Här åt vi pastel de nata.'] }];
+  const g = hemspel(two, 4);
+  const first = g.s.hem.name;
+  g.admin({ t: 'next' });
+  while (g.s.step === 'hem') g.admin({ t: 'next' });
+  g.admin({ t: 'endGame' });
+  g.admin({ t: 'start' });
+  assert.notEqual(g.room.slutstation.hem.name, first);
+  assert.equal(hemLadder(g.room.slutstation.hem.name === 'Lissabon 2023' ? two[1] : two[0]).length > 1, true);
+  const none = hemspel([]);
+  assert.equal(none.s.hem, null);
+  assert.equal(viewFor(none.room, null, 'stage').slutstation.hemNext, false);
+  assert.equal(none.admin({ t: 'next' }), 'resan är slut');
+  const g2 = setup(4, 1);
+  g2.admin({ t: 'setGame', game: 'slutstation' });
+  g2.admin({ t: 'hemresaAdd', ...STUGAN });
+  g2.admin({ t: 'setHemresa', on: false });
+  g2.admin({ t: 'start' });
+  assert.equal(g2.room.slutstation.hem, null);
+});
+
+test('passet: varje lag får en utmärkelse, olika när det går, och bara positiva', () => {
+  const g = setup(4, 5);
+  g.admin({ t: 'setGame', game: 'slutstation' });
+  g.admin({ t: 'setResor', n: 4 });
+  g.admin({ t: 'start' });
+  const s = g.room.slutstation;
+  const ids = g.room.teams.map((t) => t.id);
+  g.admin({ t: 'next' });
+  // Första laget svarar rätt vid första stationen. De andra väntar.
+  g.as(ids[0], { t: 'pick', id: s.trip.id });
+  g.as(ids[0], { t: 'brake' });
+  while (s.step !== 'end') g.admin({ t: 'next' });
+  const aw = awards(g.room);
+  assert.deepEqual(Object.keys(aw).sort(), [...ids].sort());
+  assert.equal(aw[ids[0]].title, 'Tidigast i spaken');
+  assert.equal(aw[ids[0]].text, 'Rätt vid 10 poäng');
+  const titles = Object.values(aw).map((a) => a.title);
+  assert.ok(titles.every((t) => !/sämst|sist|fel|förlor/i.test(t)));
+  assert.deepEqual(viewFor(g.room, null, 'stage').slutstation.awards, aw);
+  assert.match(V.stage(viewFor(g.room, null, 'stage'), g.clock.now), /Tidigast i spaken/);
+  assert.match(V.player(viewFor(g.room, `tok-${ids[0]}`, 'player'), g.clock.now), /Ert pass/);
+});
+
+test('huset: konduktören läser det storbilden visar, lamporna följer resan och blinkar i lagets färg', () => {
+  const g = setup(4, 2);
+  g.room.speakers = [{ id: 'media_player.vardagsrum', name: 'Vardagsrum', area: 'Vardagsrum', lights: [{ id: 'light.tak', color: false }, { id: 'light.ring', color: true }] }];
+  g.admin({ t: 'setGame', game: 'slutstation' });
+  g.admin({ t: 'setHogtalare', id: 'media_player.vardagsrum' });
+  g.admin({ t: 'setLjus', on: true });
+  g.admin({ t: 'start' });
+  const s = g.room.slutstation;
+  const ids = g.room.teams.map((t) => t.id);
+  assert.equal(viewFor(g.room, null, 'stage').slutstation.konduktor, true);
+  assert.equal(V.speech(viewFor(g.room, null, 'stage').slutstation), null, 'storbilden tiger när konduktören läser');
+  let want = effect(g.room);
+  assert.equal(want.lights.mode, 'intro');
+  assert.match(want.say.text, /^Slutstation\. Vid varje station/);
+  g.admin({ t: 'next' });
+  want = effect(g.room);
+  assert.equal(want.lights.mode, 'ride');
+  assert.equal(want.say.player, 'media_player.vardagsrum');
+  assert.ok(want.say.text.includes(s.trip.clues[0].text));
+  assert.equal(want.flash, undefined);
+  const key = want.say.key;
+  g.as(ids[2], { t: 'pick', id: s.trip.tickets[0] });
+  g.as(ids[2], { t: 'brake' });
+  want = effect(g.room);
+  assert.equal(want.say.key, key, 'samma station: samma utrop');
+  assert.equal(want.flash.color, g.room.teams[2].color);
+  g.admin({ t: 'next' });
+  assert.notEqual(effect(g.room).say.key, key);
+  while (s.step !== 'arrive') g.admin({ t: 'next' });
+  want = effect(g.room);
+  assert.equal(want.lights.mode, 'arrive');
+  assert.equal(want.say.delay, 2200, 'konduktören väntar in flipptavlan');
+  // Vid melodin tiger konduktören.
+  while (!(s.step === 'plats' && s.q.kind !== 'karta')) g.admin({ t: 'next' });
+  if (['melodi', 'musik'].includes(s.q.kind)) assert.equal(effect(g.room).say, undefined);
+  // Konduktören avslagen, och lamporna avslagna.
+  const h = setup(4, 2);
+  h.room.speakers = g.room.speakers;
+  h.admin({ t: 'setGame', game: 'slutstation' });
+  h.admin({ t: 'setHogtalare', id: 'media_player.vardagsrum' });
+  h.admin({ t: 'setKonduktor', on: false });
+  h.admin({ t: 'start' });
+  assert.deepEqual(effect(h.room), {});
+  assert.equal(viewFor(h.room, null, 'stage').slutstation.konduktor, false);
+});
+
+test('lokföraren: storbildens knapp får tåget att gå i introt, och efter en stund vid ankomsten och svaren', () => {
+  const g = game();
+  const { s } = g;
+  assert.equal(g.as('rod', { t: 'lok' }), 'bara storbilden har lokförarens knapp');
+  assert.equal(g.admin({ t: 'lok' }), null);
+  assert.equal(s.step, 'ride');
+  assert.equal(g.admin({ t: 'lok' }), 'vänta lite', 'inte under resan');
+  while (s.step !== 'arrive') g.admin({ t: 'next' });
+  assert.equal(g.admin({ t: 'lok' }), 'vänta lite', 'ankomsten visas först');
+  g.clock.add(7000);
+  assert.equal(g.admin({ t: 'lok' }), null);
+  assert.equal(s.step, 'plats');
+  g.admin({ t: 'next' });
+  assert.equal(s.step, 'platssvar');
+  assert.equal(g.admin({ t: 'lok' }), 'vänta lite');
+  g.clock.add(6000);
+  assert.equal(g.admin({ t: 'lok' }), null);
+  assert.equal(s.step, 'ride');
+  assert.deepEqual(V.stageKey(' ', viewFor(g.room, null, 'stage')), null, 'mellanslag under resan gör inget');
+  assert.match(V.stage(viewFor(g.room, null, 'stage'), g.clock.now), /^(?!.*data-stage="lok")/s);
 });
