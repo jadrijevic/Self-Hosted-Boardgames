@@ -115,12 +115,17 @@ export function apply(room, token, msg, isAdmin = false, now = Date.now(), rng =
       }
       return null;
     }
+    // Laget väljer sitt namn själv i lobbyn. Värden kan rätta ett namn, också under spelet.
     case 'renameTeam': {
-      if (!isAdmin) return 'bara värden får göra det';
       const team = room.teams.find((t) => t.id === msg.team);
-      const name = clean(msg.name, 14);
       if (!team) return 'okänt lag';
+      if (!isAdmin) {
+        if (!dev || dev.role !== 'team' || dev.team !== team.id) return 'bara laget självt får byta sitt namn';
+        if (room.phase !== 'lobby') return 'namnet byts i lobbyn';
+      }
+      const name = clean(msg.name, 14);
       if (!name) return 'namnet får inte vara tomt';
+      if (room.teams.some((t) => t !== team && t.name.toLowerCase() === name.toLowerCase())) return 'ett annat lag heter redan så';
       team.name = name;
       return null;
     }
