@@ -632,3 +632,115 @@ input{font:inherit;padding:10px 12px;border-radius:12px;border:2px solid var(--l
 .ss-pts{width:auto!important;min-width:8vh;padding:0 1.2vh;border-radius:4vh!important}
 .player .ss-pts{min-width:48px;padding:0 8px}
 .player .ss-stamps{grid-template-columns:1fr}
+
+/* Låtlinjen: en mörk scen med vinylskiva, och lagens tidslinjer som kort i årets färg. */
+.ll{position:fixed;inset:0;padding:3.5vh 3.5vw;display:flex;flex-direction:column;gap:2vh;font-size:var(--min);overflow:hidden;background:radial-gradient(ellipse at 15% 0%,#3B2A6B 0,#1A1333 50%,#0C0A1C 100%);color:#F6F0FF;--muted:#C9B8FF}
+.ll p{margin:0}
+.ll-vinyl{position:relative;flex:none;width:17vh;height:17vh;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle,transparent 0 30%,rgba(255,255,255,.05) 30.5% 31%,transparent 31.5%),repeating-radial-gradient(circle,#181818 0 .35vh,#0B0B0B .35vh .7vh);box-shadow:0 0 0 .4vh #2A2440,0 2vh 5vh rgba(0,0,0,.6)}
+.ll-vinyl::after{content:'';position:absolute;inset:0;border-radius:50%;background:conic-gradient(from 30deg,transparent 0 10%,rgba(255,255,255,.14) 14%,transparent 20% 60%,rgba(255,255,255,.1) 64%,transparent 70%)}
+.ll-vinyl.spin{animation:ll-spin 1.8s linear infinite}
+.ll-label{width:38%;height:38%;border-radius:50%;display:grid;place-items:center;background:#E4572E;color:#fff;font-size:5vh;font-weight:900;box-shadow:inset 0 0 0 .5vh rgba(0,0,0,.15)}
+@keyframes ll-spin{to{transform:rotate(360deg)}}
+.ll-kicker{font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#C9B8FF}
+.ll-q{font-size:6vh;font-weight:900;line-height:1.05}
+.ll-song{font-size:5vh;font-weight:900;line-height:1.08;overflow-wrap:anywhere}
+.ll-artist{font-size:3.8vh;font-weight:700;color:#D8CCF7;overflow-wrap:anywhere}
+.ll-top{position:relative;flex:none;display:flex;align-items:center;gap:3vw}
+.ll-now{flex:1;min-width:0;display:flex;flex-direction:column;gap:1vh}
+.ll .clockw small{color:#C9B8FF}
+.ll .clock{color:#F6F0FF}
+.ll-eq{display:flex;gap:.8vh;height:4.5vh;align-items:flex-end}
+.ll-eq i{width:1.5vh;height:100%;border-radius:.5vh;background:linear-gradient(#F5C342,#E4572E);transform-origin:bottom;animation:ll-eq .8s ease-in-out calc(var(--k) * -137ms) infinite alternate}
+@keyframes ll-eq{from{transform:scaleY(.2)}to{transform:scaleY(1)}}
+.ll-rows{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;gap:1.2vh}
+.ll-rows.many{gap:.8vh}
+.ll-row{display:grid;grid-template-columns:17vw minmax(0,1fr) auto;align-items:center;gap:1.2vw;padding:.8vh 1.2vw;border-radius:2vh;background:rgba(255,255,255,.06);border-left:1vh solid var(--c)}
+.ll-team{font-weight:800;line-height:1.08;overflow-wrap:anywhere}
+.ll-line{display:flex;gap:.5vw;align-items:center;min-width:0;height:7.5vh}
+.ll-card{position:relative;flex:0 1 7.5vw;min-width:0;height:100%;border-radius:1.2vh;display:grid;place-items:center;background:hsl(var(--h) 65% 52%);color:#fff;box-shadow:0 .5vh 1.2vh rgba(0,0,0,.35)}
+.ll-card b{font-weight:900;font-variant-numeric:tabular-nums;text-shadow:0 .2vh .4vh rgba(0,0,0,.3)}
+.ll-rows.many .ll-line{height:5.6vh}
+.ll-st{display:flex;align-items:center;justify-content:flex-end;gap:.8vw;min-width:13vw}
+.ll-mark{font-weight:900;color:#7FE0A8}
+.ll-n{display:grid;font-weight:900;font-variant-numeric:tabular-nums}
+.ll-tok{display:inline-grid;place-items:center;min-width:4.4vh;height:4.4vh;padding:0 .8vh;border-radius:2.2vh;background:radial-gradient(circle at 35% 35%,#FFE08A,#E9B63A 60%,#B7831C);color:#3A2A05;font-weight:900;font-variant-numeric:tabular-nums}
+.ll-row.done{background:rgba(127,224,168,.14)}
+/* Svaret: året vänds fram efter trumvirveln, sedan rör sig korten lag för lag. */
+.ll-reveal .ll-top{padding-right:25vw}
+.ll-reveal .ll-vinyl{width:14vh;height:14vh}
+.ll-yearbox{flex:none;display:grid;place-items:center;min-width:24vh;height:14vh;padding:0 2vh;border-radius:2.4vh;background:#F5C342;color:#1B1030;font-size:10vh;font-weight:900;font-variant-numeric:tabular-nums;box-shadow:0 1.5vh 4vh rgba(0,0,0,.45)}
+.ll-qm,.ll-y{grid-area:1/1}
+.ll-qm{animation:ll-out .15s linear var(--d) both}
+.ll-y{animation:ll-flipin .6s cubic-bezier(.3,1.5,.5,1) var(--d) both}
+.ll-ans .ll-now{animation:ll-fade .5s ease-out calc(var(--d) + 200ms) both}
+@keyframes ll-out{to{opacity:0}}
+@keyframes ll-flipin{from{opacity:0;transform:rotateX(90deg)}to{opacity:1;transform:none}}
+@keyframes ll-fade{from{opacity:0;transform:translateY(1vh)}to{opacity:1;transform:none}}
+.ll-new.ok{box-shadow:0 0 0 .45vh #fff,0 0 3vh hsl(var(--h) 90% 60%);animation:ll-drop .7s cubic-bezier(.3,1.4,.5,1) var(--d) both}
+@keyframes ll-drop{from{opacity:0;transform:translateY(-4vh) scale(.9)}to{opacity:1;transform:none}}
+.ll-new.bought::after{content:'';position:absolute;top:.5vh;right:.5vh;width:1.8vh;height:1.8vh;border-radius:50%;background:#F5C342;box-shadow:0 0 0 .3vh #B7831C}
+.ll-new.miss{animation:ll-miss 1.3s ease-in var(--d) both}
+.ll-new.miss::before{content:'';position:absolute;inset:0;border-radius:inherit;background:linear-gradient(45deg,transparent 46%,#fff 46% 54%,transparent 54%),linear-gradient(-45deg,transparent 46%,#fff 46% 54%,transparent 54%) #E4572E;opacity:.9}
+@keyframes ll-miss{0%{opacity:0;transform:translateY(-4vh) scale(.9)}25%{opacity:1;transform:none}55%{transform:rotate(-6deg)}100%{opacity:.45;transform:translateY(1vh) rotate(-10deg)}}
+.ll-reveal .ll-row.ok{animation:ll-rowok .6s ease-out var(--dd) both}
+.ll-reveal .ll-row.miss{animation:ll-rowmiss .6s ease-out var(--dd) both}
+@keyframes ll-rowok{to{background:rgba(63,167,115,.28)}}
+@keyframes ll-rowmiss{to{background:rgba(228,87,46,.16)}}
+.ll-reveal .ll-mark{animation:ll-fade .4s ease-out var(--dd) both;color:#FF9C7E}
+.ll-reveal .ll-row.ok .ll-mark{color:#7FE0A8}
+.ll-n .was,.ll-n .now{grid-area:1/1;justify-self:end}
+.ll-n .was{animation:ll-out .2s linear var(--dd) both}
+.ll-n .now{animation:ll-fade .4s ease-out var(--dd) both}
+.ll-stack{display:grid}
+.ll-info,.ll-over{grid-area:1/1;min-width:0}
+.ll-info{display:flex;flex-direction:column;gap:1vh}
+.ll-over{align-self:stretch;padding:2vh 2vw;border-radius:2.4vh;background:#F5C342;color:#1B1030;font-size:5vh;font-weight:900;line-height:1.1;overflow-wrap:anywhere;animation:ll-pop .5s cubic-bezier(.2,.8,.3,1) var(--d) both}
+@keyframes ll-pop{from{opacity:0;transform:scale(.9)}to{opacity:1;transform:none}}
+.ll .ss-lok{top:3.5vh;bottom:auto;right:3.5vw}
+.ll-intro .ss-lok{top:auto;bottom:3.5vh}
+/* Början och slutet */
+.ll-intro{justify-content:center;gap:3vh;padding:5vh 6vw}
+.ll-hero{display:flex;align-items:center;gap:3vw}
+.ll-hero .ll-vinyl{width:24vh;height:24vh}
+.ll-big{font-size:12vh;font-weight:900;line-height:1;letter-spacing:-.02em;background:linear-gradient(90deg,#F5C342,#E4572E 45%,#C77DFF);-webkit-background-clip:text;background-clip:text;color:transparent}
+.ll-sub{font-size:5vh;font-weight:800;color:#D8CCF7}
+.ll-rules{margin:0;padding-left:1.2em;display:grid;gap:1.2vh;line-height:1.3}
+.ll-first{display:flex;align-items:center;gap:1.5vw;font-weight:800}
+.ll-first .ll-card{flex:0 0 13vh}
+.ll-first span{color:#D8CCF7}
+.ll-end{justify-content:center}
+.ll-winner{font-size:7vh;font-weight:900;line-height:1.1;text-align:center}
+.ll-end .ll-line{display:none}
+.ll-award{grid-column:2;grid-row:1;font-weight:800;color:#F5C342}
+.ll-conf{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.ll-conf i{position:absolute;top:0;left:var(--x);width:1.2vh;height:2vh;border-radius:.3vh;background:hsl(var(--h) 85% 60%);animation:ll-fall 3.6s linear calc(var(--k) * -101ms) infinite}
+@keyframes ll-fall{from{transform:translateY(0) rotate(0)}to{transform:translateY(93vh) rotate(540deg);opacity:.2}}
+/* Mobilen */
+.ll-ptok{display:flex;align-items:center;gap:6px}
+.ll-ptok .ll-tok{min-width:26px;height:26px;border-radius:13px;font-size:.95rem}
+.ll-pnow .ll-vinyl{width:96px;height:96px;margin:0 auto;box-shadow:0 0 0 3px #2A2440,0 8px 18px rgba(0,0,0,.3)}
+.ll-pnow .ll-label{font-size:1.4rem}
+.ll-pline{gap:8px;text-align:left}
+.ll-pc{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:12px;padding:10px 14px;border-radius:14px;background:hsl(var(--h) 65% 48%);color:#fff}
+.ll-pc b{font-size:1.4rem;font-weight:900;font-variant-numeric:tabular-nums}
+.ll-pc span{font-size:.95rem;font-weight:600;line-height:1.25;overflow-wrap:anywhere}
+.ll-pc.ok{box-shadow:0 0 0 3px #fff,0 0 0 6px var(--green);animation:ll-drop .7s cubic-bezier(.3,1.4,.5,1) calc(var(--d) + 300ms) both}
+.ll-slot{width:100%;padding:12px;border:2px dashed var(--line);border-radius:14px;background:transparent;color:var(--muted);font:inherit;font-size:1rem;font-weight:800}
+.ll-slot.on{display:grid;gap:2px;border:2px solid var(--ink);background:var(--ink);color:#fff}
+.ll-slot small{font-weight:600;opacity:.85}
+.ll-opts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ll-opts button{padding:12px 8px;border:2px solid var(--line);border-radius:14px;background:#fff;color:var(--ink);font:inherit;font-size:1rem;font-weight:800;overflow-wrap:anywhere}
+.ll-opts button.on{border-color:var(--ink);background:var(--ink);color:#fff}
+.ll-buy.on{background:#F5C342;color:#1B2430}
+.go[disabled]{opacity:.5}
+.ll-good{margin:0;font-size:1.6rem;font-weight:900;color:var(--green)}
+.ll-bad{margin:0;font-size:1.6rem;font-weight:900;color:var(--red)}
+.ll-pyear{display:grid;margin:0;font-size:3rem;font-weight:900;font-variant-numeric:tabular-nums}
+.ll-ans .ll-ptitle{animation:ll-fade .5s ease-out calc(var(--d) + 200ms) both}
+div.ll-later{display:grid;gap:14px;animation:ll-fade .5s ease-out var(--d) both}
+.ll-ptitle{margin:0;font-size:1.15rem;font-weight:800;overflow-wrap:anywhere}
+.ll-aslots{display:flex;flex-wrap:wrap;gap:6px}
+.ll-aslots .btn{padding:8px 10px;font-size:.9rem}
+.ll-secret summary{cursor:pointer;font-weight:700}
+.ll-secret p{margin:6px 0 0}
+.ll-end>*:not(.ll-conf){position:relative;z-index:1}

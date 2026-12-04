@@ -78,11 +78,13 @@ export function createHemma({ haUrl = '', haToken = '', kiwixUrl = '', tts = 'tt
     return list.map((s) => ({ ...s, area: rooms[s.id]?.area ?? null, lights: (rooms[s.id]?.lights ?? []).map((l) => ({ id: String(l.id), color: Boolean(l.color) })) }));
   }
 
-  // Spelar en låt från början på högtalaren. Music Assistant söker själv upp den hos Spotify.
+  // Spelar en låt från början på högtalaren. Med uri spelas exakt den inspelningen, annars söker
+  // Music Assistant själv upp låten hos Spotify på titel och artist.
   // Ett fel betyder att låten inte spelas. Tar svaret för lång tid vet vi inte, och då kastas ett fel med namnet TimeoutError.
-  async function play(player, { artist, title }) {
+  async function play(player, { artist, title, uri }) {
     if (!ha) throw new Error('Home Assistant är inte inställt');
-    await haPost('music_assistant/play_media', { entity_id: player, media_id: title, artist, media_type: 'track', enqueue: 'replace' }, PLAY_TIMEOUT_MS);
+    const what = uri ? { media_id: uri } : { media_id: title, artist };
+    await haPost('music_assistant/play_media', { entity_id: player, ...what, media_type: 'track', enqueue: 'replace' }, PLAY_TIMEOUT_MS);
   }
   async function stop(player) {
     if (!ha) return;
