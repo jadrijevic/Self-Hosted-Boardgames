@@ -6,6 +6,7 @@ import { viewFor } from '../../server/room.js';
 import { beginRound } from '../../games/syna/game.js';
 import { TASKS, taskById } from '../../games/syna/tasks.js';
 import { setup, playRound } from '../../test/helpers.js';
+import { platsQuestion } from '../../games/slutstation/game.js';
 
 const LONG = ['Mormors gänget', 'Kusinerna Berg', 'Farfars pojkar', 'Tomtenissarna', 'Glöggmästarna', 'Pepparkakorna'];
 const cases = [];
@@ -224,6 +225,9 @@ for (const id of ['viskningen', 'alfabetet', 'tystnaden']) {
   const g = setup(6, 4);
   longNames(g);
   g.admin({ t: 'setGame', game: 'slutstation' });
+  // En högtalare med långt namn, så att den tredje frågan blir en riktig låt.
+  g.room.speakers = [{ id: 'media_player.vardagsrummet', name: 'Vardagsrummets stora högtalare' }];
+  g.admin({ t: 'setHogtalare', id: 'media_player.vardagsrummet' });
   g.admin({ t: 'start' });
   snap(g, 'intro');
   const s = g.room.slutstation;
@@ -246,24 +250,38 @@ for (const id of ['viskningen', 'alfabetet', 'tystnaden']) {
     snap(g, `${s.trip.kind}-framme`);
     g.admin({ t: 'next' });
     // Frågan på plats: hälften av lagen har svarat, sedan svaren.
-    ids.slice(0, 3).forEach((id, i) => g.as(id, s.q.kind === 'ar' ? { t: 'svar', year: 1900 + i * 37 } : { t: 'svar', lat: 45 + i * 3, lon: 5 + i * 4 }));
+    ids.slice(0, 3).forEach((id, i) => g.as(id, s.q.input === 'year' ? { t: 'svar', year: 1900 + i * 37 } : { t: 'svar', lat: 45 + i * 3, lon: 5 + i * 4 }));
     g.as(ids[0], { t: 'klar' });
     snap(g, `plats-${s.q.kind}`);
     g.admin({ t: 'next' });
     snap(g, `platssvar-${s.q.kind}`);
     g.admin({ t: 'next' });
   }
-  // Den tredje sortens fråga: årtalet eller melodin, beroende på var rotationen står.
+  // Den tredje sortens fråga: en riktig låt, i båda formerna (årtal och karta), och sedan melodin som
+  // tar över när låten inte hörs. Frågan byggs om här för att få med båda formerna.
   while (s.step === 'ride') g.admin({ t: 'next' });
   g.admin({ t: 'next' });
-  ids.slice(0, 4).forEach((id, i) => g.as(id, s.q.kind === 'ar' ? { t: 'svar', year: 1950 + i * 11 } : { t: 'svar', lat: 40 + i * 5, lon: -5 + i * 9 }));
+  const answerAll = () => ids.slice(0, 4).forEach((id, i) => g.as(id, s.q.input === 'year' ? { t: 'svar', year: 1950 + i * 11 } : { t: 'svar', lat: 40 + i * 5, lon: -5 + i * 9 }));
+  for (const input of ['year', 'map']) {
+    let tries = 0;
+    while (s.q.input !== input && tries++ < 50) s.q = platsQuestion(s, Math.random);
+    s.answers = {};
+    s.done = {};
+    answerAll();
+    snap(g, `plats-${s.q.kind}-${input}`);
+    g.admin({ t: 'next' });
+    snap(g, `platssvar-${s.q.kind}-${input}`);
+    s.step = 'plats';
+  }
+  g.admin({ t: 'ljud', ok: false });
+  answerAll();
   snap(g, `plats-${s.q.kind}`);
   g.admin({ t: 'next' });
   snap(g, `platssvar-${s.q.kind}`);
   s.journey = s.journeys - 1;
   s.step = 'arrive';
   s.scores = Object.fromEntries(ids.map((id, i) => [id, [48, 48, 30, 12, 2, 0][i]]));
-  g.admin({ t: 'next' });
+  while (s.step !== 'end') g.admin({ t: 'next' }); // förbi frågan på plats
   snap(g, 'end');
 }
 

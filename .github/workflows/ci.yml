@@ -121,7 +121,7 @@ jobs:
             -H 'Sec-WebSocket-Version: 13' -H 'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==' http://127.0.0.1:8090/ws)" = 101
           docker exec prov node deploy/kontroll.js
           sudo test -s "$RUNNER_TEMP/data/room.json"
-          docker exec prov test -f /app/deploy/boardgames-installera-v2.sh
+          docker exec prov test -f /app/deploy/boardgames-installera-v3.sh
           docker exec prov test -f /app/deploy/boardgames-uppdatera-v1.sh
           docker exec prov test -f /app/deploy/compose.yaml
           # En värd startar spelet. Efter en omstart, som vid en uppdatering, ska spelet finnas kvar.
@@ -150,7 +150,7 @@ jobs:
           sudo mkdir -p /mnt/system_apps/appdata
           kor() {
             sudo env PROJ="$PROJ" SKRIPTKATALOG="$RUNNER_TEMP/unraid/scripts" CRONFIL="$RUNNER_TEMP/unraid/boardgames.cron" \
-              KALLA="$PWD" PORT=8090 DRYRUN=false "$@" bash deploy/boardgames-installera-v2.sh > "$UT" 2>&1 \
+              KALLA="$PWD" PORT=8090 DRYRUN=false "$@" bash deploy/boardgames-installera-v3.sh > "$UT" 2>&1 \
               || { cat "$UT"; fel "installationen misslyckades: $(grep -E 'FEL|Avbryter|misslyckades|Kunde inte' "$UT" | head -4 | tr '\n' ' ')"; }
             cat "$UT"
           }

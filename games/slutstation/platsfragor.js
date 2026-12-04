@@ -78,3 +78,38 @@ export function parseNotes(s) {
     return { hz: 440 * 2 ** (semis / 12), beats };
   });
 }
+
+// Riktiga låtar, som Home Assistant spelar via Music Assistant (Spotify) när värden har valt en högtalare.
+// year: året låten först kom ut. ort: där artisten kommer ifrån (född eller bildad), för kartfrågan.
+// fragor: vilka frågor låten passar för. Bara årsfrågan när hemorten är otydlig eller inte säger något.
+// Åren och orterna är skrivna ur allmänt kända uppgifter och inte kontrollerade mot Wikipedia än.
+export const LATAR = [
+  { artist: 'Lill-Babs', title: 'Är du kär i mej ännu Klas-Göran?', year: 1959, ort: 'Järvsö', lat: 61.71, lon: 16.17 },
+  { artist: 'Elvis Presley', title: 'Jailhouse Rock', year: 1957, ort: 'Tupelo, USA', lat: 34.26, lon: -88.7 },
+  { artist: 'The Beatles', title: 'Yesterday', year: 1965, ort: 'Liverpool', lat: 53.41, lon: -2.98 },
+  { artist: 'Johnny Cash', title: 'Ring of Fire', year: 1963, ort: 'Kingsland, USA', lat: 33.86, lon: -92.3 },
+  { artist: 'Édith Piaf', title: 'Non, je ne regrette rien', year: 1960, ort: 'Paris', lat: 48.86, lon: 2.35 },
+  { artist: 'José Feliciano', title: 'Feliz Navidad', year: 1970, ort: 'Puerto Rico', lat: 18.3, lon: -66.88 },
+  { artist: 'ABBA', title: 'Dancing Queen', year: 1976, ort: 'Stockholm', lat: 59.33, lon: 18.07 },
+  { artist: 'Queen', title: 'Bohemian Rhapsody', year: 1975, ort: 'London', lat: 51.51, lon: -0.13 },
+  { artist: 'Wham!', title: 'Last Christmas', year: 1984, ort: 'Bushey, England', lat: 51.64, lon: -0.36 },
+  { artist: 'Europe', title: 'The Final Countdown', year: 1986, ort: 'Upplands Väsby', lat: 59.52, lon: 17.91 },
+  { artist: 'Gipsy Kings', title: 'Bamboleo', year: 1987, ort: 'Arles, Frankrike', lat: 43.68, lon: 4.63 },
+  { artist: 'Roxette', title: 'The Look', year: 1989, ort: 'Halmstad', lat: 56.67, lon: 12.86 },
+  { artist: 'Madonna', title: 'Like a Prayer', year: 1989, ort: 'Bay City, USA', lat: 43.59, lon: -83.89 },
+  { artist: 'Carola', title: 'Fångad av en stormvind', year: 1991, ort: 'Stockholm', lat: 59.33, lon: 18.07 },
+  { artist: 'Nirvana', title: 'Smells Like Teen Spirit', year: 1991, ort: 'Aberdeen, USA', lat: 46.98, lon: -123.82 },
+  { artist: 'Mariah Carey', title: 'All I Want for Christmas Is You', year: 1994, ort: 'New York', lat: 40.87, lon: -73.43 },
+  { artist: 'Céline Dion', title: 'My Heart Will Go On', year: 1997, ort: 'Québec, Kanada', lat: 45.72, lon: -73.49 },
+  { artist: 'Lena Philipsson', title: 'Det gör ont', year: 2004, ort: 'Vetlanda', lat: 57.43, lon: 15.08 },
+  { artist: 'Shakira', title: "Hips Don't Lie", year: 2006, ort: 'Barranquilla, Colombia', lat: 10.96, lon: -74.8 },
+  { artist: 'Adele', title: 'Rolling in the Deep', year: 2010, ort: 'London', lat: 51.6, lon: -0.07 },
+  { artist: 'PSY', title: 'Gangnam Style', year: 2012, ort: 'Seoul', lat: 37.57, lon: 126.98 },
+  { artist: 'Avicii', title: 'Wake Me Up', year: 2013, ort: 'Stockholm', lat: 59.33, lon: 18.07 },
+  { artist: 'Daft Punk', title: 'Get Lucky', year: 2013, ort: 'Paris', lat: 48.86, lon: 2.35 },
+  { artist: 'Måns Zelmerlöw', title: 'Heroes', year: 2015, ort: 'Lund', lat: 55.7, lon: 13.19 },
+  { artist: 'Ed Sheeran', title: 'Shape of You', year: 2017, ort: 'England', lat: 52.22, lon: 1.35, fragor: ['ar'] },
+  { artist: 'Brenda Lee', title: "Rockin' Around the Christmas Tree", year: 1958, ort: 'Atlanta, USA', lat: 33.75, lon: -84.39 },
+  { artist: 'Idina Menzel', title: 'Let It Go', year: 2013, ort: 'New York', lat: 40.71, lon: -74.01, fragor: ['ar'] },
+  { artist: 'Inger Nilsson', title: 'Här kommer Pippi Långstrump', year: 1969, ort: 'Stockholm', lat: 59.33, lon: 18.07, fragor: ['ar'] },
+];

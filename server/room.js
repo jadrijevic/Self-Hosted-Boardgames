@@ -23,10 +23,11 @@ export function newRoom(teamCount = 4) {
     phase: 'lobby',
     teams: TEAM_PRESETS.slice(0, n).map((t) => ({ ...t })),
     devices: {}, // hemlig token -> { id, role, team, name }
-    settings: { material: false, long: false, practice: true, resor: 6, plats: true },
+    settings: { material: false, long: false, practice: true, resor: 6, plats: true, hogtalare: '' },
     records: {}, // rekordboken: uppdrag -> { value, team, date }. Följer med mellan kvällarna.
     gallery: [], // släktens galleri: gubbarna från Gubben. Följer med mellan kvällarna.
     travelled: [], // resedagboken: resmålen i Slutstation, så att samma resmål inte kommer för ofta
+    speakers: [], // högtalarna som Home Assistant har, hämtade av servern
   };
 }
 
@@ -39,6 +40,8 @@ export function normalize(room) {
   room.gallery ??= []; // släktens galleri: gubbarna från Gubben
   room.settings.resor ??= 6; // antal resor i Slutstation
   room.settings.plats ??= true; // frågan på plats efter varje resa i Slutstation
+  room.settings.hogtalare ??= ''; // högtalaren som spelar musiken i Slutstation, eller ingen
+  room.speakers ??= []; // högtalarna som Home Assistant har, hämtade av servern
   room.travelled ??= []; // resedagboken i Slutstation
   // Ett spel som inte finns längre, eller ett läge från före valet av spel, får förvalt spel.
   if (!Object.hasOwn(GAMES, room.game)) { room.phase = 'lobby'; room.game = DEFAULT_GAME; }
@@ -138,6 +141,13 @@ export function apply(room, token, msg, isAdmin = false, now = Date.now(), rng =
       room.settings.resor = msg.n;
       return null;
     }
+    case 'setHogtalare': {
+      if (!isAdmin) return 'bara värden får göra det';
+      if (room.phase !== 'lobby') return 'inställningen kan bara ändras i lobbyn';
+      if (msg.id !== '' && !(room.speakers ?? []).some((s) => s.id === msg.id)) return 'okänd högtalare';
+      room.settings.hogtalare = msg.id;
+      return null;
+    }
     case 'setGame': {
       if (!isAdmin) return 'bara värden får välja spel';
       if (room.phase !== 'lobby') return 'spelet kan bara väljas i lobbyn';
@@ -191,6 +201,7 @@ export function viewFor(room, token, kind, online = new Set()) {
   }
   if (kind === 'admin') {
     view.unseated = entries.filter(([tok, d]) => !d.role && online.has(tok)).length;
+    view.speakers = room.speakers ?? [];
   }
   return view;
 }

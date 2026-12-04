@@ -318,7 +318,7 @@ input{font:inherit;padding:10px 12px;border-radius:12px;border:2px solid var(--l
 /* Barnresan */
 .ss-kids.ss-ride,.ss-kids:not(.ss-arrive){grid-template-columns:minmax(0,1fr) 44vw;grid-template-rows:auto 1fr auto;grid-template-areas:"top top" "win side" "line line"}
 .ss-kwin{grid-area:win;display:flex;flex-direction:column;gap:2vh;min-height:0}
-.ss-kwin .ss-frame{max-height:40vh}
+.ss-kwin .ss-frame{max-height:32vh} /* plats för lagens flaggor ovanför linjen */
 .ss-kwin .ss-text{font-size:5vh;-webkit-line-clamp:3}
 .ss-kside{grid-area:side;display:flex;flex-direction:column;gap:1.6vh;min-height:0}
 .ss-tix{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1.4vh 1vw}
@@ -462,3 +462,16 @@ input{font:inherit;padding:10px 12px;border-radius:12px;border:2px solid var(--l
 .player .ss-prow b{font-size:1.2rem}
 .player .ss-prow small{font-size:.9rem}
 .player .ss-sub{font-size:1rem}
+
+/* Slutstation: fotot ur Wikipedia. I barnens fönster täcker det hela rutan, annars ligger det som ett
+   vykort över kartan. Det syns först när det har laddats; finns det inget ligger fönstret eller kartan kvar. */
+.ss-frame,.ss-amap,.ss-pwin{position:relative}
+.ss-photo{opacity:0;transition:opacity .6s}
+.ss-photo.ok{opacity:1}
+.ss-photo.win{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover}
+.ss-photo.card{position:absolute;right:3%;top:4%;width:44%;aspect-ratio:4/3;object-fit:cover;border:.8vh solid #FFF;border-radius:.8vh;transform:rotate(3deg);box-shadow:0 1vh 3vh rgba(0,0,0,.45)}
+.ss-pwin .ss-photo.card{border-width:4px;border-radius:4px;box-shadow:0 4px 12px rgba(0,0,0,.4)}
+.ss-pphoto{margin:0 0 12px;border-radius:14px;overflow:hidden}
+.ss-pphoto .ss-photo{display:block;width:100%;aspect-ratio:3/2;object-fit:cover}
+.ss-photo.card.l{right:auto;left:3%;transform:rotate(-3deg)}
+.ss-photo.card.b{top:auto;bottom:4%}

@@ -1,0 +1,106 @@
+// Kontakten med Home Assistant och Kiwix, prövad mot påhittade svar i stället för riktiga tjänster.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createHemma, firstPhoto } from '../server/hemma.js';
+
+// Ett påhittat nät: svaren väljs efter adressen, och varje anrop sparas.
+function fakeNet(routes) {
+  const calls = [];
+  const fetchImpl = async (url, init = {}) => {
+    calls.push({ url, init });
+    for (const [pattern, answer] of routes) {
+      if (url.includes(pattern)) {
+        const a = typeof answer === 'function' ? await answer(url, init) : answer;
+        const body = a.body ?? '';
+        return {
+          ok: (a.status ?? 200) < 400,
+          status: a.status ?? 200,
+          url,
+          headers: new Map(Object.entries(a.headers ?? {})),
+          json: async () => JSON.parse(body),
+          text: async () => body,
+          arrayBuffer: async () => new TextEncoder().encode(body).buffer,
+        };
+      }
+    }
+    return { ok: false, status: 404, url, headers: new Map(), text: async () => '' };
+  };
+  return { calls, fetchImpl };
+}
+
+test('fotot väljs ur artikeln: inte flaggor, kartor, vapen eller små bilder', () => {
+  const html = '<img src="./I/Flag_of_Sweden.svg.png.webp" width="220"><img src="./I/Kiruna_vapen.png" width="200">'
+    + '<img src="./I/Sverigekarta-Kiruna.png.webp" width="300"><img src="./I/liten.jpg.webp" width="40">'
+    + '<img src="./I/Kiruna_kyrka_2010.jpg.webp" width="250" height="180"><img src="./I/annan.jpg">';
+  assert.equal(firstPhoto(html), './I/Kiruna_kyrka_2010.jpg.webp');
+  assert.equal(firstPhoto('<img src="../I/Utan_bredd.JPG">'), '../I/Utan_bredd.JPG');
+  assert.equal(firstPhoto('<p>ingen bild</p>'), null);
+});
+
+test('högtalarna är Music Assistants spelare som går att nå, sorterade efter namn', async () => {
+  const states = [
+    { entity_id: 'media_player.koket', state: 'idle', attributes: { app_id: 'music_assistant', friendly_name: 'Köket' } },
+    { entity_id: 'media_player.tv', state: 'idle', attributes: { friendly_name: 'TV' } },
+    { entity_id: 'media_player.borta', state: 'unavailable', attributes: { app_id: 'music_assistant', friendly_name: 'Borta' } },
+    { entity_id: 'media_player.altan', state: 'playing', attributes: { app_id: 'music_assistant', friendly_name: 'Altanen' } },
+    { entity_id: 'light.lampa', state: 'on', attributes: { app_id: 'music_assistant' } },
+  ];
+  const net = fakeNet([['/api/states', { body: JSON.stringify(states) }]]);
+  const h = createHemma({ haUrl: 'http://ha:8123/', haToken: 'hemlig', fetchImpl: net.fetchImpl });
+  assert.equal(h.music, true);
+  assert.deepEqual(await h.speakers(), [{ id: 'media_player.altan', name: 'Altanen' }, { id: 'media_player.koket', name: 'Köket' }]);
+  assert.equal(net.calls[0].url, 'http://ha:8123/api/states');
+  assert.equal(net.calls[0].init.headers.Authorization, 'Bearer hemlig');
+  // Utan adress eller token finns ingen musik, och inget anrop görs.
+  const none = createHemma({ haUrl: 'http://ha:8123', haToken: '', fetchImpl: net.fetchImpl });
+  assert.equal(none.music, false);
+  assert.deepEqual(await none.speakers(), []);
+  await assert.rejects(none.play('media_player.koket', { artist: 'ABBA', title: 'Dancing Queen' }));
+  assert.equal(net.calls.length, 1);
+});
+
+test('låten spelas och stoppas via Home Assistant, och ett fel från Home Assistant syns', async () => {
+  const net = fakeNet([
+    ['play_media', (url, init) => (JSON.parse(init.body).media_id === 'Finns inte' ? { status: 500 } : { body: '[]' })],
+    ['media_pause', { body: '[]' }],
+  ]);
+  const h = createHemma({ haUrl: 'http://ha:8123', haToken: 't', fetchImpl: net.fetchImpl });
+  await h.play('media_player.koket', { artist: 'ABBA', title: 'Dancing Queen' });
+  const sent = net.calls[0];
+  assert.equal(sent.url, 'http://ha:8123/api/services/music_assistant/play_media');
+  assert.equal(sent.init.method, 'POST');
+  assert.deepEqual(JSON.parse(sent.init.body), { entity_id: 'media_player.koket', media_id: 'Dancing Queen', artist: 'ABBA', media_type: 'track', enqueue: 'replace' });
+  await assert.rejects(h.play('media_player.koket', { artist: 'X', title: 'Finns inte' }), /500/);
+  await h.stop('media_player.koket');
+  assert.equal(net.calls.at(-1).url, 'http://ha:8123/api/services/media_player/media_pause');
+  assert.deepEqual(JSON.parse(net.calls.at(-1).init.body), { entity_id: 'media_player.koket' });
+});
+
+test('fotot hämtas ur Kiwix en gång, även när många mobiler frågar samtidigt', async () => {
+  const feed = '<feed><entry><link type="text/html" href="/content/wikipedia_en_all_2026-01"/></entry>'
+    + '<entry><link type="text/html" href="/content/wikipedia_sv_all_maxi_2026-07"/></entry></feed>';
+  const net = fakeNet([
+    ['/catalog/', { body: feed }],
+    ['/content/wikipedia_sv_all_maxi_2026-07/New_York', { body: '<img src="./I/Flag_of_New_York.svg.png.webp" width="300"><img src="./I/Manhattan.jpg.webp" width="320">' }],
+    ['/content/wikipedia_sv_all_maxi_2026-07/Tomt', { body: '<p>ingen bild</p>' }],
+    ['/I/Manhattan.jpg.webp', { body: 'BILD', headers: { 'content-type': 'image/webp' } }],
+  ]);
+  const h = createHemma({ kiwixUrl: 'http://kiwix:8080/', fetchImpl: net.fetchImpl });
+  assert.equal(h.pictures, true);
+  const all = await Promise.all([h.photo('New York'), h.photo('New York'), h.photo('New York')]);
+  for (const p of all) {
+    assert.equal(p.type, 'image/webp');
+    assert.equal(p.body.toString(), 'BILD');
+  }
+  assert.deepEqual(net.calls.map((c) => c.url), [
+    'http://kiwix:8080/catalog/v2/entries?count=500',
+    'http://kiwix:8080/content/wikipedia_sv_all_maxi_2026-07/New_York',
+    'http://kiwix:8080/content/wikipedia_sv_all_maxi_2026-07/I/Manhattan.jpg.webp',
+  ]);
+  assert.equal(await h.photo('Tomt'), null);
+  // Ett fel sparas inte: nästa försök görs på nytt.
+  await assert.rejects(h.photo('Saknas'));
+  await assert.rejects(h.photo('Saknas'));
+  assert.equal(net.calls.filter((c) => c.url.endsWith('/Saknas')).length, 2);
+  assert.equal(await createHemma({}).photo('New York'), null);
+});

@@ -9,7 +9,7 @@ import { RESMAL } from './resmal.js';
 import { BARNMAL, EGENSKAPER } from './barn.js';
 import { PLACE } from '../../public/slutstation-platser.js';
 import { boxAround } from '../../public/slutstation-projektion.js';
-import { AR, PEKA, MELODIER } from './platsfragor.js';
+import { AR, PEKA, MELODIER, LATAR } from './platsfragor.js';
 import * as R from './rakna.js';
 
 export const meta = {
@@ -29,9 +29,10 @@ export const JOURNEYS = [4, 6];
 export const REMEMBER = 200; // så många resor sparas i resedagboken, så att samma resmål inte kommer för ofta
 // På plats: en fråga efter varje resa som alla lag svarar på samtidigt. Närmast får PLATS_POINTS.
 export const PLATS_KINDS = ['karta', 'ar', 'melodi'];
-export const PLATS_MS = { karta: 30_000, ar: 30_000, melodi: 45_000 };
+export const PLATS_MS = { karta: 30_000, ar: 30_000, melodi: 45_000, musik: 45_000 };
 export const SVAR_MS = 12_000;
 export const PLATS_POINTS = 2;
+export const PHOTO_STATION = { vuxen: 3, barn: 2 }; // stationen där fotot visas första gången
 export const YEAR_START = 1950;
 
 const shuffle = (list, rng) => {
@@ -157,6 +158,7 @@ export function start(room, now = Date.now(), rng = Math.random) {
     answers: {}, // lagens svar på plats: { lat, lon } eller { year }
     done: {}, // lag som har svarat klart på plats
     usedQ: [], // frågor som redan har ställts i kväll
+    musik: room.settings.hogtalare || '', // högtalaren för riktiga låtar; tomt betyder de inbyggda melodierna
   };
   room.phase = 'game';
   return null;
@@ -178,6 +180,8 @@ function depart(room, now, rng) {
     const t = BARNMAL.find((x) => x.id === id);
     g.trip = { kind, id, landskap: t.landskap, sky: R.sky(R.sunAltitude(t.lat, t.lon, now)), ...kidsLadder(t, rng) };
   }
+  // Fotots adress får en ny nyckel varje resa, så att mobilerna inte visar förra resans bild ur sitt minne.
+  g.trip.photo = Math.floor(rng() * 1e9).toString(36);
   g.step = 'ride';
   g.station = 0;
   g.draft = {};
@@ -225,8 +229,9 @@ function advance(room, now) {
 
 // Frågan på plats. Sorten turas om. Kartfrågan pekar ut en ort i närheten av resmålet,
 // årsfrågan hör till resmålet om det finns en sådan, och melodin är en av de fria melodierna.
-export function platsQuestion(g, rng) {
-  const kind = PLATS_KINDS[g.journey % PLATS_KINDS.length];
+export function platsQuestion(g, rng, { noMusic = false } = {}) {
+  let kind = PLATS_KINDS[g.journey % PLATS_KINDS.length];
+  if (kind === 'melodi' && g.musik && !noMusic) kind = 'musik';
   const t = g.trip;
   const here = t.kind === 'vuxen' ? PLACE[t.id] : BARNMAL.find((b) => b.id === t.id);
   const fresh = (list, key) => list.filter((x) => !g.usedQ.includes(`${kind}:${x[key]}`));
@@ -237,17 +242,25 @@ export function platsQuestion(g, rng) {
     // Kartan visar en ruta på 3 600 km där orten inte ligger i mitten.
     const [x, y, w, h] = boxAround(p.lat, p.lon, 3600);
     const box = [x + (rng() - 0.5) * w * 0.5, y + (rng() - 0.5) * h * 0.5, w, h];
-    return { kind, key: p.id, text: `Peka ut ${p.name} på kartan.`, answer: { name: p.name, lat: p.lat, lon: p.lon }, box };
+    return { kind, input: 'map', key: p.id, text: `Peka ut ${p.name} på kartan.`, answer: { name: p.name, lat: p.lat, lon: p.lon }, box };
   }
   if (kind === 'ar') {
     const clues = t.clues.map((c) => c.text).join(' ');
     const ok = fresh(AR, 'text').filter((a) => !clues.includes(String(a.year)));
     const own = ok.filter((a) => a.near === t.id);
     const a = pick(own.length ? own : ok.length ? ok : AR, rng);
-    return { kind, key: a.text, text: a.text, answer: { year: a.year } };
+    return { kind, input: 'year', key: a.text, text: a.text, answer: { year: a.year } };
+  }
+  if (kind === 'musik') {
+    const s = pick(fresh(LATAR, 'title').length ? fresh(LATAR, 'title') : LATAR, rng);
+    const which = pick(s.fragor ?? ['ar', 'karta'], rng);
+    const answer = { title: s.title, artist: s.artist, year: s.year, name: s.ort, lat: s.lat, lon: s.lon };
+    return which === 'ar'
+      ? { kind, input: 'year', key: s.title, text: 'Vilket år kom låten?', track: { artist: s.artist, title: s.title }, answer }
+      : { kind, input: 'map', key: s.title, text: 'Var kommer artisten ifrån? Peka på kartan.', track: { artist: s.artist, title: s.title }, answer, box: boxAround(40, -40, 20000, 1.6) };
   }
   const m = pick(fresh(MELODIER, 'id').length ? fresh(MELODIER, 'id') : MELODIER, rng);
-  return { kind, key: m.id, text: 'Vart kommer melodin ifrån? Peka på kartan.', notes: m.notes, tempo: m.tempo, answer: { name: m.land, title: m.title, lat: m.lat, lon: m.lon }, box: boxAround(40, -40, 20000, 1.6) };
+  return { kind: 'melodi', input: 'map', key: m.id, text: 'Vart kommer melodin ifrån? Peka på kartan.', notes: m.notes, tempo: m.tempo, answer: { name: m.land, title: m.title, lat: m.lat, lon: m.lon }, box: boxAround(40, -40, 20000, 1.6) };
 }
 
 function beginPlats(room, now, rng) {
@@ -267,7 +280,7 @@ function revealPlats(room, now) {
   const q = g.q;
   const off = {};
   for (const [team, a] of Object.entries(g.answers)) {
-    off[team] = q.kind === 'ar' ? Math.abs(a.year - q.answer.year) : Math.round(R.distanceKm(a, q.answer));
+    off[team] = q.input === 'year' ? Math.abs(a.year - q.answer.year) : Math.round(R.distanceKm(a, q.answer));
   }
   const best = Math.min(...Object.values(off));
   const won = Object.keys(off).filter((id) => off[id] === best);
@@ -341,7 +354,7 @@ export function apply(room, ctx, msg, now = Date.now(), rng = Math.random) {
       const team = teamOf(ctx, msg, room);
       if (!team) return 'bara ett lag kan svara';
       if (g.done[team]) return 'ni har redan svarat';
-      if (g.q.kind === 'ar') {
+      if (g.q.input === 'year') {
         if (!Number.isInteger(msg.year) || msg.year < 0 || msg.year > 2100) return 'ogiltigt år';
         g.answers[team] = { year: msg.year };
       } else {
@@ -349,6 +362,17 @@ export function apply(room, ctx, msg, now = Date.now(), rng = Math.random) {
         if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return 'ogiltig plats';
         g.answers[team] = { lat: Math.round(lat * 1000) / 1000, lon: Math.round(lon * 1000) / 1000 };
       }
+      return null;
+    }
+    // Servern säger till när låten inte gick att spela. Då blir frågan en av de inbyggda melodierna.
+    case 'ljud': {
+      if (!ctx.isAdmin) return 'bara servern säger det';
+      if (g.step !== 'plats' || g.q.kind !== 'musik' || msg.ok !== false) return null;
+      g.q = platsQuestion(g, rng, { noMusic: true });
+      g.usedQ.push(`${g.q.kind}:${g.q.key}`);
+      g.answers = {};
+      g.done = {};
+      g.endsAt = now + PLATS_MS[g.q.kind];
       return null;
     }
     case 'klar': {
@@ -427,6 +451,7 @@ export function view(room, ctx) {
     braked: Object.fromEntries(Object.entries(g.locked).map(([team, l]) => [team, l.station])),
     mine: own ? { draft: g.draft[own] ?? null, locked: g.locked[own] ?? null } : null,
     history: g.results.map((r) => ({ kind: r.kind, name: r.name, lat: r.lat, lon: r.lon })),
+    photo: picture(room) ? t.photo ?? 'x' : null, // nyckel till /bild/nu när ett foto får visas, annars null
   };
   if (ctx.isAdmin) out.answers = Object.fromEntries(Object.keys(g.scores).map((id) => [id, { draft: g.draft[id] ?? null, locked: g.locked[id] ?? null, name: g.draft[id] && t ? nameOf(t.kind, g.locked[id]?.id ?? g.draft[id]) : null }]));
   if (g.step === 'ride') {
@@ -459,7 +484,7 @@ export function view(room, ctx) {
   if (g.step === 'plats' || g.step === 'platssvar') {
     const q = g.q;
     const open = g.step === 'platssvar';
-    out.q = { kind: q.kind, text: q.text, box: q.box ?? null, notes: q.notes ?? null, tempo: q.tempo ?? null, answer: open ? q.answer : null, result: open ? q.result : null };
+    out.q = { kind: q.kind, input: q.input, text: q.text, box: q.box ?? null, notes: q.notes ?? null, tempo: q.tempo ?? null, answer: open ? q.answer : null, result: open ? q.result : null };
     // Lagens svar syns för alla först när svaren visas. Innan dess ser laget bara sitt eget.
     out.svar = open ? g.answers : own && g.answers[own] ? { [own]: g.answers[own] } : {};
     out.done = Object.fromEntries(Object.keys(g.scores).map((id) => [id, Boolean(g.done[id]) || (open && Boolean(g.answers[id]))]));
@@ -467,6 +492,24 @@ export function view(room, ctx) {
   }
   if (g.step === 'end') out.standings = standings(room);
   return out;
+}
+
+// Det servern ska göra utanför spelet: spela låten på högtalaren medan frågan om den pågår.
+export function effect(room) {
+  const g = room.slutstation;
+  if (!g || g.step !== 'plats' || g.q?.kind !== 'musik' || !g.musik) return null;
+  return { play: { player: g.musik, artist: g.q.track.artist, title: g.q.track.title }, journey: g.journey };
+}
+
+// Artikeln i svenska Wikipedia vars foto får visas just nu: från 4 poäng för vuxna, 6 poäng för barnen,
+// och när tåget är framme. Före det finns ingen bild att hämta, så adressen avslöjar inget.
+export function picture(room) {
+  const g = room.slutstation;
+  const t = g?.trip;
+  if (!t) return null;
+  const open = ['arrive', 'plats', 'platssvar'].includes(g.step) || (g.step === 'ride' && g.station >= PHOTO_STATION[t.kind]);
+  if (!open) return null;
+  return (t.kind === 'vuxen' ? RESMAL.find((d) => d.id === t.id)?.wiki : BARNMAL.find((b) => b.id === t.id)?.wiki) ?? null;
 }
 
 // Händelseloggen: en rad per station, broms och ankomst.

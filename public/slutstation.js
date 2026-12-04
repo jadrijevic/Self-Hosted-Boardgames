@@ -42,6 +42,34 @@ function line(s, g, small) {
 const TRAIN = '<svg viewBox="0 0 120 44"><rect x="2" y="6" width="104" height="30" rx="10" fill="#F5C342"/><path d="M96 6h6c8 0 14 7 16 15l1 7c0 4-3 8-7 8H96Z" fill="#E4572E"/><rect x="12" y="13" width="18" height="11" rx="3" fill="#2D7DD2"/><rect x="36" y="13" width="18" height="11" rx="3" fill="#3FA773"/><rect x="60" y="13" width="18" height="11" rx="3" fill="#2D7DD2"/><circle cx="24" cy="38" r="5" fill="#1B2430"/><circle cx="80" cy="38" r="5" fill="#1B2430"/></svg>';
 
 // Fönstret: himlen som den är just nu på resmålet, och landskapet när det har visats.
+// Fotot ur Wikipedia (via servern och Kiwix) när det får visas. Nyckeln byts varje resa. Ett foto som
+// inte finns tas bort och efterfrågas inte igen, och då syns det som ligger under: fönstret eller kartan.
+const photoState = new Map(); // nyckel -> true när fotot har laddats, false när det inte finns
+function photo(g, cls = '') {
+  const k = g.photo;
+  if (!k || photoState.get(k) === false) return '';
+  return `<img class="ss-photo ${cls}${photoState.get(k) ? ' ok' : ''}" src="/bild/nu?k=${encodeURIComponent(k)}" data-photo="${esc(k)}" alt="">`;
+}
+if (typeof document !== 'undefined') {
+  document.addEventListener('load', (e) => {
+    const k = e.target?.dataset?.photo;
+    if (k) { photoState.set(k, true); e.target.classList.add('ok'); }
+  }, true);
+  document.addEventListener('error', (e) => {
+    const k = e.target?.dataset?.photo;
+    if (k) { photoState.set(k, false); e.target.remove(); }
+  }, true);
+}
+
+// Vykortet läggs i det hörn av kartan som ligger längst från det viktiga (resmålet eller cirkeln).
+// Kartan är centrerad på mitten av sina punkter, så det räcker att jämföra med den mitten.
+function awayFrom(points, focus) {
+  const xy = points.map((p) => project(p.lat, p.lon));
+  const mid = (i) => (Math.min(...xy.map((q) => q[i])) + Math.max(...xy.map((q) => q[i]))) / 2;
+  const [fx, fy] = project(focus.lat, focus.lon);
+  return `${fx > mid(0) ? 'l' : 'r'} ${fy < mid(1) ? 'b' : 't'}`;
+}
+
 function windowSvg(sky, land) {
   const SKY = { dag: ['#7EC8F2', '#D7EFFB'], skymning: ['#5B4C8A', '#F4A36B'], natt: ['#0B1630', '#22355F'] }[sky] ?? ['#7EC8F2', '#D7EFFB'];
   const dark = sky === 'natt' ? 0.5 : sky === 'skymning' ? 0.22 : 0;
@@ -174,12 +202,12 @@ export function stage(s, now) {
   const clue = `<div class="ss-clue"><p class="ss-kicker">Ledtråd ${g.station + 1} · ${g.points[g.station]} poäng</p><p class="ss-text">${esc(c.text)}</p></div>`;
   if (t.kind === 'barn') {
     return `<div class="ss ss-kids">${top}
-      <div class="ss-kwin"><div class="ss-frame">${windowSvg(t.sky, t.landskap)}</div>${clue}</div>
+      <div class="ss-kwin"><div class="ss-frame">${windowSvg(t.sky, t.landskap)}${photo(g, 'win')}</div>${clue}</div>
       <div class="ss-kside"><p class="ss-kicker">Vart åker vi? Barnen svarar.</p>${tickets(t, null, false)}</div>
       ${line(s, g)}</div>`;
   }
   const side = t.circle
-    ? `<div class="ss-frame map">${mapSvg({ points: [HOME], circle: t.circle, ring: t.ring, aspect: 1.25, minKm: 900 })}</div><p class="ss-cap">${t.ring ? `${milText(t.ring.km)} från Säffle` : 'Någonstans i ringen'}</p>`
+    ? `<div class="ss-frame map">${mapSvg({ points: [HOME], circle: t.circle, ring: t.ring, aspect: 1.25, minKm: 900 })}${photo(g, `card ${awayFrom([HOME, t.circle], t.circle)}`)}</div><p class="ss-cap">${t.ring ? `${milText(t.ring.km)} från Säffle` : 'Någonstans i ringen'}</p>`
     : `<div class="ss-frame">${windowSvg(t.sky, t.landskap)}</div><p class="ss-cap">${skyText(t.sky)}</p>`;
   return `<div class="ss ss-dark ss-ride">${top}${clue}<div class="ss-side">${side}</div>${line(s, g)}</div>`;
 }
@@ -203,7 +231,7 @@ function arriveStage(s, g) {
   return `<div class="ss ${a.kind === 'barn' ? 'ss-kids' : 'ss-dark'} ss-arrive">
     <div class="ss-atext"><p class="ss-kicker">Framme i</p><div class="ss-aname" style="${size}">${name}</div>
       <p class="ss-sub">${a.land ? `${esc(a.land)} · ` : ''}${milText(a.km)} från Säffle</p><p class="ss-sub">Har någon här varit där?</p></div>
-    <div class="ss-amap">${map}</div>
+    <div class="ss-amap">${map}${photo(g, `card ${awayFrom([a, ...pins], a)}`)}</div>
     <div class="ss-cards${ids.length > 4 ? ' many' : ''}">${ids.map((id) => guessCard(s, g, id)).join('')}</div></div>`;
 }
 
@@ -265,7 +293,7 @@ export function player(s, now) {
     const x = mine ? a.guesses[mine] : null;
     const res = !mine ? '' : !x ? '<p class="txt">Ni gissade inte den här gången.</p>' : x.right ? `<p class="ss-good">Rätt! +${x.points} poäng</p>` : `<p class="txt">Ni gissade ${esc(x.name)}, ${x.km != null ? `${milText(x.km)} bort` : 'fel'}.</p>`;
     const pins = s.teams.filter((t) => a.guesses[t.id] && !a.guesses[t.id].right && a.guesses[t.id].lat != null).map((t) => ({ lat: a.guesses[t.id].lat, lon: a.guesses[t.id].lon, color: col(s, t.id) }));
-    return `${top}<section class="card2"><p class="ss-kicker">Framme i</p><p class="ss-pname">${a.pic ? `${a.pic} ` : ''}${esc(a.name)}</p>${res}</section>
+    return `${top}<section class="card2"><p class="ss-kicker">Framme i</p><p class="ss-pname">${a.pic ? `${a.pic} ` : ''}${esc(a.name)}</p>${res}</section>${g.photo ? `<div class="ss-pphoto">${photo(g)}</div>` : ''}
       <div class="ss-pmap">${mapSvg({ points: [a, ...pins], pins: [{ ...a, target: true }, ...pins], lines: [{ from: HOME, to: a }], labels: [{ ...a, text: a.name, big: true }], aspect: 1.3, minKm: a.kind === 'barn' ? 3000 : 1200 })}</div>
       <div class="ss-cards">${s.teams.map((t) => guessCard(s, g, t.id)).join('')}</div>`;
   }
@@ -287,7 +315,7 @@ export function player(s, now) {
   } else if (t.kind === 'barn') {
     act = `<section class="card2">${tickets(t, null, false)}</section>`;
   }
-  const win = `<div class="ss-pwin">${t.circle ? mapSvg({ points: [HOME], circle: t.circle, ring: t.ring, aspect: 1.6, minKm: 900 }) : windowSvg(t.sky, t.landskap)}<span>${t.circle ? (t.ring ? `${milText(t.ring.km)} från Säffle` : 'Någonstans i ringen') : skyText(t.sky)}</span></div>`;
+  const win = `<div class="ss-pwin">${t.circle ? mapSvg({ points: [HOME], circle: t.circle, ring: t.ring, aspect: 1.6, minKm: 900 }) : windowSvg(t.sky, t.landskap)}${photo(g, t.circle ? `card ${awayFrom([HOME, t.circle], t.circle)}` : 'win')}<span>${t.circle ? (t.ring ? `${milText(t.ring.km)} från Säffle` : 'Någonstans i ringen') : skyText(t.sky)}</span></div>`;
   const konduktor = me.role === 'judge' ? '<p class="ss-note">Läs ledtråden högt för alla.</p>' : '';
   // Ledtråden och fönstret (eller kartan) först, sedan valet och spaken. Äldre ledtrådar sist.
   const cs = clueCards(g).split('<ul class="ss-older">');
@@ -357,6 +385,8 @@ export function action(d) {
     case 'setResor': return { t: 'setResor', n: Number(d.n) };
     case 'setPlats': return { t: 'setPlats', on: d.on === '1' };
     case 'klar': return { t: 'klar' };
+    case 'ljud': return { t: 'ljud', ok: false };
+    case 'setHogtalare': return { t: 'setHogtalare', id: d.id ?? '' };
     default: return null;
   }
 }
@@ -366,9 +396,15 @@ export function action(d) {
 export function lobby(s) {
   const n = s.settings.resor ?? 6;
   const plats = s.settings.plats !== false;
+  // Högtalarna som Home Assistant har. Utan vald högtalare spelar storbilden de inbyggda melodierna.
+  const sp = s.speakers ?? [];
+  const valt = s.settings.hogtalare ?? '';
+  const ljud = !plats || !sp.length ? '' : `<p class="lbl">Musiken i frågan på plats</p><div class="gtwo">${[{ id: '', name: 'Inbyggda melodier' }, ...sp]
+    .map((h) => `<button class="btn ghost${valt === h.id ? ' on' : ''}" data-do="setHogtalare" data-id="${esc(h.id)}">${esc(h.name)}</button>`).join('')}</div>
+    <p class="muted">${valt ? 'Riktiga låtar spelas på högtalaren. Gissa året eller var artisten kommer ifrån.' : 'Storbilden spelar enkla melodier själv.'}</p>`;
   return `<div class="gtwo">${[4, 6].map((k) => `<button class="btn ghost${n === k ? ' on' : ''}" data-do="setResor" data-n="${k}">${k} resor</button>`).join('')}</div>
     <button class="btn ghost" data-do="setPlats" data-on="${plats ? 0 : 1}">Fråga på plats: ${plats ? 'på' : 'av'}</button>
-    <p class="muted">${n} resor, varannan barnresa${plats ? ', och efter varje resa en fråga där närmast vinner: peka på kartan, gissa året eller melodin' : ''}. Räkna med ${n === 4 ? (plats ? '30' : '25') : (plats ? '40–45' : '35–40')} minuter. Sista resan ger dubbla poäng.</p>`;
+    <p class="muted">${n} resor, varannan barnresa${plats ? ', och efter varje resa en fråga där närmast vinner: peka på kartan, gissa året eller melodin' : ''}. Räkna med ${n === 4 ? (plats ? '30' : '25') : (plats ? '40–45' : '35–40')} minuter. Sista resan ger dubbla poäng.</p>${ljud}`;
 }
 
 export function admin(s, now, armed) {
@@ -388,15 +424,16 @@ export function admin(s, now, armed) {
     const st = a?.locked ? `bromsade vid ${g.points[a.locked.station]}: ${esc(a.name)}` : a?.draft ? `väljer: ${esc(a.name)}` : 'har inte valt';
     return `<div class="rrow" style="--c:${col(s, t.id)}"><div class="rn">${lag(s, t.id)}</div><div class="rd">${g.step === 'ride' ? st : ''}</div><b>${fmt(g.scores[t.id])}</b></div>`;
   }).join('');
+  const tyst = g.step === 'plats' && g.q.kind === 'musik' ? '<button class="btn ghost" data-do="ljud">Hörs ingen musik? Ta en melodi i stället</button>' : '';
   return `<section class="card"><h2>${g.step === 'intro' ? 'Slutstation' : g.step === 'end' ? 'Slutstation' : head(g)}</h2>
-      <p class="muted">${what}</p>${main}${pause}</section>
+      <p class="muted">${what}</p>${main}${tyst}${pause}</section>
     <section class="card"><h2>Lagen</h2><div class="rrows">${rows}</div></section>
     ${endButton(armed)}`;
 }
 
 // ---- På plats ----
 
-const PLATS_NAME = { karta: 'Peka på kartan', ar: 'Gissa året', melodi: 'Melodin' };
+const PLATS_NAME = { karta: 'Peka på kartan', ar: 'Gissa året', melodi: 'Melodin', musik: 'Låten' };
 const PLATS_POINTS = 2;
 const YEAR_START = 1950;
 
@@ -404,9 +441,10 @@ function platsAnswerText(q) {
   if (!q?.answer) return '';
   if (q.kind === 'ar') return `Rätt svar: ${q.answer.year}.`;
   if (q.kind === 'melodi') return `Melodin var ${q.answer.title}, från ${q.answer.name}.`;
+  if (q.kind === 'musik') return q.input === 'year' ? `${q.answer.title} med ${q.answer.artist} kom ${q.answer.year}.` : `${q.answer.artist} kommer från ${q.answer.name}. Låten var ${q.answer.title}.`;
   return `Här ligger ${q.answer.name}.`;
 }
-const offText = (q, off) => (q.kind === 'ar' ? (off === 0 ? 'exakt' : `${off} år fel`) : off < 10 ? 'mitt i prick' : `${milText(off)} bort`);
+const offText = (q, off) => (q.input === 'year' ? (off === 0 ? 'exakt' : `${off} år fel`) : off < 10 ? 'mitt i prick' : `${milText(off)} bort`);
 
 // Nålarna på kartan: lagens svar, och det rätta svaret när det visas.
 function platsMap(s, g, opts = {}) {
@@ -424,7 +462,7 @@ function platsResults(s, g) {
   return `<div class="ss-prows${rows.length > 3 ? ' many' : ''}">${rows.map((t) => {
     const a = g.svar[t.id];
     const won = r.won.includes(t.id);
-    return `<div class="ss-prow" style="--c:${col(s, t.id)}"><span class="ss-pn">${lag(s, t.id)}</span><b>${q.kind === 'ar' ? a.year : offText(q, r.off[t.id])}</b>${won ? `<span class="ss-pts">+${PLATS_POINTS}</span>` : `<small>${q.kind === 'ar' ? offText(q, r.off[t.id]) : ''}</small>`}</div>`;
+    return `<div class="ss-prow" style="--c:${col(s, t.id)}"><span class="ss-pn">${lag(s, t.id)}</span><b>${q.input === 'year' ? a.year : offText(q, r.off[t.id])}</b>${won ? `<span class="ss-pts">+${PLATS_POINTS}</span>` : `<small>${q.input === 'year' ? offText(q, r.off[t.id]) : ''}</small>`}</div>`;
   }).join('')}${none.length ? `<p class="ss-sub">Svarade inte: ${none.map((t) => lag(s, t.id)).join(', ')}</p>` : ''}</div>`;
 }
 
@@ -436,12 +474,13 @@ function platsStage(s, g) {
   const q = g.q;
   const open = g.step === 'platssvar';
   const head = `<p class="ss-kicker">På plats · ${PLATS_NAME[q.kind]}${open ? '' : ' · närmast får 2 poäng'}</p>`;
-  if (q.kind === 'ar') {
-    return `<div class="ss ss-dark ss-plats ar"><div class="ss-ptext2">${head}<p class="ss-q">${esc(q.text)}</p>
+  const song = q.kind === 'musik' ? (open ? `<p class="ss-q small">${esc(q.answer.artist)}: ${esc(q.answer.title)}</p>` : '<p class="ss-notes" aria-hidden="true">♪ ♫ ♪</p>') : '';
+  if (q.input === 'year') {
+    return `<div class="ss ss-dark ss-plats ar"><div class="ss-ptext2">${head}<p class="ss-q">${esc(q.text)}</p>${song}
       ${open ? `<div class="ss-year">${q.answer.year}</div>` : `<div class="ss-year dim">?</div>${clock(g.endsAt, g.now)}`}</div>
       <div class="ss-pside">${open ? platsResults(s, g) : chips(s, g)}</div></div>`;
   }
-  const big = q.kind === 'melodi' ? (open ? `<p class="ss-q small">${esc(q.answer.title)}, ${esc(q.answer.name)}</p>` : '<p class="ss-q">Vart kommer melodin ifrån?</p><p class="ss-notes" aria-hidden="true">♪ ♫ ♪</p>') : `<p class="ss-q${open ? ' small' : ''}">${esc(q.text)}</p>`;
+  const big = q.kind === 'musik' ? `<p class="ss-q${open ? ' small' : ''}">${esc(open ? `${q.answer.name}` : q.text)}</p>${song}` : q.kind === 'melodi' ? (open ? `<p class="ss-q small">${esc(q.answer.title)}, ${esc(q.answer.name)}</p>` : '<p class="ss-q">Vart kommer melodin ifrån?</p><p class="ss-notes" aria-hidden="true">♪ ♫ ♪</p>') : `<p class="ss-q${open ? ' small' : ''}">${esc(q.text)}</p>`;
   return `<div class="ss ss-dark ss-plats"><div class="ss-ptext2">${head}${big}${open ? platsResults(s, g) : `${chips(s, g)}${clock(g.endsAt, g.now)}`}</div>
     <div class="ss-pmap2">${platsMap(s, g, { aspect: 1.2 })}</div></div>`;
 }
@@ -457,13 +496,13 @@ function platsPlayer(s, g, mine, role) {
     const mineOff = mine ? q.result?.off[mine] : null;
     const you = !mine ? '' : won ? `<p class="ss-good">Närmast! +${PLATS_POINTS} poäng</p>` : mineOff != null ? `<p class="txt">Ni var ${offText(q, mineOff)}.</p>` : '<p class="txt">Ni svarade inte.</p>';
     return `${head}<section class="card2"><p class="lbl">${esc(platsAnswerText(q))}</p>${you}</section>
-      ${q.kind !== 'ar' ? `<div class="ss-pmap">${platsMap(s, g, { aspect: 1.3 })}</div>` : ''}${platsResults(s, g)}`;
+      ${q.input !== 'year' ? `<div class="ss-pmap">${platsMap(s, g, { aspect: 1.3 })}</div>` : ''}${platsResults(s, g)}`;
   }
-  if (!mine) return `${head}${q.kind !== 'ar' ? `<div class="ss-pmap">${platsMap(s, g, { aspect: 1.3 })}</div>` : ''}${role === 'judge' ? '<p class="ss-note">Läs frågan högt för alla.</p>' : ''}`;
+  if (!mine) return `${head}${q.input !== 'year' ? `<div class="ss-pmap">${platsMap(s, g, { aspect: 1.3 })}</div>` : ''}${role === 'judge' ? '<p class="ss-note">Läs frågan högt för alla.</p>' : ''}`;
   const done = g.done[mine];
   const klar = own && !done ? '<button class="go" data-do="klar">Klart, vi svarar så</button>' : done ? '<p class="txt">Ni har svarat. Svaren visas när tiden är slut.</p>' : '';
-  if (q.kind === 'ar') {
-    const y = own?.year ?? YEAR_START;
+  if (q.input === 'year') {
+    const y = own?.year ?? (q.kind === 'musik' ? 1985 : YEAR_START);
     const steps = done ? '' : `<div class="ss-ysteps">${[-10, -1, 1, 10].map((d) => `<button data-ui="year" data-y="${y + d}">${d > 0 ? '+' : '−'}${Math.abs(d)}</button>`).join('')}</div>`;
     return `${head}<section class="card2"><div class="ss-pyear${own ? '' : ' dim'}">${y}</div>${steps}${own ? '' : '<p class="txt">Ändra året med knapparna.</p>'}${klar}</section>`;
   }
