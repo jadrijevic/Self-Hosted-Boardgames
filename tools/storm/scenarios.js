@@ -250,7 +250,11 @@ export function runEvening(seed, report) {
     else if (kind === 'mistap') { admin({ t: 'next' }); if (chance(0.5)) admin({ t: 'next' }); }
     else if (kind === 'undo') { if (admin({ t: 'undo' }) === null) report.undone += 1; }
     else if (kind === 'kick') admin({ t: 'kick', device: dev(d)?.id });
-    else if (kind === 'rename') admin({ t: 'renameTeam', team: pick(teams), name: pick(['Mormors gäng', 'X', '  ', 'A'.repeat(40), '<b>Fet</b>']) });
+    else if (kind === 'rename') {
+      // Värden döper om, eller en mobil försöker döpa sitt eget lag eller ett annat.
+      const msg = { t: 'renameTeam', team: pick(teams), name: pick(['Mormors gäng', 'X', '  ', 'A'.repeat(40), '<b>Fet</b>', 'BLÅ']) };
+      if (chance(0.5)) admin(msg); else send(d.token, msg);
+    }
     else if (kind === 'lobbyOnly') admin(pick([{ t: 'setTeamCount', count: pick([2, 3, 6]) }, { t: 'setMaterial', on: chance(0.5) }, { t: 'setLong', on: chance(0.5) }, { t: 'setPractice', on: chance(0.5) }, { t: 'setGame', game: pick(['syna', 'nope', '__proto__']) }, { t: 'setHogtalare', id: pick(['', 'media_player.koket', '__proto__', null]) }, { t: 'voteClose' }, { t: 'voteReset' }, { t: 'start' }]));
     else if (kind === 'restart') restart();
     else if (kind === 'clock') { now += pick([0, 1000, 44_000, 200_000]); try { tick(room, now); } catch (e) { fail('klockan kastade', e.message); } check(); }
