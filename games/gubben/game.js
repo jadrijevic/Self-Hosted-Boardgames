@@ -5,6 +5,7 @@
 import { PARTS } from './words.js';
 
 export const meta = {
+  icon: '✏️',
   name: 'Gubben',
   tagline: 'Rita en del var. Gissa vad det blev.',
   about: 'Varje lag ritar en gubbe i tre delar med hemliga ord, utan att se de andra delarna. Sedan gissar de andra lagen orden. Gubbarna sparas i galleriet. 15–20 minuter.',

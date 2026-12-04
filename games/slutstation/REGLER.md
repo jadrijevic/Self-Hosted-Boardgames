@@ -4,7 +4,8 @@ Ett tåg går mot ett hemligt resmål. Vid varje station kommer en ledtråd, och
 
 ## Kvällen
 
-- Kvällen har sex resor, eller fyra om värden väljer det i lobbyn. Resorna varvas: barnresa, vuxenresa, barnresa och så vidare.
+- Kvällen har sex resor, eller fyra om värden väljer det i lobbyn.
+- Värden väljer läge i lobbyn. Blandat varvar resorna: barnresa, vuxenresa, barnresa och så vidare. Bara vuxna och bara barn har en sorts resor hela kvällen.
 - Sista resan ger dubbla poäng.
 - Efter varje resa kommer en fråga på plats (går att slå av i lobbyn).
 - Tåget går av sig självt. Värden kan stoppa det en stund eller gå vidare fortare.
@@ -41,6 +42,7 @@ Efter varje resa kommer en fråga som alla lag svarar på samtidigt. Tre sorter 
 - **Peka på kartan:** en ort i närheten av resmålet. Laget trycker på kartan, och nålen går att flytta tills laget är klart.
 - **Gissa året:** ett årtal, gärna ett som hör till resmålet. Laget ställer in året med knappar.
 - **Låten:** har värden valt en högtalare i lobbyn spelas en riktig låt på den (via Home Assistant och Music Assistant). Frågan är antingen vilket år låten kom eller var artisten kommer ifrån, och laget svarar med årsknapparna eller på kartan. Låtens namn syns först med svaret.
+- **Bara barn:** frågan på plats är att peka ut ett av barnresmålen på en världskarta, eller låten och melodin på kartan. Inga årtal.
 - **Melodin:** utan högtalare spelar storbilden en gammal melodi (folkvisor och klassiskt från före 1900), och laget pekar på kartan var den kommer ifrån. Mobilen kan spela den igen. Går låten inte att spela blir frågan en melodi i stället, med full tid. Värden har också en knapp för det, om det blir tyst.
 
 Närmast får 2 poäng, och lag som är lika nära delar. Svaren syns för alla först när tiden är slut (30 sekunder, 45 för låten och melodin), eller när alla lag har tryckt Klart. Samma fråga kommer inte två gånger samma kväll.

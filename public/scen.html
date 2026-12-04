@@ -26,6 +26,7 @@
   </section>
   <section>
     <div class="tiles" id="teams"></div>
+    <div id="vote"></div>
     <div class="others" id="others"></div>
     <div class="foot">Väntar på att värden startar.</div>
   </section>
@@ -33,11 +34,13 @@
 <section id="game" hidden></section>
 <script type="module">
 import { connect, esc, popups, runClocks, loadGame } from '/common.js';
+import { voteBoard, voting } from '/rosta.js';
 
 const teams = document.getElementById('teams');
 const others = document.getElementById('others');
 const game = document.getElementById('game');
 const voice = document.getElementById('voice');
+const vote = document.getElementById('vote');
 
 // Husets röst: webbläsarens talsyntes läser upp uppdraget. Den måste slås på med ett tryck.
 let voiceOn = false;
@@ -106,7 +109,12 @@ function draw(m, s) {
       return `<div class="tile${ready ? ' ready' : ''}" style="--c:${esc(t.color)}"><div class="n">Lag ${esc(t.name)}</div><div class="s">${status}</div></div>`;
     }).join('');
     const judge = s.judges.some((d) => d.online) ? 'klar' : 'saknas';
-    others.textContent = `Publik: ${s.audience.filter((d) => d.online).length}${m.judge === false ? '' : `  ·  Kontrollant: ${judge}`}`;
+    // Under omröstningen tar tavlan lagens plats, och lagen sammanfattas på en rad.
+    const showVote = voting(s);
+    document.body.classList.toggle('voting', showVote);
+    vote.innerHTML = showVote ? voteBoard(s, link.now()) : '';
+    const ready = s.teams.filter((t) => t.devices.some((d) => d.online)).length;
+    others.textContent = `${showVote ? `Lag redo: ${ready} av ${s.teams.length}  ·  ` : ''}Publik: ${s.audience.filter((d) => d.online).length}${m.judge === false ? '' : `  ·  Kontrollant: ${judge}`}`;
   }
 }
 runClocks(link.now);

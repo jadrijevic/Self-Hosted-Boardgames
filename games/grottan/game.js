@@ -4,6 +4,7 @@
 // Förebilden är brädspelet Diamant.
 
 export const meta = {
+  icon: '💎',
   name: 'Grottan',
   tagline: 'Stanna kvar, eller gå hem?',
   about: 'Alla lag samtidigt. Gå djupare efter skatter, eller gå hem med det ni har. Två knappar, ingen läsning. 10–15 minuter.',

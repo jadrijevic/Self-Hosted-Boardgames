@@ -3,6 +3,7 @@
 import { QUESTIONS } from './questions.js';
 
 export const meta = {
+  icon: '🙋',
   name: 'Rummet svarar',
   tagline: 'Hur många här har …?',
   about: 'Lagen gissar hur många i rummet som har gjort något. Sedan räcker alla upp handen och barnen räknar. 10–15 minuter.',

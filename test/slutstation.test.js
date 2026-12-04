@@ -535,3 +535,49 @@ test('mobilen och storbilden ritar låtfrågan, svaren och högtalarvalet', () =
   assert.deepEqual(V.action({ do: 'setHogtalare', id: 'media_player.koket' }), { t: 'setHogtalare', id: 'media_player.koket' });
   assert.deepEqual(V.action({ do: 'ljud' }), { t: 'ljud', ok: false });
 });
+
+test('läget: blandat, bara vuxna eller bara barn, och barnen får inga årtal på plats', () => {
+  for (const [lage, want] of [['blandat', ['barn', 'vuxen', 'barn', 'vuxen', 'barn', 'vuxen']], ['vuxen', Array(6).fill('vuxen')], ['barn', Array(6).fill('barn')]]) {
+    const g = setup(4, 3);
+    g.admin({ t: 'setGame', game: 'slutstation' });
+    assert.equal(g.admin({ t: 'setLage', lage }), null);
+    g.admin({ t: 'start' });
+    const s = g.room.slutstation;
+    assert.deepEqual(s.kinds, want, lage);
+    assert.equal(viewFor(g.room, null, 'stage').slutstation.lage, lage);
+    assert.match(V.stage(viewFor(g.room, null, 'stage'), g.clock.now), lage === 'barn' ? /Alla resor är barnresor/ : lage === 'vuxen' ? /Alla resor är vuxenresor/ : /Varannan resa/);
+    // Hela kvällen igenom: varje resa har rätt sort, och barnen får bara kartan och melodin.
+    const kinds = [];
+    while (s.step !== 'end') {
+      if (s.step === 'ride') assert.equal(s.trip.kind, want[s.journey]);
+      if (s.step === 'plats') {
+        kinds.push(s.q.kind);
+        if (s.q.kind === 'karta' && lage === 'barn') assert.ok(BARNMAL.some((b) => b.name === s.q.answer.name));
+      }
+      g.admin({ t: 'next' });
+    }
+    if (lage === 'barn') assert.deepEqual(kinds, ['karta', 'melodi', 'karta', 'melodi', 'karta', 'melodi']);
+    else assert.deepEqual(kinds, ['karta', 'ar', 'melodi', 'karta', 'ar', 'melodi']);
+  }
+  const g = setup(4, 1);
+  assert.equal(g.admin({ t: 'setLage', lage: 'tåg' }), 'okänt läge');
+  assert.equal(apply(g.room, 'tok-rod', { t: 'setLage', lage: 'barn' }), 'bara värden får göra det');
+  const old = JSON.parse(JSON.stringify(g.room));
+  delete old.settings.lage;
+  assert.equal(normalize(old).settings.lage, 'blandat');
+});
+
+test('barnläget med högtalare: låtfrågan är alltid kartan', () => {
+  for (let seed = 1; seed <= 5; seed++) {
+    const g = setup(4, seed);
+    g.room.speakers = [{ id: 'media_player.koket', name: 'Köket' }];
+    g.admin({ t: 'setGame', game: 'slutstation' });
+    g.admin({ t: 'setLage', lage: 'barn' });
+    g.admin({ t: 'setHogtalare', id: 'media_player.koket' });
+    g.admin({ t: 'start' });
+    const s = g.room.slutstation;
+    while (!(s.step === 'plats' && s.journey === 1)) g.admin({ t: 'next' });
+    assert.equal(s.q.kind, 'musik');
+    assert.equal(s.q.input, 'map');
+  }
+});
