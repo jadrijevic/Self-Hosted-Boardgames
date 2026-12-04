@@ -460,3 +460,98 @@ test('typsnittet följer med appen och används av alla sidor', async () => {
     await app.close();
   }
 });
+
+test('servern spelar låten på högtalaren, byter till en melodi när den inte hörs och lämnar ut fotot i tid', async () => {
+  const dataDir = mkdtempSync(path.join(tmpdir(), 'boardgames-'));
+  const plays = [];
+  const stops = [];
+  const hemma = {
+    music: true,
+    pictures: true,
+    speakers: async () => [{ id: 'media_player.koket', name: 'Köket' }],
+    play: async (player, track) => { plays.push({ player, ...track }); throw new Error('Spotify svarar inte'); },
+    stop: async (player) => { stops.push(player); },
+    photo: async (article) => ({ type: 'image/jpeg', body: Buffer.from(`foto av ${article}`) }),
+  };
+  const original = console.error;
+  const errors = [];
+  console.error = (...args) => errors.push(args.join(' '));
+  const app = await startServer({ port: 0, dataDir, adminPin: '4321', hemma });
+  const base = `http://127.0.0.1:${app.port}`;
+  try {
+    const host = client(app.port, { kind: 'admin', pin: '4321' });
+    let state = (await host.next((m) => m.t === 'state' && m.state.speakers?.length)).state;
+    assert.deepEqual(state.speakers, [{ id: 'media_player.koket', name: 'Köket' }]);
+    // Varje meddelande ger en ny version av läget.
+    const send = async (m) => {
+      const v = state.v;
+      host.send(m);
+      state = (await host.next((x) => x.t === 'state' && x.state.v > v)).state;
+      return state;
+    };
+    await send({ t: 'setGame', game: 'slutstation' });
+    await send({ t: 'setHogtalare', id: 'media_player.koket' });
+    assert.equal(state.settings.hogtalare, 'media_player.koket');
+    await send({ t: 'start' });
+    await send({ t: 'next' });
+    assert.equal(state.slutstation.step, 'ride');
+    assert.equal(state.slutstation.photo, null);
+    assert.equal((await fetch(`${base}/bild/nu?k=x`)).status, 404, 'inget foto vid första stationen');
+    while (state.slutstation.station < 2) await send({ t: 'next' });
+    const res = await fetch(`${base}/bild/nu?k=${state.slutstation.photo}`);
+    assert.equal(res.status, 200, 'barnresans foto vid 6 poäng');
+    assert.match(await res.text(), /^foto av /);
+    assert.match(res.headers.get('cache-control'), /max-age/);
+    // Fram till låtfrågan efter den tredje resan.
+    while (!(state.slutstation.step === 'arrive' && state.slutstation.journey === 2)) await send({ t: 'next' });
+    assert.equal(plays.length, 0, 'ingen musik före låtfrågan');
+    // Låten går inte att spela: servern säger till spelet, som byter till en melodi.
+    host.send({ t: 'next' });
+    state = (await host.next((m) => m.t === 'state' && m.state.slutstation.q?.kind === 'melodi')).state;
+    assert.equal(plays.length, 1);
+    assert.equal(plays[0].player, 'media_player.koket');
+    assert.ok(errors.some((e) => e.includes('Musiken gick inte att spela') && e.includes('Spotify svarar inte')));
+    await send({ t: 'next' });
+    assert.equal(state.slutstation.step, 'platssvar');
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    assert.deepEqual(stops, ['media_player.koket'], 'högtalaren tystnar när frågan är över');
+    assert.equal(plays.length, 1, 'låten spelas bara en gång');
+    host.ws.close();
+  } finally {
+    console.error = original;
+    await app.close();
+  }
+});
+
+test('utan Home Assistant blir en låtfråga en melodi direkt', async () => {
+  const dataDir = mkdtempSync(path.join(tmpdir(), 'boardgames-'));
+  const original = console.error;
+  console.error = () => {};
+  // Första kvällen med en högtalare, sedan startas servern om utan token.
+  const first = await startServer({ port: 0, dataDir, adminPin: '4321', hemma: { music: true, pictures: false, speakers: async () => [{ id: 'media_player.koket', name: 'Köket' }], play: () => new Promise(() => {}), stop: async () => {} } });
+  let host = client(first.port, { kind: 'admin', pin: '4321' });
+  let state = (await host.next((m) => m.t === 'state' && m.state.speakers?.length)).state;
+  const send = async (m) => {
+    const v = state.v;
+    host.send(m);
+    state = (await host.next((x) => x.t === 'state' && x.state.v > v)).state;
+  };
+  try {
+    await send({ t: 'setGame', game: 'slutstation' });
+    await send({ t: 'setHogtalare', id: 'media_player.koket' });
+    await send({ t: 'start' });
+    while (!(state.slutstation.step === 'arrive' && state.slutstation.journey === 2)) await send({ t: 'next' });
+    host.ws.close();
+    await first.close();
+    const app = await startServer({ port: 0, dataDir, adminPin: '4321' });
+    host = client(app.port, { kind: 'admin', pin: '4321' });
+    state = (await host.next((m) => m.t === 'state')).state;
+    host.send({ t: 'next' });
+    const m = await host.next((x) => x.t === 'state' && x.state.slutstation.q?.kind === 'melodi');
+    assert.equal(m.state.slutstation.step, 'plats');
+    host.ws.close();
+    await app.close();
+  } finally {
+    console.error = original;
+  }
+});

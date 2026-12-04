@@ -16,6 +16,12 @@ for (const id of Object.keys(GAMES)) if (id !== 'syna') VIEWS[id] = await import
 // Förarna. play gör ett vettigt drag, check returnerar brott mot spelets regler.
 export const DRIVERS = {
   slutstation: {
+    // Varannan kväll har värden valt en högtalare, så att låtfrågorna och reservmelodin också prövas.
+    lobby({ room, admin, chance }) {
+      if (!chance(0.5)) return;
+      room.speakers = [{ id: 'media_player.koket', name: 'Köket' }, { id: 'media_player.vardagsrum', name: 'Vardagsrummet' }];
+      admin({ t: 'setHogtalare', id: 'media_player.koket' });
+    },
     play(ctx) {
       const { room, send, admin, teamDev, chance, pick } = ctx;
       const g = room.slutstation;
@@ -30,15 +36,17 @@ export const DRIVERS = {
         }
         if (chance(0.05)) return admin({ t: 'pause' });
       }
+      // Ibland hörs inte låten, och värden (eller servern) byter till en melodi.
+      if (g.step === 'plats' && g.q.kind === 'musik' && chance(0.08)) return admin({ t: 'ljud', ok: false });
       if (g.step === 'plats' && chance(0.75)) {
         const id = pick(Object.keys(g.scores));
-        const msg = g.answers[id] && chance(0.4) ? { t: 'klar' } : g.q.kind === 'ar' ? { t: 'svar', year: 1900 + Math.floor(ctx.rnd() * 126) } : { t: 'svar', lat: -50 + ctx.rnd() * 120, lon: -170 + ctx.rnd() * 340 };
+        const msg = g.answers[id] && chance(0.4) ? { t: 'klar' } : g.q.input === 'year' ? { t: 'svar', year: 1900 + Math.floor(ctx.rnd() * 126) } : { t: 'svar', lat: -50 + ctx.rnd() * 120, lon: -170 + ctx.rnd() * 340 };
         const dev = teamDev(id);
         return dev && chance(0.8) ? send(dev.token, msg) : admin({ ...msg, team: id });
       }
       return admin({ t: 'next' });
     },
-    junk: (pick) => pick([{ t: 'pick' }, { t: 'pick', id: 'rom' }, { t: 'pick', id: '' }, { t: 'pick', id: '__proto__' }, { t: 'brake' }, { t: 'brake', team: 'rod' }, { t: 'pause' }, { t: 'next' }, { t: 'setResor', n: 4 }, { t: 'svar', lat: 'x' }, { t: 'svar', year: 1.5 }, { t: 'svar', lat: 91, lon: 0 }, { t: 'klar' }]),
+    junk: (pick) => pick([{ t: 'pick' }, { t: 'pick', id: 'rom' }, { t: 'pick', id: '' }, { t: 'pick', id: '__proto__' }, { t: 'brake' }, { t: 'brake', team: 'rod' }, { t: 'pause' }, { t: 'next' }, { t: 'setResor', n: 4 }, { t: 'svar', lat: 'x' }, { t: 'svar', year: 1.5 }, { t: 'svar', lat: 91, lon: 0 }, { t: 'klar' }, { t: 'ljud', ok: false }, { t: 'ljud' }, { t: 'setHogtalare', id: 'media_player.koket' }, { t: 'setHogtalare', id: 'switch.lampa' }]),
     check(room, before, views, stage) {
       const out = [];
       const g = room.slutstation;
@@ -56,6 +64,12 @@ export const DRIVERS = {
         if (g.trip.kind === 'vuxen' && JSON.stringify(st).includes(`"${g.trip.id}"`)) out.push('resmålet syns före ankomsten');
         if (st.arrived) out.push('ankomsten syns under resan');
       }
+      // Fotot och musiken: fotot först från sin station, och musiken bara medan låtfrågan pågår.
+      const game = GAMES.slutstation;
+      if (g.step === 'ride' && g.station < game.PHOTO_STATION[g.trip.kind] && (st.photo || game.picture(room))) out.push('fotot syns före sin station');
+      const play = game.effect(room)?.play;
+      if (play && (g.step !== 'plats' || g.q.kind !== 'musik' || play.player !== room.settings.hogtalare)) out.push('musik spelas utanför låtfrågan');
+      if (g.step === 'plats' && g.q.kind === 'musik' && JSON.stringify(st).includes(g.q.track.title)) out.push('låtens namn syns före svaret');
       if (g.step === 'plats') {
         if (st.q.answer) out.push('svaret på plats syns före tiden');
         if (Object.keys(st.svar).length) out.push('lagens svar på plats syns på storbilden');
@@ -237,6 +251,7 @@ function evening(id, drv, seed, report) {
   };
   const admin = (msg) => send(null, msg, true);
   send(null, { t: 'setGame', game: id }, true);
+  drv.lobby?.({ room, admin, chance });
   admin({ t: 'start' });
   const ctx = { room: null, send, admin, teamDev, chance, pick, rnd, now: () => now };
   for (let i = 0; i < 600 && room.phase === 'game' && room[id]?.step !== 'end'; i++) {

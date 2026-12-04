@@ -24,6 +24,7 @@ case "${1:-}" in
         PORT="$(envv BOARDGAMES_PORT)" DATA_DIR="$POOL_APPDATA/boardgames/data" \
           ADMIN_PIN="$(envv ADMIN_PIN)" PUBLIC_URL="$(envv PUBLIC_URL)" \
           WIFI_SSID="$(envv WIFI_SSID)" WIFI_PASSWORD="$(envv WIFI_PASSWORD)" \
+          HA_URL="$(envv HA_URL)" HA_TOKEN="$(envv HA_TOKEN)" KIWIX_URL="$(envv KIWIX_URL)" \
           setsid node "$REPO/server/index.js" > "$STUB/server.log" 2>&1 &
         echo $! > "$STUB/pid"
         cp "$STUB/avbild-id" "$STUB/container-avbild"
@@ -43,6 +44,15 @@ case "${1:-}" in
       *) exit 0 ;;
     esac ;;
   inspect)
+    # Kiwix finns bara om testet har lagt filen kiwix i $STUB: då kör den, på docker_network.
+    if [ "${4:-}" = "kiwix" ]; then
+      [ -f "$STUB/kiwix" ] || exit 1
+      case "${3:-}" in
+        '{{.State.Running}}') echo true ;;
+        '{{json .NetworkSettings.Networks}}') echo '{"docker_network":{"IPAddress":"172.18.0.9"}}' ;;
+      esac
+      exit 0
+    fi
     case "${3:-}" in
       '{{.Image}}') cat "$STUB/container-avbild" 2>/dev/null || exit 1 ;;
       '{{.State.Running}}') if kor; then echo true; else echo false; fi ;;
@@ -55,6 +65,7 @@ case "${1:-}" in
   exec)
     # docker exec boardgames node deploy/kontroll.js
     cd "$REPO" && PORT="$(envv BOARDGAMES_PORT)" DATA_DIR="$POOL_APPDATA/boardgames/data" \
-      ADMIN_PIN="$(envv ADMIN_PIN)" WIFI_SSID="$(envv WIFI_SSID)" node deploy/kontroll.js ;;
+      ADMIN_PIN="$(envv ADMIN_PIN)" WIFI_SSID="$(envv WIFI_SSID)" \
+      HA_URL="$(envv HA_URL)" HA_TOKEN="$(envv HA_TOKEN)" KIWIX_URL="$(envv KIWIX_URL)" node deploy/kontroll.js ;;
   *) exit 0 ;;
 esac

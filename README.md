@@ -13,7 +13,7 @@ Det här fungerar:
 - Grottan: alla lag samtidigt, stanna kvar eller gå hem efter varje kort. Reglerna står i `games/grottan/REGLER.md`.
 - Rummet svarar: lagen gissar hur många i rummet som har gjort något, sedan räcker alla upp handen. Reglerna står i `games/rummet/REGLER.md`.
 - Gubben: varje lag ritar en gubbe i tre delar med hemliga ord, och de andra lagen gissar orden. Gubbarna sparas i galleriet på `/galleri`. Reglerna står i `games/gubben/REGLER.md`.
-- Slutstation: ett tåg mot ett hemligt resmål, ledtrådar för 10, 8, 6, 4 och 2 poäng, och lagen drar i spaken när de tror att de vet. Barnresor med bildbiljetter och vuxenresor med fakta och ledtrådar som räknas ut för dagen. Efter varje resa en fråga på plats: peka på kartan, gissa året eller melodin. Reglerna står i `games/slutstation/REGLER.md`.
+- Slutstation: ett tåg mot ett hemligt resmål, ledtrådar för 10, 8, 6, 4 och 2 poäng, och lagen drar i spaken när de tror att de vet. Barnresor med bildbiljetter och vuxenresor med fakta och ledtrådar som räknas ut för dagen. Efter varje resa en fråga på plats: peka på kartan, gissa året eller en låt (riktig musik via Home Assistant, annars en inbyggd melodi). Foton ur Wikipedia via Kiwix. Reglerna står i `games/slutstation/REGLER.md`.
 - Storbild med QR-kod och lagens status (`/scen`), för tv eller projektor. Med ett gästnät inställt visar den två koder: först wifi, sedan spelet.
 - Mobilvy där man väljer lag, publik eller kontrollant (`/`).
 - Värdvy bakom pinkod: antal lag (2–6), lagnamn, ta bort mobiler, nollställ (`/admin`).
@@ -90,11 +90,11 @@ Varje merge till `main` bygger avbilden `ghcr.io/jadrijevic/self-hosted-boardgam
 
 ```
 docker run --rm --pull always --entrypoint cat ghcr.io/jadrijevic/self-hosted-boardgames:latest \
-  /app/deploy/boardgames-installera-v2.sh > /boot/config/scripts/boardgames-installera-v2.sh \
-  && bash /boot/config/scripts/boardgames-installera-v2.sh
+  /app/deploy/boardgames-installera-v3.sh > /boot/config/scripts/boardgames-installera-v3.sh \
+  && bash /boot/config/scripts/boardgames-installera-v3.sh
 ```
 
-Skriptet visar vad det ska göra och frågar innan något ändras. En ny körning är säker: det som redan stämmer lämnas som det är. Första gången frågar det också efter gästnätet till wifi-koden. Enter hoppar över.
+Skriptet visar vad det ska göra och frågar innan något ändras. En ny körning är säker: det som redan stämmer lämnas som det är. Första gången frågar det också efter gästnätet till wifi-koden och efter Home Assistant till musiken. Enter hoppar över.
 
 - **Projektet** är Compose Manager-projektet `boardgames` i `/boot/config/plugins/compose.manager/projects/boardgames/`, med värdena i `.env` (0600).
 - **Containern** kör som 99:100 med skrivskyddat filsystem, på nätet `docker_network` och port 8090 mot LAN. Välj en annan port med `PORT=<nr>` framför `bash`.
@@ -102,8 +102,10 @@ Skriptet visar vad det ska göra och frågar innan något ändras. En ny körnin
 - **Händelseloggen** ligger bredvid, i `events.jsonl`. En kväll ger ungefär 60 rader. Har filen vuxit över 5 MB läggs den undan som `events.1.jsonl` när servern startar.
 - **Värdens pinkod** slumpas vid första installationen, står i `.env` och skrivs ut när skriptet är klart. Välj en egen med `PIN=<4–8 siffror>` framför `bash`.
 - **Wifi-koden** bär gästnätets namn och lösenord. Skriptet frågar efter dem första gången, och lösenordet syns inte när det skrivs. Byt nät senare med `WIFI_NAMN=<nätets namn>` framför `bash`, och ta bort koden med `WIFI=av`. Nätet ska ha WPA2 eller WPA2/WPA3 och ett synligt namn. Enkla citattecken och bakstreck går inte att använda i namn eller lösenord.
+- **Musiken** i Slutstation spelas via Home Assistant och Music Assistant. Skriptet frågar efter Home Assistants adress och en token första gången, och provar dem. Token skapas i Home Assistant: profilen, fliken Säkerhet, Långlivade åtkomsttoken. Den syns inte när den skrivs och står bara i `.env`. Byt senare med `HA_ADRESS=<adress>` framför `bash` och ta bort med `HA=av`. Högtalaren väljs i lobbyn; servern hämtar listan från Home Assistant var femte minut.
+- **Foton** ur Wikipedia kommer från Kiwix. Ligger containern `kiwix` på `docker_network` hittar skriptet den själv (`http://kiwix:8080`). Finns Kiwix någon annanstans anges adressen med `KIWIX_ADRESS=<adress>`.
 - **Startsidan** `http://<serverns adress>:8090/start` länkar till storbilden och värdsidan. Länken WebUI på containern i Docker-fliken öppnar samma sida.
-- **Kontrollen** i slutet provar sidorna och WebSocket genom porten och att läget hamnar på disk. Samma kontroll när som helst: `docker exec boardgames node deploy/kontroll.js`.
+- **Kontrollen** i slutet provar sidorna och WebSocket genom porten, att läget hamnar på disk och, inifrån containern, att Home Assistant har högtalare och att Kiwix har foton till alla resmål. Samma kontroll när som helst: `docker exec boardgames node deploy/kontroll.js`.
 
 Paketet i GHCR måste vara publikt för att servern ska kunna hämta avbilden utan inloggning. Det ställs in en gång: GitHub → Packages → self-hosted-boardgames → Package settings → Change visibility. Avbilden innehåller bara kod.
 
@@ -127,8 +129,14 @@ Containern startar om av sig själv högst tre gånger efter en krasch (`restart
 | `DATA_DIR` | `./data` (`/data` i Docker) | Där läget sparas. Låst i `compose.yaml`. |
 | `ADMIN_PIN` | slumpas vid start | Pinkoden till `/admin`. Installationsskriptet sätter en fast kod. Byts med `PIN=<siffror>` framför `bash`. |
 | `WIFI_SSID`, `WIFI_PASSWORD` | tomt | Gästnätet som wifi-koden på storbilden bär. Tomt betyder ingen wifi-kod. Sätts med `WIFI_NAMN=<nätets namn>` framför `bash`. |
+| `HA_URL`, `HA_TOKEN` | tomt | Home Assistant för musiken i Slutstation. Tomt betyder de inbyggda melodierna. Sätts med `HA_ADRESS=<adress>` framför `bash`; token frågas efter. |
+| `KIWIX_URL` | tomt | Kiwix för fotona i Slutstation. Hittas av installationsskriptet, eller sätts med `KIWIX_ADRESS=<adress>`. |
 | `PUBLIC_URL` | adressen i anropet | Adressen som QR-koden pekar på, till exempel `https://syna.example.org`. Sätts med `ADRESS=<adress>` framför `bash`. |
 | `BOARDGAMES_IMAGE`, `BOARDGAMES_PORT` | – | Avbilden och porten mot LAN. Skrivs av installationsskriptet. |
+
+`/bild/nu` lämnar fotot till resan som pågår, och bara när det får visas. Adressen säger alltså inget om resmålet i förväg.
+
+Token till Home Assistant ger samma åtkomst som kontot som skapade den. Ett eget konto i Home Assistant utan administratörsrätt räcker för att spela musik (ej provat). Den står bara i `.env` (0600), lämnas aldrig ut till sidorna och används bara för att lista högtalarna och spela och pausa låtar. Den tas bort i Home Assistant under profilen, och här med `HA=av`.
 
 `/halsa` svarar `ok` när servern är uppe. `/lage` visar fas, antal anslutna och tid sedan senaste ändring, utan hemligheter.
 

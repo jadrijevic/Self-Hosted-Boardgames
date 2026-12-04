@@ -12,6 +12,7 @@ import QRCode from 'qrcode';
 import { newRoom, addDevice, apply, viewFor, prune, isValidRoom, normalize, tick } from './room.js';
 import { wifiPayload } from './wifi.js';
 import { createLog, summary } from './log.js';
+import { GAMES } from './games.js';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const PUBLIC = path.join(ROOT, 'public');
@@ -57,7 +58,8 @@ const PROXY_HEADERS = ['forwarded', 'x-forwarded-for', 'x-forwarded-host', 'x-fo
 // logic går att byta ut i tester. I drift är det alltid spellogiken i room.js.
 // wifi är gästnätets namn och lösenord ({ ssid, password }), eller null. Med wifi visar storbilden en wifi-kod före spelets kod.
 // pinDelay är pausen efter ett fel försök på pinkoden, i millisekunder.
-export async function startServer({ port = 8080, dataDir = './data', adminPin, publicUrl = '', wifi = null, pinDelay = 300, logic = { apply, tick } } = {}) {
+// hemma är kontakten med husets tjänster (server/hemma.js): musik via Home Assistant och bilder ur Kiwix, eller null.
+export async function startServer({ port = 8080, dataDir = './data', adminPin, publicUrl = '', wifi = null, pinDelay = 300, logic = { apply, tick }, hemma = null } = {}) {
   mkdirSync(dataDir, { recursive: true });
   const file = path.join(dataDir, 'room.json');
   const pin = adminPin ? String(adminPin) : String(randomInt(1000, 10000));
@@ -105,7 +107,63 @@ export async function startServer({ port = 8080, dataDir = './data', adminPin, p
     }
     if (!castTimer) castTimer = setTimeout(cast, CAST_MS);
     if (!saveTimer) saveTimer = setTimeout(save, 150);
+    effects();
   }
+
+  // Det spelet vill ska hända utanför servern, just nu musiken. Spelet säger vad (effect), och här görs det,
+  // en gång per ny önskan. Går det inte får spelet veta det och väljer något annat; spelet stannar aldrig.
+  let wanted = 'null';
+  let playing = null; // högtalaren som spelar för spelets räkning
+  // Låten hörs inte: frågan byts mot en av melodierna som storbilden spelar själv.
+  function silent(key, why) {
+    console.error(`Musiken gick inte att spela: ${why}`);
+    if (wanted !== key) return; // frågan är redan över
+    try {
+      if (!logic.apply(room, null, { t: 'ljud', ok: false }, true, Date.now())) changed('ljud');
+    } catch (err) {
+      console.error('Fel i spellogiken (ljud):', err);
+    }
+  }
+  function effects() {
+    let want = null;
+    try {
+      want = room.phase === 'game' ? GAMES[room.game].effect?.(room) ?? null : null;
+    } catch (e) {
+      console.error('Fel i spelets effekt:', e);
+    }
+    const key = JSON.stringify(want);
+    if (key === wanted) return;
+    wanted = key;
+    if (want?.play) {
+      const { player, artist, title } = want.play;
+      if (!hemma?.music) return queueMicrotask(() => silent(key, 'Home Assistant är inte inställt'));
+      playing = player;
+      hemma.play(player, { artist, title }).catch((e) => {
+        // Svarar Home Assistant inte i tid kan låten ändå komma igång. Då byts inget; värden har en knapp för det.
+        if (e.name === 'TimeoutError') return console.error(`Home Assistant svarade inte i tid om ${artist} – ${title}.`);
+        silent(key, `${artist} – ${title}: ${e.message}`);
+      });
+    } else if (playing) {
+      const player = playing;
+      playing = null;
+      hemma.stop(player).catch((e) => console.error('Musiken gick inte att stoppa:', e.message));
+    }
+  }
+
+  // Högtalarna som värden kan välja i lobbyn hämtas från Home Assistant och hålls aktuella.
+  async function refreshSpeakers() {
+    try {
+      const list = await hemma.speakers();
+      if (JSON.stringify(list) !== JSON.stringify(room.speakers ?? [])) {
+        room.speakers = list;
+        changed('högtalare');
+      }
+    } catch (e) {
+      console.error('Kunde inte hämta högtalarna från Home Assistant:', e.message);
+    }
+  }
+  const speakerTimer = hemma?.music ? setInterval(refreshSpeakers, 5 * 60_000) : null;
+  if (hemma?.music) refreshSpeakers();
 
   // Pinkoden prövas ett försök i taget, och ett fel försök håller grinden stängd en stund för nästa.
   // Pausen fördubblas för varje fel i rad, upp till en halv minut, och nollställs av ett rätt försök.
@@ -155,6 +213,16 @@ export async function startServer({ port = 8080, dataDir = './data', adminPin, p
         const text = await log.raw();
         res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
         return res.end(pathname === '/logg' ? summary(text) : text);
+      }
+      // Bilden till det som visas just nu (Slutstation): ett foto ur Wikipedia i Kiwix. Spelet avgör vilken
+      // artikel och när den får visas, så att adressen inte avslöjar något i förväg.
+      if (pathname === '/bild/nu') {
+        const article = hemma?.pictures && room.phase === 'game' ? GAMES[room.game].picture?.(room) ?? null : null;
+        const img = article ? await hemma.photo(article).catch((e) => { console.error(`Ingen bild till ${article}:`, e.message); return null; }) : null;
+        if (!img) return reply(res, 404, 'text/plain; charset=utf-8', 'Ingen bild');
+        // Adressen har en ny nyckel varje resa (?k=), så mobilen får spara bilden och slipper hämta den vid varje uppdatering.
+        res.writeHead(200, { 'Content-Type': img.type, 'Cache-Control': 'private, max-age=3600', 'X-Content-Type-Options': 'nosniff' });
+        return res.end(img.body);
       }
       // Släktens galleri: gubbarna från Gubben, de senaste först. Sidan /galleri.html ritar dem.
       if (pathname === '/galleri.json') return reply(res, 200, 'application/json; charset=utf-8', JSON.stringify(room.gallery ?? []));
@@ -279,6 +347,7 @@ export async function startServer({ port = 8080, dataDir = './data', adminPin, p
     async close() {
       clearInterval(beat);
       clearInterval(clock);
+      clearInterval(speakerTimer);
       clearTimeout(saveTimer);
       clearTimeout(castTimer);
       for (const ws of wss.clients) ws.terminate();

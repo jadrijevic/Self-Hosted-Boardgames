@@ -91,7 +91,7 @@ test('spelen utöver Syna kastar aldrig, vilka meddelanden som än kommer', asyn
   const rnd = seeded(77);
   const pick = (list) => list[Math.floor(rnd() * list.length)];
   // Alla spels meddelandetyper och några till. Varje spel får också de andras.
-  const types = ['next', 'endGame', 'start', 'reset', 'stay', 'home', 'guess', 'lockGuess', 'answer', 'stroke', 'undoStroke', 'clearPart', 'donePart', 'pick', 'brake', 'pause', 'setResor', 'svar', 'klar', 'setPlats', 'setPeople', 'choose', 'leave', 'setGame', 'hello'];
+  const types = ['next', 'endGame', 'start', 'reset', 'stay', 'home', 'guess', 'lockGuess', 'answer', 'stroke', 'undoStroke', 'clearPart', 'donePart', 'pick', 'brake', 'pause', 'setResor', 'svar', 'klar', 'setPlats', 'ljud', 'setHogtalare', 'setPeople', 'choose', 'leave', 'setGame', 'hello'];
   const keys = ['team', 'value', 'points', 'part', 'word', 'option', 'count', 'game', 'role', 'on', 'id', 'n', 'lat', 'lon', 'year'];
   const odd = [undefined, null, 0, -1, 1, 3, 1e9, NaN, '', 'x', 'rod', 'bla', '__proto__', 'constructor', [], {}, [[1, 2, 3]], [[0, 0, 1000, 1000]], true];
   for (const id of Object.keys(GAMES).filter((g) => g !== 'syna')) {
@@ -103,6 +103,11 @@ test('spelen utöver Syna kastar aldrig, vilka meddelanden som än kommer', asyn
         return `tok-${t.id}`;
       });
       apply(room, null, { t: 'setGame', game: id }, true);
+      // Varannan kväll med en vald högtalare, så att låtfrågan också får konstiga meddelanden.
+      if (game % 2) {
+        room.speakers = [{ id: 'media_player.koket', name: 'Köket' }];
+        apply(room, null, { t: 'setHogtalare', id: 'media_player.koket' }, true);
+      }
       apply(room, null, { t: 'start' }, true);
       let now = 1_000_000;
       for (let i = 0; i < 400; i++) {
@@ -120,6 +125,8 @@ test('spelen utöver Syna kastar aldrig, vilka meddelanden som än kommer', asyn
           for (const t of tokens) JSON.stringify(viewFor(room, t, 'player'));
           JSON.stringify(logEntry(room));
           logKey(room);
+          JSON.stringify(GAMES[id].effect?.(room) ?? null);
+          JSON.stringify(GAMES[id].picture?.(room) ?? null);
         }, `vyerna efter ${where}`);
       }
     }

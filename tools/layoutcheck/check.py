@@ -98,6 +98,11 @@ LOBBY = """
 
 PAGE = "() => (%s)(document.body, false)" % MEASURE
 
+# Fotot som servern annars hämtar ur Kiwix: en bild med fotots mått, så att vykortet och fönstret mäts med en bild i.
+PHOTO = ('<svg xmlns="http://www.w3.org/2000/svg" width="640" height="427" viewBox="0 0 640 427">'
+         '<rect width="640" height="427" fill="#4A7A9C"/><circle cx="480" cy="110" r="60" fill="#F3D27A"/>'
+         '<path d="M0 330 L160 210 L300 300 L450 180 L640 320 V427 H0Z" fill="#2E4E3A"/></svg>')
+
 # Ett nätnamn på 32 tecken, det längsta som finns, och ett långt lösenord: den tätaste koden och den längsta texten.
 WIFI = {"WIFI_SSID": "Gästnätet på övervåningen jul 26", "WIFI_PASSWORD": "ett-langt-losenord-for-provet-0123456789"}
 
@@ -129,6 +134,7 @@ def main():
                 page.on("pageerror", lambda e: errors.append(f"{path}: {e}"))
                 if not wifi:
                     page.route("**/wifi", lambda route: route.fulfill(json={"ssid": None}))
+                page.route("**/bild/nu*", lambda route: route.fulfill(content_type="image/svg+xml", body=PHOTO))
                 page.goto(URL + path)
                 page.wait_for_selector(wait)
                 page.wait_for_function("[...document.images].filter((i) => i.getAttribute('src')).every((i) => i.complete && i.naturalWidth)")

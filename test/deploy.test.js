@@ -21,7 +21,7 @@ import { wifiPayload } from '../server/wifi.js';
 
 const run = promisify(execFile);
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const INSTALL = path.join(REPO, 'deploy/boardgames-installera-v2.sh');
+const INSTALL = path.join(REPO, 'deploy/boardgames-installera-v3.sh');
 const UPDATE = path.join(REPO, 'deploy/boardgames-uppdatera-v1.sh');
 const OLD = `sha256:${'a'.repeat(64)}`;
 const NEW = `sha256:${'b'.repeat(64)}`;
@@ -77,6 +77,21 @@ async function unraid() {
 
 const count = (text, needle) => text.split(needle).length - 1;
 
+// Ett låtsas-Home Assistant: /api/ svarar 200 med rätt token och 401 annars, och har en högtalare.
+async function fakeHa() {
+  const token = 'eyJ0eXAi.hemlig-token_123';
+  const seen = [];
+  const server = http.createServer((req, res) => {
+    seen.push({ url: req.url, auth: req.headers.authorization });
+    if (req.headers.authorization !== `Bearer ${token}`) { res.writeHead(401); return res.end(); }
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    if (req.url === '/api/states') return res.end(JSON.stringify([{ entity_id: 'media_player.koket', state: 'idle', attributes: { app_id: 'music_assistant', friendly_name: 'Köket' } }]));
+    return res.end('{"message":"API running."}');
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  return { token, seen, url: `http://127.0.0.1:${server.address().port}`, close: () => new Promise((resolve) => server.close(resolve)) };
+}
+
 // Kör installationen i en terminal och svarar på frågorna i tur och ordning, var och en först när den har ställts.
 const hasTerminal = String(spawnSync('script', ['--version']).stdout).includes('util-linux');
 function inTerminal(u, answers, extra = {}) {
@@ -104,9 +119,10 @@ test('torrkörning och körning utan terminal ändrar ingenting', async (t) => {
   t.after(u.cleanup);
   const dry = await u.sh(INSTALL, { DRYRUN: 'true' });
   assert.equal(dry.code, 0);
-  assert.match(dry.out, /=== 3\. DET HÄR GÖRS ===/);
+  assert.match(dry.out, /=== 4\. DET HÄR GÖRS ===/);
   assert.match(dry.out, new RegExp(`port: ${u.port} mot LAN`));
   assert.match(dry.out, /frågan om gästnätet ställs vid en riktig körning/);
+  assert.match(dry.out, /frågan om Home Assistant ställs vid en riktig körning/);
   assert.match(dry.out, /Torrkörning: inget är ändrat\./);
   const dryWifi = await u.sh(INSTALL, { DRYRUN: 'true', WIFI_NAMN: 'Syna-gast', PIN: '2468' });
   assert.equal(dryWifi.code, 0);
@@ -116,6 +132,7 @@ test('torrkörning och körning utan terminal ändrar ingenting', async (t) => {
   const noTty = await u.sh(INSTALL);
   assert.equal(noTty.code, 0);
   assert.match(noTty.out, /ingen terminal: frågan om gästnätet ställs nästa gång/);
+  assert.match(noTty.out, /ingen terminal: frågan om Home Assistant ställs nästa gång, eller ange HA_ADRESS och HA_TOKEN/);
   assert.match(noTty.out, /Ingen terminal: kör med DRYRUN=false för att utföra\./);
   assert.equal(existsSync(u.PROJ), false);
   assert.equal(existsSync(`${u.POOL_APPDATA}/boardgames`), false);
@@ -139,19 +156,20 @@ test('upptagen port och trasig adress avbryter innan något ändras', async (t) 
 test('i en terminal frågar installationen efter gästnätet en gång, och lösenordet syns inte', { skip: !hasTerminal && 'kräver script från util-linux' }, async (t) => {
   const NAME = 'Gästnätets namn till wifi-koden';
   const PASSWORD = 'Lösenordet till Syna-gast (syns inte när du skriver)';
+  const HA = 'Home Assistants adress för musiken';
   const GO = 'Kör? [j/N]';
 
   await t.test('namn och lösenord skrivs in, och svaret nej på Kör? lämnar allt orört', async () => {
     const u = await unraid();
     t.after(u.cleanup);
-    const no = await inTerminal(u, [[NAME, 'Syna-gast'], [PASSWORD, 'julafton2026'], [GO, 'n']]);
-    assert.equal(no.asked, 3, no.out);
+    const no = await inTerminal(u, [[NAME, 'Syna-gast'], [PASSWORD, 'julafton2026'], [HA, ''], [GO, 'n']]);
+    assert.equal(no.asked, 4, no.out);
     assert.match(no.out, /Inget är ändrat\./);
     assert.equal(existsSync(u.PROJ), false);
 
-    const yes = await inTerminal(u, [[NAME, 'Syna-gast'], [PASSWORD, 'julafton2026'], [GO, 'j']]);
+    const yes = await inTerminal(u, [[NAME, 'Syna-gast'], [PASSWORD, 'julafton2026'], [HA, ''], [GO, 'j']]);
     assert.equal(yes.code, 0, yes.out);
-    assert.equal(yes.asked, 3);
+    assert.equal(yes.asked, 4);
     assert.ok(!yes.out.includes('julafton2026'), 'lösenordet syns varken när det skrivs eller efteråt');
     assert.match(yes.out, /  OK      wifi-koden kommer att visa nätet Syna-gast/);
     assert.match(yes.out, /Klart: 0 fel, 0 varningar\./);
@@ -163,13 +181,42 @@ test('i en terminal frågar installationen efter gästnätet en gång, och löse
     // Nästa körning frågar bara om den ska köra.
     const again = await inTerminal(u, [[GO, 'n']]);
     assert.equal(count(again.out, NAME), 0, again.out);
+    assert.equal(count(again.out, HA), 0, again.out);
     assert.match(again.out, /  OK      wifi-koden visar nätet Syna-gast \(ur \.env\)/);
+    assert.match(again.out, /ingen musik via Home Assistant\. Slå på den med HA_ADRESS=<adress> framför bash/);
+  });
+
+  await t.test('Home Assistant: adressen och en token som inte syns, prövad mot Home Assistant', async () => {
+    const u = await unraid();
+    t.after(u.cleanup);
+    const ha = await fakeHa();
+    t.after(ha.close);
+    const TOKEN = 'Token från Home Assistant';
+    const wrong = await inTerminal(u, [[NAME, ''], [HA, ha.url], [TOKEN, 'fel.token-123']]);
+    assert.equal(wrong.code, 1, wrong.out);
+    assert.match(wrong.out, /godtar inte token/);
+    assert.match(wrong.out, /Inget är ändrat\./);
+    assert.ok(!wrong.out.includes('fel.token-123'), 'token syns inte');
+    const right = await inTerminal(u, [[NAME, ''], [HA, `${ha.url}/`], [TOKEN, ha.token], [GO, 'j']]);
+    assert.equal(right.code, 0, right.out);
+    assert.match(right.out, /  OK      Home Assistant svarar på http:\/\/127\.0\.0\.1:\d+ och godtar token/);
+    assert.match(right.out, /  OK      HA_TOKEN=<dold>$/m);
+    assert.ok(!right.out.includes(ha.token), 'token syns varken när den skrivs eller efteråt');
+    assert.match(right.out, /Home Assistant: 1 högtalare att välja i lobbyn \(Köket\)/);
+    const envFile = await read(`${u.PROJ}/.env`);
+    assert.match(envFile, new RegExp(`^HA_URL=${ha.url}$`, 'm'));
+    assert.match(envFile, new RegExp(`^HA_TOKEN=${ha.token}$`, 'm'));
+    // Servern hämtar högtalarna med samma token.
+    assert.ok(ha.seen.some((s) => s.url === '/api/states' && s.auth === `Bearer ${ha.token}`));
+    const again = await inTerminal(u, [[GO, 'n']]);
+    assert.equal(count(again.out, HA), 0, again.out);
+    assert.match(again.out, /musiken spelas via Home Assistant på http:\/\/127\.0\.0\.1:\d+ \(ur \.env\)/);
   });
 
   await t.test('Enter hoppar över gästnätet, och frågan ställs inte igen', async () => {
     const u = await unraid();
     t.after(u.cleanup);
-    const first = await inTerminal(u, [[NAME, ''], [GO, 'j']]);
+    const first = await inTerminal(u, [[NAME, ''], [HA, ''], [GO, 'j']]);
     assert.equal(first.code, 0, first.out);
     assert.equal(count(first.out, 'Lösenordet till'), 0);
     assert.match(first.out, /ingen wifi-kod\. Slå på den senare med WIFI_NAMN=<nätets namn> framför bash/);
@@ -285,6 +332,12 @@ test('installation och uppdatering från början till slut', async (t) => {
       [{ WIFI_NAMN: 'x'.repeat(33), WIFI_LOSEN: 'julafton2026' }, /nätets namn är längre än 32 tecken/],
       [{ WIFI: 'av', WIFI_NAMN: 'Syna-gast', WIFI_LOSEN: 'julafton2026' }, /WIFI=av och WIFI_NAMN går inte ihop/],
       [{ WIFI: 'på' }, /WIFI kan bara vara av/],
+      [{ HA_ADRESS: '192.168.1.10:8123', HA_TOKEN: 'abc' }, /ska börja med http:\/\/ eller https:\/\//],
+      [{ HA_ADRESS: 'http://ha:8123', HA_TOKEN: 'två ord' }, /token ska bara innehålla/],
+      [{ HA_ADRESS: 'http://ha:8123' }, /token saknas/], // ingen terminal att fråga i
+      [{ HA: 'av', HA_ADRESS: 'http://ha:8123', HA_TOKEN: 'abc' }, /HA=av och HA_ADRESS går inte ihop/],
+      [{ HA: 'på' }, /HA kan bara vara av/],
+      [{ KIWIX_ADRESS: 'kiwix:8080' }, /KIWIX_ADRESS ska börja med http/],
       [{ PIN: '12a4' }, /PIN ska bara innehålla siffror/],
       [{ PIN: '123' }, /PIN ska vara 4–8 siffror/],
       [{ PIN: '123456789' }, /PIN ska vara 4–8 siffror/],
@@ -313,6 +366,33 @@ test('installation och uppdatering från början till slut', async (t) => {
     // Frågan är besvarad: nästa körning säger hur koden slås på i stället för att fråga.
     const again = await u.sh(INSTALL, { DRYRUN: 'true' });
     assert.match(again.out, /ingen wifi-kod\. Slå på den med WIFI_NAMN=<nätets namn> framför bash/);
+  });
+
+  await t.test('Home Assistant som inte svarar sparas med en varning, Kiwix hittas av sig själv, och HA=av tar bort kopplingen', async () => {
+    const dry = await u.sh(INSTALL, { DRYRUN: 'true' });
+    assert.match(dry.out, /ingen Kiwix på docker_network/);
+    await writeFile(`${u.STUB}/kiwix`, '');
+    const found = await u.sh(INSTALL, { DRYRUN: 'true' });
+    assert.match(found.out, /  OK      Kiwix hittades på docker_network/);
+    assert.match(found.out, /foton: Kiwix på http:\/\/kiwix:8080/);
+    await rm(`${u.STUB}/kiwix`);
+    // Kiwix på en adress som inte svarar, och Home Assistant som inte svarar: varningar, men inställningarna sparas.
+    const r = await u.sh(INSTALL, { DRYRUN: 'false', HA_ADRESS: 'http://127.0.0.1:9', HA_TOKEN: 'abc.def-1', KIWIX_ADRESS: 'http://127.0.0.1:9' });
+    assert.equal(r.code, 0, r.out);
+    assert.match(r.out, /  VARNING Home Assistant svarar inte på http:\/\/127\.0\.0\.1:9 just nu/);
+    assert.match(r.out, /  VARNING Home Assistant går inte att nå/);
+    assert.match(r.out, /  VARNING Kiwix går inte att nå på http:\/\/127\.0\.0\.1:9/);
+    assert.ok(!r.out.includes('abc.def-1'), 'token syns inte');
+    let envFile = await read(`${u.PROJ}/.env`);
+    assert.match(envFile, /^HA_URL=http:\/\/127\.0\.0\.1:9$/m);
+    assert.match(envFile, /^HA_TOKEN=abc\.def-1$/m);
+    assert.match(envFile, /^KIWIX_URL=http:\/\/127\.0\.0\.1:9$/m);
+    const off = await u.sh(INSTALL, { DRYRUN: 'false', HA: 'av' });
+    assert.equal(off.code, 0, off.out);
+    envFile = await read(`${u.PROJ}/.env`);
+    assert.match(envFile, /^HA_URL=$/m);
+    assert.match(envFile, /^HA_TOKEN=$/m);
+    assert.match(off.out, /ingen musik via Home Assistant \(HA_URL och HA_TOKEN\)/);
   });
 
   await t.test('uppdateringen: samma avbild ger ingen omstart', async () => {

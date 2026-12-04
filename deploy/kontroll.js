@@ -6,6 +6,9 @@
 import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import WebSocket from 'ws';
+import { createHemma } from '../server/hemma.js';
+import { RESMAL } from '../games/slutstation/resmal.js';
+import { BARNMAL } from '../games/slutstation/barn.js';
 
 const port = Number(process.env.PORT) || 8080;
 const dataDir = process.env.DATA_DIR || './data';
@@ -92,6 +95,43 @@ try {
 
 if (process.env.WIFI_SSID) await page('/wifi.svg', '<svg', `wifi-koden till nätet ${process.env.WIFI_SSID}`);
 else console.log('  ..      ingen wifi-kod är inställd (WIFI_SSID)');
+
+// Musiken och fotona i Slutstation, sedda inifrån containern. De är frivilliga, så ett fel blir en varning.
+const hemma = createHemma({ haUrl: process.env.HA_URL || '', haToken: process.env.HA_TOKEN || '', kiwixUrl: process.env.KIWIX_URL || '' });
+if (hemma.music) {
+  try {
+    const list = await hemma.speakers();
+    if (list.length) ok(`Home Assistant: ${list.length} högtalare att välja i lobbyn (${list.map((s) => s.name).join(', ')})`);
+    else varn('Home Assistant svarar, men har inga högtalare från Music Assistant');
+  } catch (e) {
+    varn(`Home Assistant går inte att nå (${e.cause?.code ?? e.message}). Frågan med musik får de inbyggda melodierna`);
+  }
+} else {
+  console.log('  ..      ingen musik via Home Assistant (HA_URL och HA_TOKEN)');
+}
+if (hemma.pictures) {
+  // Varje resmål prövas, så att ett resmål utan foto syns här och inte först på julafton.
+  // Går det första inte att hämta alls går det inte att nå Kiwix, och då prövas inte resten.
+  const all = [...new Set([...RESMAL, ...BARNMAL].map((d) => d.wiki))];
+  const missing = [];
+  let reached = true;
+  for (const article of all) {
+    try {
+      if (!(await hemma.photo(article))) missing.push(article);
+    } catch (e) {
+      missing.push(article);
+      if (article === all[0]) {
+        reached = false;
+        varn(`Kiwix går inte att nå på ${process.env.KIWIX_URL} (${e.cause?.code ?? e.message}). Resorna visas utan foton`);
+        break;
+      }
+    }
+  }
+  if (reached && missing.length) varn(`Kiwix: foton till ${all.length - missing.length} av ${all.length} resmål. Utan foto: ${missing.join(', ')}`);
+  else if (reached) ok(`Kiwix: foton till alla ${all.length} resmål`);
+} else {
+  console.log('  ..      inga foton ur Kiwix (KIWIX_URL)');
+}
 
 if (process.env.ADMIN_PIN) ok('värdens pinkod är fast (ADMIN_PIN)');
 else varn('ADMIN_PIN saknas: värdens pinkod slumpas vid varje start och står i loggen');

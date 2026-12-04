@@ -386,3 +386,152 @@ test('kartfrågan pekar ut en annan ort i närheten, och samma fråga kommer int
   assert.equal(new Set(keys).size, keys.length);
   assert.equal(keys.length, 6);
 });
+
+import { LATAR } from '../games/slutstation/platsfragor.js';
+import { effect, picture, PHOTO_STATION } from '../games/slutstation/game.js';
+import { apply } from '../server/room.js';
+
+// Ett spel där värden har valt en högtalare i lobbyn.
+function musikspel(seed = 2) {
+  const g = setup(4, seed);
+  g.room.speakers = [{ id: 'media_player.koket', name: 'Köket' }];
+  g.admin({ t: 'setGame', game: 'slutstation' });
+  assert.equal(g.admin({ t: 'setHogtalare', id: 'media_player.koket' }), null);
+  assert.equal(g.admin({ t: 'start' }), null);
+  return { ...g, s: g.room.slutstation, ids: g.room.teams.map((t) => t.id) };
+}
+
+test('låtarna: år, plats och vilka frågor de passar för', () => {
+  const titles = new Set();
+  for (const s of LATAR) {
+    assert.ok(Number.isInteger(s.year) && s.year >= 1950 && s.year <= 2026, s.title);
+    assert.ok(Math.abs(s.lat) <= 90 && Math.abs(s.lon) <= 180, s.title);
+    assert.ok(s.artist && s.title && s.ort, s.title);
+    assert.ok((s.fragor ?? ['ar', 'karta']).every((f) => ['ar', 'karta'].includes(f)), s.title);
+    assert.ok(!titles.has(s.title), `${s.title} finns två gånger`);
+    titles.add(s.title);
+  }
+  assert.ok(LATAR.length >= 20);
+});
+
+test('högtalaren väljs av värden i lobbyn, och bara bland dem Home Assistant har', () => {
+  const g = setup(4, 1);
+  g.room.speakers = [{ id: 'media_player.koket', name: 'Köket' }];
+  assert.equal(apply(g.room, 'tok-rod', { t: 'setHogtalare', id: 'media_player.koket' }), 'bara värden får göra det');
+  assert.equal(g.admin({ t: 'setHogtalare', id: 'media_player.sovrum' }), 'okänd högtalare');
+  assert.equal(g.admin({ t: 'setHogtalare', id: 42 }), 'okänd högtalare');
+  assert.equal(g.admin({ t: 'setHogtalare', id: 'media_player.koket' }), null);
+  assert.equal(g.room.settings.hogtalare, 'media_player.koket');
+  assert.deepEqual(viewFor(g.room, null, 'admin').speakers, g.room.speakers);
+  assert.equal(viewFor(g.room, 'tok-rod', 'player').speakers, undefined, 'mobilerna behöver inte högtalarlistan');
+  g.admin({ t: 'setGame', game: 'slutstation' });
+  g.admin({ t: 'start' });
+  assert.equal(g.admin({ t: 'setHogtalare', id: '' }), 'inställningen kan bara ändras i lobbyn');
+  // Ett läge från versionen före högtalarna går att läsa.
+  const old = JSON.parse(JSON.stringify(g.room));
+  delete old.settings.hogtalare;
+  delete old.speakers;
+  normalize(old);
+  assert.equal(old.settings.hogtalare, '');
+  assert.deepEqual(old.speakers, []);
+});
+
+test('låtfrågan: musiken spelas bara medan frågan pågår, och låten syns först i svaret', () => {
+  const inputs = new Set();
+  for (let seed = 1; seed <= 8; seed++) {
+    const g = musikspel(seed);
+    const { s, ids } = g;
+    while (s.journey < 2) {
+      if (s.step !== 'plats') assert.equal(effect(g.room), null, `ingen musik i steget ${s.step}`);
+      g.admin({ t: 'next' });
+    }
+    while (s.step !== 'plats') g.admin({ t: 'next' });
+    assert.equal(s.q.kind, 'musik');
+    inputs.add(s.q.input);
+    const want = effect(g.room);
+    assert.deepEqual(want.play, { player: 'media_player.koket', artist: s.q.track.artist, title: s.q.track.title });
+    const stage = viewFor(g.room, null, 'stage').slutstation;
+    assert.ok(!JSON.stringify(stage).includes(s.q.track.title), 'låtens namn syns inte under frågan');
+    assert.equal(stage.q.answer, null);
+    if (s.q.input === 'year') g.as(ids[0], { t: 'svar', year: s.q.answer.year + 2 });
+    else g.as(ids[0], { t: 'svar', lat: s.q.answer.lat, lon: s.q.answer.lon });
+    g.admin({ t: 'next' });
+    assert.equal(s.step, 'platssvar');
+    assert.equal(effect(g.room), null, 'musiken slutar när svaren visas');
+    assert.equal(viewFor(g.room, null, 'stage').slutstation.q.answer.title, s.q.track.title);
+    assert.equal(s.scores[ids[0]] >= PLATS_POINTS, true);
+  }
+  assert.deepEqual([...inputs].sort(), ['map', 'year'], 'både årtal och karta förekommer');
+});
+
+test('hörs inte låten blir frågan en melodi, med full tid och utan gamla svar', () => {
+  const g = musikspel(3);
+  const { s, ids } = g;
+  while (!(s.step === 'plats' && s.journey === 2)) g.admin({ t: 'next' });
+  assert.equal(s.q.kind, 'musik');
+  if (s.q.input === 'year') g.as(ids[0], { t: 'svar', year: 1990 });
+  else g.as(ids[0], { t: 'svar', lat: 10, lon: 10 });
+  g.clock.add(20_000);
+  assert.equal(g.as(ids[0], { t: 'ljud', ok: false }), 'bara servern säger det');
+  assert.equal(g.admin({ t: 'ljud', ok: true }), null);
+  assert.equal(s.q.kind, 'musik', 'ok: true ändrar inget');
+  assert.equal(g.admin({ t: 'ljud', ok: false }), null);
+  assert.equal(s.q.kind, 'melodi');
+  assert.equal(s.q.input, 'map');
+  assert.deepEqual(s.answers, {});
+  assert.equal(s.endsAt, g.clock.now + PLATS_MS.melodi);
+  assert.equal(effect(g.room), null);
+  assert.ok(s.usedQ.some((k) => k.startsWith('melodi:')));
+  // Utan högtalare blir det melodin direkt.
+  const h = game();
+  while (!(h.s.step === 'plats' && h.s.journey === 2)) h.admin({ t: 'next' });
+  assert.equal(h.s.q.kind, 'melodi');
+  assert.equal(effect(h.room), null);
+});
+
+test('fotot ur Wikipedia: först vid 4 poäng (6 för barnen), med en ny nyckel varje resa', () => {
+  for (const d of [...RESMAL, ...BARNMAL]) assert.ok(typeof d.wiki === 'string' && d.wiki.length > 1, d.id);
+  const g = game();
+  const { s } = g;
+  const keys = new Set();
+  g.admin({ t: 'next' });
+  for (let j = 0; j < 2; j++) {
+    const kind = s.trip.kind;
+    while (s.step === 'ride') {
+      const v = viewFor(g.room, null, 'stage').slutstation;
+      const open = s.station >= PHOTO_STATION[kind];
+      assert.equal(Boolean(picture(g.room)), open, `${kind}, station ${s.station}`);
+      assert.equal(Boolean(v.photo), open);
+      if (open) keys.add(v.photo);
+      g.admin({ t: 'next' });
+    }
+    assert.ok(picture(g.room), 'framme');
+    while (s.step !== 'ride') g.admin({ t: 'next' });
+  }
+  assert.equal(keys.size, 2, 'en nyckel per resa');
+  assert.equal(PHOTO_STATION.vuxen, 3);
+  assert.equal(POINTS[PHOTO_STATION.vuxen], 4);
+  assert.equal(POINTS[PHOTO_STATION.barn], 6);
+});
+
+test('mobilen och storbilden ritar låtfrågan, svaren och högtalarvalet', () => {
+  const g = musikspel(4);
+  const { s, ids } = g;
+  while (!(s.step === 'plats' && s.journey === 2)) g.admin({ t: 'next' });
+  const stage = viewFor(g.room, null, 'stage');
+  const phone = viewFor(g.room, `tok-${ids[0]}`, 'player');
+  assert.match(V.stage(stage, g.clock.now), /Låten/);
+  assert.match(V.player(phone, g.clock.now), /Låten/);
+  assert.match(V.admin(viewFor(g.room, null, 'admin'), g.clock.now, false), /data-do="ljud"/);
+  g.admin({ t: 'next' });
+  const open = V.stage(viewFor(g.room, null, 'stage'), g.clock.now);
+  assert.ok(open.includes(s.q.track.artist.replace('&', '&amp;')), 'artisten visas i svaret');
+  const lobby = setup(4, 1);
+  lobby.room.speakers = [{ id: 'media_player.koket', name: '<b>Köket</b>' }];
+  lobby.admin({ t: 'setGame', game: 'slutstation' });
+  const html = V.lobby(viewFor(lobby.room, null, 'admin'));
+  assert.match(html, /data-do="setHogtalare" data-id=""/);
+  assert.match(html, /&lt;b&gt;Köket/);
+  assert.deepEqual(V.action({ do: 'setHogtalare', id: 'media_player.koket' }), { t: 'setHogtalare', id: 'media_player.koket' });
+  assert.deepEqual(V.action({ do: 'ljud' }), { t: 'ljud', ok: false });
+});
