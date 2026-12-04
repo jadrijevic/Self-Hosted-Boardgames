@@ -96,6 +96,7 @@ function draw(m, s) {
     if (inGame) {
       game.innerHTML = m.stage(s, link.now());
       announce(m, s);
+      m.onStage?.(s); // ljud som spelet spelar på storbilden, till exempel en melodi
       return;
     }
     document.body.classList.toggle('few', s.teams.length <= 4); // få lag: lagen i en kolumn, mer plats åt koderna

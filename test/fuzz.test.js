@@ -91,8 +91,8 @@ test('spelen utöver Syna kastar aldrig, vilka meddelanden som än kommer', asyn
   const rnd = seeded(77);
   const pick = (list) => list[Math.floor(rnd() * list.length)];
   // Alla spels meddelandetyper och några till. Varje spel får också de andras.
-  const types = ['next', 'endGame', 'start', 'reset', 'stay', 'home', 'guess', 'lockGuess', 'answer', 'stroke', 'undoStroke', 'clearPart', 'donePart', 'pick', 'brake', 'pause', 'setResor', 'setPeople', 'choose', 'leave', 'setGame', 'hello'];
-  const keys = ['team', 'value', 'points', 'part', 'word', 'option', 'count', 'game', 'role', 'on', 'id', 'n'];
+  const types = ['next', 'endGame', 'start', 'reset', 'stay', 'home', 'guess', 'lockGuess', 'answer', 'stroke', 'undoStroke', 'clearPart', 'donePart', 'pick', 'brake', 'pause', 'setResor', 'svar', 'klar', 'setPlats', 'setPeople', 'choose', 'leave', 'setGame', 'hello'];
+  const keys = ['team', 'value', 'points', 'part', 'word', 'option', 'count', 'game', 'role', 'on', 'id', 'n', 'lat', 'lon', 'year'];
   const odd = [undefined, null, 0, -1, 1, 3, 1e9, NaN, '', 'x', 'rod', 'bla', '__proto__', 'constructor', [], {}, [[1, 2, 3]], [[0, 0, 1000, 1000]], true];
   for (const id of Object.keys(GAMES).filter((g) => g !== 'syna')) {
     for (let game = 0; game < 30; game++) {

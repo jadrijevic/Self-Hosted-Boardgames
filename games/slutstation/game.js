@@ -8,6 +8,8 @@
 import { RESMAL } from './resmal.js';
 import { BARNMAL, EGENSKAPER } from './barn.js';
 import { PLACE } from '../../public/slutstation-platser.js';
+import { boxAround } from '../../public/slutstation-projektion.js';
+import { AR, PEKA, MELODIER } from './platsfragor.js';
 import * as R from './rakna.js';
 
 export const meta = {
@@ -25,6 +27,12 @@ export const ARRIVE_MS = 25_000;
 export const RUSH_MS = 3_000; // när alla lag har låst sina svar går tåget fram direkt
 export const JOURNEYS = [4, 6];
 export const REMEMBER = 200; // så många resor sparas i resedagboken, så att samma resmål inte kommer för ofta
+// På plats: en fråga efter varje resa som alla lag svarar på samtidigt. Närmast får PLATS_POINTS.
+export const PLATS_KINDS = ['karta', 'ar', 'melodi'];
+export const PLATS_MS = { karta: 30_000, ar: 30_000, melodi: 45_000 };
+export const SVAR_MS = 12_000;
+export const PLATS_POINTS = 2;
+export const YEAR_START = 1950;
 
 const shuffle = (list, rng) => {
   const a = [...list];
@@ -144,6 +152,11 @@ export function start(room, now = Date.now(), rng = Math.random) {
     scores: Object.fromEntries(ids.map((id) => [id, 0])),
     results: [],
     rush: false,
+    platsOn: room.settings.plats !== false,
+    q: null, // frågan på plats
+    answers: {}, // lagens svar på plats: { lat, lon } eller { year }
+    done: {}, // lag som har svarat klart på plats
+    usedQ: [], // frågor som redan har ställts i kväll
   };
   room.phase = 'game';
   return null;
@@ -210,6 +223,60 @@ function advance(room, now) {
   g.endsAt = now + STATION_MS[g.trip.kind];
 }
 
+// Frågan på plats. Sorten turas om. Kartfrågan pekar ut en ort i närheten av resmålet,
+// årsfrågan hör till resmålet om det finns en sådan, och melodin är en av de fria melodierna.
+export function platsQuestion(g, rng) {
+  const kind = PLATS_KINDS[g.journey % PLATS_KINDS.length];
+  const t = g.trip;
+  const here = t.kind === 'vuxen' ? PLACE[t.id] : BARNMAL.find((b) => b.id === t.id);
+  const fresh = (list, key) => list.filter((x) => !g.usedQ.includes(`${kind}:${x[key]}`));
+  if (kind === 'karta') {
+    const near = (lo, hi) => fresh(PEKA.map((id) => PLACE[id]), 'id').filter((p) => p.id !== t.id && R.distanceKm(here, p) >= lo && R.distanceKm(here, p) <= hi);
+    const pool = near(300, 2500).length ? near(300, 2500) : near(0, 6000).length ? near(0, 6000) : PEKA.map((id) => PLACE[id]);
+    const p = pick(pool, rng);
+    // Kartan visar en ruta på 3 600 km där orten inte ligger i mitten.
+    const [x, y, w, h] = boxAround(p.lat, p.lon, 3600);
+    const box = [x + (rng() - 0.5) * w * 0.5, y + (rng() - 0.5) * h * 0.5, w, h];
+    return { kind, key: p.id, text: `Peka ut ${p.name} på kartan.`, answer: { name: p.name, lat: p.lat, lon: p.lon }, box };
+  }
+  if (kind === 'ar') {
+    const clues = t.clues.map((c) => c.text).join(' ');
+    const ok = fresh(AR, 'text').filter((a) => !clues.includes(String(a.year)));
+    const own = ok.filter((a) => a.near === t.id);
+    const a = pick(own.length ? own : ok.length ? ok : AR, rng);
+    return { kind, key: a.text, text: a.text, answer: { year: a.year } };
+  }
+  const m = pick(fresh(MELODIER, 'id').length ? fresh(MELODIER, 'id') : MELODIER, rng);
+  return { kind, key: m.id, text: 'Vart kommer melodin ifrån? Peka på kartan.', notes: m.notes, tempo: m.tempo, answer: { name: m.land, title: m.title, lat: m.lat, lon: m.lon }, box: boxAround(40, -40, 20000, 1.6) };
+}
+
+function beginPlats(room, now, rng) {
+  const g = room.slutstation;
+  g.q = platsQuestion(g, rng);
+  g.usedQ.push(`${g.q.kind}:${g.q.key}`);
+  g.answers = {};
+  g.done = {};
+  g.rush = false;
+  g.step = 'plats';
+  g.endsAt = now + PLATS_MS[g.q.kind];
+}
+
+// Svaren på plats räknas: avståndet i km eller i år. Närmast får poängen, och delar vid lika.
+function revealPlats(room, now) {
+  const g = room.slutstation;
+  const q = g.q;
+  const off = {};
+  for (const [team, a] of Object.entries(g.answers)) {
+    off[team] = q.kind === 'ar' ? Math.abs(a.year - q.answer.year) : Math.round(R.distanceKm(a, q.answer));
+  }
+  const best = Math.min(...Object.values(off));
+  const won = Object.keys(off).filter((id) => off[id] === best);
+  for (const id of won) g.scores[id] += PLATS_POINTS;
+  q.result = { off, won };
+  g.step = 'platssvar';
+  g.endsAt = now + SVAR_MS;
+}
+
 function nextJourney(room, now, rng) {
   const g = room.slutstation;
   if (g.journey + 1 >= g.journeys) {
@@ -265,10 +332,32 @@ export function apply(room, ctx, msg, now = Date.now(), rng = Math.random) {
     case 'next': {
       if (!ctx.isAdmin) return 'bara värden går vidare';
       g.paused = null;
-      if (g.step === 'intro') depart(room, now, rng);
-      else if (g.step === 'ride') advance(room, now);
-      else if (g.step === 'arrive') nextJourney(room, now, rng);
-      else return 'resan är slut';
+      if (!step(room, now, rng)) return 'resan är slut';
+      return null;
+    }
+    // På plats: laget sätter en nål på kartan eller ställer in ett år. Det går att ändra tills laget är klart.
+    case 'svar': {
+      if (g.step !== 'plats') return 'det är ingen fråga nu';
+      const team = teamOf(ctx, msg, room);
+      if (!team) return 'bara ett lag kan svara';
+      if (g.done[team]) return 'ni har redan svarat';
+      if (g.q.kind === 'ar') {
+        if (!Number.isInteger(msg.year) || msg.year < 0 || msg.year > 2100) return 'ogiltigt år';
+        g.answers[team] = { year: msg.year };
+      } else {
+        const { lat, lon } = msg;
+        if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return 'ogiltig plats';
+        g.answers[team] = { lat: Math.round(lat * 1000) / 1000, lon: Math.round(lon * 1000) / 1000 };
+      }
+      return null;
+    }
+    case 'klar': {
+      if (g.step !== 'plats') return 'det är ingen fråga nu';
+      const team = teamOf(ctx, msg, room);
+      if (!team) return 'bara ett lag kan svara';
+      if (!g.answers[team]) return 'svara först';
+      g.done[team] = true;
+      if (Object.keys(g.scores).every((id) => g.done[id]) && g.paused == null) g.endsAt = Math.min(g.endsAt ?? Infinity, now + RUSH_MS);
       return null;
     }
     // Värden kan stoppa tåget en stund, till exempel när maten är klar.
@@ -289,14 +378,22 @@ export function apply(room, ctx, msg, now = Date.now(), rng = Math.random) {
   }
 }
 
+// Nästa steg, av klockan eller av värden.
+function step(room, now, rng) {
+  const g = room.slutstation;
+  if (g.step === 'intro') depart(room, now, rng);
+  else if (g.step === 'ride') advance(room, now);
+  else if (g.step === 'arrive') { if (g.platsOn) beginPlats(room, now, rng); else nextJourney(room, now, rng); }
+  else if (g.step === 'plats') revealPlats(room, now);
+  else if (g.step === 'platssvar') nextJourney(room, now, rng);
+  else return false;
+  return true;
+}
+
 export function tick(room, now = Date.now(), rng = Math.random) {
   const g = room.slutstation;
   if (!g || g.paused != null || g.endsAt == null || now < g.endsAt) return false;
-  if (g.step === 'intro') depart(room, now, rng);
-  else if (g.step === 'ride') advance(room, now);
-  else if (g.step === 'arrive') nextJourney(room, now, rng);
-  else return false;
-  return true;
+  return step(room, now, rng);
 }
 
 function standings(room) {
@@ -358,6 +455,15 @@ export function view(room, ctx) {
       guesses: r.guesses,
       clues: t.clues.map((c) => c.text),
     };
+  }
+  if (g.step === 'plats' || g.step === 'platssvar') {
+    const q = g.q;
+    const open = g.step === 'platssvar';
+    out.q = { kind: q.kind, text: q.text, box: q.box ?? null, notes: q.notes ?? null, tempo: q.tempo ?? null, answer: open ? q.answer : null, result: open ? q.result : null };
+    // Lagens svar syns för alla först när svaren visas. Innan dess ser laget bara sitt eget.
+    out.svar = open ? g.answers : own && g.answers[own] ? { [own]: g.answers[own] } : {};
+    out.done = Object.fromEntries(Object.keys(g.scores).map((id) => [id, Boolean(g.done[id]) || (open && Boolean(g.answers[id]))]));
+    out.answered = Object.fromEntries(Object.keys(g.scores).map((id) => [id, Boolean(g.answers[id])]));
   }
   if (g.step === 'end') out.standings = standings(room);
   return out;

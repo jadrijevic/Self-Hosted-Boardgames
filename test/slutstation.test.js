@@ -178,10 +178,7 @@ test('rätt svar ger stationens poäng, fel svar noll, och sista resan dubbelt',
 test('ett lags val syns bara för laget självt och värden, och ledtrådar och resmål syns först när det är dags', () => {
   const g = game();
   const { s, ids } = g;
-  g.admin({ t: 'next' });
-  g.admin({ t: 'next' });
-  while (s.step === 'ride') g.admin({ t: 'next' });
-  g.admin({ t: 'next' }); // vuxenresa
+  while (s.journey < 1) g.admin({ t: 'next' }); // förbi barnresan och frågan på plats
   assert.equal(s.trip.kind, 'vuxen');
   g.as(ids[0], { t: 'pick', id: 'rom' });
   g.as(ids[0], { t: 'brake' });
@@ -278,4 +275,114 @@ test('vyerna går att rita i varje steg för lag, publik, konduktör och värd',
   draw();
   for (let i = 0; i < 100 && s.step !== 'end'; i++) { g.admin({ t: 'next' }); draw(); }
   assert.equal(s.step, 'end');
+});
+
+import { platsQuestion, PLATS_MS, SVAR_MS, PLATS_POINTS } from '../games/slutstation/game.js';
+import { AR, PEKA, MELODIER, parseNotes } from '../games/slutstation/platsfragor.js';
+
+test('frågorna på plats: årtal, orter och melodier som går att spela', () => {
+  for (const a of AR) assert.ok(Number.isInteger(a.year) && a.year > 1000 && a.year <= 2026, a.text);
+  for (const id of PEKA) assert.ok(PLACE[id], id);
+  for (const m of MELODIER) {
+    const notes = parseNotes(m.notes);
+    const secs = (notes.reduce((t, n) => t + n.beats, 0) * 60) / m.tempo;
+    assert.ok(secs > 5 && secs < 25, `${m.id}: ${secs} s`);
+    assert.ok(notes.every((n) => n.hz === null || (n.hz > 150 && n.hz < 1200)), `${m.id}: en ton utanför rösten`);
+  }
+  assert.throws(() => parseNotes('H4'));
+});
+
+function toPlats(g) {
+  const { s } = g;
+  if (s.step === 'intro') g.admin({ t: 'next' });
+  while (s.step === 'ride') g.admin({ t: 'next' });
+  g.admin({ t: 'next' }); // framme → på plats
+  assert.equal(s.step, 'plats');
+}
+
+test('på plats: närmast får poängen, lika delar, och svaren syns först när tiden är slut', () => {
+  const g = game();
+  const { s, ids } = g;
+  toPlats(g);
+  assert.equal(s.q.kind, 'karta');
+  const { lat, lon } = s.q.answer;
+  assert.equal(g.as(ids[0], { t: 'klar' }), 'svara först');
+  g.as(ids[0], { t: 'svar', lat: lat + 1, lon });
+  g.as(ids[1], { t: 'svar', lat: lat - 1, lon });
+  g.as(ids[2], { t: 'svar', lat: lat + 5, lon });
+  g.as(ids[0], { t: 'klar' });
+  assert.equal(g.as(ids[0], { t: 'svar', lat, lon }), 'ni har redan svarat');
+  const other = viewFor(g.room, `tok-${ids[1]}`, 'player').slutstation;
+  const stage = viewFor(g.room, null, 'stage').slutstation;
+  assert.deepEqual(Object.keys(other.svar), [ids[1]], 'laget ser bara sitt eget svar');
+  assert.deepEqual(stage.svar, {});
+  assert.equal(stage.q.answer, null);
+  assert.equal(stage.done[ids[0]], true);
+  const before = { ...s.scores };
+  g.clock.add(PLATS_MS.karta);
+  tick(g.room, g.clock.now);
+  assert.equal(s.step, 'platssvar');
+  // En grad nord och en grad syd är nästan lika långt: båda får poäng om avstånden blir lika.
+  const won = s.q.result.won;
+  assert.ok(won.includes(ids[0]) || won.includes(ids[1]));
+  assert.ok(!won.includes(ids[2]) && !won.includes(ids[3]));
+  for (const id of won) assert.equal(s.scores[id] - before[id], PLATS_POINTS);
+  assert.ok(viewFor(g.room, null, 'stage').slutstation.q.answer.name);
+  g.clock.add(SVAR_MS);
+  tick(g.room, g.clock.now);
+  assert.equal(s.step, 'ride');
+  assert.equal(s.journey, 1);
+});
+
+test('på plats: årsfrågan, melodin, ogiltiga svar och att frågan kan slås av', () => {
+  const g = game();
+  const { s, ids } = g;
+  toPlats(g);
+  g.admin({ t: 'next' });
+  g.admin({ t: 'next' }); // nästa resa
+  toPlats(g);
+  assert.equal(s.q.kind, 'ar');
+  assert.equal(g.as(ids[0], { t: 'svar', year: 1969.5 }), 'ogiltigt år');
+  assert.equal(g.as(ids[0], { t: 'svar', lat: 1, lon: 1 }), 'ogiltigt år');
+  g.as(ids[0], { t: 'svar', year: s.q.answer.year });
+  g.as(ids[1], { t: 'svar', year: s.q.answer.year + 3 });
+  for (const id of ids) { g.as(id, { t: 'svar', year: 1900 }); g.as(id, { t: 'klar' }); }
+  g.clock.add(RUSH_MS);
+  tick(g.room, g.clock.now);
+  assert.equal(s.step, 'platssvar', 'alla klara: svaren visas direkt');
+  g.admin({ t: 'next' });
+  toPlats(g);
+  assert.equal(s.q.kind, 'melodi');
+  assert.ok(viewFor(g.room, null, 'stage').slutstation.q.notes, 'storbilden får tonerna');
+  assert.equal(g.as(ids[0], { t: 'svar', lat: 91, lon: 0 }), 'ogiltig plats');
+  assert.equal(g.as(ids[0], { t: 'svar', lat: 'x', lon: 0 }), 'ogiltig plats');
+
+  const h = setup(3, 4);
+  h.admin({ t: 'setPlats', on: false });
+  h.admin({ t: 'setGame', game: 'slutstation' });
+  h.admin({ t: 'start' });
+  const t = h.room.slutstation;
+  h.admin({ t: 'next' });
+  while (t.step === 'ride') h.admin({ t: 'next' });
+  h.admin({ t: 'next' });
+  assert.equal(t.step, 'ride', 'utan frågan på plats går nästa resa direkt');
+});
+
+test('kartfrågan pekar ut en annan ort i närheten, och samma fråga kommer inte två gånger', () => {
+  for (let k = 1; k <= 30; k++) {
+    const g = game(3, k);
+    g.admin({ t: 'next' });
+    const q = platsQuestion(g.s, seeded(k));
+    assert.notEqual(q.key, g.s.trip.id);
+    assert.ok(q.box.every(Number.isFinite));
+  }
+  const g = game(3, 7);
+  const { s } = g;
+  const keys = [];
+  for (let i = 0; i < 200 && s.step !== 'end'; i++) {
+    if (s.step === 'plats') keys.push(`${s.q.kind}:${s.q.key}`);
+    g.admin({ t: 'next' });
+  }
+  assert.equal(new Set(keys).size, keys.length);
+  assert.equal(keys.length, 6);
 });
