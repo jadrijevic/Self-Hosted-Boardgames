@@ -5,15 +5,16 @@
 // 6-poängsledtråden räknas ut (sol, klocka eller Säffle-måttet) och 2-poängsledtråden börjar med
 // avstånd och riktning. När en nivå har flera fakta väljs en av dem, så att stegen varierar.
 //
-// Fakta är skrivna ur allmänt kända uppgifter och granskade för hand. De får inte innehålla
+// Fakta är skrivna ur allmänt kända uppgifter och kontrollerade mot svenska Wikipedia (Kiwix,
+// juli 2026) där artikeln säger något om saken. De får inte innehålla
 // resmålets namn eller former av det (kontrolleras i test/slutstation.test.js).
 // landskap styr fönstret: sno, hav, stad, berg, oken, skog.
 
 export const RESMAL = [
   {
     id: 'kiruna', tz: 'Europe/Stockholm', pop: 17_000, landskap: 'sno', former: ['kirunabo'],
-    1: ['Här grundades en rymdbas på 1960-talet.', 'Staden byggdes på 1890-talet för att ta hand om en gruva.'],
-    2: ['Malmen härifrån fraktas med tåg till hamnarna i Luleå och Narvik.', 'Stadens kyrka av trä har flyttats i ett stycke, flera kilometer bort.'],
+    1: ['Här grundades en rymdbas på 1960-talet.', 'Staden grundades år 1900 kring en gruva i berget intill.'],
+    2: ['Malmen härifrån fraktas med tåg till hamnarna i Luleå och Narvik.', 'Stadens kyrka flyttades i ett stycke till ett nytt centrum år 2025.'],
     4: ['Gruvan får marken att spricka, så stadens centrum flyttas.', 'Nära staden byggs ett hotell av is varje vinter.'],
     sista: 'i kommunen med Sveriges högsta berg',
   },
