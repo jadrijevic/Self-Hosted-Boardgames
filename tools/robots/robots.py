@@ -157,6 +157,14 @@ class Phone:
         if pad and RNG.random() < 0.7:
             self.draw(pad)
             return
+        # Kartan på plats i Slutstation: ett tryck någonstans blir lagets nål.
+        tap = self.page.query_selector("svg[data-tap]")
+        if tap and RNG.random() < 0.5:
+            box = tap.bounding_box()
+            if box:
+                self.page.mouse.click(box["x"] + RNG.uniform(5, box["width"] - 5), box["y"] + RNG.uniform(5, box["height"] - 5))
+                self.rep.counts["nålar"] += 1
+                return
         # Spaken i Slutstation hålls in en stund. Sexåringen släpper ibland för tidigt.
         lever = self.page.query_selector("[data-hold]")
         if lever and RNG.random() < 0.25:

@@ -6,6 +6,7 @@ Ett tåg går mot ett hemligt resmål. Vid varje station kommer en ledtråd, och
 
 - Kvällen har sex resor, eller fyra om värden väljer det i lobbyn. Resorna varvas: barnresa, vuxenresa, barnresa och så vidare.
 - Sista resan ger dubbla poäng.
+- Efter varje resa kommer en fråga på plats (går att slå av i lobbyn).
 - Tåget går av sig självt. Värden kan stoppa det en stund eller gå vidare fortare.
 
 ## En resa
@@ -33,9 +34,19 @@ Ett tåg går mot ett hemligt resmål. Vid varje station kommer en ledtråd, och
 - Vid 4 poäng kommer en känd uppgift och en ring på kartan som resmålet ligger någonstans i.
 - Vid 2 poäng: avstånd och riktning från Säffle, och vad platsen är.
 
+## På plats
+
+Efter varje resa kommer en fråga som alla lag svarar på samtidigt. Tre sorter turas om:
+
+- **Peka på kartan:** en ort i närheten av resmålet. Laget trycker på kartan, och nålen går att flytta tills laget är klart.
+- **Gissa året:** ett årtal, gärna ett som hör till resmålet. Laget ställer in året med knappar.
+- **Melodin:** storbilden spelar en gammal melodi (folkvisor och klassiskt från före 1900), och laget pekar på kartan var den kommer ifrån. Mobilen kan spela den igen.
+
+Närmast får 2 poäng, och lag som är lika nära delar. Svaren syns för alla först när tiden är slut (30 sekunder, 45 för melodin), eller när alla lag har tryckt Klart. Samma fråga kommer inte två gånger samma kväll.
+
 ## Poäng
 
-- Rätt svar ger stationens poäng. Fel svar och inget svar ger noll. Ingen ställning sjunker.
+- Rätt svar ger stationens poäng. Fel svar och inget svar ger noll. Närmast på plats ger 2. Ingen ställning sjunker.
 - Mest poäng efter sista resan vinner. Vid lika delar lagen segern.
 - Slutet visar vinnaren och kvällens resor på kartan. Övriga lag visas med sina poäng, utan plats.
 

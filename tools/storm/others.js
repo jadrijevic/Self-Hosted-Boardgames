@@ -30,9 +30,15 @@ export const DRIVERS = {
         }
         if (chance(0.05)) return admin({ t: 'pause' });
       }
+      if (g.step === 'plats' && chance(0.75)) {
+        const id = pick(Object.keys(g.scores));
+        const msg = g.answers[id] && chance(0.4) ? { t: 'klar' } : g.q.kind === 'ar' ? { t: 'svar', year: 1900 + Math.floor(ctx.rnd() * 126) } : { t: 'svar', lat: -50 + ctx.rnd() * 120, lon: -170 + ctx.rnd() * 340 };
+        const dev = teamDev(id);
+        return dev && chance(0.8) ? send(dev.token, msg) : admin({ ...msg, team: id });
+      }
       return admin({ t: 'next' });
     },
-    junk: (pick) => pick([{ t: 'pick' }, { t: 'pick', id: 'rom' }, { t: 'pick', id: '' }, { t: 'pick', id: '__proto__' }, { t: 'brake' }, { t: 'brake', team: 'rod' }, { t: 'pause' }, { t: 'next' }, { t: 'setResor', n: 4 }]),
+    junk: (pick) => pick([{ t: 'pick' }, { t: 'pick', id: 'rom' }, { t: 'pick', id: '' }, { t: 'pick', id: '__proto__' }, { t: 'brake' }, { t: 'brake', team: 'rod' }, { t: 'pause' }, { t: 'next' }, { t: 'setResor', n: 4 }, { t: 'svar', lat: 'x' }, { t: 'svar', year: 1.5 }, { t: 'svar', lat: 91, lon: 0 }, { t: 'klar' }]),
     check(room, before, views, stage) {
       const out = [];
       const g = room.slutstation;
@@ -49,6 +55,11 @@ export const DRIVERS = {
         // Resmålet får inte synas före ankomsten (i barnresan finns det bland biljetterna, som det ska).
         if (g.trip.kind === 'vuxen' && JSON.stringify(st).includes(`"${g.trip.id}"`)) out.push('resmålet syns före ankomsten');
         if (st.arrived) out.push('ankomsten syns under resan');
+      }
+      if (g.step === 'plats') {
+        if (st.q.answer) out.push('svaret på plats syns före tiden');
+        if (Object.keys(st.svar).length) out.push('lagens svar på plats syns på storbilden');
+        for (const [team, v] of Object.entries(views)) if (Object.keys(v.slutstation.svar).some((id) => id !== team)) out.push(`ett annat lags svar på plats syns för ${team}`);
       }
       return out;
     },

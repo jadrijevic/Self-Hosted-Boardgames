@@ -245,7 +245,21 @@ for (const id of ['viskningen', 'alfabetet', 'tystnaden']) {
     g.admin({ t: 'next' });
     snap(g, `${s.trip.kind}-framme`);
     g.admin({ t: 'next' });
+    // Frågan på plats: hälften av lagen har svarat, sedan svaren.
+    ids.slice(0, 3).forEach((id, i) => g.as(id, s.q.kind === 'ar' ? { t: 'svar', year: 1900 + i * 37 } : { t: 'svar', lat: 45 + i * 3, lon: 5 + i * 4 }));
+    g.as(ids[0], { t: 'klar' });
+    snap(g, `plats-${s.q.kind}`);
+    g.admin({ t: 'next' });
+    snap(g, `platssvar-${s.q.kind}`);
+    g.admin({ t: 'next' });
   }
+  // Den tredje sortens fråga: årtalet eller melodin, beroende på var rotationen står.
+  while (s.step === 'ride') g.admin({ t: 'next' });
+  g.admin({ t: 'next' });
+  ids.slice(0, 4).forEach((id, i) => g.as(id, s.q.kind === 'ar' ? { t: 'svar', year: 1950 + i * 11 } : { t: 'svar', lat: 40 + i * 5, lon: -5 + i * 9 }));
+  snap(g, `plats-${s.q.kind}`);
+  g.admin({ t: 'next' });
+  snap(g, `platssvar-${s.q.kind}`);
   s.journey = s.journeys - 1;
   s.step = 'arrive';
   s.scores = Object.fromEntries(ids.map((id, i) => [id, [48, 48, 30, 12, 2, 0][i]]));

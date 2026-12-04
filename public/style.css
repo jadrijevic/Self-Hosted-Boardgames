@@ -355,6 +355,8 @@ input{font:inherit;padding:10px 12px;border-radius:12px;border:2px solid var(--l
 .ss-end .brow{background:rgba(255,255,255,.08);color:#F4EFE6}
 /* Kartan */
 .ss-sea{fill:#16263F}
+.ss-map{background:#16263F}
+.ss-kids .ss-map{background:#BFE0F0}
 .ss-land{fill:#2C3F5E;stroke:#3C5176;stroke-linejoin:round;vector-effect:non-scaling-stroke;stroke-width:1px!important}
 .ss-lake{fill:#16263F}
 .ss-kids .ss-sea{fill:#BFE0F0}.ss-kids .ss-land{fill:#E9DFC9;stroke:#CDBE9F}.ss-kids .ss-lake{fill:#BFE0F0}
@@ -428,3 +430,35 @@ input{font:inherit;padding:10px 12px;border-radius:12px;border:2px solid var(--l
 .player .ss-card>span{font-size:1rem}
 .player .ss-pts{width:48px;height:48px;font-size:1.3rem!important}
 .ss-note{margin:0;padding:10px 14px;border-radius:14px;background:#1B2430;color:#fff;font-weight:700;text-align:center}
+/* Slutstation på plats */
+.ss-plats{grid-template-columns:minmax(0,1fr) 46vw;grid-template-areas:"text map"}
+.ss-plats.ar{grid-template-columns:minmax(0,1fr) 40vw;grid-template-areas:"text side"}
+.ss-ptext2{grid-area:text;align-self:center;display:flex;flex-direction:column;gap:2vh;min-width:0}
+.ss-q{margin:0;font-size:6.4vh;font-weight:900;line-height:1.12}
+.ss-notes{margin:0;font-size:12vh;color:#E9B63A;letter-spacing:2vw}
+.ss-pmap2{grid-area:map;border-radius:3vh;overflow:hidden;min-height:0}
+.ss-pmap2 svg{display:block;width:100%;height:100%}
+.ss-pside{grid-area:side;align-self:center;min-width:0}
+.ss-year{font-size:22vh;font-weight:900;line-height:1;color:#E9B63A;letter-spacing:-.02em}
+.ss-year.dim{color:#55647D}
+.ss-chips{display:flex;flex-wrap:wrap;gap:1vh 1vw}
+.ss-chip{padding:.6vh 1.4vw;border-radius:2vh;border:.5vh solid var(--c);font-size:var(--min);font-weight:800;color:#A9B4C6}
+.ss-chip.half{color:#F4EFE6}
+.ss-chip.done{background:var(--c);color:#fff}
+.ss-prows{display:grid;gap:1vh}
+.ss-q.small{font-size:5vh}
+.ss-prow{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:1.4vw;padding:1vh 1.4vw;border-radius:2vh;background:rgba(255,255,255,.08);border-left:1vw solid var(--c);font-size:var(--min)}
+.ss-prow b{font-size:4.4vh;font-weight:900;white-space:nowrap}
+.ss-pn{min-width:0;overflow-wrap:anywhere;font-weight:800;color:var(--muted)}
+.ss-prow small{font-size:var(--min);color:var(--muted)}
+.ss-tap{cursor:crosshair;touch-action:manipulation}
+.ss-pmap.tap{aspect-ratio:11/10}
+.ss-pyear{font-size:4.2rem;font-weight:900;line-height:1}
+.ss-pyear.dim{color:#B9AE9C}
+.ss-ysteps{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.ss-ysteps button{height:60px;border-radius:16px;background:var(--ink);color:#fff;font-size:1.4rem;font-weight:800}
+.player .ss-prows{gap:6px}
+.player .ss-prow{padding:10px 12px;border-radius:14px;background:#fff;border-left-width:8px;font-size:1rem;box-shadow:0 4px 12px rgba(27,36,48,.08)}
+.player .ss-prow b{font-size:1.2rem}
+.player .ss-prow small{font-size:.9rem}
+.player .ss-sub{font-size:1rem}
