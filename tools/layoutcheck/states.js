@@ -218,6 +218,41 @@ for (const id of ['viskningen', 'alfabetet', 'tystnaden']) {
   snap(g, 'end');
 }
 
+// 8. Slutstation med sex lag och långa namn: en barnresa och en vuxenresa i varje steg, där alla lag
+// har bromsat vid samma station (flest flaggor på en gång), framme med gissningar långt bort och slutet.
+{
+  const g = setup(6, 4);
+  longNames(g);
+  g.admin({ t: 'setGame', game: 'slutstation' });
+  g.admin({ t: 'start' });
+  snap(g, 'intro');
+  const s = g.room.slutstation;
+  const ids = g.room.teams.map((t) => t.id);
+  g.admin({ t: 'next' });
+  for (let k = 0; k < 2; k++) {
+    // Varje lag väljer något, och hälften bromsar vid första stationen.
+    const pickOf = (i) => (s.trip.kind === 'barn' ? s.trip.tickets[i % 6] : ['rom', 'sankt-petersburg', 'buenos-aires', 'los-angeles', 'vatikanstaten', 'kopenhamn'][i]);
+    ids.forEach((id, i) => g.as(id, { t: 'pick', id: pickOf(i) }));
+    snap(g, `${s.trip.kind}-station1`);
+    ids.slice(1, 4).forEach((id) => g.as(id, { t: 'brake' }));
+    g.admin({ t: 'next' });
+    g.admin({ t: 'next' });
+    snap(g, `${s.trip.kind}-station3`);
+    g.admin({ t: 'next' });
+    snap(g, `${s.trip.kind}-station4`);
+    g.admin({ t: 'next' });
+    snap(g, `${s.trip.kind}-station5`);
+    g.admin({ t: 'next' });
+    snap(g, `${s.trip.kind}-framme`);
+    g.admin({ t: 'next' });
+  }
+  s.journey = s.journeys - 1;
+  s.step = 'arrive';
+  s.scores = Object.fromEntries(ids.map((id, i) => [id, [48, 48, 30, 12, 2, 0][i]]));
+  g.admin({ t: 'next' });
+  snap(g, 'end');
+}
+
 const lobby = setup(6, 5);
 longNames(lobby);
 

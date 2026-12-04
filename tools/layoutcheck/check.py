@@ -40,6 +40,8 @@ MEASURE = """
   const bad = new Set();
   let margin = Infinity;
   for (const el of root.querySelectorAll('*')) {
+    // Det som ligger inuti en SVG (kartor, fönster) klipps av bilden själv och mäts inte för sig.
+    if (el.ownerSVGElement) continue;
     const r = el.getBoundingClientRect();
     if (!r.width || !r.height) continue;
     const name = '.' + String(el.className || el.tagName).trim().split(' ').join('.');

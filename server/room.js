@@ -23,9 +23,10 @@ export function newRoom(teamCount = 4) {
     phase: 'lobby',
     teams: TEAM_PRESETS.slice(0, n).map((t) => ({ ...t })),
     devices: {}, // hemlig token -> { id, role, team, name }
-    settings: { material: false, long: false, practice: true },
+    settings: { material: false, long: false, practice: true, resor: 6 },
     records: {}, // rekordboken: uppdrag -> { value, team, date }. Följer med mellan kvällarna.
     gallery: [], // släktens galleri: gubbarna från Gubben. Följer med mellan kvällarna.
+    travelled: [], // resedagboken: resmålen i Slutstation, så att samma resmål inte kommer för ofta
   };
 }
 
@@ -36,6 +37,8 @@ export function normalize(room) {
   room.settings.practice ??= true;
   room.records ??= {};
   room.gallery ??= []; // släktens galleri: gubbarna från Gubben
+  room.settings.resor ??= 6; // antal resor i Slutstation
+  room.travelled ??= []; // resedagboken i Slutstation
   // Ett spel som inte finns längre, eller ett läge från före valet av spel, får förvalt spel.
   if (!Object.hasOwn(GAMES, room.game)) { room.phase = 'lobby'; room.game = DEFAULT_GAME; }
   if (room.phase !== 'game' || !room[room.game]) room.phase = 'lobby';
@@ -124,6 +127,13 @@ export function apply(room, token, msg, isAdmin = false, now = Date.now(), rng =
       if (!isAdmin) return 'bara värden får göra det';
       if (room.phase !== 'lobby') return 'inställningen kan bara ändras i lobbyn';
       room.settings[{ setMaterial: 'material', setLong: 'long', setPractice: 'practice' }[msg.t]] = Boolean(msg.on);
+      return null;
+    }
+    case 'setResor': {
+      if (!isAdmin) return 'bara värden får göra det';
+      if (room.phase !== 'lobby') return 'inställningen kan bara ändras i lobbyn';
+      if (![4, 6].includes(msg.n)) return 'antal resor måste vara 4 eller 6';
+      room.settings.resor = msg.n;
       return null;
     }
     case 'setGame': {
