@@ -115,12 +115,17 @@ export function apply(room, token, msg, isAdmin = false, now = Date.now(), rng =
       }
       return null;
     }
+    // Laget döper sig självt i lobbyn, från någon av lagets mobiler. Värden kan döpa om när som helst.
     case 'renameTeam': {
-      if (!isAdmin) return 'bara värden får göra det';
       const team = room.teams.find((t) => t.id === msg.team);
+      if (!isAdmin) {
+        if (!dev || dev.role !== 'team' || dev.team !== msg.team) return 'bara laget självt får döpa om laget';
+        if (room.phase !== 'lobby') return 'laget döps i lobbyn';
+      }
       const name = clean(msg.name, 14);
       if (!team) return 'okänt lag';
       if (!name) return 'namnet får inte vara tomt';
+      if (room.teams.some((t) => t !== team && t.name.toLowerCase() === name.toLowerCase())) return 'ett annat lag heter redan så';
       team.name = name;
       return null;
     }

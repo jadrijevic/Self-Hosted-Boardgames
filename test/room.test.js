@@ -131,3 +131,21 @@ test('omröstningen: en klar vinnare, röster från mobiler som har gått räkna
   normalize(room);
   assert.deepEqual(room.vote, { votes: {}, endsAt: null, result: null });
 });
+
+test('laget döper sig självt i lobbyn, men inte andra lag och inte under spelet', () => {
+  const room = newRoom(3);
+  addDevice(room, 'a', 'id-a');
+  addDevice(room, 'b', 'id-b');
+  apply(room, 'a', { t: 'choose', role: 'team', team: 'rod' });
+  apply(room, 'b', { t: 'choose', role: 'audience' });
+  assert.equal(apply(room, 'a', { t: 'renameTeam', team: 'rod', name: '  Mormors   gänget ' }), null);
+  assert.equal(room.teams[0].name, 'Mormors gänget');
+  assert.equal(apply(room, 'a', { t: 'renameTeam', team: 'bla', name: 'Kapat' }), 'bara laget självt får döpa om laget');
+  assert.equal(apply(room, 'b', { t: 'renameTeam', team: 'rod', name: 'Publiken' }), 'bara laget självt får döpa om laget');
+  assert.equal(apply(room, 'a', { t: 'renameTeam', team: 'rod', name: 'BLÅ' }), 'ett annat lag heter redan så');
+  assert.equal(apply(room, 'a', { t: 'renameTeam', team: 'rod', name: '   ' }), 'namnet får inte vara tomt');
+  apply(room, null, { t: 'setGame', game: 'grottan' }, true);
+  apply(room, null, { t: 'start' }, true);
+  assert.equal(apply(room, 'a', { t: 'renameTeam', team: 'rod', name: 'Nytt' }), 'laget döps i lobbyn');
+  assert.equal(apply(room, null, { t: 'renameTeam', team: 'rod', name: 'Värdens val' }, true), null, 'värden kan fortfarande döpa om');
+});
