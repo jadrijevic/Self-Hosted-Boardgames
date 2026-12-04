@@ -1,0 +1,281 @@
+// Slutstation: innehållet, de uträknade ledtrådarna, barnens biljetter och spelets gång.
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { setup, seeded } from './helpers.js';
+import { viewFor, tick, normalize } from '../server/room.js';
+import { RESMAL } from '../games/slutstation/resmal.js';
+import { BARNMAL, EGENSKAPER } from '../games/slutstation/barn.js';
+import { PLACE, PLACES, LETTERS, letterOf } from '../public/slutstation-platser.js';
+import * as R from '../games/slutstation/rakna.js';
+import { adultLadder, kidsLadder, choose, POINTS, STATION_MS, INTRO_MS, ARRIVE_MS, RUSH_MS } from '../games/slutstation/game.js';
+import * as V from '../public/slutstation.js';
+
+const JULAFTON = Date.UTC(2026, 11, 24, 14, 0);
+const words = (s) => s.trim().split(/\s+/).length;
+// Namnet eller en form av det, i början av ett ord: "Rom" stoppar "romersk" men inte "från".
+const leaks = (text, d) => {
+  const names = [PLACE[d.id].name, ...PLACE[d.id].name.split(/[\s-]+/).filter((w) => w.length >= 4), ...(d.former ?? [])];
+  return names.filter((n) => new RegExp(`(^|[^a-zåäö])${n.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`, 'i').test(text.toLowerCase()));
+};
+
+test('varje resmål finns i ortlistan, har en giltig tidszon och fakta på alla nivåer', () => {
+  for (const d of RESMAL) {
+    assert.ok(PLACE[d.id], `${d.id} saknas i ortlistan`);
+    assert.doesNotThrow(() => R.clockAt(d.tz, JULAFTON), `${d.id}: tidszonen ${d.tz}`);
+    for (const lv of [1, 2, 4]) assert.ok(d[lv]?.length, `${d.id} saknar fakta på nivå ${lv}`);
+    assert.ok(d.sista && d.pop > 0 && d.landskap, `${d.id} saknar sista, folkmängd eller landskap`);
+  }
+  assert.equal(new Set(RESMAL.map((d) => d.id)).size, RESMAL.length);
+  assert.equal(new Set(PLACES.map((p) => p.id)).size, PLACES.length, 'orterna har unika id');
+});
+
+test('ingen ledtråd avslöjar resmålets namn, och ingen är längre än 16 ord', () => {
+  for (const d of RESMAL) {
+    for (const lv of [1, 2, 4]) {
+      for (const text of d[lv]) {
+        assert.deepEqual(leaks(text, d), [], `${d.id}: "${text}"`);
+        assert.ok(words(text) <= 16, `${d.id}: för lång: "${text}"`);
+      }
+    }
+    assert.deepEqual(leaks(d.sista, d), [], `${d.id}: sista`);
+  }
+});
+
+test('stegen har fem ledtrådar för varje resmål, olika datum och slump, utan namnet före sista', () => {
+  const dates = Array.from({ length: 12 }, (_, m) => Date.UTC(2026, m, 15, 15, 0));
+  for (const d of RESMAL) {
+    for (const [k, now] of dates.entries()) {
+      const l = adultLadder(d, now, seeded(k + 1));
+      assert.equal(l.clues.length, 5);
+      for (const [i, c] of l.clues.entries()) {
+        assert.ok(c.text && typeof c.text === 'string', `${d.id} ledtråd ${i} saknas`);
+        if (i < 4) assert.deepEqual(leaks(c.text, d), [], `${d.id} ledtråd ${i}: ${c.text}`);
+      }
+      assert.equal(new Set(l.clues.map((c) => c.text)).size, 5, `${d.id}: samma ledtråd två gånger`);
+      // Kartcirkeln innehåller resmålet men har det inte i mitten.
+      const off = R.distanceKm(l.circle, PLACE[d.id]);
+      assert.ok(off < l.circle.km && off > l.circle.km * 0.2, `${d.id}: cirkeln ${off} km från mitten, radie ${l.circle.km}`);
+    }
+  }
+});
+
+test('de uträknade ledtrådarna stämmer för julafton 2026', () => {
+  const lis = { ...PLACE.lissabon, tz: 'Europe/Lisbon', pop: 550_000 };
+  assert.ok(Math.abs(R.distanceKm(R.HOME, lis) - 2759) < 15, 'Säffle–Lissabon ungefär 2 759 km');
+  assert.equal(R.dayLength(R.HOME.lat, JULAFTON), 369); // 6 h 9 min
+  assert.equal(R.dayLength(PLACE.kiruna.lat, JULAFTON), -1); // polarnatt
+  assert.equal(R.dayLength(-80, JULAFTON), 1440); // midnattssol
+  assert.equal(R.sunClue(lis, JULAFTON), 'Idag är solen uppe 9 timmar och 27 minuter här, 3 timmar och 18 minuter längre än i Säffle.');
+  assert.equal(R.sunClue({ ...PLACE.kiruna }, JULAFTON), 'Idag går solen inte upp alls här.');
+  assert.equal(R.sunClue({ ...PLACE.karlstad }, JULAFTON), null, 'under en halvtimmes skillnad säger inget');
+  assert.equal(R.clockClue({ tz: 'Asia/Tokyo' }, JULAFTON), 'När klockan är 15.00 i Säffle är den 23.00 här.');
+  assert.equal(R.clockClue({ tz: 'Europe/Oslo' }, JULAFTON), null);
+  assert.equal(R.direction(R.bearing(R.HOME, PLACE.sydney)), 'sydost');
+  assert.equal(R.direction(R.bearing(R.HOME, PLACE.kiruna)), 'norr');
+  assert.equal(R.distanceClue(lis, 'i Portugals huvudstad'), 'Jag är 280 mil sydväst om Säffle, i Portugals huvudstad.');
+  assert.equal(R.saffleClue({ pop: 14_000_000 }), 'Här bor lika många som i ungefär 1 600 Säffle.');
+  assert.equal(R.saffleClue({ pop: 10_000 }), null);
+  assert.deepEqual([4, 46, 190, 2759, 16_000].map((km) => R.mil(km)), [1, 5, 19, 280, 1600]);
+});
+
+test('varje bokstav i listan har orter, och varje ort har en bokstav', () => {
+  for (const l of LETTERS) assert.ok(PLACES.some((p) => letterOf(p.name) === l), l);
+  assert.equal(letterOf('Åmål'), 'Å');
+  assert.equal(letterOf('Zürich'), 'Z');
+  assert.equal(letterOf('Östersund'), 'Ö');
+});
+
+test('barnens biljetter: resmålet stryks aldrig, minst en biljett till står kvar och strykningarna är sanna', () => {
+  for (const target of BARNMAL) {
+    for (let k = 1; k <= 40; k++) {
+      const l = kidsLadder(target, seeded(k));
+      assert.equal(l.tickets.length, 6);
+      assert.equal(new Set(l.tickets).size, 6);
+      assert.ok(l.tickets.includes(target.id));
+      assert.equal(l.clues.length, 5);
+      const gone = new Set(l.clues.slice(0, 4).flatMap((c) => c.rules));
+      assert.ok(!gone.has(target.id), `${target.id}: resmålet ströks`);
+      assert.ok(6 - gone.size >= 2, `${target.id}: allt avgjort före sista ledtråden`);
+      // Varje strykning bygger på en egenskap som biljetten säkert inte har.
+      for (const c of l.clues.slice(0, 4)) {
+        const key = Object.keys(EGENSKAPER).find((k2) => EGENSKAPER[k2].includes(c.text));
+        if (!key) { assert.deepEqual(c.rules, []); continue; }
+        for (const id of c.rules) {
+          const b = BARNMAL.find((x) => x.id === id);
+          assert.equal(b[key], !target[key], `${target.id}: ${id} ströks av "${c.text}"`);
+        }
+      }
+      assert.deepEqual(new Set(l.clues[4].rules), new Set(l.tickets.filter((id) => id !== target.id)));
+    }
+  }
+});
+
+test('ett resmål som besökts kommer sist, de äldsta besöken först', () => {
+  const pool = ['a', 'b', 'c', 'd'].map((id) => ({ id }));
+  const out = choose(pool, [{ id: 'c' }, { id: 'a' }], 4, seeded(1));
+  assert.deepEqual(out.slice(2), ['c', 'a']);
+  assert.deepEqual(new Set(out.slice(0, 2)), new Set(['b', 'd']));
+});
+
+function game(teams = 4, seed = 2) {
+  const g = setup(teams, seed);
+  g.admin({ t: 'setGame', game: 'slutstation' });
+  assert.equal(g.admin({ t: 'start' }), null);
+  return { ...g, s: g.room.slutstation, ids: g.room.teams.map((t) => t.id) };
+}
+
+test('tåget går av sig självt: från början till slutet utan värden', () => {
+  const g = game();
+  const { s } = g;
+  assert.equal(s.step, 'intro');
+  assert.deepEqual(s.kinds, ['barn', 'vuxen', 'barn', 'vuxen', 'barn', 'vuxen']);
+  let guard = 0;
+  while (s.step !== 'end' && guard++ < 200) {
+    g.clock.add(Math.max(INTRO_MS, STATION_MS.vuxen, ARRIVE_MS));
+    tick(g.room, g.clock.now);
+  }
+  assert.equal(s.step, 'end');
+  assert.equal(s.results.length, 6);
+  assert.equal(g.room.travelled.length, 6);
+  assert.deepEqual(viewFor(g.room, null, 'stage').slutstation.standings.map((r) => r.place), [1, 1, 1, 1]);
+});
+
+test('rätt svar ger stationens poäng, fel svar noll, och sista resan dubbelt', () => {
+  const g = game();
+  const { s, ids } = g;
+  g.admin({ t: 'next' }); // barnresa
+  const [a, b, c] = ids;
+  const right = s.trip.id;
+  const wrong = s.trip.tickets.find((id) => id !== right && !s.trip.clues[0].rules.includes(id));
+  assert.equal(g.as(a, { t: 'brake' }), 'välj först vart ni tror att tåget ska');
+  assert.equal(g.as(a, { t: 'pick', id: right }), null);
+  assert.equal(g.as(a, { t: 'brake' }), null); // vid 10
+  assert.equal(g.as(a, { t: 'pick', id: wrong }), 'ni har redan dragit i spaken');
+  g.as(b, { t: 'pick', id: wrong });
+  g.as(b, { t: 'brake' });
+  g.admin({ t: 'next' });
+  g.as(c, { t: 'pick', id: right }); // väljer men drar aldrig i spaken: låses vid sista stationen
+  for (let i = 0; i < 4; i++) g.admin({ t: 'next' });
+  assert.equal(s.step, 'arrive');
+  assert.deepEqual([s.scores[a], s.scores[b], s.scores[c], s.scores[ids[3]]], [10, 0, 2, 0]);
+  const v = viewFor(g.room, null, 'stage').slutstation;
+  assert.equal(v.arrived.guesses[b].right, false);
+  assert.ok(v.arrived.guesses[b].km >= 0);
+  assert.equal(v.arrived.guesses[ids[3]], null);
+  // Till sista resan: dubbla poäng.
+  g.admin({ t: 'next' });
+  while (s.journey < s.journeys - 1) { while (s.step === 'ride') g.admin({ t: 'next' }); g.admin({ t: 'next' }); }
+  assert.equal(viewFor(g.room, null, 'stage').slutstation.double, true);
+  const before = s.scores[a];
+  g.as(a, { t: 'pick', id: s.trip.id });
+  g.admin({ t: 'next' });
+  g.as(a, { t: 'brake' }); // vid 8, dubbelt: 16
+  while (s.step === 'ride') g.admin({ t: 'next' });
+  assert.equal(s.scores[a] - before, POINTS[1] * 2);
+});
+
+test('ett lags val syns bara för laget självt och värden, och ledtrådar och resmål syns först när det är dags', () => {
+  const g = game();
+  const { s, ids } = g;
+  g.admin({ t: 'next' });
+  g.admin({ t: 'next' });
+  while (s.step === 'ride') g.admin({ t: 'next' });
+  g.admin({ t: 'next' }); // vuxenresa
+  assert.equal(s.trip.kind, 'vuxen');
+  g.as(ids[0], { t: 'pick', id: 'rom' });
+  g.as(ids[0], { t: 'brake' });
+  const own = viewFor(g.room, `tok-${ids[0]}`, 'player').slutstation;
+  const other = viewFor(g.room, `tok-${ids[1]}`, 'player').slutstation;
+  const stage = viewFor(g.room, null, 'stage').slutstation;
+  const host = viewFor(g.room, null, 'admin').slutstation;
+  assert.equal(own.mine.locked.id, 'rom');
+  assert.deepEqual(other.mine, { draft: null, locked: null });
+  assert.equal(other.braked[ids[0]], 0, 'de andra ser vid vilken station');
+  assert.ok(!JSON.stringify(other).includes('"rom"') && !JSON.stringify(stage).includes('"rom"'));
+  assert.equal(host.answers[ids[0]].locked.id, 'rom');
+  assert.equal(stage.trip.clues.length, 1);
+  assert.ok(!JSON.stringify(stage).includes(`"${s.trip.id}"`), 'resmålet syns inte före ankomsten');
+  assert.equal(stage.trip.circle, null);
+  for (let i = 0; i < 3; i++) g.admin({ t: 'next' });
+  assert.ok(viewFor(g.room, null, 'stage').slutstation.trip.circle, 'kartcirkeln vid 4 poäng');
+});
+
+test('när alla lag har dragit i spaken går tåget fram direkt', () => {
+  const g = game(3);
+  const { s, ids } = g;
+  g.admin({ t: 'next' });
+  for (const id of ids) { g.as(id, { t: 'pick', id: s.trip.tickets[0] }); g.as(id, { t: 'brake' }); }
+  assert.equal(s.endsAt, g.clock.now + RUSH_MS);
+  g.clock.add(RUSH_MS);
+  tick(g.room, g.clock.now);
+  assert.equal(s.step, 'arrive');
+});
+
+test('en struken biljett går inte att välja, och okända orter avvisas', () => {
+  const g = game();
+  const { s, ids } = g;
+  g.admin({ t: 'next' });
+  const gone = s.trip.clues[0].rules[0];
+  assert.equal(g.as(ids[0], { t: 'pick', id: 'rom' }), 'okänd biljett');
+  if (gone) {
+    assert.equal(g.as(ids[0], { t: 'pick', id: gone }), null, 'före strykningen går den att välja');
+    g.admin({ t: 'next' });
+    g.as(ids[1], { t: 'pick', id: gone });
+    assert.equal(g.as(ids[1], { t: 'pick', id: gone }), 'den biljetten är struken');
+  }
+  assert.equal(g.as(ids[2], { t: 'pick', id: s.trip.id }), null);
+  assert.equal(g.as(ids[2], { t: 'pick', id: '' }), null, 'laget kan välja om');
+  assert.equal(s.draft[ids[2]], undefined);
+});
+
+test('värden kan stoppa tåget, och kan välja och bromsa åt ett lag utan mobil', () => {
+  const g = game();
+  const { s, ids } = g;
+  g.admin({ t: 'next' });
+  assert.equal(g.admin({ t: 'pause' }), null);
+  g.clock.add(10 * 60_000);
+  assert.equal(tick(g.room, g.clock.now), false);
+  assert.equal(s.station, 0);
+  g.admin({ t: 'pause' });
+  assert.ok(s.endsAt > g.clock.now);
+  assert.equal(g.admin({ t: 'pick', team: ids[3], id: s.trip.tickets[0] }), null);
+  assert.equal(g.admin({ t: 'brake', team: ids[3] }), null);
+  assert.equal(s.locked[ids[3]].station, 0);
+  assert.equal(g.as(ids[0], { t: 'next' }), 'bara värden går vidare');
+});
+
+test('fyra resor går att välja i lobbyn, och resedagboken följer med till nästa kväll', () => {
+  const g = setup(4, 5);
+  assert.equal(g.admin({ t: 'setResor', n: 5 }), 'antal resor måste vara 4 eller 6');
+  assert.equal(g.admin({ t: 'setResor', n: 4 }), null);
+  g.admin({ t: 'setGame', game: 'slutstation' });
+  g.admin({ t: 'start' });
+  const s = g.room.slutstation;
+  assert.equal(s.journeys, 4);
+  for (let i = 0; i < 200 && s.step !== 'end'; i++) g.admin({ t: 'next' });
+  const first = g.room.travelled.map((t) => t.id);
+  const saved = normalize(JSON.parse(JSON.stringify(g.room)));
+  assert.deepEqual(saved.travelled.map((t) => t.id), first);
+  saved.phase = 'lobby';
+  saved.slutstation = null;
+  const g2 = { ...g, room: saved };
+  g2.admin = (msg) => g.admin.call(null, msg);
+  // En ny kväll väljer resmål som inte har besökts.
+  const plan = choose(RESMAL, saved.travelled, 2, seeded(3));
+  assert.ok(plan.every((id) => !first.includes(id)));
+});
+
+test('vyerna går att rita i varje steg för lag, publik, konduktör och värd', () => {
+  const g = game(6, 9);
+  const { s } = g;
+  const draw = () => {
+    for (const tok of ['tok-rod', 'tok-aud', 'tok-judge']) assert.ok(V.player(viewFor(g.room, tok, 'player'), g.clock.now).length > 100);
+    assert.ok(V.stage(viewFor(g.room, null, 'stage'), g.clock.now).includes('ss'));
+    assert.ok(V.admin(viewFor(g.room, null, 'admin'), g.clock.now, '').length > 100);
+    assert.ok(V.speech(viewFor(g.room, null, 'stage').slutstation).text);
+  };
+  draw();
+  for (let i = 0; i < 100 && s.step !== 'end'; i++) { g.admin({ t: 'next' }); draw(); }
+  assert.equal(s.step, 'end');
+});

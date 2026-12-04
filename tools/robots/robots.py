@@ -39,8 +39,8 @@ URL = f"http://127.0.0.1:{PORT}"
 SHOTS = pathlib.Path(os.environ.get("BILDER") or tempfile.mkdtemp(prefix="robotar-"))
 RNG = random.Random(int(os.environ.get("FRO", "2026")))
 TEAMS = ["rod", "bla", "gron", "gul", "lila", "rosa"][: int(os.environ.get("LAG", "4"))]
-GAMES = sys.argv[1:] or ["syna", "grottan", "rummet", "gubben"]
-LIMIT_S = {"syna": 420, "grottan": 240, "rummet": 300, "gubben": 360}
+GAMES = sys.argv[1:] or ["syna", "grottan", "rummet", "gubben", "slutstation"]
+LIMIT_S = {"syna": 420, "grottan": 240, "rummet": 300, "gubben": 360, "slutstation": 420}
 
 # Måtten från layoutkontrollen: ingenting får sticka ut i sidled på mobilen.
 spec = importlib.util.spec_from_file_location("check", ROOT / "tools/layoutcheck/check.py")
@@ -51,7 +51,7 @@ spec.loader.exec_module(check)
 DANGER = {"endGame", "reset", "kick", "leave"}
 
 
-def usable(page, sel="button[data-do]"):
+def usable(page, sel="button[data-do], button[data-ui]"):
     # Knappar som syns och går att trycka på. Sidan ritas om när läget ändras, så en knapp kan
     # försvinna mellan att den hittas och att den kontrolleras. Den räknas då inte.
     out = []
@@ -157,6 +157,18 @@ class Phone:
         if pad and RNG.random() < 0.7:
             self.draw(pad)
             return
+        # Spaken i Slutstation hålls in en stund. Sexåringen släpper ibland för tidigt.
+        lever = self.page.query_selector("[data-hold]")
+        if lever and RNG.random() < 0.25:
+            box = lever.bounding_box()
+            if box:
+                m = self.page.mouse
+                m.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+                m.down()
+                self.page.wait_for_timeout(400 if p == "barn" and RNG.random() < 0.3 else 1400)
+                m.up()
+                self.rep.counts["spaken"] += 1
+                return
         bs = self.buttons()
         if bs:
             RNG.choice(bs).click(timeout=1500)

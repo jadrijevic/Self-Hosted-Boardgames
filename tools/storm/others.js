@@ -15,6 +15,45 @@ for (const id of Object.keys(GAMES)) if (id !== 'syna') VIEWS[id] = await import
 
 // Förarna. play gör ett vettigt drag, check returnerar brott mot spelets regler.
 export const DRIVERS = {
+  slutstation: {
+    play(ctx) {
+      const { room, send, admin, teamDev, chance, pick } = ctx;
+      const g = room.slutstation;
+      if (g.step === 'ride') {
+        const open = Object.keys(g.scores).filter((id) => !g.locked[id]);
+        if (open.length && chance(0.7)) {
+          const id = pick(open);
+          const options = g.trip.kind === 'barn' ? g.trip.tickets : [g.trip.id, 'rom', 'kiruna', 'tokyo', 'saffle'];
+          const msg = g.draft[id] && chance(0.5) ? { t: 'brake' } : { t: 'pick', id: pick(options) };
+          const dev = teamDev(id);
+          return dev && chance(0.8) ? send(dev.token, msg) : admin({ ...msg, team: id });
+        }
+        if (chance(0.05)) return admin({ t: 'pause' });
+      }
+      return admin({ t: 'next' });
+    },
+    junk: (pick) => pick([{ t: 'pick' }, { t: 'pick', id: 'rom' }, { t: 'pick', id: '' }, { t: 'pick', id: '__proto__' }, { t: 'brake' }, { t: 'brake', team: 'rod' }, { t: 'pause' }, { t: 'next' }, { t: 'setResor', n: 4 }]),
+    check(room, before, views, stage) {
+      const out = [];
+      const g = room.slutstation;
+      if (before) for (const [id, v] of Object.entries(before.scores)) if (g.scores[id] < v) out.push(`poängen minskade för ${id}: ${v} → ${g.scores[id]}`);
+      for (const [team, v] of Object.entries(views)) {
+        const s = v.slutstation;
+        if (s.answers) out.push(`värdens svarslista syns för ${team}`);
+        if (s.mine && s.mine.locked && g.locked[team] && s.mine.locked.id !== g.locked[team].id) out.push(`fel svar visas för ${team}`);
+      }
+      const st = stage.slutstation;
+      if (st.answers || st.mine) out.push('lagens val syns på storbilden');
+      if (g.step === 'ride') {
+        if (st.trip.clues.length !== g.station + 1) out.push('ledtrådar som inte har kommit syns');
+        // Resmålet får inte synas före ankomsten (i barnresan finns det bland biljetterna, som det ska).
+        if (g.trip.kind === 'vuxen' && JSON.stringify(st).includes(`"${g.trip.id}"`)) out.push('resmålet syns före ankomsten');
+        if (st.arrived) out.push('ankomsten syns under resan');
+      }
+      return out;
+    },
+    snap: (room) => ({ scores: { ...room.slutstation.scores } }),
+  },
   grottan: {
     play(ctx) {
       const { room, send, admin, teamDev, chance } = ctx;

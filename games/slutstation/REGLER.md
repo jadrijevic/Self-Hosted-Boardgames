@@ -1,0 +1,52 @@
+# Slutstation – regler
+
+Ett tåg går mot ett hemligt resmål. Vid varje station kommer en ledtråd, och lagen gissar vart tåget ska. Formen är inspirerad av tv-program med tåg och ledtrådar. Namnet, ledtrådarna och bilderna är egna.
+
+## Kvällen
+
+- Kvällen har sex resor, eller fyra om värden väljer det i lobbyn. Resorna varvas: barnresa, vuxenresa, barnresa och så vidare.
+- Sista resan ger dubbla poäng.
+- Tåget går av sig självt. Värden kan stoppa det en stund eller gå vidare fortare.
+
+## En resa
+
+1. Resan har fem stationer. Vid varje station kommer en ny ledtråd, och den är värd 10, 8, 6, 4 och sist 2 poäng. Ledtrådarna blir lättare och lättare.
+2. Laget väljer på mobilen vart det tror att tåget ska. Valet går att ändra.
+3. När laget vill låsa sitt svar håller det in spaken. Svaret låses på stationens poäng. Det går inte att ändra efteråt.
+4. De andra lagen ser en flagga vid stationen där laget drog i spaken, men inte svaret.
+5. Har alla lag dragit i spaken går tåget fram direkt.
+6. Ett lag som har valt men inte drog i spaken får sitt val låst vid sista stationen (2 poäng).
+7. Framme visas resmålet och alla lags svar på kartan, med hur långt bort ett fel svar var.
+
+## Barnresan
+
+- Barnen väljer bland sex bildbiljetter. De vuxna får bara peka.
+- Ledtrådarna är enkla påståenden: om resmålet ligger i Europa, om det är varmt på julafton, om det ligger snö. Vid 6 poäng öppnas fönstret och visar landskapet.
+- En biljett som en ledtråd utesluter stryks vid nästa station. Den som förstår ledtråden själv kan alltså bromsa tidigare.
+- Den sista ledtråden pekar ut resmålet.
+
+## Vuxenresan
+
+- Laget väljer en ort ur en lista: först bokstaven, sedan orten. Ingen behöver stava.
+- Ledtrådarna vid 10 och 8 poäng är fakta om platsen.
+- Ledtråden vid 6 poäng räknas ut för dagen man spelar: hur länge solen är uppe där jämfört med Säffle, vad klockan är där, eller hur många Säffle det ryms i platsens folkmängd.
+- Vid 4 poäng kommer en känd uppgift och en ring på kartan som resmålet ligger någonstans i.
+- Vid 2 poäng: avstånd och riktning från Säffle, och vad platsen är.
+
+## Poäng
+
+- Rätt svar ger stationens poäng. Fel svar och inget svar ger noll. Ingen ställning sjunker.
+- Mest poäng efter sista resan vinner. Vid lika delar lagen segern.
+- Slutet visar vinnaren och kvällens resor på kartan. Övriga lag visas med sina poäng, utan plats.
+
+## Roller
+
+- Varje lag behöver en mobil. Värden kan välja och bromsa åt ett lag utan mobil.
+- Kontrollanten är konduktör: läser ledtrådarna högt och tävlar inte.
+- Storbilden läser upp ledtrådarna med husets röst. Mobilen har en knapp som läser upp ledtråden.
+
+## Resmålen
+
+- Resedagboken sparar vilka resmål som har besökts. Nästa kväll kommer de som inte har besökts först.
+- Fakta i vuxenresorna står i `resmal.js` och är skrivna ur allmänt kända uppgifter. Barnens påståenden står i `barn.js`; ett påstående som inte är säkert för hela landet används inte.
+- Kartan bygger på Natural Earth (public domain) och byggs med `tools/karta/bygg.mjs`.
