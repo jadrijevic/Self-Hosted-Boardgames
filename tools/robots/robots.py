@@ -17,7 +17,8 @@ Skärmbilder sparas för varje steg och roll, en per steg, till granskning.
 
     python3 tools/robots/robots.py [spel ...]          (standard: alla)
 
-Miljövariabler: CHROME, PORT (8098), BILDER (mapp för skärmbilderna), FRO (frö), LAG (antal lag, 4).
+Miljövariabler: CHROME, PORT (8098), BILDER (mapp för skärmbilderna), FRO (frö), LAG (antal lag, 4),
+STOLD=1 (Låtlinjen spelas en i taget, med stöld) och MAL (Låtlinjens mål: 6, 8 eller 10).
 """
 import importlib.util
 import json
@@ -296,6 +297,12 @@ def main():
             for game in GAMES:
                 host.click(f"button[data-do=setGame][data-game={game}]")
                 host.wait_for_selector(f"button.game.on[data-game={game}]")
+                if game == "latlinjen" and os.environ.get("STOLD") == "1":
+                    host.click("button[data-do=setSteal][data-on='1']")
+                    host.wait_for_selector("button.on[data-do=setSteal][data-on='1']")
+                if game == "latlinjen" and os.environ.get("MAL"):
+                    host.click(f"button[data-do=setMal][data-n='{os.environ['MAL']}']")
+                    host.wait_for_selector(f"button.on[data-do=setMal][data-n='{os.environ['MAL']}']")
                 host.click("button[data-do=start]")
                 started = time.time()
                 last_v, last_change = -1, time.time()

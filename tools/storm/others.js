@@ -226,9 +226,11 @@ export const DRIVERS = {
   },
   latlinjen: {
     // Varannan kväll med högtalare. Då kan låten också tystna och visas som text mitt i.
+    // Varannan kväll spelas en i taget, med stöld.
     lobby({ room, admin, chance, pick }) {
       admin({ t: 'setLage', lage: pick(['blandat', 'vuxen', 'barn']) });
       admin({ t: 'setMal', n: pick([6, 8, 10]) });
+      admin({ t: 'setSteal', on: chance(0.5) });
       if (!chance(0.5)) return;
       room.speakers = [{ id: 'media_player.koket', name: 'Köket', area: null, lights: [] }];
       admin({ t: 'setHogtalare', id: 'media_player.koket' });
@@ -236,6 +238,31 @@ export const DRIVERS = {
     play(ctx) {
       const { room, send, admin, teamDev, chance, pick, rnd } = ctx;
       const g = room.latlinjen;
+      // En i taget: laget i tur lägger, och de andra gissar artisten om de får eller försöker i otid.
+      if (g.steal && g.step === 'listen') {
+        if (chance(0.04)) return admin({ t: pick(['replay', 'skip']) });
+        if (g.music && chance(0.05)) return admin({ t: 'ljud', ok: false });
+        const id = chance(0.7) ? g.spot : pick(Object.keys(g.picks));
+        const dev = teamDev(id);
+        const as = (m) => (dev && chance(0.8) ? send(dev.token, m) : admin({ ...m, team: id }));
+        const p = g.picks[id];
+        if (g.options.length && p.artist == null && chance(0.5)) return as({ t: 'artist', name: pick(g.options) });
+        if (id !== g.spot) return as(pick([{ t: 'place', slot: 0 }, { t: 'lock' }, { t: 'steal', slot: 0 }, { t: 'pass' }]));
+        if ((g.tokens[id] ?? 0) >= 3 && chance(0.3)) return as({ t: 'buy', on: true });
+        if (p.slot == null && !p.buy) return as({ t: 'place', slot: Math.floor(rnd() * ((g.lines[id]?.length ?? 0) + 1)) });
+        if (chance(0.3)) return as({ t: 'place', slot: Math.floor(rnd() * ((g.lines[id]?.length ?? 0) + 1)) }); // ångrar sig
+        return as({ t: 'lock' });
+      }
+      if (g.step === 'steal') {
+        if (chance(0.05)) return admin({ t: pick(['replay', 'skip', 'next']) });
+        if (g.music && chance(0.03)) return admin({ t: 'ljud', ok: false });
+        const id = pick(Object.keys(g.picks));
+        const dev = teamDev(id);
+        const as = (m) => (dev && chance(0.8) ? send(dev.token, m) : admin({ ...m, team: id }));
+        if (g.options.length && g.picks[id].artist == null && chance(0.3)) return as({ t: 'artist', name: pick(g.options) });
+        // Också laget i tur och lag som redan har valt försöker, och platser som är tagna eller inte finns.
+        return as(chance(0.3) ? { t: 'pass' } : { t: 'steal', slot: Math.floor(rnd() * ((g.lines[g.spot]?.length ?? 0) + 2)) });
+      }
       if (g.step === 'listen') {
         if (chance(0.04)) return admin({ t: pick(['replay', 'skip']) });
         if (g.music && chance(0.05)) return admin({ t: 'ljud', ok: false });
@@ -253,11 +280,59 @@ export const DRIVERS = {
       if (g.step === 'intro' && chance(0.3)) return admin({ t: 'lok' });
       return admin({ t: 'next' });
     },
-    junk: (pick) => pick([{ t: 'place', slot: 0 }, { t: 'place', slot: 99 }, { t: 'place', slot: 1.5 }, { t: 'place', slot: '1' }, { t: 'artist', name: 'ABBA' }, { t: 'artist', name: '__proto__' }, { t: 'buy', on: true }, { t: 'buy', on: false }, { t: 'lock' }, { t: 'lock', team: '__proto__' }, { t: 'replay' }, { t: 'skip' }, { t: 'lok' }, { t: 'ljud', ok: false }, { t: 'setMal', n: 7 }]),
+    junk: (pick) => pick([{ t: 'place', slot: 0 }, { t: 'place', slot: 99 }, { t: 'place', slot: 1.5 }, { t: 'place', slot: '1' }, { t: 'artist', name: 'ABBA' }, { t: 'artist', name: '__proto__' }, { t: 'buy', on: true }, { t: 'buy', on: false }, { t: 'lock' }, { t: 'lock', team: '__proto__' }, { t: 'replay' }, { t: 'skip' }, { t: 'lok' }, { t: 'ljud', ok: false }, { t: 'setMal', n: 7 }, { t: 'steal', slot: 0 }, { t: 'steal', slot: 99 }, { t: 'steal', slot: '1' }, { t: 'steal', slot: 0, team: '__proto__' }, { t: 'pass' }, { t: 'pass', team: 'constructor' }, { t: 'setSteal', on: true }, { t: 'setSteal', on: 'ja' }]),
     check(room, before, views, stage) {
       const out = [];
       const g = room.latlinjen;
       const year = (i) => LATAR[i].year;
+      const fits = (line, slot, y) => slot != null && (slot === 0 || year(line[slot - 1]) <= y) && (slot === line.length || y <= year(line[slot]));
+      if (before && before.steal !== g.steal) out.push('sättet att spela ändrades mitt i spelet');
+      if (g.steal && g.step !== 'intro' && g.step !== 'end') {
+        const ids = room.teams.map((t) => t.id);
+        if (!ids.includes(g.spot)) out.push(`laget i tur finns inte: ${g.spot}`);
+        // Högst en låt delas ut per låt som spelas.
+        const total = Object.values(g.lines).reduce((a, l) => a + l.length, 0);
+        if (before && total > before.total + 1) out.push(`fler än en låt delades ut: ${before.total} → ${total}`);
+        const slots = ids.map((id) => g.picks[id]?.slot).filter(Number.isInteger);
+        if (g.step === 'steal' && new Set(slots).size !== slots.length) out.push('två lag ligger på samma plats');
+        for (const id of ids) {
+          const p = g.picks[id] ?? {};
+          if (g.step === 'listen' && id !== g.spot && (p.slot != null || p.buy || p.locked)) out.push(`${id} lade fast det inte står i tur`);
+          if (p.artist != null && !p.quiz) out.push(`${id} gissade artisten utan att få`);
+        }
+        if (g.step === 'listen' || g.step === 'steal') {
+          for (const v of [...Object.values(views), stage]) {
+            if (!g.textOnly && v.latlinjen.song) out.push('låten syns före svaret');
+            if (v.latlinjen.right || v.latlinjen.secret) out.push('svaret syns före svaret');
+          }
+          // Platserna ligger öppet, men artisten ett lag har valt är lagets egen.
+          for (const [team, v] of Object.entries(views)) for (const [id, p] of Object.entries(v.latlinjen.picks)) if (id !== team && p.artist != null) out.push(`ett annat lags artist syns för ${team}`);
+          for (const p of Object.values(stage.latlinjen.picks)) if (p.artist != null) out.push('ett lags artist syns på storbilden');
+        }
+        if (g.step === 'reveal') {
+          const y = year(g.song);
+          const line = g.lines[g.spot] ?? [];
+          const sp = g.result[g.spot];
+          const spotOk = sp.bought || fits(line, sp.slot, y);
+          if (spotOk !== sp.right) out.push(`fel bedömning för laget i tur: plats ${sp.slot}, år ${y}`);
+          const won = ids.filter((id) => g.result[id].right);
+          if (won.length > 1) out.push(`fler än ett lag fick låten: ${won.join(', ')}`);
+          for (const id of ids.filter((x) => x !== g.spot)) {
+            const r = g.result[id];
+            if (r.right !== Boolean(r.stole)) out.push(`${id} fick låten utan att sno den`);
+            if (r.stole && (spotOk || !fits(line, r.slot, y))) out.push(`${id} snodde låten utan att ha rätt`);
+          }
+          // Hade laget i tur fel och någon lade en pollett rätt, ska låten ha gått dit.
+          if (!spotOk && !won.length && ids.some((id) => id !== g.spot && g.result[id].challenged && fits(line, g.result[id].slot, y))) out.push('en rätt pollett gav ingen låt');
+        }
+        for (const [id, l] of Object.entries(g.lines)) {
+          if (before && l.length < (before.counts[id] ?? 0)) out.push(`linjen blev kortare för ${id}`);
+          for (let k = 1; k < l.length; k++) if (year(l[k - 1]) > year(l[k])) out.push(`linjen står i fel ordning för ${id}`);
+          if (new Set(l).size !== l.length) out.push(`samma låt två gånger i linjen för ${id}`);
+        }
+        for (const [id, n] of Object.entries(g.tokens)) if (!(n >= 0 && n <= 5)) out.push(`polletter utanför 0–5 för ${id}: ${n}`);
+        return out;
+      }
       for (const [id, line] of Object.entries(g.lines)) {
         if (before && line.length < (before.counts[id] ?? 0)) out.push(`linjen blev kortare för ${id}`);
         for (let k = 1; k < line.length; k++) if (year(line[k - 1]) > year(line[k])) out.push(`linjen står i fel ordning för ${id}`);
@@ -284,7 +359,7 @@ export const DRIVERS = {
       }
       return out;
     },
-    snap: (room) => ({ counts: Object.fromEntries(Object.entries(room.latlinjen.lines).map(([id, l]) => [id, l.length])) }),
+    snap: (room) => ({ steal: room.latlinjen.steal, total: Object.values(room.latlinjen.lines).reduce((a, l) => a + l.length, 0), counts: Object.fromEntries(Object.entries(room.latlinjen.lines).map(([id, l]) => [id, l.length])) }),
   },
 };
 const pick3 = (rnd, list) => list[Math.floor(rnd() * list.length)];

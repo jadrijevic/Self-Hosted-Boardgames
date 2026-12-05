@@ -18,7 +18,12 @@ const ms = (at, now, plus = 0) => `${(at ?? now) + plus - now}ms`;
 const head = (g) => `Låt ${g.round + 1}`;
 const count = (g, id) => g.lines[id]?.length ?? 0;
 
-const RULES = (g) => [
+const RULES = (g) => (g.steal ? [
+  `${g.music ? 'En låt spelas.' : 'En låt står på skärmen.'} Laget i tur lägger den i sin tidslinje, och alla ser var.`,
+  'Tror ni att de har fel? Lägg en pollett där låten hör hemma. Har ni rätt är låten er.',
+  `${g.music ? 'Rätt artist ger laget i tur en pollett.' : 'Varje lag har två polletter.'} Först till ${g.target} låtar vinner.`,
+] : RULES_ALL(g));
+const RULES_ALL = (g) => [
   'En låt spelas i högtalaren. Lägg den där den hör hemma i er tidslinje på mobilen.',
   `Hamnar den rätt stannar den kvar. Först till ${g.target} låtar vinner.`,
   g.music ? 'Gissa artisten också. Rätt ger en pollett, och tre polletter köper en låt.' : 'Ingen högtalare är vald, så låten står på skärmen. Gissa året.',
@@ -30,6 +35,9 @@ export function action(d) {
     case 'artist': return { t: 'artist', name: d.name, team: d.team };
     case 'buy': return { t: 'buy', on: d.on === '1', team: d.team };
     case 'lock': return { t: 'lock', team: d.team };
+    case 'steal': return { t: 'steal', slot: Number(d.slot), team: d.team };
+    case 'pass': return { t: 'pass', team: d.team };
+    case 'setSteal': return { t: 'setSteal', on: d.on === '1' };
     case 'next': case 'replay': case 'skip': case 'endGame': return { t: d.do };
     case 'setLage': return { t: 'setLage', lage: d.lage };
     case 'setMal': return { t: 'setMal', n: Number(d.n) };
@@ -39,7 +47,7 @@ export function action(d) {
 }
 
 export function locked(s) {
-  return s.me?.role === 'team' && s.latlinjen?.step === 'listen';
+  return s.me?.role === 'team' && ['listen', 'steal'].includes(s.latlinjen?.step);
 }
 
 export function speech() {
@@ -112,11 +120,12 @@ const reached = (s, g) => s.teams.filter((t) => count(g, t.id) + (g.result?.[t.i
 
 export function stage(s, now) {
   const g = s.latlinjen;
+  if (g.steal && ['listen', 'steal', 'reveal'].includes(g.step)) return turStage(s, g, now);
   if (g.step === 'intro') {
     const first = Object.values(g.lines)[0]?.[0];
     return `<div class="ll ll-intro"><div class="ll-hero">${vinyl(true, '♪')}<div><div class="ll-big">Låtlinjen</div><p class="ll-sub">Vilket år kom låten?</p></div></div>
       <ol class="ll-rules">${RULES(g).map((r) => `<li>${esc(r)}</li>`).join('')}</ol>
-      ${first ? `<div class="ll-first">Alla börjar med ${card(first)}<span>${songLine(first)}</span></div>` : ''}${stageButton(g, now)}</div>`;
+      ${first ? `<div class="ll-first">Alla börjar med ${card(first)}<span>${songLine(first)}</span></div>` : ''}${g.nextSpot ? `<p class="ll-starts">${lag(s, g.nextSpot)} börjar.</p>` : ''}${stageButton(g, now)}</div>`;
   }
   if (g.step === 'end') {
     return `<div class="ll ll-end"><div class="ll-winner">${winners(s, g.standings)}</div>${rows(s, g, now)}${confetti()}</div>`;
@@ -156,7 +165,20 @@ export function onStage(s, now = Date.now()) {
   if (!g) return;
   if (g.step === 'intro') heard.clear();
   if (g.step === 'listen') for (const [id, p] of Object.entries(g.picks)) if (p.locked) once(`lock:${g.round}:${id}`, p.at, now, (t) => SFX.clack(t()));
-  if (g.step === 'reveal') {
+  if (g.step === 'steal') {
+    once(`open:${g.round}`, g.stealAt, now, (t) => SFX.dingdong(t()));
+    for (const [id, p] of Object.entries(g.picks)) if (id !== g.spot && p.locked && Number.isInteger(p.slot)) once(`tok:${g.round}:${id}`, p.at, now, (t) => SFX.clack(t()));
+  }
+  if (g.step === 'reveal' && g.steal) {
+    // En i taget: trumvirvel, sedan rätt (klang), stöld (gnissel och klang) eller ingen (ett klack).
+    once(`drum:${g.round}`, g.revealAt, now, (t) => SFX.drumroll(t(), DRUM_MS / 1000 - 0.1));
+    const stole = s.teams.some((tm) => g.result?.[tm.id]?.stole);
+    once(`res:${g.round}`, g.revealAt, now, (t) => {
+      if (g.result?.[g.spot]?.right) SFX.chime(t(CARDS_MS));
+      else if (stole) { SFX.screech(t(CARDS_MS)); SFX.chime(t(CARDS_MS + 700)); } else SFX.clack(t(CARDS_MS));
+    }, 8000);
+    if (g.over) once(`over:${g.round}`, g.revealAt, now, (t) => SFX.fanfare(t(CARDS_MS + 1600)), 10000);
+  } else if (g.step === 'reveal') {
     once(`drum:${g.round}`, g.revealAt, now, (t) => SFX.drumroll(t(), DRUM_MS / 1000 - 0.1));
     s.teams.forEach((tm, k) => {
       const r = g.result?.[tm.id];
@@ -199,9 +221,10 @@ export function player(s, now) {
   const mine = s.me.role === 'team' ? s.me.team : null;
   const sub = g.step === 'intro' ? 'snart börjar det' : g.step === 'end' ? 'slut' : `${head(g)}${mine ? ` · ${count(g, mine)} av ${g.target} låtar` : ''}`;
   const top = `<div class="phead ll-phead" style="--c:${mine ? col(s, mine) : '#1B2430'}"><b>${mine ? lag(s, mine) : 'Publik'}</b><span>Låtlinjen · ${sub}</span>${mine && g.tokens[mine] ? `<span class="ll-ptok">${tokens(g.tokens[mine])} ${g.tokens[mine] === 1 ? 'pollett' : 'polletter'}</span>` : ''}</div>`;
+  if (g.steal && ['listen', 'steal', 'reveal'].includes(g.step)) return turPlayer(s, g, now, mine, top);
   if (g.step === 'intro') {
     const first = Object.values(g.lines)[0]?.[0];
-    return `${top}<section class="card2"><p class="lbl">Vilket år kom låten?</p>${RULES(g).map((r) => `<p class="txt">${esc(r)}</p>`).join('')}${first ? `<p class="txt">Alla börjar med:</p>${pcard(first)}` : ''}</section>`;
+    return `${top}<section class="card2"><p class="lbl">Vilket år kom låten?</p>${RULES(g).map((r) => `<p class="txt">${esc(r)}</p>`).join('')}${first ? `<p class="txt">Alla börjar med:</p>${pcard(first)}` : ''}${g.nextSpot ? `<p class="lbl">${g.nextSpot === mine ? 'Ni börjar.' : `${lag(s, g.nextSpot)} börjar.`}</p>` : ''}</section>`;
   }
   if (g.step === 'end') {
     const aw = mine ? g.awards?.[mine]?.text : '';
@@ -250,18 +273,26 @@ export function admin(s, now, armed) {
   if (g.step === 'intro') {
     main = `<p class="muted">${g.music ? `Låtarna spelas i ${esc(speaker ?? 'högtalaren')}.` : 'Ingen högtalare är vald. Låtarna visas som text, och lagen gissar året.'} Storbilden har en egen knapp för att starta och gå vidare.</p>
       <button class="btn big2" data-do="next">Första låten</button>`;
+  } else if (g.step === 'steal') {
+    const sec = g.secret ? `<details class="ll-secret"><summary>Visa låten (bara för dig)</summary><p>${songLine(g.secret)}, ${g.secret.year}</p></details>` : '';
+    main = `<p class="muted">${head(g)}. ${lag(s, g.spot)} har lagt låten, och de andra lagen får lägga en pollett.</p>${sec}
+      <button class="btn big2" data-do="next">Visa svaret nu</button>
+      <p class="muted">Svaret visas av sig självt när alla har valt eller tiden är ute.</p>`;
   } else if (g.step === 'listen') {
     const sec = g.secret ? `<details class="ll-secret"><summary>Visa låten (bara för dig)</summary><p>${songLine(g.secret)}, ${g.secret.year}</p></details>` : '';
     main = `<p class="muted">${head(g)}, ${g.left} kvar i högen.${g.textOnly && g.music ? ' Låten gick inte att spela och står som text.' : ''}</p>${sec}
-      <button class="btn big2" data-do="next">Visa svaret nu</button>
+      <button class="btn big2" data-do="next">${g.steal ? 'Vidare till stölden' : 'Visa svaret nu'}</button>
       ${g.music ? '<button class="btn ghost" data-do="replay">Spela låten igen</button>' : ''}
       <button class="btn ghost" data-do="skip"${g.left ? '' : ' disabled'}>Byt låt</button>
-      <p class="muted">Byt låt om högtalaren spelar fel version eller om låten inte passar. Svaret visas av sig självt när alla har låst eller tiden är ute.</p>`;
+      <p class="muted">Byt låt om högtalaren spelar fel version eller om låten inte passar. ${g.steal ? 'De andra lagen får utmana när laget i tur har låst eller tiden är ute.' : 'Svaret visas av sig självt när alla har låst eller tiden är ute.'}</p>`;
   } else if (g.step === 'reveal') {
     main = `<p class="muted">${songLine(g.song)}, ${g.song.year}.</p><button class="btn big2" data-do="next">${g.over ? 'Till slutet' : 'Nästa låt'}</button>
       ${g.music ? '<button class="btn ghost" data-do="replay">Spela låten igen</button>' : ''}`;
   } else main = `<p class="muted">${winners(s, g.standings)}</p>`;
-  const proxy = g.step === 'listen' ? `<section class="card"><h2>Placera åt ett lag</h2>${s.teams.filter((t) => !g.picks[t.id]?.locked).map((t) => {
+  const stealProxy = g.step === 'steal' ? `<section class="card"><h2>Utmana åt ett lag</h2>${s.teams.filter((t) => t.id !== g.spot && !g.picks[t.id]?.locked).map((t) => `<div class="gproxy"><div class="rowx" style="--c:${col(s, t.id)}"><div class="dot"></div><div class="grow">${lag(s, t.id)} · ${g.tokens[t.id] ?? 0} polletter</div></div>
+      <div class="ll-aslots">${freeGaps(s, g).map((k) => `<button class="btn ghost" data-do="steal" data-slot="${k}" data-team="${esc(t.id)}">${between(g.lines[g.spot] ?? [], k)}</button>`).join('')}
+      <button class="btn ghost" data-do="pass" data-team="${esc(t.id)}">Stå över</button></div></div>`).join('') || '<p class="muted">Alla har valt.</p>'}<p class="muted">För lag utan mobil.</p></section>` : '';
+  const proxy = g.step === 'listen' ? `<section class="card"><h2>Placera åt ett lag</h2>${s.teams.filter((t) => !g.picks[t.id]?.locked && (!g.steal || t.id === g.spot)).map((t) => {
     const p = g.picks[t.id];
     const line = g.lines[t.id] ?? [];
     return `<div class="gproxy"><div class="rowx" style="--c:${col(s, t.id)}"><div class="dot"></div><div class="grow">${lag(s, t.id)}</div></div>
@@ -269,7 +300,7 @@ export function admin(s, now, armed) {
       <button class="btn ghost" data-do="lock" data-team="${esc(t.id)}"${Number.isInteger(p?.slot) ? '' : ' disabled'}>Lås</button></div>`;
   }).join('') || '<p class="muted">Alla har låst.</p>'}<p class="muted">För lag utan mobil.</p></section>` : '';
   const score = g.step === 'intro' ? '' : `<section class="card"><h2>Ställning</h2>${board(s, g)}<p class="muted">Polletter: ${s.teams.map((t) => `${lag(s, t.id)} ${g.tokens[t.id] ?? 0}`).join(', ')}</p></section>`;
-  return `<section class="card"><h2>${g.step === 'intro' || g.step === 'end' ? 'Låtlinjen' : head(g)}</h2>${main}</section>${proxy}${score}${endButton(armed)}`;
+  return `<section class="card"><h2>${g.step === 'intro' || g.step === 'end' ? 'Låtlinjen' : head(g)}</h2>${main}</section>${proxy}${stealProxy}${score}${endButton(armed)}`;
 }
 
 // Lobbyn: vilka låtar, hur långt och vilken högtalare.
@@ -282,9 +313,171 @@ export function lobby(s) {
   const valt = s.settings.hogtalare ?? '';
   const ljud = `<p class="lbl">Högtalare</p><div class="gtwo">${[{ id: '', name: 'Ingen: låten som text' }, ...sp]
     .map((h) => `<button class="btn ghost${valt === h.id ? ' on' : ''}" data-do="setHogtalare" data-id="${esc(h.id)}">${esc(h.name)}</button>`).join('')}</div>`;
-  const min = { 6: '10–15', 8: '15–20', 10: '20–25' }[mal];
-  return `<div class="gthree">${Object.entries(LAGE).map(([k, t]) => `<button class="btn ghost${lage === k ? ' on' : ''}" data-do="setLage" data-lage="${k}">${t}</button>`).join('')}</div>
+  const steal = s.settings.steal === true;
+  // En i taget tar längre tid ju fler lag som spelar: ungefär tre av fyra låtar ger ett lag en låt (tools/storm/latlinjen.js),
+  // och en låt tar drygt en minut. Tiden är en uppskattning, inte uppmätt med folk i rummet.
+  const turns = Math.min(45, Math.max(10, Math.round((s.teams.length * (mal - 1) * 0.9) / 5) * 5));
+  const min = steal ? `ungefär ${turns}` : { 6: '10–15', 8: '15–20', 10: '20–25' }[mal];
+  return `<div class="gtwo"><button class="btn ghost${steal ? '' : ' on'}" data-do="setSteal" data-on="0">Alla samtidigt</button><button class="btn ghost${steal ? ' on' : ''}" data-do="setSteal" data-on="1">En i taget, med stöld</button></div>
+    <p class="muted">${steal ? 'Ett lag i taget lägger låten så att alla ser. De andra kan lägga en pollett på en annan plats och sno låten.' : 'Varje lag lägger låten i sin egen linje. Går fortast, men lagen möts inte.'}</p>
+    <div class="gthree">${Object.entries(LAGE).map(([k, t]) => `<button class="btn ghost${lage === k ? ' on' : ''}" data-do="setLage" data-lage="${k}">${t}</button>`).join('')}</div>
     <div class="gthree">${[6, 8, 10].map((k) => `<button class="btn ghost${mal === k ? ' on' : ''}" data-do="setMal" data-n="${k}">Först till ${k}</button>`).join('')}</div>
     <p class="muted">${what[0].toUpperCase()}${what.slice(1)}. Räkna med ${min} minuter.</p>${ljud}
     <p class="muted">${valt ? 'Låtarna spelas från Spotify via Music Assistant.' : 'Utan högtalare står låten på skärmen och lagen gissar året.'}</p>`;
+}
+
+// ---- en i taget, med stöld ----
+// Laget i tur har sin linje stor på storbilden, och platsen det väljer syns direkt. När laget har låst
+// får de andra lägga en pollett på en annan plats. Alla ser allt utom låten.
+
+const rivals = (s, g) => s.teams.filter((t) => t.id !== g.spot);
+function freeGaps(s, g) {
+  const taken = new Set(s.teams.map((t) => g.picks[t.id]?.slot).filter(Number.isInteger));
+  const out = [];
+  for (let k = 0; k <= (g.lines[g.spot]?.length ?? 0); k++) if (!taken.has(k)) out.push(k);
+  return out;
+}
+const tokenAt = (s, g, k) => rivals(s, g).find((t) => g.picks[t.id]?.slot === k);
+const stolenBy = (s, g) => s.teams.find((t) => g.result?.[t.id]?.stole);
+
+// Linjen hos laget i tur: kort, och mellan dem platserna. Låten ligger som ett frågetecken där laget
+// har valt, och de andra lagens polletter står ovanför sina platser. Korten är stora när linjen är
+// kort och krymper när den växer, och har låtens titel så länge den får plats.
+function bigCard(c, wide, cls = '', extra = '') {
+  return `<div class="ll-card${cls}" style="--h:${hue(c.year)}${extra}"><b>${wide ? c.year : `’${String(c.year).slice(2)}`}</b>${wide ? `<span class="ll-ct">${esc(c.title)}</span>` : ''}</div>`;
+}
+function bigLine(s, g, now) {
+  const line = g.lines[g.spot] ?? [];
+  const sp = g.picks[g.spot] ?? {};
+  const open = g.step === 'reveal';
+  const res = g.result?.[g.spot];
+  const thief = stolenBy(s, g);
+  const placed = Number.isInteger(sp.slot) && !sp.buy;
+  const n = line.length + (placed ? 1 : 0) + (open && (thief || res?.bought) ? 1 : 0);
+  const wide = n <= 5;
+  const d = ms(g.revealAt, now, CARDS_MS);
+  const out = [];
+  for (let k = 0; k <= line.length; k++) {
+    const tok = tokenAt(s, g, k);
+    const win = open && tok && thief?.id === tok.id;
+    const pin = tok ? `<div class="ll-gtok${open ? (win ? ' win' : ' out') : ''}" style="--c:${col(s, tok.id)};--d:${open ? d : ms(g.picks[tok.id].at, now)}"><b>${esc((tok.name ?? '?').slice(0, 1).toUpperCase())}</b></div>` : '';
+    if (placed && sp.slot === k) out.push(open ? bigCard(g.song, wide, ` ll-new ${res?.right ? 'ok' : 'miss'}`, `;--d:${d}`) : '<div class="ll-card ll-qcard"><b>?</b></div>');
+    else if (win) out.push(`<div class="ll-gap has" style="--c:${col(s, tok.id)}">${pin}</div>${bigCard(g.song, wide, ' ll-new ok stolen', `;--c:${col(s, tok.id)};--d:${ms(g.revealAt, now, CARDS_MS + 700)}`)}`);
+    else if (open && res?.bought && res.at === k) out.push(bigCard(g.song, wide, ' ll-new ok bought', `;--d:${d}`));
+    else out.push(`<div class="ll-gap${tok ? ' has' : ''}"${tok ? ` style="--c:${col(s, tok.id)}"` : ''}>${pin}</div>`);
+    if (k < line.length) out.push(bigCard(line[k], wide));
+  }
+  return `<div class="ll-bigline${wide ? ' wide' : ''}" style="--n:${Math.max(3, n)}">${out.join('')}</div>`;
+}
+
+function sideTeams(s, g, now) {
+  return `<div class="ll-side">${rivals(s, g).map((t, k) => {
+    const p = g.picks[t.id] ?? {};
+    const r = g.result?.[t.id];
+    const marks = [];
+    if (g.step === 'steal') marks.push(Number.isInteger(p.slot) ? 'utmanar' : !p.locked ? 'funderar …' : p.pass && (g.tokens[t.id] ?? 0) === 0 ? 'ingen pollett' : 'står över');
+    if (g.step === 'reveal' && r?.stole) marks.push('snor låten!');
+    else if (g.step === 'reveal' && r?.challenged) marks.push('fel plats');
+    if (g.step === 'reveal' && g.nextSpot === t.id) marks.push('näst i tur');
+    const n = count(g, t.id) + (g.step === 'reveal' && r?.right ? 1 : 0);
+    return `<div class="ll-rival${g.step === 'reveal' && r?.stole ? ' win' : ''}" style="--c:${col(s, t.id)};--dd:${ms(g.revealAt, now, CARDS_MS + 700 + k * 100)}">
+      <span class="ll-rname">${lag(s, t.id)}</span><b class="ll-n">${n}/${g.target}</b>${tokens(g.tokens[t.id])}${marks.length ? `<span class="ll-rmark">${marks.join(' · ')}</span>` : ''}</div>`;
+  }).join('')}</div>`;
+}
+
+function turStage(s, g, now) {
+  const spot = lag(s, g.spot);
+  const sp = g.picks[g.spot] ?? {};
+  const kicker = `${head(g)} · ${spot} står i tur${g.textOnly && g.music ? ' · musiken hörs inte' : ''}`;
+  const text = g.textOnly && g.song && g.step !== 'reveal' ? `<p class="ll-song">${esc(g.song.title)} · ${esc(g.song.artist)}</p>` : '';
+  let top;
+  if (g.step === 'listen') {
+    const q = sp.buy ? '<p class="ll-q ll-alarm">Köper låten för tre polletter</p>' : `<p class="ll-q">${Number.isInteger(sp.slot) ? 'Där? Lås när ni är säkra.' : 'Var hamnar den?'}</p>`;
+    top = `<div class="ll-top">${vinyl(!g.textOnly)}<div class="ll-now"><p class="ll-kicker">${kicker}</p>${text}${q}${g.music && !g.textOnly ? eq() : ''}</div>${clock(g.endsAt, now)}</div>`;
+  } else if (g.step === 'steal') {
+    top = `<div class="ll-top">${vinyl(!g.textOnly)}<div class="ll-now"><p class="ll-kicker">${kicker}</p>${text}<p class="ll-q ll-alarm">Fel? Lägg en pollett där den ska ligga!</p></div>${clock(g.endsAt, now)}</div>`;
+  } else {
+    const r = g.result?.[g.spot];
+    const thief = stolenBy(s, g);
+    const win = g.over ? reached(s, g) : [];
+    const verdict = r?.right ? `${spot} tar låten${r.bought ? ' för tre polletter' : ''}` : thief ? `${lag(s, thief.id)} snor låten` : 'Ingen fick den';
+    const end = win.length ? ` och når ${g.target}!` : r?.right || thief ? '!' : '.';
+    top = `<div class="ll-top ll-ans" style="--d:${ms(g.revealAt, now, DRUM_MS)}">${vinyl(true, '♪')}<div class="ll-yearbox"><span class="ll-qm">?</span><span class="ll-y">${g.song.year}</span></div>
+      <div class="ll-now ll-info"><p class="ll-song">${esc(g.song.title)} · ${esc(g.song.artist)}</p><p class="ll-verdict${win.length ? ' won' : ''}" style="--d:${ms(g.revealAt, now, CARDS_MS + 500)}">${verdict}${end}</p></div></div>`;
+  }
+  const again = g.step === 'reveal' && g.nextSpot === g.spot ? '<span class="ll-rmark">i tur igen</span>' : '';
+  return `<div class="ll ll-tur ll-${g.step}">${top}
+    <div class="ll-spot" style="--c:${col(s, g.spot)}"><div class="ll-spothead"><span>${spot}</span><b class="ll-n">${count(g, g.spot) + (g.step === 'reveal' && g.result?.[g.spot]?.right ? 1 : 0)}/${g.target}</b>${tokens(g.tokens[g.spot])}${again}</div>${bigLine(s, g, now)}</div>
+    ${sideTeams(s, g, now)}${stageButton(g, now)}</div>`;
+}
+
+// Mobilen för lagen som inte står i tur, och för alla under stölden och svaret.
+function turPlayer(s, g, now, mine, top) {
+  const spotLine = g.lines[g.spot] ?? [];
+  const sp = g.picks[g.spot] ?? {};
+  const p = g.picks[mine] ?? {};
+  const spot = lag(s, g.spot);
+  const isSpot = mine === g.spot;
+  const artist = mine && p.quiz && g.options.length && !g.textOnly && g.step !== 'reveal' ? `<section class="card2"><p class="lbl">${isSpot ? 'Vem är det? Rätt ger en pollett.' : g.step === 'listen' ? 'Ni har ingen pollett. Vem är det? Rätt ger en ny.' : 'Vem är det? Rätt ger en ny pollett.'}</p><div class="ll-opts">${g.options.map((o) => `<button class="${p.artist === o ? 'on' : ''}" data-do="artist" data-name="${esc(o)}">${esc(o)}</button>`).join('')}</div></section>` : '';
+  const shown = g.textOnly && g.song && g.step !== 'reveal' ? `<p class="ll-ptitle">${songLine(g.song)}</p>` : '';
+  // Platserna i linjen hos laget i tur som ett rutnät i tidsordning: var låten ligger, var polletterna
+  // ligger, och knappar på de lediga platserna när laget får utmana. Rutnätet ryms på en skärm
+  // också med tio platser, så att ingen behöver rulla medan klockan går.
+  const span = (k) => (!spotLine.length ? 'Var som helst' : k === 0 ? `Före ${spotLine[0].year}` : k === spotLine.length ? `Efter ${spotLine[k - 1].year}` : `${spotLine[k - 1].year}–${spotLine[k].year}`);
+  const view = (pick) => {
+    const out = [];
+    for (let k = 0; k <= spotLine.length; k++) {
+      const tok = tokenAt(s, g, k);
+      if (Number.isInteger(sp.slot) && sp.slot === k && !sp.buy) out.push(`<div class="ll-gapb here"><b>${span(k)}</b><small>♪ ${isSpot ? 'Här ligger låten' : 'Här lade de låten'}</small></div>`);
+      else if (tok) out.push(`<div class="ll-gapb tok" style="--c:${col(s, tok.id)}"><b>${span(k)}</b><small>${tok.id === mine ? 'Er pollett' : `Pollett: ${lag(s, tok.id)}`}</small></div>`);
+      else if (pick) out.push(`<button class="ll-gapb free" data-do="steal" data-slot="${k}"><b>${span(k)}</b></button>`);
+      else out.push(`<div class="ll-gapb"><b>${span(k)}</b></div>`);
+    }
+    return `<div class="ll-gaps">${out.join('')}</div>`;
+  };
+  const lineCard = (pick) => `<section class="card2 ll-pline"><p class="lbl">${pick ? 'Var ska låten ligga?' : isSpot ? 'Er linje' : `Linjen hos ${spot}`}</p>${view(pick)}</section>`;
+  // Laget i tur lägger låten i samma rutnät, med låsknappen direkt under.
+  if (g.step === 'listen' && isSpot) {
+    const grid = Array.from({ length: spotLine.length + 1 }, (_, k) => `<button class="ll-gapb ${p.slot === k && !p.buy ? 'here' : 'free'}" data-do="place" data-slot="${k}"><b>${span(k)}</b>${p.slot === k && !p.buy ? '<small>♪ Här lägger vi den</small>' : ''}</button>`).join('');
+    const canBuy = (g.tokens[mine] ?? 0) >= g.buy;
+    const buy = canBuy ? `<button class="btn ghost ll-buy${p.buy ? ' on' : ''}" data-do="buy" data-on="${p.buy ? 0 : 1}">${p.buy ? 'Vi köper låten. Tryck för att placera själva' : 'Köp låten för tre polletter'}</button>` : '';
+    const can = Number.isInteger(p.slot) || p.buy;
+    return `${top}<section class="card2 ll-pnow"><p class="lbl">Er tur: var hamnar låten?</p>${shown}${clock(g.endsAt, now)}</section>
+      ${p.buy ? '' : `<section class="card2 ll-pline"><p class="lbl">Tryck där den ska ligga</p><div class="ll-gaps">${grid}</div></section>`}${buy}
+      <button class="go" data-do="lock"${can ? '' : ' disabled'}>${can ? 'Lås' : 'Välj en plats först'}</button>${artist}`;
+  }
+  if (g.step === 'listen') {
+    return `${top}<section class="card2 ll-pnow">${vinyl(!g.textOnly)}<p class="lbl">${head(g)}: ${spot} står i tur</p>${shown}${clock(g.endsAt, now)}
+      ${mine ? `<p class="txt">${(g.tokens[mine] ?? 0) > 0 ? 'Var hör låten hemma i deras linje? Lägger de fel kan ni sno den med en pollett.' : 'Titta var de lägger den. Med en pollett kan ni sno låten nästa gång.'}</p>` : ''}</section>${artist}${lineCard(false)}`;
+  }
+  if (g.step === 'steal') {
+    if (!mine) return `${top}<section class="card2 ll-pnow"><p class="lbl">${spot} har lagt låten. De andra får utmana.</p>${clock(g.endsAt, now)}</section>${lineCard(false)}`;
+    if (isSpot) {
+      return `${top}<section class="card2 ll-pnow"><p class="lbl">De andra lagen får utmana er</p>${clock(g.endsAt, now)}</section>${artist}${lineCard(false)}`;
+    }
+    const have = g.tokens[mine] ?? 0;
+    if (p.locked) {
+      return `${top}<section class="card2 ll-pnow"><p class="lbl">${Number.isInteger(p.slot) ? `Er pollett ligger ${between(spotLine, p.slot).toLowerCase()}` : have ? 'Ni står över' : 'Ni har ingen pollett'}</p>${clock(g.endsAt, now)}
+</section>${artist}${lineCard(false)}`;
+    }
+    return `${top}<section class="card2 ll-pnow"><p class="lbl">Har ${spot} fel?</p>${shown}${clock(g.endsAt, now)}<p class="txt">Det kostar en pollett. Har ni rätt är låten er.</p></section>
+      ${lineCard(true)}<button class="btn ghost" data-do="pass">De har rätt: stå över</button>${artist}`;
+  }
+  // Svaret
+  const r = g.result?.[mine];
+  const thief = stolenBy(s, g);
+  const d = ms(g.revealAt, now, DRUM_MS);
+  let what;
+  if (r?.right && isSpot) what = `<p class="ll-good">${r.bought ? 'Köpt!' : 'Rätt!'}</p><p class="txt">${esc(g.song.title)} kom ${g.song.year} och ligger i er linje.</p>`;
+  else if (r?.stole) what = `<p class="ll-good">Ni snodde låten!</p><p class="txt">${esc(g.song.title)} kom ${g.song.year}. ${spot} lade den fel.</p>`;
+  else if (isSpot) what = `<p class="ll-bad">Fel plats</p><p class="txt">${esc(g.song.title)} kom ${g.song.year}.${thief ? ` Låten gick till ${lag(s, thief.id)}, som lade sin pollett rätt.` : ''}</p>`;
+  else if (r?.challenged) what = `<p class="ll-bad">Polletten låg fel</p><p class="txt">${esc(g.song.title)} kom ${g.song.year}.</p>`;
+  else what = `<p class="lbl">${g.result?.[g.spot]?.right ? `${spot} hade rätt` : thief ? `${lag(s, thief.id)} snodde låten` : 'Ingen fick den'}</p><p class="txt">${esc(g.song.title)} kom ${g.song.year}.</p>`;
+  const art = g.music && !g.textOnly && r?.quiz ? (r.artist ? `<p class="txt">Rätt artist${r.token ? ': en pollett till' : ', men ni har redan fem polletter'}.</p>` : `<p class="txt">Det var ${esc(g.right)}.</p>`) : '';
+  const own = (g.lines[mine] ?? []).map((c) => pcard(c));
+  if (r?.right) own.splice(r.at, 0, pcard(g.song, ' ok'));
+  const win = g.over ? reached(s, g) : [];
+  const over = win.length ? `<p class="lbl">${lag(s, win[0].id)} når ${g.target}!</p>` : '';
+  return `${top}<section class="card2 ll-pnow ll-ans" style="--d:${d}"><p class="ll-pyear"><span class="ll-qm">?</span><span class="ll-y">${g.song.year}</span></p><p class="ll-ptitle">${songLine(g.song)}</p></section>
+    <div class="ll-later" style="--d:${ms(g.revealAt, now, CARDS_MS)}"><section class="card2">${what}${art}${over}</section>${mine ? `<section class="card2 ll-pline"><p class="lbl">Er linje</p>${own.join('')}</section>` : board(s, g)}</div>`;
 }
