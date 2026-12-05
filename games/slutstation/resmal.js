@@ -76,7 +76,7 @@ export const RESMAL = [
     sista: 'i Frankrikes huvudstad',
   },
   {
-    id: 'london', wiki: 'London', tz: 'Europe/London', pop: 9_000_000, landskap: 'stad', former: ['londonbo'],
+    id: 'london', wiki: 'Tower Bridge', tz: 'Europe/London', pop: 9_000_000, landskap: 'stad', former: ['londonbo'],
     1: ['Nollmeridianen går genom en av stadens stadsdelar.', 'Här har olympiska sommarspelen hållits tre gånger.'],
     2: ['Här går världens äldsta tunnelbana, öppnad år 1863.', 'Kronjuvelerna förvaras här i en gammal borg vid floden.'],
     4: ['Här kör röda dubbeldäckade bussar.', 'Här står klocktornet med den stora klockan Big Ben.'],
