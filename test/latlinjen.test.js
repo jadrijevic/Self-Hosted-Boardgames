@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { viewFor, tick, normalize } from '../server/room.js';
-import { buildDeck, artistOptions, rightSlot, insertAt, LISTEN_MS, NEXT_AFTER_MS, BUY, TOKEN_MAX, MAX_SONGS, effect } from '../games/latlinjen/game.js';
+import { buildDeck, artistOptions, rightSlot, insertAt, LISTEN_MS, NEXT_AFTER_MS, BUY, TOKEN_MAX, MAX_SONGS, STEAL_MS, START_TOKENS, effect } from '../games/latlinjen/game.js';
 import { LATAR } from '../games/latlinjen/latar.js';
 import * as V from '../public/latlinjen.js';
 import { setup, seeded } from './helpers.js';
@@ -294,4 +294,252 @@ test('ett fel i ett meddelande fäller aldrig spelet: konstiga värden ger ett f
   assert.equal(typeof g.as('rod', { t: 'lock', team: '__proto__' }), 'string');
   assert.equal(typeof g.admin({ t: 'place', slot: 0, team: '__proto__' }), 'string');
   assert.equal(typeof g.admin({ t: 'place', slot: 0, team: 'constructor' }), 'string');
+});
+
+// ---- en i taget, med stöld ----
+
+function tur(teams = 3, lines = null, next = null) {
+  const g = setup(teams, 8);
+  g.admin({ t: 'setGame', game: 'latlinjen' });
+  assert.equal(g.admin({ t: 'setSteal', on: true }), null);
+  assert.equal(g.admin({ t: 'start' }), null);
+  if (lines) fix(g, lines, next);
+  g.room.latlinjen.music = true;
+  g.room.latlinjen.offset = 0; // annars lottas vilket lag som börjar
+  g.admin({ t: 'next' });
+  return g;
+}
+
+test('en i taget: laget i tur lägger öppet, och bara det laget får lägga', () => {
+  const g = tur(3, { rod: ['Waterloo', 'Joyride'], bla: ['Waterloo'], gron: ['Waterloo'] }, 'Dancing Queen');
+  const s = g.room.latlinjen;
+  assert.equal(s.spot, 'rod');
+  assert.deepEqual(s.tokens, { rod: START_TOKENS, bla: START_TOKENS, gron: START_TOKENS });
+  assert.equal(g.as('bla', { t: 'place', slot: 0 }), 'det är inte er tur');
+  assert.equal(g.as('bla', { t: 'steal', slot: 0 }), 'det är inte dags att utmana');
+  assert.equal(g.as('bla', { t: 'artist', name: 'ABBA' }), 'artisten gissar laget i tur och lag utan pollett');
+  assert.equal(g.as('rod', { t: 'artist', name: s.options[0] }), null);
+  g.as('rod', { t: 'place', slot: 2 });
+  // Platsen syns för alla direkt, som ett kort på bordet. Låten och artistgissningarna är hemliga.
+  const bla = viewFor(g.room, 'tok-bla', 'player').latlinjen;
+  assert.equal(bla.picks.rod.slot, 2);
+  assert.equal(bla.picks.rod.artist, undefined);
+  assert.equal(bla.song, null);
+  assert.equal(viewFor(g.room, null, 'stage').latlinjen.picks.bla.artist, undefined);
+  // Mobilen hos laget i tur: en knapp per plats, och den valda är märkt.
+  const own = V.player(viewFor(g.room, 'tok-rod', 'player'), g.clock.now);
+  assert.equal((own.match(/data-do="place"/g) ?? []).length, 3);
+  assert.match(own, /Efter 1991<\/b><small>♪ Här lägger vi den/);
+  assert.doesNotMatch(V.player(viewFor(g.room, 'tok-bla', 'player'), g.clock.now), /data-do="(place|steal|lock)"/);
+  g.as('rod', { t: 'lock' });
+  assert.equal(s.step, 'steal');
+  assert.equal(s.endsAt, g.clock.now + STEAL_MS);
+  // De andra lagen får en knapp per ledig plats, inte för platsen där låten ligger.
+  const rival = V.player(viewFor(g.room, 'tok-bla', 'player'), g.clock.now);
+  assert.deepEqual([...rival.matchAll(/data-do="steal" data-slot="(\d)"/g)].map((m) => m[1]), ['0', '1']);
+  assert.match(rival, /data-do="pass"/);
+  assert.doesNotMatch(V.player(viewFor(g.room, 'tok-rod', 'player'), g.clock.now), /data-do="(steal|pass)"/);
+  assert.doesNotMatch(V.player(viewFor(g.room, 'tok-aud', 'player'), g.clock.now), /data-do=/);
+  // Storbilden säger vad som gäller och visar linjen hos laget i tur.
+  const stage = V.stage(viewFor(g.room, null, 'stage'), g.clock.now);
+  assert.match(stage, /Lag Röd står i tur/);
+  assert.match(stage, /Fel\? Lägg en pollett där den ska ligga!/);
+  assert.match(stage, /ll-qcard/);
+});
+
+test('en i taget: rätt pollett snor låten när laget i tur har fel, och polletten är förbrukad', () => {
+  const g = tur(3, { rod: ['Waterloo', 'Joyride'], bla: ['Waterloo'], gron: ['Waterloo'] }, 'Dancing Queen');
+  const s = g.room.latlinjen;
+  g.as('rod', { t: 'place', slot: 2 }); // efter 1991: fel, 1976 hör hemma mellan
+  g.as('rod', { t: 'lock' });
+  assert.equal(g.as('rod', { t: 'steal', slot: 1 }), 'laget i tur kan inte utmana sig självt');
+  assert.equal(g.as('bla', { t: 'steal', slot: 2 }), 'där ligger låten redan');
+  assert.equal(g.as('bla', { t: 'steal', slot: 9 }), 'okänd plats i linjen');
+  assert.equal(g.as('bla', { t: 'steal', slot: 1 }), null);
+  assert.equal(s.tokens.bla, START_TOKENS - 1);
+  assert.equal(g.as('gron', { t: 'steal', slot: 1 }), 'där ligger redan en pollett');
+  assert.equal(g.as('gron', { t: 'steal', slot: 0 }), null);
+  // Alla har valt: svaret visas.
+  assert.equal(s.step, 'reveal');
+  assert.deepEqual(Object.fromEntries(Object.entries(s.result).map(([id, r]) => [id, [r.right, Boolean(r.stole)]])), { rod: [false, false], bla: [true, true], gron: [false, false] });
+  assert.equal(s.tokens.gron, START_TOKENS - 1, 'en pollett som låg fel är också förbrukad');
+  const stage = V.stage(viewFor(g.room, null, 'stage'), g.clock.now + 5000);
+  assert.match(stage, /Lag Blå snor låten!/);
+  assert.match(V.player(viewFor(g.room, 'tok-bla', 'player'), g.clock.now), /Ni snodde låten!/);
+  assert.match(V.player(viewFor(g.room, 'tok-rod', 'player'), g.clock.now), /Fel plats/);
+  assert.equal(viewFor(g.room, null, 'stage').latlinjen.nextSpot, 'bla');
+  g.admin({ t: 'next' });
+  assert.deepEqual(s.lines.bla.map((i) => LATAR[i].year), [1974, 1976]);
+  assert.equal(s.lines.rod.length, 2, 'ingen linje blir kortare');
+  assert.equal(s.spot, 'bla', 'turen går vidare');
+});
+
+test('en i taget: har laget i tur rätt behåller det låten, och utmanarna förlorar sina polletter', () => {
+  const g = tur(3, { rod: ['Waterloo', 'Joyride'], bla: ['Waterloo'], gron: ['Waterloo'] }, 'Dancing Queen');
+  const s = g.room.latlinjen;
+  g.as('rod', { t: 'place', slot: 1 });
+  g.as('rod', { t: 'lock' });
+  g.as('bla', { t: 'steal', slot: 0 });
+  g.as('gron', { t: 'pass' });
+  assert.equal(s.step, 'reveal');
+  assert.equal(s.result.rod.right, true);
+  assert.equal(s.result.bla.right, false);
+  assert.deepEqual([s.tokens.bla, s.tokens.gron], [START_TOKENS - 1, START_TOKENS]);
+  assert.match(V.stage(viewFor(g.room, null, 'stage'), g.clock.now + 5000), /Lag Röd tar låten!/);
+});
+
+test('en i taget: utan polletter hos de andra, eller med ett köp, visas svaret direkt', () => {
+  const g = tur(2, { rod: ['Waterloo'], bla: ['Waterloo'] }, 'Joyride');
+  const s = g.room.latlinjen;
+  s.tokens.bla = 0;
+  g.as('rod', { t: 'place', slot: 0 });
+  g.as('rod', { t: 'lock' });
+  assert.equal(s.step, 'reveal', 'ingen kan utmana');
+  assert.equal(s.result.rod.right, false);
+  g.admin({ t: 'next' });
+  // Nästa låt: Blå står i tur och köper låten för tre polletter.
+  assert.equal(s.spot, 'bla');
+  s.tokens.bla = 3; s.tokens.rod = 2;
+  g.as('bla', { t: 'buy', on: true });
+  g.as('bla', { t: 'lock' });
+  assert.equal(s.step, 'reveal');
+  assert.deepEqual([s.result.bla.right, s.result.bla.bought, s.tokens.bla], [true, true, 0]);
+});
+
+test('en i taget: tiden går ut i båda stegen, och en låt utan plats står öppen för stöld', () => {
+  const g = tur(2, { rod: ['Waterloo'], bla: ['Waterloo'] }, 'Joyride');
+  const s = g.room.latlinjen;
+  g.clock.add(LISTEN_MS);
+  assert.equal(tick(g.room, g.clock.now), true);
+  assert.equal(s.step, 'steal');
+  assert.equal(s.picks.rod.slot, null);
+  assert.equal(g.as('bla', { t: 'steal', slot: 1 }), null);
+  assert.equal(s.step, 'reveal');
+  assert.equal(s.result.bla.stole, true);
+  g.admin({ t: 'next' });
+  g.as('bla', { t: 'place', slot: 0 });
+  g.as('bla', { t: 'lock' });
+  assert.equal(s.step, 'steal');
+  g.clock.add(STEAL_MS);
+  assert.equal(tick(g.room, g.clock.now), true);
+  assert.equal(s.step, 'reveal');
+});
+
+test('en i taget: först till målet vinner, och den som snodde flest får en utmärkelse', () => {
+  const g = tur(2, { rod: ['Waterloo', 'Joyride', 'Umbrella', 'Wannabe', 'Flowers', 'Respect', 'Sommartider'], bla: ['Waterloo'] }, 'Rock Around the Clock');
+  const s = g.room.latlinjen;
+  assert.equal(s.target, 8);
+  g.as('rod', { t: 'place', slot: 3 });
+  g.as('rod', { t: 'lock' });
+  g.as('bla', { t: 'steal', slot: 0 });
+  assert.equal(s.result.bla.stole, true);
+  assert.equal(s.over, false);
+  g.admin({ t: 'next' });
+  // Blå står i tur och lägger fel. Röd snor låten och når målet.
+  const song = s.song;
+  g.as('bla', { t: 'place', slot: insertAt(s.lines.bla, song) === 0 ? 2 : 0 });
+  g.as('bla', { t: 'lock' });
+  g.as('rod', { t: 'steal', slot: insertAt(s.lines.bla, song) });
+  assert.equal(s.result.rod.stole, true);
+  assert.equal(s.over, true);
+  g.admin({ t: 'next' });
+  assert.equal(s.step, 'end');
+  const v = viewFor(g.room, null, 'stage').latlinjen;
+  assert.equal(v.standings[0].team, 'rod');
+  assert.deepEqual(Object.values(v.awards).map((a) => a.kind).sort(), ['tjuv', 'tjuv']);
+});
+
+test('en i taget: bara laget i tur gissar artisten, och lag som står utan pollett', () => {
+  const g = tur(3, { rod: ['Waterloo'], bla: ['Waterloo'], gron: ['Waterloo'] }, 'Dancing Queen');
+  const s = g.room.latlinjen;
+  s.tokens.gron = 0;
+  g.admin({ t: 'skip' }); // ny låt, så att rätten att gissa räknas om
+  const right = LATAR[s.song].artist;
+  assert.deepEqual(Object.fromEntries(Object.entries(s.picks).map(([id, p]) => [id, p.quiz])), { rod: true, bla: false, gron: true });
+  assert.match(V.player(viewFor(g.room, 'tok-gron', 'player'), g.clock.now), /Ni har ingen pollett\. Vem är det\? Rätt ger en ny\./);
+  assert.doesNotMatch(V.player(viewFor(g.room, 'tok-bla', 'player'), g.clock.now), /Vem är det/);
+  assert.equal(g.as('gron', { t: 'artist', name: right }), null);
+  assert.equal(g.as('rod', { t: 'artist', name: right }), null);
+  g.as('rod', { t: 'place', slot: 0 });
+  g.as('rod', { t: 'lock' });
+  // Grön har ingen pollett och står över av sig självt. Blå väljer.
+  assert.equal(s.step, 'steal');
+  assert.equal(s.picks.gron.locked, true);
+  assert.equal(g.as('gron', { t: 'steal', slot: 1 }), 'laget har redan valt');
+  g.as('bla', { t: 'pass' });
+  assert.equal(s.step, 'reveal');
+  assert.deepEqual([s.tokens.rod, s.tokens.bla, s.tokens.gron], [START_TOKENS + 1, START_TOKENS, 1]);
+  assert.match(V.player(viewFor(g.room, 'tok-gron', 'player'), g.clock.now), /Rätt artist: en pollett till/);
+  assert.doesNotMatch(V.player(viewFor(g.room, 'tok-bla', 'player'), g.clock.now), /Rätt artist|Det var /);
+});
+
+test('en i taget: vilket lag som börjar lottas, och sedan går turen fram och tillbaka', () => {
+  const first = new Set();
+  // Fröna ligger långt isär: testernas slump ger nästan samma tal för frön som ligger intill varandra.
+  for (let k = 1; k <= 30; k++) {
+    const g = setup(4, k * 104729);
+    g.admin({ t: 'setGame', game: 'latlinjen' });
+    g.admin({ t: 'setSteal', on: true });
+    g.admin({ t: 'start' });
+    g.admin({ t: 'next' });
+    const s = g.room.latlinjen;
+    const ids = g.room.teams.map((t) => t.id);
+    first.add(s.spot);
+    const start = ids.indexOf(s.spot);
+    // Byt låt ändrar inte vems tur det är.
+    g.admin({ t: 'skip' });
+    assert.equal(s.spot, ids[start]);
+    // Fram och tillbaka: 0 1 2 3, 3 2 1 0, 0 1 … Laget sist i varvet står i tur två gånger i rad.
+    const order = [0, 1, 2, 3, 3, 2, 1, 0, 0, 1];
+    for (let n = 1; n < order.length; n++) {
+      assert.equal(viewFor(g.room, null, 'stage').latlinjen.nextSpot, ids[(start + order[n]) % 4]);
+      g.admin({ t: 'next' });
+      if (s.step === 'steal') g.admin({ t: 'next' });
+      g.admin({ t: 'next' });
+      assert.equal(s.spot, ids[(start + order[n]) % 4]);
+    }
+  }
+  assert.equal(first.size, 4, 'alla lag får börja någon gång');
+});
+
+test('en i taget: sidorna ritas i varje steg för alla roller, och inställningen sparas', () => {
+  const g = tur(4);
+  const s = g.room.latlinjen;
+  const all = () => {
+    V.stage(viewFor(g.room, null, 'stage'), g.clock.now);
+    V.admin(viewFor(g.room, null, 'admin'), g.clock.now, '');
+    for (const t of g.room.teams) V.player(viewFor(g.room, `tok-${t.id}`, 'player'), g.clock.now);
+    V.player(viewFor(g.room, 'tok-aud', 'player'), g.clock.now);
+  };
+  for (let k = 0; k < 200 && s.step !== 'end'; k++) {
+    all();
+    if (s.step === 'listen') { g.as(s.spot, { t: 'place', slot: k % 2 ? insertAt(s.lines[s.spot], s.song) : 0 }); all(); g.as(s.spot, { t: 'lock' }); }
+    else if (s.step === 'steal') { for (const t of g.room.teams) { if (s.step === 'steal' && t.id !== s.spot && !s.picks[t.id].locked) g.as(t.id, k % 3 ? { t: 'pass' } : { t: 'steal', slot: insertAt(s.lines[s.spot], s.song) }); all(); } if (s.step === 'steal') g.admin({ t: 'next' }); }
+    else g.admin({ t: 'next' });
+  }
+  assert.equal(s.step, 'end');
+  all();
+  const old = JSON.parse(JSON.stringify(g.room));
+  delete old.settings.steal;
+  assert.equal(normalize(old).settings.steal, false);
+});
+
+test('ett spel som sparades före stölden fanns går att spela klart', () => {
+  const g = latlinjen(3);
+  g.admin({ t: 'next' });
+  const s = g.room.latlinjen;
+  // Så såg läget ut i room.json innan fälten fanns.
+  for (const k of ['steal', 'spot', 'offset', 'stealAt']) delete s[k];
+  const room = normalize(JSON.parse(JSON.stringify(g.room)));
+  const v = viewFor(room, null, 'stage').latlinjen;
+  assert.deepEqual([v.steal, v.spot, v.nextSpot], [false, null, null]);
+  V.stage(viewFor(room, null, 'stage'), g.clock.now);
+  V.player(viewFor(room, 'tok-rod', 'player'), g.clock.now);
+  g.room.latlinjen = room.latlinjen;
+  for (const t of g.room.teams) { assert.equal(g.as(t.id, { t: 'place', slot: 0 }), null); assert.equal(g.as(t.id, { t: 'lock' }), null); }
+  assert.equal(g.room.latlinjen.step, 'reveal');
+  assert.equal(g.as('rod', { t: 'steal', slot: 0 }), 'det är inte dags att utmana');
+  assert.equal(g.admin({ t: 'next' }), null);
+  assert.equal(g.room.latlinjen.step, 'listen');
+  assert.equal(g.room.latlinjen.spot, null);
 });

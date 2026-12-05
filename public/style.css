@@ -702,6 +702,51 @@ input{font:inherit;padding:10px 12px;border-radius:12px;border:2px solid var(--l
 .ll-info,.ll-over{grid-area:1/1;min-width:0}
 .ll-info{display:flex;flex-direction:column;gap:1vh}
 .ll-over{align-self:stretch;padding:2vh 2vw;border-radius:2.4vh;background:#F5C342;color:#1B1030;font-size:5vh;font-weight:900;line-height:1.1;overflow-wrap:anywhere;animation:ll-pop .5s cubic-bezier(.2,.8,.3,1) var(--d) both}
+/* En i taget: linjen hos laget i tur ligger stor mitt på bilden, och de andra lagen står under. */
+.ll-spot{flex:1;min-height:0;display:flex;flex-direction:column;gap:1vh;padding:2vh 1.5vw 3vh;border-radius:2.4vh;background:rgba(255,255,255,.07);border-left:1.2vh solid var(--c)}
+.ll-spothead{flex:none;display:flex;align-items:center;gap:1.4vw;font-size:4.4vh;font-weight:900}
+.ll-spothead .ll-n{font-size:4.4vh}
+.ll-spothead .ll-rmark{font-size:var(--min);font-weight:800}
+/* Kortens bredd följer antalet: --n är antalet kort i linjen. Polletterna står ovanför sina platser. */
+.ll-bigline{--w:min(16vw,calc(86vw/var(--n) - 1.5vw));--hh:min(30vh,calc(var(--w)*1.25));flex:1;min-height:0;display:flex;align-items:flex-end;justify-content:center;gap:.4vw;padding-bottom:1vh}
+.ll-bigline .ll-card{flex:none;width:var(--w);height:var(--hh);border-radius:1.8vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.6vh;padding:0 .4vw}
+.ll-bigline .ll-card b{font-size:max(var(--min),calc(var(--w)*.4));line-height:1}
+.ll-bigline.wide .ll-card b{font-size:calc(var(--w)*.34)}
+.ll-ct{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;max-width:100%;font-weight:800;line-height:1.1;text-align:center;overflow-wrap:anywhere;text-shadow:0 .2vh .4vh rgba(0,0,0,.3)}
+.ll-gap{position:relative;flex:none;width:.6vw;height:var(--hh);border-radius:.6vh;background:rgba(255,255,255,.14)}
+/* En plats med pollett är lika bred som polletten och ligger över kortens kanter, så att polletten ryms i den. */
+.ll-gap.has{--tw:min(8vh,calc(var(--w)*.6));width:var(--tw);margin:0 calc((var(--tw) - .6vw)/-2);background:none;z-index:1}
+.ll-gap.has::before{content:'';position:absolute;top:0;bottom:0;left:50%;width:.6vw;margin-left:-.3vw;border-radius:.6vh;background:var(--c)}
+.ll-qcard{background:#F5C342;color:#1B1030;animation:ll-wob .7s ease-in-out infinite alternate}
+.ll-qcard b{text-shadow:none}
+@keyframes ll-wob{from{transform:rotate(-2.5deg)}to{transform:rotate(2.5deg)}}
+.ll-gtok{position:absolute;left:0;bottom:calc(100% + 1.2vh);display:grid;place-items:center;width:var(--tw);height:var(--tw);border-radius:50%;background:var(--c);color:#fff;box-shadow:0 0 0 .5vh #F5C342,0 .8vh 2vh rgba(0,0,0,.45);animation:ll-drop .4s cubic-bezier(.3,1.4,.5,1) var(--d) both}
+.ll-gtok::after{content:'';position:absolute;top:100%;left:50%;margin:.4vh 0 0 -.7vh;border:.7vh solid transparent;border-top-color:#F5C342}
+.ll-gtok b{font-size:min(4.4vh,calc(var(--w)*.36));font-weight:900}
+.ll-gtok.out{animation:ll-tokout .6s ease-in var(--d) both}
+@keyframes ll-tokout{to{opacity:.25;transform:scale(.8)}}
+.ll-gtok.win{animation:ll-tokwin .8s ease-in-out var(--d) 3 both}
+@keyframes ll-tokwin{50%{transform:scale(1.25)}}
+.ll-new.stolen{box-shadow:0 0 0 .7vh var(--c),0 0 3vh var(--c)}
+.ll-alarm{color:#F5C342}
+.ll-verdict{font-size:5.4vh;font-weight:900;line-height:1.1;color:#F5C342;animation:ll-fade .5s ease-out var(--d) both}
+.ll-verdict.won{animation:ll-pop .5s cubic-bezier(.2,.8,.3,1) var(--d) both}
+.ll-tur .ll-song{font-size:4.2vh}
+.ll-tur .ll-q{font-size:5.4vh}
+.ll-side{flex:none;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:1vw}
+.ll-rival{display:flex;flex-wrap:wrap;align-items:center;gap:.3vh 1vw;min-width:0;padding:1vh 1vw;border-radius:1.8vh;background:rgba(255,255,255,.07);border-left:.9vh solid var(--c);font-weight:800}
+.ll-rname{min-width:0;line-height:1.08;overflow-wrap:anywhere}
+.ll-rmark{flex-basis:100%;color:#C9B8FF}
+.ll-spothead .ll-rmark{flex-basis:auto}
+.ll-rival.win{animation:ll-rowok .6s ease-out var(--dd) both}
+.ll-rival.win .ll-rmark{color:#7FE0A8}
+.ll-gaps{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ll-gapb{display:grid;align-content:center;gap:2px;min-height:56px;padding:8px 6px;border:2px dashed var(--line);border-radius:14px;background:transparent;color:var(--muted);font:inherit;text-align:center}
+.ll-gapb b{font-size:1.1rem;font-weight:800;font-variant-numeric:tabular-nums}
+.ll-gapb small{font-size:.85rem;font-weight:700;overflow-wrap:anywhere}
+.ll-gapb.free{border:2px solid var(--ink);background:#fff;color:var(--ink)}
+.ll-gapb.here{border:2px solid #F5C342;background:#F5C342;color:#1B2430}
+.ll-gapb.tok{border:2px solid var(--c);background:#fff;color:var(--c)}
 @keyframes ll-pop{from{opacity:0;transform:scale(.9)}to{opacity:1;transform:none}}
 .ll .ss-lok{top:3.5vh;bottom:auto;right:3.5vw}
 .ll-intro .ss-lok{top:auto;bottom:3.5vh}
@@ -715,6 +760,7 @@ input{font:inherit;padding:10px 12px;border-radius:12px;border:2px solid var(--l
 .ll-first{display:flex;align-items:center;gap:1.5vw;font-weight:800}
 .ll-first .ll-card{flex:0 0 13vh}
 .ll-first span{color:#D8CCF7}
+.ll-starts{font-size:5vh;font-weight:900;color:#F5C342}
 .ll-end{justify-content:center}
 .ll-winner{font-size:7vh;font-weight:900;line-height:1.1;text-align:center}
 .ll-end .ll-line{display:none}

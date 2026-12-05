@@ -15,7 +15,7 @@ Det här fungerar:
 - Rummet svarar: lagen gissar hur många i rummet som har gjort något, sedan räcker alla upp handen. Reglerna står i `games/rummet/REGLER.md`.
 - Gubben: varje lag ritar en gubbe i tre delar med hemliga ord, och de andra lagen gissar orden. Gubbarna sparas i galleriet på `/galleri`. Reglerna står i `games/gubben/REGLER.md`.
 - Slutstation: ett tåg mot ett hemligt resmål, ledtrådar för 10, 8, 6, 4 och 2 poäng, och lagen drar i spaken när de tror att de vet. Barnresor med bildbiljetter och vuxenresor med fakta och ledtrådar som räknas ut för dagen. Blandat, bara vuxna eller bara barn. Ljud, nödbroms, flipptavla och ställningen som tågrace på storbilden. Konduktören i husets högtalare och lamporna i rummet via Home Assistant. Hemresan till familjens egna resmål efter slutställningen, och ett pass med en utmärkelse till varje lag. Efter varje resa en fråga på plats: peka på kartan, gissa året eller en låt (riktig musik via Home Assistant, annars en inbyggd melodi). Foton ur Wikipedia via Kiwix. Reglerna står i `games/slutstation/REGLER.md`.
-- Låtlinjen: en låt spelas i husets högtalare och varje lag lägger den på rätt plats i sin tidslinje, som i Hitster men med alla lag samtidigt. Rätt artist bland fyra ger en pollett, och tre polletter köper en låt. 181 låtar från 1950-talet till 2025. Blandat, bara vuxna eller bara barn, och först till 6, 8 eller 10. Utan högtalare står låten som text och lagen gissar året. Reglerna står i `games/latlinjen/REGLER.md`.
+- Låtlinjen: en låt spelas i husets högtalare och lagen lägger den på rätt plats i en tidslinje, som i Hitster. Två sätt att spela: alla lag samtidigt i var sin linje, eller ett lag i taget medan de andra kan lägga en pollett på en annan plats och sno låten. Rätt artist bland fyra ger en pollett, och tre polletter köper en låt. 181 låtar från 1950-talet till 2025. Blandat, bara vuxna eller bara barn, och först till 6, 8 eller 10. Utan högtalare står låten som text och lagen gissar året. Reglerna står i `games/latlinjen/REGLER.md`.
 - Storbild med QR-kod och lagens status (`/scen`), för tv eller projektor. Med ett gästnät inställt visar den två koder: först wifi, sedan spelet.
 - Mobilvy där man väljer lag, publik eller kontrollant (`/`). I lobbyn väljer varje lag sitt eget namn.
 - Värdvy bakom pinkod: antal lag (2–6), rätta ett lagnamn, ta bort mobiler, nollställ (`/admin`).
@@ -164,10 +164,11 @@ Installations- och uppdateringsskripten körs i testerna mot en låtsas-docker s
 
 ### Masstester
 
-Tre skript i `tools/storm/` provar spelet hårdare än testerna, från var sitt håll. `npm run storm` kör alla tre.
+Skripten i `tools/storm/` provar spelen hårdare än testerna, från var sitt håll. `npm run storm` kör dem.
 
 - `scenarios.js` spelar tusentals kvällar genom spellogiken där allt krånglar: lag som inte svarar, mobiler som lämnar och byter lag, någon som tjuvkikar på motståndarens bud, en obehörig kontrollant, en värd som trycker fel och ångrar eller går till finalen i förtid, omstarter mitt i ett steg och klockor som hoppar. Efter varje meddelande kontrolleras att hemligheter är hemliga, också i händelseloggen, att ställningen är summan av rondernas poäng, att det sparade läget går att läsa tillbaka och att värden ensam kan ta kvällen i mål.
 - `load.js` stormar en riktig server: tusentals hämtningar, 500 anslutningar på en gång, en flod av meddelanden, trasiga och för stora meddelanden, gissning av pinkoden, en hel kväll medan andra bråkar, och servern dödad femton gånger mitt i spelet.
+- `latlinjen.js` spelar Låtlinjen på båda sätten och visar hur många låtar och minuter en kväll tar, hur ofta det slutar lika i topp, hur ofta en låt blir snodd, om polletterna räcker och om platsen i turordningen spelar någon roll. Lagens kunnande där är antaganden, inte mätningar.
 - `balance.js` spelar kvällar med lag som budar och synar på olika sätt och visar om något sätt att spela vinner för lätt, hur ofta kvällen är avgjord i förväg, om schemat är rättvist, hur lång kvällen blir och vad som ändras om värden går till finalen i förtid. Lagens prestationer där är antaganden, inte mätningar.
 
 De två första körs av CI på varje pull request och avslutar med fel om något inte håller. Fynden de har gett finns som tester i `test/storm.test.js`.

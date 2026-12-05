@@ -17,6 +17,8 @@ function snap(g, name) {
   if (room.game !== 'syna') {
     // De andra spelen: storbild, värd, ett lag och publiken.
     const phones = { publik: viewFor(room, 'tok-aud', 'player'), lag: viewFor(room, `tok-${room.teams[0].id}`, 'player') };
+    // Låtlinjen en i taget: också ett lag som inte står i tur, och ett som står utan pollett.
+    if (room.latlinjen?.steal) { phones.rival = viewFor(room, `tok-${room.teams[1].id}`, 'player'); phones.pank = viewFor(room, `tok-${room.teams[2].id}`, 'player'); }
     cases.push({ name: `${room.game}-${name}`, now: clock.now, stage: viewFor(room, null, 'stage'), phones, admin: viewFor(room, null, 'admin') });
     return;
   }
@@ -339,6 +341,83 @@ for (const id of ['viskningen', 'alfabetet', 'tystnaden']) {
   snap(g, 'barn-listen');
   for (const t of g.room.teams) { g.as(t.id, { t: 'place', slot: 1 }); g.as(t.id, { t: 'lock' }); }
   snap(g, 'barn-reveal');
+}
+
+// 11. Låtlinjen en i taget, med stöld. Sex lag med långa namn och nio låtar i linjen hos laget i tur:
+// laget lägger, köper, blir utmanat av alla som kan, får rätt, blir bestulet och ingen får låten.
+{
+  const idx = (title) => LATAR.findIndex((x) => x.title === title);
+  const nine = ['Tutti Frutti', 'Respect', 'Waterloo', 'Sommartider', 'Joyride', 'Wannabe', 'Umbrella', 'Wake Me Up', 'Flowers'].map(idx);
+  const begin = (teams, long, lines, next) => {
+    const g = setup(teams, 6);
+    if (long) longNames(g);
+    g.admin({ t: 'setGame', game: 'latlinjen' });
+    g.admin({ t: 'setMal', n: 10 });
+    g.admin({ t: 'setSteal', on: true });
+    g.room.speakers = [{ id: 'media_player.vardagsrummet', name: 'Vardagsrummets stora högtalare' }];
+    g.admin({ t: 'setHogtalare', id: 'media_player.vardagsrummet' });
+    g.admin({ t: 'start' });
+    const s = g.room.latlinjen;
+    s.offset = 0;
+    const ids = g.room.teams.map((t) => t.id);
+    ids.forEach((id, k) => { s.lines[id] = [...lines(k)]; s.tokens[id] = k === 2 ? 0 : k === 0 ? 5 : 2; });
+    s.deck.unshift(idx(next));
+    return { g, s, ids };
+  };
+  {
+    const { g, s, ids } = begin(6, true, (k) => (k === 3 ? nine.slice(0, 5) : nine), 'I Wanna Dance with Somebody (Who Loves Me)');
+    snap(g, 'tur-intro');
+    g.admin({ t: 'next' });
+    snap(g, 'tur-listen-tom');
+    g.as(ids[0], { t: 'artist', name: s.options[0] });
+    g.as(ids[2], { t: 'artist', name: s.options[1] });
+    g.as(ids[0], { t: 'buy', on: true });
+    snap(g, 'tur-listen-kop');
+    g.as(ids[0], { t: 'place', slot: 9 }); // sist: fel, 1987 hör hemma mellan 1982 och 1991
+    snap(g, 'tur-listen');
+    g.as(ids[0], { t: 'lock' });
+    snap(g, 'tur-steal-tom');
+    g.clock.add(3000);
+    g.as(ids[1], { t: 'steal', slot: 0 });
+    g.clock.add(1500);
+    g.as(ids[3], { t: 'steal', slot: 4 }); // rätt plats
+    g.as(ids[4], { t: 'pass' });
+    snap(g, 'tur-steal');
+    g.as(ids[5], { t: 'steal', slot: 5 });
+    snap(g, 'tur-reveal-stold');
+    s.over = true;
+    g.admin({ t: 'next' });
+    snap(g, 'tur-end');
+  }
+  {
+    // Laget i tur har rätt och når målet. Två utmanare förlorar sina polletter.
+    const { g, ids } = begin(6, true, () => nine, 'Dancing Queen');
+    g.admin({ t: 'next' });
+    g.as(ids[0], { t: 'place', slot: 3 });
+    g.as(ids[0], { t: 'lock' });
+    g.as(ids[1], { t: 'steal', slot: 2 });
+    g.as(ids[3], { t: 'steal', slot: 4 });
+    for (const id of [ids[4], ids[5]]) g.as(id, { t: 'pass' });
+    snap(g, 'tur-reveal-ratt');
+  }
+  {
+    // Fyra lag med korta linjer, som i början av en kväll. Ingen får låten.
+    const { g, ids } = begin(4, false, (k) => nine.slice(2, 4 + (k % 2)), 'Dancing Queen');
+    g.admin({ t: 'next' });
+    snap(g, 'tur4-listen-tom');
+    g.as(ids[0], { t: 'place', slot: 0 });
+    snap(g, 'tur4-listen');
+    // Låten hörs inte: titel och artist står på skärmen resten av låten.
+    g.admin({ t: 'ljud', ok: false });
+    snap(g, 'tur4-listen-text');
+    g.as(ids[0], { t: 'lock' });
+    g.as(ids[1], { t: 'steal', slot: 2 });
+    snap(g, 'tur4-steal');
+    g.as(ids[3], { t: 'pass' });
+    snap(g, 'tur4-reveal-ingen');
+    g.admin({ t: 'next' });
+    snap(g, 'tur4-nasta');
+  }
 }
 
 const lobby = setup(6, 5);

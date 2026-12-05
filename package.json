@@ -7,7 +7,7 @@
   "scripts": {
     "start": "node server/index.js",
     "test": "node --test test/*.test.js",
-    "storm": "node tools/storm/scenarios.js 3000 && node tools/storm/others.js 1000 && node tools/storm/load.js && node tools/storm/balance.js && node tools/storm/grottan.js"
+    "storm": "node tools/storm/scenarios.js 3000 && node tools/storm/others.js 1000 && node tools/storm/load.js && node tools/storm/balance.js && node tools/storm/grottan.js && node tools/storm/latlinjen.js"
   },
   "engines": {
     "node": ">=20"
