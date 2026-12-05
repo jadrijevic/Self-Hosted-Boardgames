@@ -545,6 +545,63 @@ test('servern spelar låten på högtalaren, byter till en melodi när den inte 
   }
 });
 
+test('Låtlinjen spelar låten i högtalaren, spelar om den på begäran och visar den som text när den inte hörs', async () => {
+  const dataDir = mkdtempSync(path.join(tmpdir(), 'boardgames-'));
+  const plays = [];
+  const stops = [];
+  let fail = false;
+  const hemma = {
+    music: true,
+    pictures: false,
+    speakers: async () => [{ id: 'media_player.koket', name: 'Köket', area: null, lights: [] }],
+    play: async (player, track) => { plays.push({ player, ...track }); if (fail) throw new Error('Spotify svarar inte'); },
+    stop: async (player) => { stops.push(player); },
+    say: async () => {},
+  };
+  const original = console.error;
+  console.error = () => {};
+  const app = await startServer({ port: 0, dataDir, adminPin: '4321', hemma });
+  try {
+    const host = client(app.port, { kind: 'admin', pin: '4321' });
+    let state = (await host.next((m) => m.t === 'state' && m.state.speakers?.length)).state;
+    const send = async (m) => {
+      const v = state.v;
+      host.send(m);
+      state = (await host.next((x) => x.t === 'state' && x.state.v > v)).state;
+      return state;
+    };
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
+    await send({ t: 'setGame', game: 'latlinjen' });
+    await send({ t: 'setHogtalare', id: 'media_player.koket' });
+    await send({ t: 'start' });
+    await settle();
+    assert.equal(plays.length, 0, 'ingen musik före första låten');
+    await send({ t: 'next' });
+    await settle();
+    assert.equal(plays.length, 1);
+    assert.equal(plays[0].player, 'media_player.koket');
+    assert.equal(plays[0].title, state.latlinjen.secret.title);
+    assert.equal(state.latlinjen.song, null, 'låten är hemlig');
+    await send({ t: 'replay' });
+    await settle();
+    assert.equal(plays.length, 2, 'spela igen');
+    // Nästa låt går inte att spela: servern säger till, och låten står som text.
+    await send({ t: 'next' });
+    fail = true;
+    host.send({ t: 'next' });
+    state = (await host.next((m) => m.t === 'state' && m.state.latlinjen.step === 'listen' && m.state.latlinjen.textOnly)).state;
+    assert.equal(plays.length, 3);
+    assert.ok(state.latlinjen.song.title);
+    await send({ t: 'endGame' });
+    await settle();
+    assert.deepEqual(stops, ['media_player.koket'], 'högtalaren tystnar när spelet är slut');
+    host.ws.close();
+  } finally {
+    console.error = original;
+    await app.close();
+  }
+});
+
 test('utan Home Assistant blir en låtfråga en melodi direkt', async () => {
   const dataDir = mkdtempSync(path.join(tmpdir(), 'boardgames-'));
   const original = console.error;

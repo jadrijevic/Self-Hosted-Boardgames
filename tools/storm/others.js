@@ -10,6 +10,7 @@ import { newRoom, addDevice, apply, viewFor, normalize, tick, logEntry } from '.
 import { GAMES } from '../../server/games.js';
 import { rng32 } from './scenarios.js';
 import { PLACE } from '../../public/slutstation-platser.js';
+import { LATAR } from '../../games/latlinjen/latar.js';
 
 const PLACE_NAME = (id) => PLACE[id]?.name ?? id;
 
@@ -214,6 +215,68 @@ export const DRIVERS = {
       return out;
     },
     snap: (room) => ({ scores: { ...room.gubben.scores } }),
+  },
+  latlinjen: {
+    // Varannan kväll med högtalare. Då kan låten också tystna och visas som text mitt i.
+    lobby({ room, admin, chance, pick }) {
+      admin({ t: 'setLage', lage: pick(['blandat', 'vuxen', 'barn']) });
+      admin({ t: 'setMal', n: pick([6, 8, 10]) });
+      if (!chance(0.5)) return;
+      room.speakers = [{ id: 'media_player.koket', name: 'Köket', area: null, lights: [] }];
+      admin({ t: 'setHogtalare', id: 'media_player.koket' });
+    },
+    play(ctx) {
+      const { room, send, admin, teamDev, chance, pick, rnd } = ctx;
+      const g = room.latlinjen;
+      if (g.step === 'listen') {
+        if (chance(0.04)) return admin({ t: pick(['replay', 'skip']) });
+        if (g.music && chance(0.05)) return admin({ t: 'ljud', ok: false });
+        const open = Object.keys(g.picks).filter((id) => !g.picks[id].locked);
+        const id = open[Math.floor(rnd() * open.length)];
+        const dev = teamDev(id);
+        const as = (m) => (dev && chance(0.8) ? send(dev.token, m) : admin({ ...m, team: id }));
+        const p = g.picks[id];
+        if (g.options.length && p.artist == null && chance(0.6)) return as({ t: 'artist', name: pick(g.options) });
+        if ((g.tokens[id] ?? 0) >= 3 && chance(0.3)) return as({ t: 'buy', on: true });
+        if (p.slot == null && !p.buy) return as({ t: 'place', slot: Math.floor(rnd() * ((g.lines[id]?.length ?? 0) + 1)) });
+        return as({ t: 'lock' });
+      }
+      if (g.step === 'reveal' && chance(0.2)) return admin({ t: pick(['lok', 'replay']) });
+      if (g.step === 'intro' && chance(0.3)) return admin({ t: 'lok' });
+      return admin({ t: 'next' });
+    },
+    junk: (pick) => pick([{ t: 'place', slot: 0 }, { t: 'place', slot: 99 }, { t: 'place', slot: 1.5 }, { t: 'place', slot: '1' }, { t: 'artist', name: 'ABBA' }, { t: 'artist', name: '__proto__' }, { t: 'buy', on: true }, { t: 'buy', on: false }, { t: 'lock' }, { t: 'lock', team: '__proto__' }, { t: 'replay' }, { t: 'skip' }, { t: 'lok' }, { t: 'ljud', ok: false }, { t: 'setMal', n: 7 }]),
+    check(room, before, views, stage) {
+      const out = [];
+      const g = room.latlinjen;
+      const year = (i) => LATAR[i].year;
+      for (const [id, line] of Object.entries(g.lines)) {
+        if (before && line.length < (before.counts[id] ?? 0)) out.push(`linjen blev kortare för ${id}`);
+        for (let k = 1; k < line.length; k++) if (year(line[k - 1]) > year(line[k])) out.push(`linjen står i fel ordning för ${id}`);
+        if (new Set(line).size !== line.length) out.push(`samma låt två gånger i linjen för ${id}`);
+      }
+      for (const [id, n] of Object.entries(g.tokens)) if (!(n >= 0 && n <= 5)) out.push(`polletter utanför 0–5 för ${id}: ${n}`);
+      if (g.step === 'listen') {
+        // Låten är hemlig medan lagen lyssnar, utom när den står som text för att den inte hörs.
+        for (const v of [...Object.values(views), stage]) {
+          if (!g.textOnly && v.latlinjen.song) out.push('låten syns medan lagen lyssnar');
+          if (v.latlinjen.right || v.latlinjen.secret) out.push('svaret syns medan lagen lyssnar');
+        }
+        for (const [team, v] of Object.entries(views)) {
+          for (const [id, p] of Object.entries(v.latlinjen.picks)) if (id !== team && (p.slot != null || p.artist != null)) out.push(`ett annat lags placering syns för ${team}`);
+        }
+      }
+      if (g.step === 'reveal') {
+        for (const [id, r] of Object.entries(g.result)) {
+          const line = g.lines[id] ?? [];
+          const y = year(g.song);
+          const ok = r.bought || (r.slot != null && (r.slot === 0 || year(line[r.slot - 1]) <= y) && (r.slot === line.length || y <= year(line[r.slot])));
+          if (ok !== r.right) out.push(`fel bedömning för ${id}: plats ${r.slot}, år ${y}`);
+        }
+      }
+      return out;
+    },
+    snap: (room) => ({ counts: Object.fromEntries(Object.entries(room.latlinjen.lines).map(([id, l]) => [id, l.length])) }),
   },
 };
 const pick3 = (rnd, list) => list[Math.floor(rnd() * list.length)];

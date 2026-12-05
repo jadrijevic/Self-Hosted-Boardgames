@@ -28,7 +28,7 @@ export function newRoom(teamCount = 4) {
     phase: 'lobby',
     teams: TEAM_PRESETS.slice(0, n).map((t) => ({ ...t })),
     devices: {}, // hemlig token -> { id, role, team, name }
-    settings: { material: false, long: false, practice: true, resor: 6, plats: true, hogtalare: '', lage: 'blandat', konduktor: true, ljus: false, hemresa: true },
+    settings: { material: false, long: false, practice: true, resor: 6, plats: true, hogtalare: '', lage: 'blandat', konduktor: true, ljus: false, hemresa: true, mal: 8 },
     records: {}, // rekordboken: uppdrag -> { value, team, date }. Följer med mellan kvällarna.
     gallery: [], // släktens galleri: gubbarna från Gubben. Följer med mellan kvällarna.
     travelled: [], // resedagboken: resmålen i Slutstation, så att samma resmål inte kommer för ofta
@@ -52,6 +52,7 @@ export function normalize(room) {
   room.settings.konduktor ??= true; // Slutstation: konduktören läser upp i högtalaren
   room.settings.ljus ??= false; // Slutstation: lamporna i högtalarens rum följer resan
   room.settings.hemresa ??= true; // Slutstation: hemresan efter slutställningen
+  room.settings.mal ??= 8; // Låtlinjen: så många låtar i linjen vinner
   room.hemresor ??= []; // familjens egna resmål
   room.speakers ??= []; // högtalarna som Home Assistant har, hämtade av servern
   room.travelled ??= []; // resedagboken i Slutstation
@@ -175,6 +176,13 @@ export function apply(room, token, msg, isAdmin = false, now = Date.now(), rng =
       if (!isAdmin) return 'bara värden får göra det';
       if (room.phase !== 'lobby') return 'inställningen kan bara ändras i lobbyn';
       room.settings[{ setMaterial: 'material', setLong: 'long', setPractice: 'practice', setPlats: 'plats', setKonduktor: 'konduktor', setLjus: 'ljus', setHemresa: 'hemresa' }[msg.t]] = Boolean(msg.on);
+      return null;
+    }
+    case 'setMal': {
+      if (!isAdmin) return 'bara värden får göra det';
+      if (room.phase !== 'lobby') return 'inställningen kan bara ändras i lobbyn';
+      if (![6, 8, 10].includes(msg.n)) return 'målet måste vara 6, 8 eller 10 låtar';
+      room.settings.mal = msg.n;
       return null;
     }
     case 'setResor': {

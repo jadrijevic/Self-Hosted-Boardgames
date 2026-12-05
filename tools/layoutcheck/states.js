@@ -7,6 +7,7 @@ import { beginRound } from '../../games/syna/game.js';
 import { TASKS, taskById } from '../../games/syna/tasks.js';
 import { setup, playRound } from '../../test/helpers.js';
 import { platsQuestion } from '../../games/slutstation/game.js';
+import { LATAR } from '../../games/latlinjen/latar.js';
 
 const LONG = ['Mormors gänget', 'Kusinerna Berg', 'Farfars pojkar', 'Tomtenissarna', 'Glöggmästarna', 'Pepparkakorna'];
 const cases = [];
@@ -292,6 +293,52 @@ for (const id of ['viskningen', 'alfabetet', 'tystnaden']) {
   snap(g, 'hem');
   g.admin({ t: 'next' });
   snap(g, 'hemma');
+}
+
+// 9. Låtlinjen med sex lag och långa namn: linjer med nio låtar (en från målet), den längsta titeln
+// som text, ett svar där varje sorts utfall finns med och alla når målet, och slutet med utmärkelser.
+{
+  const g = setup(6, 6);
+  longNames(g);
+  g.admin({ t: 'setGame', game: 'latlinjen' });
+  g.admin({ t: 'setMal', n: 10 });
+  g.room.speakers = [{ id: 'media_player.vardagsrummet', name: 'Vardagsrummets stora högtalare' }];
+  g.admin({ t: 'setHogtalare', id: 'media_player.vardagsrummet' });
+  g.admin({ t: 'start' });
+  snap(g, 'intro');
+  const s = g.room.latlinjen;
+  const ids = g.room.teams.map((t) => t.id);
+  const idx = (title) => LATAR.findIndex((x) => x.title === title);
+  const nine = ['Tutti Frutti', 'Respect', 'Waterloo', 'Sommartider', 'Joyride', 'Wannabe', 'Umbrella', 'Wake Me Up', 'Flowers'].map(idx);
+  for (const id of ids) { s.lines[id] = [...nine]; s.tokens[id] = 5; }
+  s.deck.unshift(idx('I Wanna Dance with Somebody (Who Loves Me)'));
+  g.admin({ t: 'next' });
+  ids.slice(0, 3).forEach((id) => { g.as(id, { t: 'place', slot: 4 }); g.as(id, { t: 'lock' }); });
+  g.as(ids[3], { t: 'artist', name: s.options[0] });
+  snap(g, 'listen');
+  g.admin({ t: 'ljud', ok: false });
+  snap(g, 'listen-text');
+  // Rätt, fel längst bort, köpt, ingen plats, rätt och fel.
+  g.as(ids[3], { t: 'place', slot: 0 }); g.as(ids[3], { t: 'lock' });
+  g.as(ids[4], { t: 'buy', on: true }); g.as(ids[4], { t: 'lock' });
+  g.admin({ t: 'next' });
+  snap(g, 'reveal');
+  for (const id of ids) s.lines[id] = [...nine, idx('Dancing Queen')].sort((a, b) => LATAR[a].year - LATAR[b].year);
+  s.lines[ids[5]] = s.lines[ids[5]].slice(0, 3);
+  g.admin({ t: 'next' });
+  s.step = 'end'; s.song = null; s.result = null;
+  snap(g, 'end');
+}
+// 10. Låtlinjen med fyra lag, bara barn, utan högtalare: låten står som text från början.
+{
+  const g = setup(4, 7);
+  g.admin({ t: 'setGame', game: 'latlinjen' });
+  g.admin({ t: 'setLage', lage: 'barn' });
+  g.admin({ t: 'start' });
+  g.admin({ t: 'next' });
+  snap(g, 'barn-listen');
+  for (const t of g.room.teams) { g.as(t.id, { t: 'place', slot: 1 }); g.as(t.id, { t: 'lock' }); }
+  snap(g, 'barn-reveal');
 }
 
 const lobby = setup(6, 5);

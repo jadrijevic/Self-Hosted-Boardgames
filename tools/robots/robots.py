@@ -39,8 +39,8 @@ URL = f"http://127.0.0.1:{PORT}"
 SHOTS = pathlib.Path(os.environ.get("BILDER") or tempfile.mkdtemp(prefix="robotar-"))
 RNG = random.Random(int(os.environ.get("FRO", "2026")))
 TEAMS = ["rod", "bla", "gron", "gul", "lila", "rosa"][: int(os.environ.get("LAG", "4"))]
-GAMES = sys.argv[1:] or ["syna", "grottan", "rummet", "gubben", "slutstation"]
-LIMIT_S = {"syna": 420, "grottan": 240, "rummet": 300, "gubben": 360, "slutstation": 420}
+GAMES = sys.argv[1:] or ["syna", "grottan", "rummet", "gubben", "slutstation", "latlinjen"]
+LIMIT_S = {"syna": 420, "grottan": 240, "rummet": 300, "gubben": 360, "slutstation": 420, "latlinjen": 600}
 
 # Måtten från layoutkontrollen: ingenting får sticka ut i sidled på mobilen.
 spec = importlib.util.spec_from_file_location("check", ROOT / "tools/layoutcheck/check.py")
