@@ -236,7 +236,7 @@ export function stage(s, now) {
 function guessCard(s, g, id, delay = '0ms') {
   const x = g.arrived.guesses[id];
   const res = !x ? '<span class="ss-none">Ingen gissning</span>'
-    : x.right ? `<span class="ss-pts">+${x.points}</span>`
+    : x.right ? (x.first ? `<span class="ss-firstpts"><small>först</small><b class="ss-pts">+${x.points}</b></span>` : `<span class="ss-pts">+${x.points}</span>`)
       : `<span class="ss-far">${x.km != null ? `${milText(x.km)} bort` : 'Fel'}</span>`;
   return `<div class="ss-card" style="--c:${col(s, id)};--d:${delay}"><div class="ss-cn">${lag(s, id)}</div><div class="ss-cg">${x ? esc(x.name) : '–'}</div>${res}${x?.right ? confetti() : ''}</div>`;
 }
@@ -436,7 +436,7 @@ export function player(s, now) {
   if (g.step === 'arrive') {
     const a = g.arrived;
     const x = mine ? a.guesses[mine] : null;
-    const res = !mine ? '' : !x ? '<p class="txt">Ni gissade inte den här gången.</p>' : x.right ? `<p class="ss-good">Rätt! +${x.points} poäng</p>` : `<p class="txt">Ni gissade ${esc(x.name)}, ${x.km != null ? `${milText(x.km)} bort` : 'fel'}.</p>`;
+    const res = !mine ? '' : !x ? '<p class="txt">Ni gissade inte den här gången.</p>' : x.right ? `<p class="ss-good">Rätt! +${x.points} poäng${x.first ? ', med en extra för att ni drog först' : ''}</p>` : `<p class="txt">Ni gissade ${esc(x.name)}, ${x.km != null ? `${milText(x.km)} bort` : 'fel'}.</p>`;
     const pins = s.teams.filter((t) => a.guesses[t.id] && !a.guesses[t.id].right && a.guesses[t.id].lat != null).map((t) => ({ lat: a.guesses[t.id].lat, lon: a.guesses[t.id].lon, color: col(s, t.id) }));
     return `${top}<section class="card2"><p class="ss-kicker">Framme i</p><p class="ss-pname">${a.pic ? `${a.pic} ` : ''}${esc(a.name)}</p>${res}</section>${g.photo ? `<div class="ss-pphoto">${photo(g)}</div>` : ''}
       <div class="ss-pmap">${mapSvg({ points: [a, ...pins], pins: [{ ...a, target: true }, ...pins], lines: [{ from: HOME, to: a }], labels: [{ ...a, text: a.name, big: true }], aspect: 1.3, minKm: a.kind === 'barn' ? 3000 : 1200 })}</div>

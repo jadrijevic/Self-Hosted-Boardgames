@@ -158,7 +158,8 @@ test('rätt svar ger stationens poäng, fel svar noll, och sista resan dubbelt',
   g.as(c, { t: 'pick', id: right }); // väljer men drar aldrig i spaken: låses vid sista stationen
   for (let i = 0; i < 4; i++) g.admin({ t: 'next' });
   assert.equal(s.step, 'arrive');
-  assert.deepEqual([s.scores[a], s.scores[b], s.scores[c], s.scores[ids[3]]], [10, 0, 2, 0]);
+  // Lag a drog först av dem som hade rätt och får en poäng extra (FIRST_BONUS).
+  assert.deepEqual([s.scores[a], s.scores[b], s.scores[c], s.scores[ids[3]]], [11, 0, 2, 0]);
   const v = viewFor(g.room, null, 'stage').slutstation;
   assert.equal(v.arrived.guesses[b].right, false);
   assert.ok(v.arrived.guesses[b].km >= 0);
@@ -172,7 +173,7 @@ test('rätt svar ger stationens poäng, fel svar noll, och sista resan dubbelt',
   g.admin({ t: 'next' });
   g.as(a, { t: 'brake' }); // vid 8, dubbelt: 16
   while (s.step === 'ride') g.admin({ t: 'next' });
-  assert.equal(s.scores[a] - before, POINTS[1] * 2);
+  assert.equal(s.scores[a] - before, POINTS[1] * 2 + 1, 'dubbla poäng, och en extra för att laget drog först');
 });
 
 test('ett lags val syns bara för laget självt och värden, och ledtrådar och resmål syns först när det är dags', () => {
@@ -777,4 +778,34 @@ test('lokföraren: storbildens knapp får tåget att gå i introt, och efter en 
   assert.equal(s.step, 'ride');
   assert.deepEqual(V.stageKey(' ', viewFor(g.room, null, 'stage')), null, 'mellanslag under resan gör inget');
   assert.match(V.stage(viewFor(g.room, null, 'stage'), g.clock.now), /^(?!.*data-stage="lok")/s);
+});
+
+test('första laget som drar i spaken och har rätt får en poäng extra', () => {
+  const g = game();
+  const { s, ids } = g;
+  g.admin({ t: 'next' });
+  // Barnresa: lag 0 drar fel först, lag 1 drar rätt, lag 2 drar rätt senare vid samma station, lag 3 väljer bara.
+  const wrong = s.trip.tickets.find((id) => id !== s.trip.id);
+  g.as(ids[0], { t: 'pick', id: wrong });
+  g.as(ids[0], { t: 'brake' });
+  g.clock.add(1000);
+  g.as(ids[1], { t: 'pick', id: s.trip.id });
+  g.as(ids[1], { t: 'brake' });
+  g.clock.add(1000);
+  g.as(ids[2], { t: 'pick', id: s.trip.id });
+  g.as(ids[2], { t: 'brake' });
+  g.as(ids[3], { t: 'pick', id: s.trip.id });
+  while (s.step === 'ride') g.admin({ t: 'next' });
+  const r = s.results.at(-1).guesses;
+  assert.equal(r[ids[1]].first, true);
+  assert.equal(r[ids[1]].points, POINTS[0] + 1);
+  assert.equal(r[ids[2]].first, undefined);
+  assert.equal(r[ids[2]].points, POINTS[0]);
+  assert.equal(r[ids[3]].points, POINTS[4], 'ett val som låstes av sig självt får ingen extra poäng');
+  assert.deepEqual([s.scores[ids[0]], s.scores[ids[1]], s.scores[ids[2]]], [0, 11, 10]);
+  assert.match(V.stage(viewFor(g.room, null, 'stage'), g.clock.now), /först<\/small><b class="ss-pts">\+11/);
+  // Ingen drog rätt i spaken: ingen extra poäng.
+  while (s.step !== 'ride') g.admin({ t: 'next' });
+  while (s.step === 'ride') g.admin({ t: 'next' });
+  assert.ok(Object.values(s.results.at(-1).guesses).every((x) => !x?.first));
 });
