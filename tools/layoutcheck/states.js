@@ -151,7 +151,15 @@ for (const id of ['viskningen', 'alfabetet', 'tystnaden']) {
   s.step = 'turn';
   g.admin({ t: 'next' });
   snap(g, 'choose-första');
+  // En guldstaty som ligger kvar på stigen, och ett lag som smiter ensamt med den: den längsta raden.
+  s.deck.splice(0, 0, { kind: 'staty', value: 10 });
+  for (const id of [...s.inside]) g.as(id, { t: 'stay' });
+  g.admin({ t: 'next' });
+  snap(g, 'choose-staty');
   g.as(s.inside[1], { t: 'home' });
+  for (const id of [...s.inside]) if (s.step === 'choose' && !s.choices[id]) g.as(id, { t: 'stay' });
+  snap(g, 'turn-staty');
+  g.admin({ t: 'next' });
   while (s.step === 'choose' || s.step === 'turn') {
     if (s.step === 'turn') { if (s.path.length === 10) snap(g, 'turn'); g.admin({ t: 'next' }); continue; }
     if (s.path.length === 19) snap(g, 'choose-lång');

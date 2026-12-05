@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { viewFor } from '../server/room.js';
-import { CHOOSE_MS, TURN_MS, EXPEDITIONS } from '../games/grottan/game.js';
+import { CHOOSE_MS, TURN_MS, EXPEDITIONS, STATUES, effect } from '../games/grottan/game.js';
 import * as V from '../public/grottan.js';
 import { setup } from './helpers.js';
 
@@ -41,7 +41,7 @@ test('en skatt delas lika, resten blir kvar på stigen, och de som går hem tar 
   // Röd går hem ensam: 2 i ryggsäcken och 1 från stigen.
   assert.equal(s.step, 'turn');
   assert.deepEqual([s.tent.rod, s.pack.rod, s.path[0].left], [3, 0, 0]);
-  assert.deepEqual(s.left, [{ team: 'rod', got: 3 }]);
+  assert.deepEqual(s.left, [{ team: 'rod', got: 3, gold: 0 }]);
   g.admin({ t: 'next' }); // 5 delat på 2: 2 var till de 2 de redan bär, 1 kvar
   assert.deepEqual([s.pack.bla, s.pack.gron, s.path[1].left], [4, 4, 1]);
   g.as('bla', { t: 'stay' }); g.as('gron', { t: 'stay' });
@@ -57,7 +57,8 @@ test('en skatt delas lika, resten blir kvar på stigen, och de som går hem tar 
   assert.equal(s.step, 'camp');
   g.admin({ t: 'next' });
   assert.equal(s.expedition, 1);
-  assert.equal(s.deck.length + s.path.length, 29, 'en fara färre i nästa expedition');
+  assert.equal([...s.deck, ...s.path].filter((c) => c.kind === 'fara').length, 14, 'en fara färre i nästa expedition');
+  assert.equal([...s.deck, ...s.path].filter((c) => c.kind === 'staty').length, 1, 'och en guldstaty från andra expeditionen');
 });
 
 test('valen är hemliga tills alla har valt, och mobilen kan inte byta lag medan laget väljer', () => {
@@ -148,5 +149,126 @@ test('alla vyer går att rita i varje steg, och mobilen visar knapparna bara nä
     draw();
   }
   for (const step of ['choose', 'bust', 'camp', 'end']) assert.ok(seen.has(step), step);
-  assert.equal(V.speech(viewFor(g.room, null, 'stage').grottan).text, 'Grottan är slut.');
+  const end = viewFor(g.room, null, 'stage');
+  assert.match(V.speech(end.grottan, end).text, /^Grottan är tömd\. .+ (vinner|delar segern) med \d+ ädelstenar\.$/);
+  // Alla lag får en utmärkelse, och ingen av dem pekar ut någon som sämst.
+  assert.equal(Object.keys(end.grottan.awards).length, 3);
+  for (const a of Object.values(end.grottan.awards)) assert.ok(a.text && !/sist|sämst|förlor/i.test(a.text));
+});
+
+const G = (v) => ({ kind: 'staty', value: v });
+
+test('guldstatyn går bara till ett lag som går hem ensamt, och ligger annars kvar', () => {
+  const g = grotta(3, [S(6), G(5), S(3)]);
+  const s = g.room.grottan;
+  for (const id of ['rod', 'bla', 'gron']) g.as(id, { t: 'stay' });
+  g.admin({ t: 'next' }); // statyn vänds: inget delas ut
+  assert.equal(s.step, 'choose');
+  assert.deepEqual(s.pack, { rod: 2, bla: 2, gron: 2 });
+  assert.equal(viewFor(g.room, null, 'stage').grottan.path[1].kind, 'staty');
+  // Två går hem samtidigt: ingen får statyn.
+  g.as('rod', { t: 'home' }); g.as('bla', { t: 'home' }); g.as('gron', { t: 'stay' });
+  assert.deepEqual(s.left.map((l) => [l.team, l.got, l.gold]), [['rod', 2, 0], ['bla', 2, 0]]);
+  assert.equal(s.path[1].taken, false);
+  g.admin({ t: 'next' }); // 3 till det sista laget
+  // Nu går det sista laget hem ensamt och tar statyn.
+  g.as('gron', { t: 'home' });
+  assert.deepEqual(s.left, [{ team: 'gron', got: 2 + 3 + 5, gold: 5 }]);
+  assert.equal(s.path[1].taken, true);
+  assert.equal(s.tent.gron, 10);
+  assert.equal(s.stats.gron.statues, 1);
+  const html = V.stage(viewFor(g.room, null, 'stage'), g.clock.now);
+  assert.match(html, /smet ensamt och tar guldstatyn/);
+});
+
+test('första expeditionen har ingen guldstaty, de senare har en var', () => {
+  const g = grotta(2);
+  const s = g.room.grottan;
+  const statues = () => [...s.path, ...s.deck].filter((c) => c.kind === 'staty').map((c) => c.value);
+  assert.deepEqual(statues(), []);
+  for (let e = 1; e < EXPEDITIONS; e++) {
+    s.step = 'camp';
+    g.admin({ t: 'next' });
+    assert.equal(s.expedition, e);
+    assert.deepEqual(statues(), [STATUES[e]]);
+  }
+});
+
+test('storbildens knapp går in i grottan och vidare från lägret, men inte mitt i en expedition', () => {
+  const g = setup(2, 4);
+  g.admin({ t: 'setGame', game: 'grottan' });
+  g.admin({ t: 'start' });
+  const s = g.room.grottan;
+  assert.deepEqual(V.stageKey(' ', viewFor(g.room, null, 'stage')), { t: 'lok' });
+  assert.equal(g.admin({ t: 'lok' }), null);
+  assert.equal(s.step, 'choose');
+  assert.equal(V.stageKey(' ', viewFor(g.room, null, 'stage')), null);
+  assert.equal(g.admin({ t: 'lok' }), 'inte än');
+  s.step = 'camp';
+  assert.equal(g.admin({ t: 'lok' }), null);
+  assert.equal(s.expedition, 1);
+});
+
+test('risken är andelen kort i leken som är en fara som redan har synts', () => {
+  const g = grotta(2, [F('orm'), S(4), F('orm'), F('eld'), S(1)]);
+  const v = () => viewFor(g.room, null, 'stage').grottan;
+  assert.equal(v().risk, 1 / 4); // ormen har synts, och en orm till ligger bland fyra kort
+  g.as('rod', { t: 'stay' }); g.as('bla', { t: 'stay' });
+  g.admin({ t: 'next' });
+  assert.equal(v().risk, 1 / 3);
+});
+
+test('Hasse berättar i högtalaren, lamporna följer med, och storbilden tiger då', () => {
+  const g = setup(2, 4);
+  g.room.speakers = [{ id: 'media_player.koket', name: 'Köket', area: 'Kök', lights: [{ id: 'light.tak', color: false }, { id: 'light.ring', color: true }] }];
+  g.admin({ t: 'setGame', game: 'grottan' });
+  assert.equal(effect(g.room), null, 'ingenting i lobbyn');
+  g.admin({ t: 'start' });
+  assert.equal(effect(g.room), null, 'utan högtalare sköter storbilden rösten');
+  const stage = () => viewFor(g.room, null, 'stage');
+  assert.match(V.speech(stage().grottan, stage()).text, /^Välkomna till grottan/);
+  g.room.settings.hogtalare = 'media_player.koket';
+  g.room.settings.ljus = true;
+  let e = effect(g.room);
+  assert.equal(e.say.player, 'media_player.koket');
+  assert.match(e.say.text, /^Välkomna till grottan/);
+  assert.equal(e.lights.mode, 'intro');
+  assert.equal(V.speech(stage().grottan, stage()), null, 'Hasse talar i högtalaren');
+  g.admin({ t: 'next' });
+  const s = g.room.grottan;
+  // En orm, och sedan ormen igen: första gången förklarar Hasse, andra gången blinkar lamporna rött.
+  s.path = []; s.deck = [F('orm'), S(8), F('orm')]; s.step = 'turn';
+  for (const id of s.inside) s.pack[id] = 0;
+  g.admin({ t: 'next' });
+  e = effect(g.room);
+  assert.match(e.say.text, /^En orm\. Ingen fara än\. Men kommer ormen tillbaka/);
+  assert.equal(e.lights.mode, 'grotta');
+  const first = e.flash;
+  assert.ok(first.color && first.color !== '#FF2A1A');
+  g.as('rod', { t: 'stay' }); g.as('bla', { t: 'stay' });
+  assert.match(effect(g.room).say.text, /^Alla går djupare\.$/);
+  g.admin({ t: 'next' });
+  assert.match(effect(g.room).say.text, /^8 ädelstenar\. 4 var\.$/);
+  g.as('rod', { t: 'home' }); g.as('bla', { t: 'stay' });
+  assert.match(effect(g.room).say.text, /^Lag Röd går hem med 4\.$/);
+  g.admin({ t: 'next' });
+  e = effect(g.room);
+  assert.equal(s.step, 'bust');
+  assert.match(e.say.text, /^Ormen igen! Lag Blå tappar allt de bar\.$/);
+  assert.equal(e.flash.color, '#FF2A1A');
+  assert.notEqual(e.flash.key, first.key);
+  // Varje rad har en egen nyckel, så att den sägs en gång.
+  g.room.settings.konduktor = false;
+  assert.equal(effect(g.room).say, undefined);
+});
+
+test('ett läge som sparades före ombyggnaden går att rita och spela vidare', () => {
+  const g = grotta(2, [S(4), S(2), F('ras')]);
+  const s = g.room.grottan;
+  for (const k of ['stats', 'cardAt', 'turnAt', 'chosenAt', 'startedAt']) delete s[k];
+  for (const kind of ['stage', 'admin']) assert.ok((kind === 'stage' ? V.stage : V.admin)(viewFor(g.room, null, kind), g.clock.now, ''));
+  assert.ok(V.player(viewFor(g.room, 'tok-rod', 'player'), g.clock.now));
+  assert.equal(g.as('rod', { t: 'home' }), null);
+  assert.equal(g.as('bla', { t: 'home' }), null);
+  assert.equal(s.step, 'turn');
 });

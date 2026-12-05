@@ -751,3 +751,114 @@ div.ll-later{display:grid;gap:14px;animation:ll-fade .5s ease-out var(--d) both}
 .ll-secret summary{cursor:pointer;font-weight:700}
 .ll-secret p{margin:6px 0 0}
 .ll-end>*:not(.ll-conf){position:relative;z-index:1}
+
+/* Grottan: mörkt berg, fackelsken och kort längs stigen. Skenet krymper ju djupare lagen går. */
+.gr{position:fixed;inset:0;padding:3vh 3.5vw;display:flex;flex-direction:column;gap:2vh;font-size:var(--min);overflow:hidden;color:#F4E9DA;--muted:#C8B6A0;
+  background:radial-gradient(ellipse 80% 70% at 55% 42%,rgba(255,170,75,calc(.5 - var(--deep,0) * .26)) 0,rgba(255,130,50,.1) 50%,transparent 75%),linear-gradient(#261B13,#0F0A07)}
+.gr p{margin:0}
+.gr::before{content:'';position:absolute;left:0;right:0;top:0;height:5vh;pointer-events:none;background:linear-gradient(135deg,#0A0705 50%,transparent 50%) 0 0/7vh 5vh repeat-x,linear-gradient(225deg,#0A0705 50%,transparent 50%) 0 0/7vh 5vh repeat-x}
+.gr-torch{position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at 55% 40%,rgba(255,200,110,.14),transparent 42%);animation:gr-flick 2.3s ease-in-out infinite alternate}
+@keyframes gr-flick{0%{opacity:.55}35%{opacity:1}60%{opacity:.7}100%{opacity:.95}}
+.gr-top{display:flex;align-items:center;gap:1.6vw;min-height:9vh}
+.gr-exp{white-space:nowrap;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#E8C99A}
+.gr-hz{display:flex;gap:.9vw}
+.gr-hz i{font-style:normal;flex:none;width:6.4vh;height:6.4vh;border-radius:50%;display:grid;place-items:center;font-size:4vh;background:rgba(255,255,255,.07);filter:grayscale(1) opacity(.4)}
+.gr-hz i.on{filter:none;background:var(--hc);box-shadow:0 0 0 .4vh rgba(255,255,255,.55),0 0 3vh var(--hc);animation:gr-armed 1s ease-in-out infinite alternate}
+@keyframes gr-armed{from{transform:scale(1)}to{transform:scale(1.1)}}
+.gr-risk{flex:1;min-width:0;display:flex;align-items:center;justify-content:flex-end;gap:1vw;font-weight:800}
+.gr-risk i{flex:1;min-width:4vw;max-width:12vw;height:2.6vh;border-radius:1.3vh;background:rgba(255,255,255,.14);overflow:hidden}
+.gr-risk i b{display:block;height:100%;min-width:1.3vh;border-radius:1.3vh;background:linear-gradient(90deg,#7FE0A8,#F5C342 45%,#FF3B1F 90%) 0 0/12vw 100%}
+.gr-risk em{font-style:normal;font-variant-numeric:tabular-nums;min-width:2.8em;text-align:right}
+.gr-clock{display:flex;align-items:baseline;gap:.6vw;margin-left:1vw;padding:.4vh 1.4vw;border-radius:5vh;background:rgba(255,255,255,.1)}
+.gr-clock b{font-size:7vh;font-weight:900;line-height:1;min-width:1.2em;text-align:right;font-variant-numeric:tabular-nums}
+.gr-clock small{font-size:var(--min);font-weight:700;color:#C8B6A0}
+.gr-top .gr-hz+.gr-clock{margin-left:auto}
+.gr-cave{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;gap:2.5vh}
+.gr-path{display:flex;align-items:center;justify-content:center;gap:1.1vw;min-height:31vh}
+.gr-home{font-size:7vh;line-height:1;opacity:.85}
+.gr-card{position:relative;flex:none;width:15vh;height:20vh;border-radius:1.8vh;display:grid;justify-items:center;align-content:center;gap:.5vh;background:#2A1F18;box-shadow:inset 0 0 0 .3vh rgba(255,255,255,.09),0 1vh 2.4vh rgba(0,0,0,.55)}
+.gr-card b{font-size:6.2vh;font-weight:900;line-height:1;font-variant-numeric:tabular-nums}
+.gr-card small{font-size:var(--min);font-weight:700;line-height:1;white-space:nowrap}
+.gr-card.skatt{background:linear-gradient(160deg,#1F5550,#0F2E2B)}
+.gr-card.skatt small{color:#BFE8E0}
+.gr-card .gem{width:4.6vh;height:4.6vh}
+.gr-card.fara{background:var(--hc)}
+.gr-card .hz{font-size:8vh;line-height:1.1}
+.gr-card.staty{background:linear-gradient(160deg,#6B4E0E,#32250A);box-shadow:inset 0 0 0 .4vh #F7C948,0 0 3.5vh rgba(247,201,72,.55)}
+.gr-card.staty.taken{opacity:.4;box-shadow:inset 0 0 0 .3vh #8A7430}
+.gr-idol{width:9vh;height:10vh}
+.gr-card.staty small{color:#FBE08A;font-weight:900}
+.gr-card.more{width:auto;padding:0 1vh;background:none;box-shadow:none;color:#C8B6A0}
+.gr-card.new{width:22vh;height:30vh;animation:gr-flip .45s cubic-bezier(.3,1.4,.5,1) var(--d) both}
+.gr-card.new b{font-size:11vh}
+.gr-card.new .gem{width:7.5vh;height:7.5vh}
+.gr-card.new .hz{font-size:14vh}
+.gr-card.new .gr-idol{width:13vh;height:15vh}
+.gr-card.back{background:repeating-linear-gradient(45deg,#3A2A1E 0 1.2vh,#2E2118 1.2vh 2.4vh);box-shadow:inset 0 0 0 .4vh rgba(255,200,120,.35),0 1vh 2.4vh rgba(0,0,0,.55);color:#F5C342;animation:gr-next 1.2s ease-in-out infinite alternate}
+@keyframes gr-next{from{box-shadow:inset 0 0 0 .4vh rgba(255,200,120,.25),0 1vh 2.4vh rgba(0,0,0,.55)}to{box-shadow:inset 0 0 0 .4vh rgba(255,200,120,.8),0 0 4vh rgba(255,180,80,.45)}}
+@keyframes gr-flip{from{opacity:0;transform:rotateY(85deg) scale(.92)}to{opacity:1;transform:none}}
+.gr-card.fara.hot{animation:gr-flip .45s cubic-bezier(.3,1.4,.5,1) var(--d) both,gr-hot .28s ease-in-out calc(var(--d) + 450ms) 10 alternate}
+@keyframes gr-hot{to{box-shadow:0 0 0 1vh #FF2A1A,0 0 8vh #FF2A1A}}
+.gr-say{font-size:4.6vh;font-weight:800;line-height:1.15;text-align:center;min-height:5.3vh;text-wrap:balance;animation:ll-fade .45s ease-out var(--d) both}
+.gr-teams{flex:none;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:1vw}
+.gr-team{display:grid;gap:.5vh;align-content:start;justify-items:start;min-width:0;padding:1.2vh 1.1vw 1.4vh;border-radius:2vh;background:rgba(255,255,255,.08);border-top:1vh solid var(--c)}
+.gr-name{font-weight:800;line-height:1.08;overflow-wrap:anywhere}
+.gr-nums{display:grid;gap:0;min-width:0;font-weight:700;color:#D8C8B4;overflow-wrap:anywhere}
+.gr-nums b{font-size:5vh;font-weight:900;line-height:1.1;color:#F4E9DA;font-variant-numeric:tabular-nums}
+.gr-pack b{color:#F5C342}
+.gr-chip{padding:.2vh 1.3vh;border-radius:2.4vh;font-weight:800;line-height:1.25;background:rgba(255,255,255,.13);color:#D8C8B4}
+.gr-chip.c-ok{background:#3FA773;color:#fff}
+.gr-chip.c-go{background:#F5C342;color:#1B1030;animation:gr-pop .45s cubic-bezier(.3,1.5,.5,1) var(--dd) both}
+.gr-chip.c-stay{background:#FF8A3D;color:#1B1030;animation:gr-pop .45s cubic-bezier(.3,1.5,.5,1) var(--dd) both}
+.gr-chip.c-lost{background:#FF3B1F;color:#fff;animation:gr-pop .45s cubic-bezier(.3,1.5,.5,1) var(--dd) both}
+@keyframes gr-pop{from{opacity:0;transform:scale(.9)}to{opacity:1;transform:none}}
+.gr-team.t-home{opacity:.55}
+.gr-team.t-go{animation:gr-go .5s ease-out var(--dd) both}
+@keyframes gr-go{from{background:rgba(255,255,255,.08)}to{background:rgba(245,195,66,.24)}}
+.gr-team.t-lost{animation:gr-lost .5s ease-out var(--dd) both}
+@keyframes gr-lost{from{background:rgba(255,255,255,.08)}to{background:rgba(255,59,31,.22)}}
+/* Faran kommer igen: rött sken, och berget skakar. */
+.gr-bust::after{content:'';position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle,rgba(255,40,20,.05),rgba(255,40,20,.6));animation:gr-red 1.8s ease-out calc(var(--d) + 450ms) both}
+@keyframes gr-red{0%{opacity:0}12%{opacity:1}100%{opacity:.3}}
+.gr-bust .gr-cave,.gr-bust .gr-teams{animation:gr-shake .1s linear calc(var(--d) + 450ms) 12 alternate}
+@keyframes gr-shake{from{transform:translate(-.5vh,.25vh)}to{transform:translate(.5vh,-.25vh)}}
+.gr-camp{background:radial-gradient(ellipse 80% 70% at 50% 45%,rgba(255,180,90,.34),transparent 75%),linear-gradient(#1F1711,#0E0A07)}
+.gr .ss-lok{right:3.5vw;bottom:auto;top:4vh}
+.gr-intro .ss-lok{top:auto;bottom:4vh}
+/* Början och slutet */
+.gr-intro{justify-content:center;gap:4vh;padding:5vh 7vw}
+.gr-title{font-size:13vh;font-weight:900;line-height:1;letter-spacing:-.02em;align-self:flex-start;background:linear-gradient(90deg,#F7C948,#FF8A3D);-webkit-background-clip:text;background-clip:text;color:transparent}
+.gr-how{display:grid;gap:2.4vh}
+.gr-how div{display:grid;grid-template-columns:20vh 1fr;align-items:center;gap:1.5vw}
+.gr-how span{font-size:6.6vh;line-height:1;text-align:center;white-space:nowrap}
+.gr-how p{font-size:5vh;font-weight:700;line-height:1.15}
+.gr-mute{align-self:flex-start;padding:.6vh 1.8vh;border-radius:2.4vh;background:#FF8A3D;color:#1B1030;font-weight:800}
+.gr-end{justify-content:center;gap:4vh}
+.gr-winner{font-size:7.5vh;font-weight:900;line-height:1.1;text-align:center}
+.gr-award{min-width:0;font-weight:700;line-height:1.15;color:#F5C342;overflow-wrap:anywhere}
+.gr-end>*:not(.ll-conf){position:relative;z-index:1}
+/* Mobilen */
+.gr-pnums{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:10px}
+.gr-pnums div{display:grid;gap:2px;padding:10px 8px;border-radius:14px;background:#F3EEE6}
+.gr-pnums span{font-size:1.5rem;line-height:1}
+.gr-pnums b{font-size:2.4rem;font-weight:900;line-height:1;font-variant-numeric:tabular-nums}
+.gr-pnums small{font-size:.85rem;font-weight:600;color:var(--muted)}
+.gr-pnums .risk b{color:#C8501F}
+.gr-btns{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.gr-btn{display:grid;gap:4px;justify-items:center;align-content:center;min-height:132px;padding:14px 8px;border:3px solid var(--line);border-radius:20px;background:#fff;color:var(--ink);font:inherit}
+.gr-btn span{font-size:2.8rem;line-height:1}
+.gr-btn b{font-size:1.15rem;font-weight:900}
+.gr-btn small{font-size:.95rem;font-weight:700;color:var(--muted)}
+.gr-btn.on{border-color:var(--ink);background:var(--ink);color:#fff}
+.gr-btn.on small{color:#fff}
+.gr-pbig{margin:0;font-size:1.5rem;font-weight:900;line-height:1.15}
+.gr-pbig.good{color:var(--green)}
+.gr-pbig.bad{color:var(--red)}
+.gr-pchips{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
+.gr-pchips i{font-style:normal;padding:4px 10px;border-radius:10px;background:#F3EEE6;font-weight:800}
+.gr-pchips i small{font-weight:600}
+.gr-pchips i.st{background:#F7C948}
+.gr-pchips i.taken{opacity:.5}
+.gr-phow{display:grid;gap:10px;text-align:left}
+.gr-phow p{margin:0;display:grid;grid-template-columns:64px 1fr;align-items:center;gap:8px;font-weight:700}
+.gr-phow span{font-size:1.6rem;text-align:center;white-space:nowrap}

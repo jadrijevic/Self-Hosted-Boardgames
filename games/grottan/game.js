@@ -1,13 +1,15 @@
 // Grottan: alla lag går in i grottan samtidigt. Efter varje kort väljer varje lag i hemlighet
 // att stanna kvar eller gå hem. Skatter delas lika mellan lagen som är kvar. Kommer samma fara
 // en andra gång förlorar lagen som är kvar det de bär på. Det som har burits hem kan aldrig försvinna.
-// Förebilden är brädspelet Diamant.
+// Förebilden är brädspelet Diamant. Från andra expeditionen ligger en guldstaty i leken, och den går
+// bara till ett lag som går hem ensamt.
+import { speechLine } from '../../public/grottan-repliker.js';
 
 export const meta = {
   icon: '💎',
   name: 'Grottan',
-  tagline: 'Stanna kvar, eller gå hem?',
-  about: 'Alla lag samtidigt. Gå djupare efter skatter, eller gå hem med det ni har. Två knappar, ingen läsning. 10–15 minuter.',
+  tagline: 'Gå djupare, eller spring hem?',
+  about: 'Alla lag samtidigt. Gå djupare efter ädelstenar, eller spring hem med det ni bär. Två knappar, och Hasse berättar vad som händer. 10–15 minuter.',
   teams: [2, 6],
 };
 
@@ -21,8 +23,9 @@ export const HAZARDS = [
   { id: 'vatten', name: 'Vatten' },
 ];
 export const COPIES = 3; // av varje fara
-export const CHOOSE_MS = 25_000; // så länge lagen får välja. Den som inte har valt stannar kvar
-export const TURN_MS = 5_000; // så länge storbilden visar vilka som gick hem
+export const STATUES = [0, 5, 7, 10]; // guldstatyns värde per expedition. Den första expeditionen har ingen
+export const CHOOSE_MS = 20_000; // så länge lagen får välja. Den som inte har valt stannar kvar
+export const TURN_MS = 5_500; // så länge storbilden visar vilka som gick hem
 export const BUST_MS = 7_000;
 
 const hazardName = (id) => HAZARDS.find((h) => h.id === id)?.name ?? id;
@@ -42,6 +45,8 @@ function deck(g, rng) {
     const n = COPIES - (g.removed[h.id] ?? 0);
     for (let k = 0; k < n; k++) cards.push({ kind: 'fara', hazard: h.id });
   }
+  const statue = STATUES[g.expedition] ?? 0;
+  if (statue) cards.push({ kind: 'staty', value: statue });
   return shuffle(cards, rng);
 }
 
@@ -52,6 +57,11 @@ export function start(room, now = Date.now(), rng = Math.random) {
   room.grottan = {
     expedition: 0,
     step: 'intro',
+    startedAt: now,
+    cardAt: null, // när senaste kortet vändes, valen visades och raset kom: storbilden räknar sina rörelser från dem
+    turnAt: null,
+    chosenAt: {},
+    stats: Object.fromEntries(ids.map((id) => [id, { cards: 0, exits: 0, statues: 0 }])), // till utmärkelserna
     removed: {}, // faror som har tagits bort ur leken: id -> antal
     tent: Object.fromEntries(ids.map((id) => [id, 0])), // burit hem, kan aldrig minska
     pack: Object.fromEntries(ids.map((id) => [id, 0])), // bär på i grottan under expeditionen
@@ -83,10 +93,14 @@ function enter(room, now, rng) {
 function draw(room, now) {
   const g = room.grottan;
   g.choices = {};
+  g.chosenAt = {};
   g.left = [];
   const card = g.deck.shift();
   if (!card) return endExpedition(room, null); // leken är slut: alla går hem med det de bär
-  if (card.kind === 'skatt') {
+  g.cardAt = now;
+  if (card.kind === 'staty') {
+    g.path.push({ ...card, taken: false }); // ligger kvar på stigen tills ett lag går hem ensamt
+  } else if (card.kind === 'skatt') {
     const each = Math.floor(card.value / g.inside.length);
     for (const id of g.inside) g.pack[id] += each;
     g.path.push({ ...card, left: card.value - each * g.inside.length });
@@ -103,6 +117,7 @@ function draw(room, now) {
       return;
     }
   }
+  for (const id of g.inside) if (g.stats?.[id]) g.stats[id].cards += 1;
   g.step = 'choose';
   g.endsAt = now + CHOOSE_MS;
 }
@@ -122,17 +137,23 @@ function resolve(room, now) {
       if (c.left !== undefined) c.left -= used;
       take -= used;
     }
+    // Guldstatyn går bara till ett lag som går hem ensamt. Går flera samtidigt ligger den kvar.
+    const statues = leaving.length === 1 ? g.path.filter((c) => c.kind === 'staty' && !c.taken) : [];
+    const gold = statues.reduce((sum, c) => sum + c.value, 0);
+    for (const c of statues) c.taken = true;
     for (const id of leaving) {
-      const got = g.pack[id] + each;
+      const got = g.pack[id] + each + gold;
       g.tent[id] += got;
       g.best[id] = Math.max(g.best[id], got);
-      g.left.push({ team: id, got });
+      g.left.push({ team: id, got, gold });
       g.pack[id] = 0;
+      if (g.stats?.[id]) { g.stats[id].exits += got > 0 ? 1 : 0; g.stats[id].statues += statues.length; }
     }
     g.inside = g.inside.filter((id) => !leaving.includes(id));
   }
   g.lastChoices = { ...g.choices };
   g.choices = {};
+  g.turnAt = now;
   g.step = 'turn';
   g.endsAt = now + TURN_MS;
 }
@@ -172,7 +193,16 @@ export function apply(room, ctx, msg, now = Date.now(), rng = Math.random) {
       if (!team) return 'bara ett lag kan välja';
       if (!g.inside.includes(team)) return 'laget är inte kvar i grottan';
       g.choices[team] = msg.t === 'home' ? 'hem' : 'stanna';
+      g.chosenAt ??= {};
+      g.chosenAt[team] ??= now;
       if (g.inside.every((id) => g.choices[id])) resolve(room, now);
+      return null;
+    }
+    // Storbildens knapp och mellanslag: in i grottan, och vidare till nästa expedition.
+    case 'lok': {
+      if (g.step !== 'intro' && g.step !== 'camp') return 'inte än';
+      g.expedition += g.step === 'camp' ? 1 : 0;
+      enter(room, now, rng);
       return null;
     }
     case 'next': {
@@ -209,6 +239,27 @@ function standings(room) {
   return rows;
 }
 
+// En utmärkelse per lag i slutet, och bara positiva: djupast in, största kapet, flest guldstatyer
+// och flest gånger hem med något i säcken. Ett lag utan någon av dem är bästa grottsällskapet.
+export function awards(room) {
+  const g = room.grottan;
+  const ids = room.teams.map((t) => t.id);
+  const st = (id) => g.stats?.[id] ?? { cards: 0, exits: 0, statues: 0 };
+  const out = {};
+  const give = (kind, score, text) => {
+    const free = ids.filter((id) => !out[id] && score(id) > 0);
+    if (!free.length) return;
+    const best = Math.max(...free.map(score));
+    for (const id of free.filter((x) => score(x) === best)) out[id] = { kind, text: text(id) };
+  };
+  give('staty', (id) => st(id).statues, (id) => `Statyjägarna: ${st(id).statues} ${st(id).statues === 1 ? 'guldstaty' : 'guldstatyer'}`);
+  give('djup', (id) => st(id).cards, (id) => `Djupast in: ${st(id).cards} kort i berget`);
+  give('kap', (id) => g.best[id] ?? 0, (id) => `Största kapet: ${g.best[id]} på en gång`);
+  give('klok', (id) => st(id).exits, (id) => `Hem i tid: ${st(id).exits} gånger`);
+  for (const id of ids) out[id] ??= { kind: 'sallskap', text: 'Bästa grottsällskapet' };
+  return out;
+}
+
 // Det en enhet får se. Lagens val är hemliga tills alla har valt: andra ser bara att laget har valt.
 export function view(room, ctx) {
   const g = room.grottan;
@@ -219,12 +270,21 @@ export function view(room, ctx) {
     const c = g.choices[id];
     choices[id] = c && (ctx.isAdmin || own === id) ? c : c ? 'valt' : null;
   }
+  // Risken att nästa kort är en fara som redan har synts. Den går att räkna ut ur det alla har sett.
+  const seen = new Set(g.path.filter((c) => c.kind === 'fara').map((c) => c.hazard));
+  const danger = g.deck.filter((c) => c.kind === 'fara' && seen.has(c.hazard)).length;
+  const speaker = room.settings?.hogtalare;
   const out = {
     expedition: g.expedition,
     expeditions: EXPEDITIONS,
     step: g.step,
     endsAt: g.endsAt,
-    path: g.path.map((c) => (c.kind === 'skatt' ? { kind: 'skatt', value: c.value, left: c.left } : { kind: 'fara', hazard: c.hazard, name: hazardName(c.hazard) })),
+    cardAt: g.cardAt ?? null,
+    turnAt: g.turnAt ?? null,
+    chosenAt: { ...(g.chosenAt ?? {}) },
+    risk: g.deck.length ? danger / g.deck.length : 0,
+    hasse: Boolean(speaker && room.settings?.konduktor !== false), // rösten kommer ur högtalaren, så storbilden tiger
+    path: g.path.map((c) => (c.kind === 'skatt' ? { kind: 'skatt', value: c.value, left: c.left } : c.kind === 'staty' ? { kind: 'staty', value: c.value, taken: Boolean(c.taken) } : { kind: 'fara', hazard: c.hazard, name: hazardName(c.hazard) })),
     onPath: g.path.reduce((sum, c) => sum + (c.left ?? 0), 0),
     seen: [...new Set(g.path.filter((c) => c.kind === 'fara').map((c) => c.hazard))],
     removed: g.removed,
@@ -233,12 +293,39 @@ export function view(room, ctx) {
     left: g.left,
     lastChoices: g.step === 'turn' ? g.lastChoices ?? {} : {},
     bust: g.bust ? { hazard: g.bust.hazard, name: hazardName(g.bust.hazard), lost: g.bust.lost } : null,
-    pack: g.pack,
-    tent: g.tent,
-    best: g.best,
+    pack: { ...g.pack },
+    tent: { ...g.tent },
+    best: { ...g.best },
     cardsLeft: g.deck.length,
   };
-  if (g.step === 'end') out.standings = standings(room);
+  if (g.step === 'end') {
+    out.standings = standings(room);
+    out.awards = awards(room);
+  }
+  return out;
+}
+
+// Det spelet vill ha i huset: Hasse som berättar i högtalaren, och lamporna. Mörkare ju djupare lagen går,
+// en blink i farans färg första gången den syns och rött när den kommer igen.
+const HAZ_COLOR = { ras: '#B08A5A', orm: '#3FBF6A', spindel: '#8A5BD1', eld: '#FF7A1A', vatten: '#2D8CFF' };
+export function effect(room) {
+  const g = room.grottan;
+  const player = room.settings?.hogtalare;
+  if (!g || !player) return null;
+  const out = {};
+  if (room.settings?.konduktor !== false) {
+    const line = speechLine(view(room, { device: null, isAdmin: false }), room.teams);
+    if (line?.text) out.say = { player, key: `${g.startedAt ?? ''}:${line.key}`, text: line.text, delay: line.delay ?? 0 };
+  }
+  const lights = room.settings?.ljus ? (room.speakers ?? []).find((s) => s.id === player)?.lights ?? [] : [];
+  if (lights.length) {
+    const deep = g.path.length >= 5 ? 'djup' : 'grotta';
+    out.lights = { mode: { intro: 'intro', choose: deep, turn: deep, bust: 'grotta', camp: 'intro', end: 'end' }[g.step] ?? 'intro', lights };
+    const last = g.path.at(-1);
+    if (last?.kind === 'fara' && (g.step === 'choose' || g.step === 'bust')) {
+      out.flash = { key: `${g.startedAt ?? ''}:${g.expedition}:${g.path.length}`, color: g.step === 'bust' ? '#FF2A1A' : HAZ_COLOR[last.hazard] ?? '#FFFFFF' };
+    }
+  }
   return out;
 }
 

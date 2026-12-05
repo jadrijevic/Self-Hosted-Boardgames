@@ -61,7 +61,7 @@ voice.addEventListener('click', () => {
 });
 // Spelets vyer säger vad rösten ska läsa. Nyckeln ändras när det finns något nytt att säga.
 function announce(m, s) {
-  const line = m.speech?.(s[s.game]);
+  const line = m.speech?.(s[s.game], s);
   if (!line || `${s.game}:${line.key}` === spoken) return;
   spoken = `${s.game}:${line.key}`;
   if (line.text) say(line.text);
