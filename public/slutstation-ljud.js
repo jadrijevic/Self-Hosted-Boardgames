@@ -19,9 +19,17 @@ export function audio() {
   if (ctx.state === 'suspended') ctx.resume().catch(() => {});
   return ctx;
 }
-if (typeof document !== 'undefined') document.addEventListener('pointerdown', () => audio(), { capture: true });
+// Ett tryck eller en tangent släpper fram ljudet. Det som bara visas medan ljudet är av tas då bort.
+function unlock() {
+  audio();
+  for (const el of document.querySelectorAll('[data-ljud-av]')) el.remove();
+}
+if (typeof document !== 'undefined') {
+  document.addEventListener('pointerdown', unlock, { capture: true });
+  document.addEventListener('keydown', unlock, { capture: true });
+}
 
-const running = () => audio()?.state === 'running';
+export const running = () => audio()?.state === 'running';
 
 function noise(c) {
   if (!noiseBuf) {
@@ -33,7 +41,7 @@ function noise(c) {
 }
 
 // En ton med en enkel kurva: snabb början och en avklingning. at är sekunder från nu.
-function tone(freq, at, dur, { type = 'sine', gain = 0.3, attack = 0.01, to = null, filter = null } = {}) {
+export function tone(freq, at, dur, { type = 'sine', gain = 0.3, attack = 0.01, to = null, filter = null } = {}) {
   const c = audio();
   if (!c) return;
   const t = c.currentTime + at;
@@ -60,7 +68,7 @@ function tone(freq, at, dur, { type = 'sine', gain = 0.3, attack = 0.01, to = nu
 }
 
 // Brus genom ett filter: rälsdunk, virvel, gnissel.
-function hiss(at, dur, { gain = 0.2, type = 'lowpass', freq = 400, q = 0.7, attack = 0.005 } = {}) {
+export function hiss(at, dur, { gain = 0.2, type = 'lowpass', freq = 400, q = 0.7, attack = 0.005 } = {}) {
   const c = audio();
   if (!c) return;
   const t = c.currentTime + at;

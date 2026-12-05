@@ -36,6 +36,8 @@ export const MOODS = {
   arrive: { brightness_pct: 100, rgb_color: [255, 205, 60] },
   plats: { brightness_pct: 70, rgb_color: [90, 140, 255] },
   end: { brightness_pct: 100, rgb_color: [255, 205, 60] },
+  grotta: { brightness_pct: 25, rgb_color: [255, 140, 60] }, // Grottan: facklans sken
+  djup: { brightness_pct: 10, rgb_color: [255, 110, 40] }, // och djupare in
 };
 const SCENE = 'boardgames_fore'; // ögonblicksbilden av lamporna före spelet
 
