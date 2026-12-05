@@ -55,7 +55,8 @@ Samma år som en granne räknas som rätt på båda sidor, i båda sätten att s
 - Låtarna står i `latar.js`, från 1950-talet till 2025, med minst tio från varje årtionde.
 - Året är när inspelningen som spelas först kom ut, som singel eller på album, det som kom först. Låtar där det året är omtvistat är inte med.
 - Blandat: var tredje låt är en som barnen känner igen. Bara vuxna: alla låtar. Bara barn: bara låtar som barnen känner igen.
-- Music Assistant söker upp låten hos Spotify på titel och artist. En låt med `uri` spelas exakt som den inspelningen. `tools/latlinjen/sla-upp.mjs` slår upp låtarna på servern och visar vilken inspelning som hittas.
+- Varje låt har en `uri` som pekar ut inspelningen hos Spotify i Music Assistant. De slogs upp på servern den 5 december 2026 med `tools/latlinjen/sla-upp.mjs`: 176 av 181 hittades direkt, 4 med en annan stavning av titeln och 1 inte alls. Nio är valda för hand, där första träffen var en nyinspelning, en remix eller en klubbversion, eller där artisten heter något annat hos Spotify.
+- Går en inspelning inte att spela söker Music Assistant på titel och artist i stället. Går inte det heller står låten som text.
 
 ## Värden
 
@@ -93,4 +94,5 @@ Med fem eller sex lag och målet 10 tar de 40 låtarna slut före målet på 22 
 - Inget av de två sätten är spelat med människor. Vad som är roligast går inte att simulera.
 - Om 20 sekunder räcker för stölden, och om 60 sekunder är lagom för laget i tur. Båda tiderna är tak: steget tar slut när alla har valt.
 - Hur ofta riktiga lag lägger rätt. Simuleringens 79 % bygger på antaganden om hur bra folk är på årtal.
-- Att Music Assistant hittar rätt inspelning för varje låt. Uppslagningen på servern är inte körd till slut.
+- Att inspelningarna låter som originalen. Ingen är avlyssnad: valet bygger på titel, artist och albumets namn. Samlingsskivor kan innehålla nyinspelningar.
+- Att en låt faktiskt spelas i högtalaren. Uppslagningen söker bara.

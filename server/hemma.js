@@ -85,8 +85,15 @@ export function createHemma({ haUrl = '', haToken = '', kiwixUrl = '', tts = 'tt
   // Ett fel betyder att låten inte spelas. Tar svaret för lång tid vet vi inte, och då kastas ett fel med namnet TimeoutError.
   async function play(player, { artist, title, uri }) {
     if (!ha) throw new Error('Home Assistant är inte inställt');
-    const what = uri ? { media_id: uri } : { media_id: title, artist };
-    await haPost('music_assistant/play_media', { entity_id: player, ...what, media_type: 'track', enqueue: 'replace' }, PLAY_TIMEOUT_MS);
+    const send = (what) => haPost('music_assistant/play_media', { entity_id: player, ...what, media_type: 'track', enqueue: 'replace' }, PLAY_TIMEOUT_MS);
+    if (!uri) return send({ media_id: title, artist });
+    // Den uppslagna inspelningen först. Går den inte att spela (tjänsten är omlagd eller låten borttagen)
+    // söker Music Assistant på titel och artist i stället, så att låten ändå hörs.
+    try {
+      await send({ media_id: uri });
+    } catch {
+      await send({ media_id: title, artist });
+    }
   }
   async function stop(player) {
     if (!ha) return;

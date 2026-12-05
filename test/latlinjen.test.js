@@ -38,6 +38,11 @@ test('låtlistan: unika låtar, rimliga år och tillräckligt många för varje 
   assert.ok(LATAR.filter((s) => s.barn).length >= 25, 'barnlåtar');
 });
 
+test('låtlistan: varje låt har en uppslagen inspelning, och ingen inspelning står två gånger', () => {
+  for (const s of LATAR) assert.match(s.uri ?? '', /^spotify--[A-Za-z0-9]+:\/\/track\/[A-Za-z0-9]{22}$/, s.title);
+  assert.equal(new Set(LATAR.map((s) => s.uri)).size, LATAR.length);
+});
+
 test('kortleken: samma startlåt för alla, barnläget har bara barnlåtar och blandat har var tredje', () => {
   const rng = seeded(3);
   for (let k = 0; k < 20; k++) {

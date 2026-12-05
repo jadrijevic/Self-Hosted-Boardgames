@@ -119,6 +119,13 @@ test('låten spelas och stoppas via Home Assistant, och ett fel från Home Assis
   // Med en uppslagen inspelning spelas den, utan sökning på titel och artist.
   await h.play('media_player.koket', { artist: 'ABBA', title: 'Dancing Queen', uri: 'spotify://track/abc' });
   assert.deepEqual(JSON.parse(net.calls.at(-1).init.body), { entity_id: 'media_player.koket', media_id: 'spotify://track/abc', media_type: 'track', enqueue: 'replace' });
+  // Går den uppslagna inspelningen inte att spela söks låten på titel och artist i stället.
+  const before = net.calls.length;
+  await h.play('media_player.koket', { artist: 'ABBA', title: 'Dancing Queen', uri: 'Finns inte' });
+  assert.deepEqual(net.calls.slice(before).map((c) => JSON.parse(c.init.body).media_id), ['Finns inte', 'Dancing Queen']);
+  assert.equal(JSON.parse(net.calls.at(-1).init.body).artist, 'ABBA');
+  // Går inget av dem är det ett fel, och spelet visar låten som text.
+  await assert.rejects(h.play('media_player.koket', { artist: 'X', title: 'Finns inte', uri: 'Finns inte' }), /500/);
   await h.stop('media_player.koket');
   assert.equal(net.calls.at(-1).url, 'http://ha:8123/api/services/media_player/media_pause');
   assert.deepEqual(JSON.parse(net.calls.at(-1).init.body), { entity_id: 'media_player.koket' });
