@@ -13,23 +13,27 @@ Ett tåg går mot ett hemligt resmål. Vid varje station kommer en ledtråd, och
 ## En resa
 
 1. Resan har fem stationer. Vid varje station kommer en ny ledtråd, och den är värd 10, 8, 6, 4 och sist 2 poäng. Ledtrådarna blir lättare och lättare.
-2. Laget väljer på mobilen vart det tror att tåget ska. Valet går att ändra.
-3. När laget vill låsa sitt svar håller det in spaken. Svaret låses på stationens poäng. Det går inte att ändra efteråt.
-4. De andra lagen ser en flagga vid stationen där laget drog i spaken, men inte svaret.
-5. Har alla lag dragit i spaken går tåget fram direkt.
-6. Ett lag som har valt men inte drog i spaken får sitt val låst vid sista stationen (2 poäng).
-7. Framme visas resmålet och alla lags svar på kartan, med hur långt bort ett fel svar var.
+2. Under resan har laget en enda sak på mobilen: nödbromsen. Laget lyssnar, tittar på storbilden och pratar ihop sig.
+3. När laget tror att det vet håller det in nödbromsen. Tåget stannar för alla, och laget har stationens poäng i handen.
+4. Sedan svarar laget: det väljer resmål på mobilen och trycker klart. Valet går att ändra tills laget har tryckt klart. Laget har 20 sekunder på sig. Går tiden ut gäller det laget har valt, och har det inte valt något blir det inget svar.
+5. Tåget står stilla tills de som bromsade har svarat. Ingen ny ledtråd kommer under tiden, så ingen får höra mer än den station laget bromsade vid.
+6. De andra lagen kan bromsa medan tåget står, för samma poäng. Tåget väntar då på dem också.
+7. När alla som bromsade har svarat rullar tåget vidare, med lika mycket kvar av stationen som före bromsen.
+8. De andra lagen ser en flagga vid stationen där laget bromsade, men inte svaret.
+9. Har alla lag svarat går tåget fram direkt.
+10. Sista chansen: när sista stationen är slut får de lag som aldrig bromsade svara, för 2 poäng. Tåget står vid perrongen under tiden.
+11. Framme visas resmålet och alla lags svar på kartan, med hur långt bort ett fel svar var.
 
 ## Barnresan
 
-- Barnen väljer bland sex bildbiljetter. De vuxna får bara peka.
+- Barnen svarar med en av sex bildbiljetter. Biljetterna syns hela resan, men går att välja först när laget har dragit i nödbromsen. De vuxna får bara peka.
 - Ledtrådarna är enkla påståenden: om resmålet ligger i Europa, om det är varmt på julafton, om det ligger snö. Vid 6 poäng öppnas fönstret och visar landskapet.
 - En biljett som en ledtråd utesluter stryks vid nästa station. Den som förstår ledtråden själv kan alltså bromsa tidigare.
 - Den sista ledtråden pekar ut resmålet.
 
 ## Vuxenresan
 
-- Laget väljer en ort ur en lista: först bokstaven, sedan orten. Ingen behöver stava.
+- Laget svarar med en ort ur en lista: först bokstaven, sedan orten. Ingen behöver stava. Listan kommer fram när laget har dragit i nödbromsen.
 - Ledtrådarna vid 10 och 8 poäng är fakta om platsen.
 - Ledtråden vid 6 poäng räknas ut för dagen man spelar: hur länge solen är uppe där jämfört med Säffle, vad klockan är där, eller hur många Säffle det ryms i platsens folkmängd.
 - Vid 4 poäng kommer en känd uppgift och en ring på kartan som resmålet ligger någonstans i.
@@ -54,7 +58,7 @@ Finns Kiwix (Wikipedia offline) på servern visas ett foto ur resmålets artikel
 ## Poäng
 
 - Rätt svar ger stationens poäng. Fel svar och inget svar ger noll. Närmast på plats ger 2. Ingen ställning sjunker.
-- Laget som drog i spaken först av dem som hade rätt får en poäng extra, också på den sista resan. Ett val som låstes av sig självt vid ankomsten räknas inte. Lag som drar vid samma station får annars samma poäng.
+- Laget som drog i nödbromsen först av dem som hade rätt får en poäng extra, också på den sista resan. Ett svar i sista chansen räknas inte. Lag som bromsar vid samma station får annars samma poäng.
 - Mest poäng efter sista resan vinner. Vid lika delar lagen segern.
 - Slutet visar vinnaren och kvällens resor på kartan. Övriga lag visas med sina poäng, utan plats.
 - Mellan resorna visas ställningen som tåg på var sitt spår som rullar fram till lagets poäng.
@@ -89,15 +93,17 @@ Ett barn kan vara lokförare. I introt, och när ankomsten och svaren på plats 
 
 ## Ljud, konduktör och lampor
 
-- Storbilden har egna ljud: ångvissla, rälsdunk, ding-dong vid varje station, gnissel när ett lag drar i spaken, trumvirvel och fanfar vid ankomsten. Det finns inga ljud för fel svar. Ljudet slås på med knappen Slå på ljud och röst.
-- När ett lag drar i spaken blinkar storbilden i lagets färg och skakar.
+- Storbilden har egna ljud: ångvissla, rälsdunk, ding-dong vid varje station, gnissel när ett lag drar i nödbromsen, trumvirvel och fanfar vid ankomsten. Rälsdunket tystnar medan tåget står stilla, och visslan hörs när det rullar igen. Det finns inga ljud för fel svar. Ljudet slås på med knappen Slå på ljud och röst.
+- När ett lag drar i nödbromsen blinkar storbilden i lagets färg och skakar. Sedan säger översta raden att tåget står stilla, vem som svarar och hur många sekunder tåget väntar. Flaggorna för de lag som svarar blinkar.
+- Konduktören ropar ut nödbromsen och vilket lag som svarar. När tåget rullar igen säger konduktören det, och läser om ledtråden om bromsen kom innan den var uppläst.
 - Vid ankomsten klickar namnet fram på en flipptavla, rutten ritas från Säffle, vykortet faller in, och lagen som hade rätt får konfetti.
 - Med en högtalare vald läser konduktören upp det storbilden visar, i högtalaren, efter en ding-dong. Storbilden tiger då. Konduktören tiger medan låten eller melodin spelas.
 - Lamporna i högtalarens rum kan följa resan: de dimmas när tåget går och lyser upp vid ankomsten. Lampor som kan byta färg blinkar i lagets färg vid nödbromsen. Efter spelet blir lamporna som de var före. Det slås på i lobbyn och är avslaget från början.
 
 ## Roller
 
-- Varje lag behöver en mobil. Värden kan välja och bromsa åt ett lag utan mobil.
+- Varje lag behöver en mobil. Värden kan dra i nödbromsen och svara åt ett lag utan mobil, under Ett lag utan mobil på värdsidan.
+- Värdsidan visar att ett lag har svarat, men inte vad. Värden kan alltså spela med i ett lag.
 - Kontrollanten är konduktör: läser ledtrådarna högt och tävlar inte.
 - Storbilden läser upp ledtrådarna med husets röst, eller konduktören i högtalaren. Mobilen har en knapp som läser upp ledtråden.
 

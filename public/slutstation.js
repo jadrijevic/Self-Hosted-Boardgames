@@ -27,16 +27,18 @@ const milText = (km) => {
 // Linjen: stationerna med poäng, tåget som klocka och flaggor där lagen har dragit i spaken.
 function line(s, g, small) {
   const nodes = g.points.map((p, i) => {
-    const flags = Object.entries(g.braked).filter(([, st]) => st === i).map(([id]) => `<span class="ss-flag" style="--c:${col(s, id)}">${small ? '' : esc(team(s, id)?.name)}</span>`).join('');
+    // Flaggorna för de lag som svarar just nu blinkar, så att rummet ser vilka tåget väntar på.
+    const flags = Object.entries(g.braked).filter(([, st]) => st === i).map(([id]) => `<span class="ss-flag${g.stop?.teams.includes(id) ? ' answering' : ''}" style="--c:${col(s, id)}">${small ? '' : esc(team(s, id)?.name)}</span>`).join('');
     const state = g.step !== 'ride' ? (g.step === 'intro' ? '' : 'past') : i < g.station ? 'past' : i === g.station ? 'now' : '';
     return `<div class="ss-node ${state}${i === 0 ? ' i0' : ''}" style="--i:${i}"><div class="ss-flags">${flags}</div><b>${p}</b>${state === 'now' && !small ? '<small>poäng</small>' : ''}</div>`;
   }).join('');
   const last = `<div class="ss-node end" style="--i:${g.points.length}"><div class="ss-flags"></div><b>?</b><small>framme</small></div>`;
   let train = '';
   if (g.step === 'ride') {
-    const left = g.paused || !g.endsAt ? 0 : Math.max(0, g.endsAt - (g.now ?? 0));
-    const elapsed = g.stationMs - left;
-    train = `<div class="ss-train${g.paused ? ' paused' : ''}" style="--a:${g.station};--d:${g.stationMs}ms;--e:${-elapsed}ms" aria-hidden="true">${TRAIN}</div>`;
+    // Vid en nödbroms står tåget kvar där det var, och rullar vidare därifrån.
+    const left = g.stop ? g.stop.left : g.paused || !g.endsAt ? 0 : Math.max(0, g.endsAt - (g.now ?? 0));
+    const elapsed = Math.max(0, g.stationMs - left);
+    train = `<div class="ss-train${g.stop ? ' held' : g.paused ? ' paused' : ''}" style="--a:${g.station};--d:${g.stationMs}ms;--e:${-elapsed}ms" aria-hidden="true">${TRAIN}</div>`;
   }
   return `<div class="ss-line${small ? ' small' : ''}"><div class="ss-rail"></div>${nodes}${last}${train}</div>`;
 }
@@ -102,7 +104,7 @@ const FAR_OF = { sno: ['hills', '#C9D6E3'], skog: ['hills', '#5E8C6A'], berg: ['
 const NEAR = '<rect x="0" y="224" width="400" height="16" fill="#3B3A36"/><path d="M-140 132 Q-40 148 60 132 Q160 148 260 132 Q360 148 460 132" stroke="#1E1E1E" stroke-width="1.3" fill="none"/>'
   + [60, 260].map((x) => `<rect x="${x - 2}" y="126" width="4" height="100" fill="#3A2E25"/><rect x="${x - 10}" y="130" width="20" height="3" fill="#3A2E25"/>`).join('');
 
-function windowSvg(sky, land, { moving = false, now = 0, sign = null } = {}) {
+function windowSvg(sky, land, { moving = false, now = 0, clock = now, sign = null } = {}) {
   const SKY = { dag: ['#7EC8F2', '#D7EFFB'], skymning: ['#5B4C8A', '#F4A36B'], natt: ['#0B1630', '#22355F'] }[sky] ?? ['#7EC8F2', '#D7EFFB'];
   const dark = sky === 'natt' ? 0.45 : sky === 'skymning' ? 0.2 : 0;
   const stars = sky === 'natt' ? Array.from({ length: 22 }, (_, i) => `<circle cx="${(i * 73) % 400}" cy="${(i * 37) % 110 + 6}" r="${i % 3 ? 1.2 : 1.8}" fill="#fff" opacity=".8"/>`).join('') : '';
@@ -111,7 +113,7 @@ function windowSvg(sky, land, { moving = false, now = 0, sign = null } = {}) {
   const [far, farColor] = FAR_OF[key];
   const flakes = key === 'sno' ? Array.from({ length: 26 }, (_, k) => {
     const secs = 6 + (k % 5);
-    return `<circle cx="${(k * 53) % 420}" cy="-8" r="${k % 3 ? 1.6 : 2.4}" fill="#fff" class="ss-flake" style="--t:${secs}s;--p:${-((now + k * 997) % (secs * 1000))}ms"/>`;
+    return `<circle cx="${(k * 53) % 420}" cy="-8" r="${k % 3 ? 1.6 : 2.4}" fill="#fff" class="ss-flake" style="--t:${secs}s;--p:${-((clock + k * 997) % (secs * 1000))}ms"/>`;
   }).join('') : '';
   const station = sign ? `<g class="ss-sign" style="--p:${-sign.since}ms"><rect x="122" y="34" width="156" height="62" rx="6" fill="#123E7C" stroke="#FFFFFF" stroke-width="3"/><text x="200" y="62" class="ss-st1">${esc(sign.title)}</text><text x="200" y="86" class="ss-st2">${esc(sign.sub)}</text></g>` : '';
   return `<svg class="ss-win${moving ? ' moving' : ''}" viewBox="0 0 400 240" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
@@ -180,19 +182,19 @@ function mapSvg({ points = [], pins = [], circle = null, ring = null, lines = []
 }
 
 // Biljetterna i barnresan.
-function tickets(trip, mine, canPick) {
+function tickets(trip, mine, canPick, proxy = '') {
   return `<div class="ss-tix">${trip.tickets.map((t) => {
-    const on = mine?.draft === t.id || mine?.locked?.id === t.id;
-    const attrs = canPick && !t.crossed ? `data-do="pick" data-id="${esc(t.id)}"` : 'disabled';
+    const on = mine?.locked?.id === t.id;
+    const attrs = canPick && !t.crossed ? `data-do="pick" data-id="${esc(t.id)}"${proxy ? ` data-team="${esc(proxy)}"` : ''}` : 'disabled';
     return `<button class="ss-tix1${t.crossed ? ' crossed' : ''}${on ? ' on' : ''}" ${attrs} style="--bg:${esc(t.bg)}"><span class="pic">${t.pic}</span><b>${esc(t.name)}</b></button>`;
   }).join('')}</div>`;
 }
 
 // ---- röst ----
 
-export function speech(g) {
+export function speech(g, s) {
   // Med konduktören på läser Home Assistant upp samma sak i högtalaren, och då tiger storbilden.
-  return g.konduktor ? null : speechLine(g);
+  return g.konduktor ? null : speechLine(g, s?.teams ?? []);
 }
 
 // ---- storbild ----
@@ -202,7 +204,7 @@ export function stage(s, now) {
   if (g.step === 'intro') {
     return `<div class="ss ss-intro"><div class="ss-big">Slutstation</div><p class="ss-sub">Vart är vi på väg?</p>
       <ol class="ss-rules"><li>Vid varje station kommer en ledtråd. Den blir lättare och lättare.</li>
-      <li>Välj resmål på mobilen och håll in spaken när ni tror att ni vet.</li>
+      <li>Håll in nödbromsen på mobilen när ni tror att ni vet. Tåget stannar, och ni svarar.</li>
       <li>Ju tidigare, desto fler poäng. Fel svar ger noll, aldrig minus.</li>
       <li>${{ blandat: 'Varannan resa är en barnresa. Då svarar barnen.', vuxen: 'Alla resor är vuxenresor.', barn: 'Alla resor är barnresor. Barnen svarar.' }[g.lage ?? 'blandat']}</li></ol>
       <p class="ss-sub">Första tåget går om <span data-ends="${g.endsAt ?? ''}">${g.endsAt ? Math.max(0, Math.ceil((g.endsAt - now) / 1000)) : '–'}</span> sekunder${g.paused ? ' (stoppat)' : ''}</p>${lokButton(g)}</div>`;
@@ -218,8 +220,8 @@ export function stage(s, now) {
   if (g.step === 'plats' || g.step === 'platssvar') return platsStage(s, g);
   const t = g.trip;
   const c = t.clues.at(-1);
-  const top = `<div class="ss-top"><span>${head(g)}</span><b>${kindName(t.kind)}</b>${g.double ? '<em>Dubbla poäng</em>' : ''}${g.paused ? '<em>Tåget står still</em>' : ''}</div>`;
-  const clue = `<div class="ss-clue"><p class="ss-kicker">Ledtråd ${g.station + 1} · ${g.points[g.station]} poäng</p><p class="ss-text">${esc(c.text)}</p></div>`;
+  const top = stopBar(s, g) || `<div class="ss-top"><span>${head(g)}</span><b>${kindName(t.kind)}</b>${g.double ? '<em>Dubbla poäng</em>' : ''}${g.paused ? '<em>Tåget står still</em>' : ''}</div>`;
+  const clue = `<div class="ss-clue"><p class="ss-kicker">${more(s, g) ? `${g.points[g.station]} poäng · <em>fler som bromsar?</em>` : `Ledtråd ${g.station + 1} · ${g.points[g.station]} poäng`}</p><p class="ss-text">${esc(c.text)}</p></div>`;
   const { html: flash, at: flashAt } = brakeFlash(s, g);
   if (t.kind === 'barn') {
     return `<div class="ss ss-kids${flash ? ' shake' : ''}" style="--sp:${flashAt - g.now}ms">${top}
@@ -242,10 +244,14 @@ function guessCard(s, g, id, delay = '0ms') {
 }
 
 // Fönstret under resan: det rullar när tåget går, och stationsskylten kommer in vid varje ny station.
+// Landskapet räknas från den tid tåget har rullat, så att det står stilla under en nödbroms och
+// fortsätter därifrån. Skylten visas inte igen vid en station där tåget redan har stått.
 function rideWin(g, withSign) {
-  const since = g.endsAt && !g.paused ? g.stationMs - (g.endsAt - g.now) : 1e9;
+  const rolling = g.step === 'ride' && !g.paused && !g.stop;
+  const since = rolling && g.endsAt && !g.resumed ? g.stationMs - (g.endsAt - g.now) : 1e9;
   const sign = withSign ? { title: `Station ${g.station + 1}`, sub: `${g.points[g.station]} poäng`, since } : null;
-  return windowSvg(g.trip.sky, g.trip.landskap, { moving: g.step === 'ride' && !g.paused, now: g.now, sign });
+  const rolled = (g.stop ? g.stop.at : g.now) - (g.stopped ?? 0);
+  return windowSvg(g.trip.sky, g.trip.landskap, { moving: rolling, now: rolled, clock: g.now, sign });
 }
 
 // Nödbromsen: storbilden skakar och blinkar i lagets färg en kort stund efter att ett lag drog i spaken.
@@ -254,8 +260,23 @@ function brakeFlash(s, g) {
   const last = Object.entries(g.brakes ?? {}).sort((a, b) => b[1] - a[1])[0];
   if (!last || g.now - last[1] > FLASH_MS) return { html: '', at: 0 };
   const [team, at] = last;
-  return { html: `<div class="ss-nod" style="--c:${col(s, team)};--p:${at - g.now}ms"><b>${lag(s, team)} drog i spaken!</b><small>vid ${g.points[g.braked[team]]} poäng</small></div>`, at };
+  return { html: `<div class="ss-nod" style="--c:${col(s, team)};--p:${at - g.now}ms"><b>${lag(s, team)} drog i nödbromsen!</b><small>vid ${g.points[g.braked[team]]} poäng</small></div>`, at };
 }
+
+// Medan tåget står stilla säger översta raden att det gör det, vem som svarar och hur länge tåget väntar.
+// Raden är lika hög som den vanliga, så att inget annat på bilden flyttar sig. Svarar flera lag står
+// antalet där, och lagens flaggor på linjen blinkar.
+function stopBar(s, g) {
+  const st = g.stop;
+  if (!st) return '';
+  const who = !st.teams.length ? '<span class="ss-whos">Tåget rullar strax vidare</span>'
+    : st.teams.length === 1 ? `<span class="ss-whos"><span class="ss-who" style="--c:${col(s, st.teams[0])}">${lag(s, st.teams[0])}</span> svarar</span>`
+      : `<span class="ss-whos">${st.teams.length} lag svarar</span>`;
+  const clock = !st.teams.length ? '' : g.paused ? '<span class="ss-secs">–</span>' : `<span class="ss-secs" data-ends="${st.until}">${Math.max(0, Math.ceil((st.until - g.now) / 1000))}</span>`;
+  return `<div class="ss-top ss-stop${st.final ? ' final' : ''}"><b>${st.final ? 'Sista chansen' : 'Nödbroms'}</b>${who}${clock}</div>`;
+}
+// De lag som inte har bromsat får veta att de också kan göra det nu, för samma poäng.
+const more = (s, g) => Boolean(g.stop && !g.stop.final && g.stop.teams.length && s.teams.some((t) => g.braked[t.id] == null));
 
 // Flipptavlan: varje ruta visar några andra bokstäver innan den stannar på sin egen. De andra
 // bokstäverna ligger över rutan som en ::before och är bestämda av namnet, så att tavlan ser likadan
@@ -366,26 +387,42 @@ let letter = '';
 let lastState = null;
 let hold = null; // { at, timer } medan någon håller in spaken
 
-function picker(s) {
+// Listan över orter: första bokstaven, sedan orten. proxy är laget som värden svarar åt, på värdsidan.
+function picker(s, proxy = '') {
   const g = s.slutstation;
-  const mine = g.mine;
-  if (mine.draft) {
-    const p = PLACE[mine.draft];
-    return `<div class="ss-chosen"><span>Ni tror</span><b>${esc(p?.name)}</b><small>${esc(p?.land)}</small><button class="btn ghost" data-ui="byt">Byt</button></div>`;
+  const chosen = proxy ? g.answers?.[proxy]?.locked?.id : g.mine?.locked?.id;
+  const team = proxy ? ` data-team="${esc(proxy)}"` : '';
+  if (chosen) {
+    const p = PLACE[chosen];
+    return `<div class="ss-chosen"><span>${proxy ? 'Laget tror' : 'Ni tror'}</span><b>${esc(p?.name)}</b><small>${esc(p?.land)}</small><button class="btn ghost" data-ui="byt"${team}>Byt</button></div>`;
   }
   if (!letter) {
-    return `<p class="ss-ask">Vart tror ni att tåget ska? Välj första bokstaven.</p>
+    return `<p class="ss-ask">Vart ska tåget? Välj första bokstaven.</p>
       <div class="ss-letters">${LETTERS.map((l) => `<button data-ui="letter" data-l="${esc(l)}">${esc(l)}</button>`).join('')}</div>`;
   }
   const list = PLACES.filter((p) => letterOf(p.name) === letter).sort((a, b) => a.name.localeCompare(b.name, 'sv'));
   return `<div class="ss-listhead"><button class="btn ghost" data-ui="letter" data-l="">Andra bokstäver</button><b>${esc(letter)}</b></div>
-    <div class="ss-list">${list.map((p) => `<button data-do="pick" data-id="${esc(p.id)}"><b>${esc(p.name)}</b><small>${esc(p.land)}</small></button>`).join('')}</div>`;
+    <div class="ss-list">${list.map((p) => `<button data-do="pick" data-id="${esc(p.id)}"${team}><b>${esc(p.name)}</b><small>${esc(p.land)}</small></button>`).join('')}</div>`;
 }
 
+// Nödbromsen: det enda laget gör på mobilen under resan. Svaret kommer efteråt, medan tåget står stilla.
 function lever(g) {
-  const ready = Boolean(g.mine.draft);
-  return `<button class="ss-lever${ready ? '' : ' off'}" ${ready ? 'data-hold="brake"' : 'disabled'}>
-    <span class="ss-handle"></span><span class="ss-lt"><b>${ready ? 'Håll in spaken' : 'Välj först'}</b><small>${ready ? `och bromsa vid ${g.points[g.station]} poäng` : 'vart tåget ska'}</small></span></button>`;
+  const pts = g.points[g.station];
+  if (g.paused) return '<button class="ss-lever off" disabled><span class="ss-handle"></span><span class="ss-lt"><b>Tåget är stoppat</b><small>vänta på värden</small></span></button>';
+  return `<button class="ss-lever" data-hold="brake">
+    <span class="ss-handle"></span><span class="ss-lt"><b>${g.stop ? 'Bromsa ni också?' : 'Håll in nödbromsen'}</b><small>${g.stop ? `håll in, för ${pts} poäng` : `när ni vet vart tåget ska · ${pts} poäng`}</small></span></button>`;
+}
+
+// Efter nödbromsen: laget väljer resmål medan tåget väntar, och trycker klart.
+function answer(s, g, mine) {
+  const l = g.mine.locked;
+  const pts = g.points[l.station];
+  const wait = g.paused || !g.stop
+    ? '<p class="ss-wait">Värden har stoppat tåget. Ni kan välja under tiden.</p>'
+    : `<p class="ss-wait">Tåget väntar på er i <b data-ends="${g.stop.until}">${Math.max(0, Math.ceil((g.stop.until - g.now) / 1000))}</b> s</p>`;
+  const body = g.trip.kind === 'barn' ? tickets(g.trip, g.mine, true) : `<div id="ss-picker">${picker(s)}</div>`;
+  return `<section class="card2 ss-answer" style="--c:${col(s, mine)}"><p class="lbl">${l.auto ? `Sista chansen: svara för ${pts} poäng` : `Ni bromsade vid ${pts} poäng`}</p>${wait}${body}
+    <button class="go ss-klar" data-do="klar"${l.id ? '' : ' disabled'}>${l.id ? 'Klart, vi svarar så' : g.trip.kind === 'barn' ? 'Välj en biljett' : 'Välj först'}</button></section>`;
 }
 
 function clueCards(g) {
@@ -406,7 +443,7 @@ export function player(s, now) {
   const sub = g.step === 'intro' ? 'snart går tåget' : g.step === 'end' ? 'slutstation' : g.step === 'hem' || g.step === 'hemma' ? 'hemresan' : `${head(g)} · ${kindName(g.kind)}`;
   const top = `<div class="phead" style="--c:${mine ? col(s, mine) : '#1B2430'}"><b>${role}</b><span>Slutstation · ${sub}</span></div>`;
   if (g.step === 'intro') {
-    return `${top}<section class="card2"><p class="lbl">Vart är vi på väg?</p><p class="txt">Vid varje station kommer en ledtråd, och den blir lättare och lättare. Välj resmål och håll in spaken när ni tror att ni vet. Ju tidigare, desto fler poäng. Fel svar ger noll.</p><p class="txt">${{ blandat: 'Varannan resa är en barnresa. Då svarar barnen, och de vuxna får bara peka.', vuxen: 'Alla resor är vuxenresor.', barn: 'Alla resor är barnresor. Barnen svarar, och de vuxna får bara peka.' }[g.lage ?? 'blandat']}</p></section>
+    return `${top}<section class="card2"><p class="lbl">Vart är vi på väg?</p><p class="txt">Vid varje station kommer en ledtråd, och den blir lättare och lättare. Håll in nödbromsen när ni tror att ni vet. Då stannar tåget, och ni väljer resmål. Ju tidigare, desto fler poäng. Fel svar ger noll.</p><p class="txt">${{ blandat: 'Varannan resa är en barnresa. Då svarar barnen, och de vuxna får bara peka.', vuxen: 'Alla resor är vuxenresor.', barn: 'Alla resor är barnresor. Barnen svarar, och de vuxna får bara peka.' }[g.lage ?? 'blandat']}</p></section>
       ${me.role === 'judge' ? '<section class="card2"><p class="lbl">Du är konduktör</p><p class="txt">Läs varje ledtråd högt för alla. Du tävlar inte.</p></section>' : ''}`;
   }
   if (g.step === 'end') {
@@ -446,25 +483,30 @@ export function player(s, now) {
   // Under resan.
   const t = g.trip;
   const status = line(s, g, true);
+  // Vilka som svarar just nu, för alla som inte själva gör det.
+  const others = (g.stop?.teams ?? []).filter((id) => id !== mine);
+  const stopped = !g.stop ? '' : `<p class="ss-note">${others.length ? `Tåget står stilla. ${others.map((id) => lag(s, id)).join(', ')} svarar.` : g.stop.teams.length ? '' : 'Tåget rullar strax vidare.'}</p>`.replace('<p class="ss-note"></p>', '');
+  const l = mine ? g.mine.locked : null;
   let act = '';
-  if (mine) {
-    const l = g.mine.locked;
-    if (l) {
-      const name = t.kind === 'barn' ? t.tickets.find((x) => x.id === l.id)?.name : PLACE[l.id]?.name;
-      act = `<section class="card2 ss-done" style="--c:${col(s, mine)}"><p class="lbl">Ni drog i spaken vid ${g.points[l.station]} poäng</p><p class="ss-pname">${esc(name)}</p><p class="txt">Svaret syns när tåget är framme.</p></section>`;
-    } else if (t.kind === 'barn') {
-      act = `<section class="card2"><p class="lbl">Barnen väljer en biljett</p>${tickets(t, g.mine, true)}${lever(g)}</section>`;
-    } else {
-      act = `<section class="card2" id="ss-picker">${picker(s)}</section>${lever(g)}`;
-    }
+  let first = ''; // det som ska ligga överst, före ledtråden
+  if (mine && l && !l.done) {
+    first = answer(s, g, mine);
+  } else if (mine && l) {
+    const name = t.kind === 'barn' ? t.tickets.find((x) => x.id === l.id)?.name : PLACE[l.id]?.name;
+    act = `<section class="card2 ss-done" style="--c:${col(s, mine)}"><p class="lbl">${l.auto ? `Ni svarade i sista chansen, för ${g.points[l.station]} poäng` : `Ni bromsade vid ${g.points[l.station]} poäng`}</p>${l.id
+      ? `<p class="ss-pname">${esc(name)}</p><p class="txt">Svaret syns när tåget är framme.</p>`
+      : '<p class="txt">Ni hann inte svara. Det blir inga poäng den här resan.</p>'}</section>`;
+  } else if (mine) {
+    act = `${t.kind === 'barn' ? `<section class="card2"><p class="lbl">Vart åker vi? Barnen svarar.</p>${tickets(t, null, false)}</section>` : ''}${lever(g)}`;
   } else if (t.kind === 'barn') {
     act = `<section class="card2">${tickets(t, null, false)}</section>`;
   }
   const win = `<div class="ss-pwin">${t.circle ? mapSvg({ points: [HOME], circle: t.circle, ring: t.ring, aspect: 1.6, minKm: 900 }) : rideWin(g, false)}${photo(g, t.circle ? `card ${awayFrom([HOME, t.circle], t.circle)}` : 'win')}<span>${t.circle ? (t.ring ? `${milText(t.ring.km)} från Säffle` : 'Någonstans i ringen') : skyText(t.sky)}</span></div>`;
   const konduktor = me.role === 'judge' ? '<p class="ss-note">Läs ledtråden högt för alla.</p>' : '';
-  // Ledtråden och fönstret (eller kartan) först, sedan valet och spaken. Äldre ledtrådar sist.
+  // Ledtråden och fönstret (eller kartan) först, sedan nödbromsen. Äldre ledtrådar sist.
+  // Laget som svarar har sitt svar överst, så att det inte behöver leta medan tåget väntar.
   const cs = clueCards(g).split('<ul class="ss-older">');
-  return `${top}${status}${konduktor}${cs[0]}${win}${act}${cs[1] ? `<ul class="ss-older">${cs[1]}` : ''}`;
+  return `${top}${status}${konduktor}${first}${stopped}${cs[0]}${first ? '' : win}${act}${cs[1] ? `<ul class="ss-older">${cs[1]}` : ''}`;
 }
 
 // Lokföraren: ett barn trycker på mellanslag, eller på knappen på storbilden, så tutar tåget och går.
@@ -490,7 +532,7 @@ export function after(app, state, link) {
       const b = e.target.closest('[data-ui]');
       if (!b) return;
       if (b.dataset.ui === 'letter') letter = b.dataset.l;
-      if (b.dataset.ui === 'byt') { letter = ''; link.send({ t: 'pick', id: '' }); }
+      if (b.dataset.ui === 'byt') { letter = ''; link.send({ t: 'pick', id: '' }); return; }
       if (b.dataset.ui === 'year') { link.send({ t: 'svar', year: Number(b.dataset.y) }); return; }
       if (b.dataset.ui === 'play') { const q = lastState?.slutstation?.q; if (q?.notes) playMelody(q.notes, q.tempo); return; }
       const box = app.querySelector('#ss-picker');
@@ -530,7 +572,9 @@ let journeyKey = '';
 
 export function action(d) {
   switch (d.do) {
-    case 'pick': return { t: 'pick', id: d.id };
+    // Värden kan dra i nödbromsen och svara åt ett lag utan mobil: då följer lagets id med.
+    case 'pick': return { t: 'pick', id: d.id, ...(d.team ? { team: d.team } : {}) };
+    case 'brake': return d.team ? { t: 'brake', team: d.team } : null;
     case 'say': {
       if ('speechSynthesis' in window) {
         const u = new SpeechSynthesisUtterance(d.text);
@@ -557,7 +601,7 @@ export function action(d) {
       return null;
     }
     case 'setPlats': return { t: 'setPlats', on: d.on === '1' };
-    case 'klar': return { t: 'klar' };
+    case 'klar': return { t: 'klar', ...(d.team ? { team: d.team } : {}) };
     case 'ljud': return { t: 'ljud', ok: false };
     case 'setHogtalare': return { t: 'setHogtalare', id: d.id ?? '' };
     default: return null;
@@ -613,12 +657,22 @@ function hemLobby(s) {
 
 // Värdsidan: fälten sparas medan värden skriver, och ett tryck på kartan sätter nålen.
 let adminApp = null;
-export function adminAfter(app) {
+export function adminAfter(app, state, link) {
   if (adminApp === app) return;
   adminApp = app;
   app.addEventListener('input', (e) => {
     const k = e.target.dataset?.hem;
     if (k) hemForm[k] = e.target.value;
+  });
+  // Laget som värden hjälper, och bokstäverna i listan, ritas om direkt utan att fråga servern.
+  app.addEventListener('click', (e) => {
+    const b = e.target.closest('#ss-proxy [data-ui]');
+    if (!b || !lastAdmin) return;
+    if (b.dataset.ui === 'proxy') { proxy = b.dataset.team; letter = ''; }
+    if (b.dataset.ui === 'letter') letter = b.dataset.l;
+    if (b.dataset.ui === 'byt') { letter = ''; link.send({ t: 'pick', id: '', team: b.dataset.team }); return; }
+    const card = app.querySelector('#ss-proxy');
+    if (card) card.outerHTML = proxyCard(lastAdmin, lastAdmin.slutstation);
   });
   app.addEventListener('click', (e) => {
     const svg = e.target.closest('#hem-karta svg[data-tap]');
@@ -654,28 +708,52 @@ export function lobby(s) {
 
 export function admin(s, now, armed) {
   const g = { ...s.slutstation, now };
-  const NEXT = { intro: 'Låt tåget gå nu', ride: 'Nästa station', arrive: g.q || s.settings.plats !== false ? 'Fråga på plats' : 'Nästa resa', plats: 'Visa svaren', platssvar: 'Nästa resa', hem: 'Nästa ledtråd', end: g.hemNext ? 'Starta hemresan' : null };
+  const NEXT = { intro: 'Låt tåget gå nu', ride: g.stop ? 'Låt tåget rulla nu' : 'Nästa station', arrive: g.q || s.settings.plats !== false ? 'Fråga på plats' : 'Nästa resa', plats: 'Visa svaren', platssvar: 'Nästa resa', hem: 'Nästa ledtråd', end: g.hemNext ? 'Starta hemresan' : null };
   const main = NEXT[g.step] ? `<button class="btn big2" data-do="next">${NEXT[g.step]}</button>` : '';
   const pause = !['end', 'hemma'].includes(g.step) ? `<button class="btn ghost" data-do="pause">${g.paused ? 'Låt tåget gå vidare' : 'Stoppa tåget'}</button>` : '';
   let what = '';
   if (g.step === 'intro') what = 'Tåget går av sig självt. Du behöver inte göra något.';
-  else if (g.step === 'ride') what = `${kindName(g.trip.kind)}, ledtråd ${g.station + 1} för ${g.points[g.station]} poäng: ${esc(g.trip.clues.at(-1).text)}`;
+  else if (g.step === 'ride') what = `${g.stop ? 'Nödbroms: tåget står stilla medan lagen svarar. ' : ''}${kindName(g.trip.kind)}, ledtråd ${g.station + 1} för ${g.points[g.station]} poäng: ${esc(g.trip.clues.at(-1).text)}`;
   else if (g.step === 'arrive') what = `Framme i ${esc(g.arrived.name)}. Det går vidare av sig självt.`;
   else if (g.step === 'plats') what = `${esc(g.q.text)} Svar: ${esc(platsAnswerText({ ...g.q, answer: g.q.answer ?? null }) || 'visas sedan')}`;
   else if (g.step === 'platssvar') what = esc(platsAnswerText(g.q));
   else if (g.step === 'hem') what = `Hemresan, ledtråd ${g.hem.clues.length} av ${g.hem.total}: ${esc(g.hem.clues.at(-1))}`;
   else if (g.step === 'hemma') what = `Hemresan är framme i ${esc(g.hemma.name)}. Avsluta spelet när ni har pratat klart.`;
   else what = `${winners(s, g.standings)}${g.hemNext ? ' Starta hemresan när ni är redo.' : ''}`;
+  // Värden ser att ett lag har svarat men inte vad, så att värden själv kan spela med.
   const rows = s.teams.map((t) => {
-    const a = g.answers?.[t.id];
-    const st = a?.locked ? `bromsade vid ${g.points[a.locked.station]}: ${esc(a.name)}` : a?.draft ? `väljer: ${esc(a.name)}` : 'har inte valt';
+    const l = g.answers?.[t.id]?.locked;
+    const st = !l ? 'har inte bromsat' : !l.done ? `svarar för ${g.points[l.station]} poäng` : `bromsade vid ${g.points[l.station]} poäng${l.id ? '' : ', utan svar'}`;
     return `<div class="rrow" style="--c:${col(s, t.id)}"><div class="rn">${lag(s, t.id)}</div><div class="rd">${g.step === 'ride' ? st : ''}</div><b>${fmt(g.scores[t.id])}</b></div>`;
   }).join('');
   const tyst = g.step === 'plats' && g.q.kind === 'musik' ? '<button class="btn ghost" data-do="ljud">Hörs ingen musik? Ta en melodi i stället</button>' : '';
   return `<section class="card"><h2>${g.step === 'intro' || g.step === 'end' ? 'Slutstation' : g.step === 'hem' || g.step === 'hemma' ? 'Hemresan' : head(g)}</h2>
       <p class="muted">${what}</p>${main}${tyst}${pause}</section>
     <section class="card"><h2>Lagen</h2><div class="rrows">${rows}</div></section>
-    ${endButton(armed)}`;
+    ${proxyCard(s, g)}${endButton(armed)}`;
+}
+
+// Värden kan dra i nödbromsen och svara åt ett lag som inte har någon mobil. Laget väljs först,
+// så att inget händer av ett tryck av misstag och så att värden inte ser andra lags svar.
+let proxy = '';
+let lastAdmin = null;
+function proxyCard(s, g) {
+  lastAdmin = s;
+  if (g.step !== 'ride') { proxy = ''; return ''; }
+  const open = s.teams.filter((t) => !g.answers?.[t.id]?.locked?.done);
+  if (!open.some((t) => t.id === proxy)) proxy = '';
+  const l = proxy ? g.answers?.[proxy]?.locked : null;
+  let body = '';
+  if (!proxy) {
+    body = open.length ? `<div class="ss-plist">${open.map((t) => `<button class="btn ghost" data-ui="proxy" data-team="${esc(t.id)}">${lag(s, t.id)}</button>`).join('')}</div>` : '<p class="muted">Alla lag har svarat.</p>';
+  } else if (!l) {
+    body = `<button class="btn big2" data-do="brake" data-team="${esc(proxy)}"${g.paused ? ' disabled' : ''}>Dra i nödbromsen åt ${lag(s, proxy)}</button>`;
+  } else {
+    body = `<p class="lbl">${lag(s, proxy)} svarar för ${g.points[l.station]} poäng</p>
+      ${g.trip.kind === 'barn' ? tickets(g.trip, { locked: l }, true, proxy) : `<div id="ss-picker">${picker(s, proxy)}</div>`}
+      <button class="btn big2" data-do="klar" data-team="${esc(proxy)}"${l.id ? '' : ' disabled'}>Klart</button>`;
+  }
+  return `<section class="card" id="ss-proxy"><h2>Ett lag utan mobil</h2>${body}${proxy ? '<button class="btn ghost" data-ui="proxy" data-team="">Tillbaka</button>' : '<p class="muted">Välj laget, så drar du i nödbromsen och svarar åt det.</p>'}</section>`;
 }
 
 // ---- På plats ----
@@ -805,14 +883,19 @@ function once(key, at, now, play, within = 3000) {
 function sounds(s, g, now) {
   if (g.step === 'intro') heard.clear(); // ny kväll
   const j = g.journey;
-  // Rälsen dunkar medan tåget rullar.
-  const rolling = g.step === 'ride' && !g.paused;
+  // Rälsen dunkar medan tåget rullar, och tystnar när det står stilla.
+  const rolling = g.step === 'ride' && !g.paused && !g.stop;
   if (rolling && !rail) { SFX.chug(); rail = setInterval(() => SFX.chug(), 900); }
   if (!rolling && rail) { clearInterval(rail); rail = null; }
   if (g.step === 'ride') {
+    // Stationens signal hörs när stationen börjar, inte igen efter ett stopp vid samma station.
+    if (g.stop || g.resumed) heard.add(`station:${j}:${g.station}`);
     const start = g.endsAt && !g.paused ? g.endsAt - g.stationMs : null;
     once(`station:${j}:${g.station}`, start, now, (t) => (g.station === 0 ? SFX.whistle(t()) : SFX.dingdong(t())));
     for (const [team, at] of Object.entries(g.brakes ?? {})) once(`brake:${j}:${team}`, at, now, (t) => SFX.screech(t()));
+    // Sista chansen ringer in, och tåget visslar när det rullar igen efter ett stopp.
+    if (g.stop?.final) once(`sista:${j}`, g.stop.at, now, (t) => SFX.dingdong(t()));
+    if (g.resumed) once(`vidare:${j}:${g.resumed.n}`, g.resumed.at, now, (t) => SFX.whistle(t()));
   }
   if (g.step === 'arrive' && g.arrived?.at) {
     const a = g.arrived;
