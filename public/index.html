@@ -46,6 +46,8 @@ function phones(team) {
 }
 
 function render() {
+  // Den som skriver lagets namn ska inte få fältet omritat under fingrarna.
+  if (document.activeElement?.id === 'lagnamn') return;
   const me = state?.me;
   if (!me) { app.innerHTML = '<p class="wait">Ansluter …</p>'; return; }
   if (!me.role) {
@@ -80,9 +82,25 @@ function render() {
       <div class="who">${who}</div>
       <p>Spelet börjar när värden startar.</p>
     </section>
+    ${me.role === 'team' && team ? `
+    <form class="lagnamn" data-team="${esc(team.id)}">
+      <label for="lagnamn">Vad heter ert lag?</label>
+      <div class="row"><input id="lagnamn" value="${esc(team.name)}" maxlength="14" autocomplete="off" enterkeyhint="done"><button class="btn">Spara</button></div>
+    </form>` : ''}
     ${state.vote ? voteBoard(state, link.now(), true) : ''}
     <button class="link" data-do="leave">Byt lag eller roll</button>`;
 }
+
+app.addEventListener('submit', (e) => {
+  const f = e.target.closest('form.lagnamn');
+  if (!f) return;
+  e.preventDefault();
+  link.send({ t: 'renameTeam', team: f.dataset.team, name: f.querySelector('input').value });
+  document.activeElement?.blur();
+  render();
+});
+// Läget som kom medan någon skrev ritas när fältet lämnas. Lite senare, så att ett tryck på Spara hinner gå fram.
+app.addEventListener('focusout', (e) => { if (e.target.id === 'lagnamn') setTimeout(render, 400); });
 
 app.addEventListener('click', (e) => {
   const b = e.target.closest('button[data-do]');

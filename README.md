@@ -16,8 +16,8 @@ Det här fungerar:
 - Gubben: varje lag ritar en gubbe i tre delar med hemliga ord, och de andra lagen gissar orden. Gubbarna sparas i galleriet på `/galleri`. Reglerna står i `games/gubben/REGLER.md`.
 - Slutstation: ett tåg mot ett hemligt resmål, ledtrådar för 10, 8, 6, 4 och 2 poäng, och lagen drar i spaken när de tror att de vet. Barnresor med bildbiljetter och vuxenresor med fakta och ledtrådar som räknas ut för dagen. Blandat, bara vuxna eller bara barn. Ljud, nödbroms, flipptavla och ställningen som tågrace på storbilden. Konduktören i husets högtalare och lamporna i rummet via Home Assistant. Hemresan till familjens egna resmål efter slutställningen, och ett pass med en utmärkelse till varje lag. Efter varje resa en fråga på plats: peka på kartan, gissa året eller en låt (riktig musik via Home Assistant, annars en inbyggd melodi). Foton ur Wikipedia via Kiwix. Reglerna står i `games/slutstation/REGLER.md`.
 - Storbild med QR-kod och lagens status (`/scen`), för tv eller projektor. Med ett gästnät inställt visar den två koder: först wifi, sedan spelet.
-- Mobilvy där man väljer lag, publik eller kontrollant (`/`).
-- Värdvy bakom pinkod: antal lag (2–6), lagnamn, ta bort mobiler, nollställ (`/admin`).
+- Mobilvy där man väljer lag, publik eller kontrollant (`/`). I lobbyn väljer varje lag sitt eget namn.
+- Värdvy bakom pinkod: antal lag (2–6), rätta ett lagnamn, ta bort mobiler, nollställ (`/admin`).
 - En mobil som tappar kontakten eller laddas om får tillbaka sin plats.
 - Läget sparas på disk och överlever en omstart.
 - Schemaläggaren för Syna: vilka lag som möts vid 2–6 lag.

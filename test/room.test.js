@@ -57,6 +57,25 @@ test('värden kan byta lagnamn, ta bort en mobil och nollställa', () => {
   assert.equal(room.devices.b.role, null);
 });
 
+test('laget väljer sitt eget namn i lobbyn, andra kan inte', () => {
+  const room = roomWith('a', 'b', 'c');
+  apply(room, 'a', { t: 'choose', role: 'team', team: 'rod' });
+  apply(room, 'b', { t: 'choose', role: 'team', team: 'bla' });
+  apply(room, 'c', { t: 'choose', role: 'audience' });
+  assert.equal(apply(room, 'a', { t: 'renameTeam', team: 'rod', name: '  Tomtarna ' }), null);
+  assert.equal(room.teams[0].name, 'Tomtarna');
+  assert.equal(apply(room, 'b', { t: 'renameTeam', team: 'rod', name: 'Ha ha' }), 'bara laget självt får byta sitt namn');
+  assert.equal(apply(room, 'c', { t: 'renameTeam', team: 'bla', name: 'Publiken' }), 'bara laget självt får byta sitt namn');
+  assert.equal(apply(room, null, { t: 'renameTeam', team: 'bla', name: 'X' }), 'bara laget självt får byta sitt namn');
+  assert.equal(apply(room, 'b', { t: 'renameTeam', team: 'bla', name: 'tomtarna' }), 'ett annat lag heter redan så');
+  assert.equal(apply(room, 'b', { t: 'renameTeam', team: 'bla', name: '   ' }), 'namnet får inte vara tomt');
+  assert.equal(room.teams[1].name, 'Blå');
+  room.phase = 'game';
+  assert.equal(apply(room, 'a', { t: 'renameTeam', team: 'rod', name: 'Nisse' }), 'namnet byts i lobbyn');
+  assert.equal(apply(room, null, { t: 'renameTeam', team: 'rod', name: 'Nisse' }, true), null);
+  assert.equal(room.teams[0].name, 'Nisse');
+});
+
 test('enheter utan roll som inte är anslutna rensas bort', () => {
   const room = roomWith('a', 'b', 'c');
   apply(room, 'a', { t: 'choose', role: 'audience' });
