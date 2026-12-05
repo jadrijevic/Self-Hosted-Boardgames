@@ -10,12 +10,32 @@ export function platsAnswerText(q) {
   return `Här ligger ${q.answer.name}.`;
 }
 
-export function speechLine(g) {
-  if (g.step === 'intro') return { key: 'intro', text: 'Slutstation. Vid varje station kommer en ledtråd. Välj resmål på mobilen och håll in spaken när ni tror att ni vet. Ju tidigare, desto fler poäng. Fel svar ger noll, aldrig minus.' };
+// Så lång tid tar en replik att läsa upp, ungefär. Används för att veta om ledtråden hann läsas före en nödbroms.
+export const readMs = (text) => 1500 + String(text).trim().split(/\s+/).length * 420;
+
+const names = (teams, ids) => {
+  const list = ids.map((id) => `Lag ${teams.find((t) => t.id === id)?.name ?? id}`);
+  return list.length > 1 ? `${list.slice(0, -1).join(', ')} och ${list.at(-1)}` : list[0] ?? '';
+};
+
+export function speechLine(g, teams = []) {
+  if (g.step === 'intro') return { key: 'intro', text: 'Slutstation. Vid varje station kommer en ledtråd. Håll in nödbromsen på mobilen när ni tror att ni vet. Då stannar tåget och ni får svara. Ju tidigare, desto fler poäng. Fel svar ger noll, aldrig minus.' };
   if (g.step === 'ride') {
     const c = g.trip.clues.at(-1);
     const first = g.station === 0 ? `Resa ${g.journey + 1}. ${g.kind === 'barn' ? 'Barnresa. Barnen svarar.' : 'Vuxenresa.'}${g.double ? ' Dubbla poäng.' : ''} ` : '';
-    return { key: `${g.journey}:${g.station}`, text: `${first}För ${g.points[g.station]} poäng. ${c.text}` };
+    const clue = `${first}För ${g.points[g.station]} poäng. ${c.text}`;
+    // Tåget står stilla. Repliken sägs en gång per stopp, också när fler lag bromsar under tiden.
+    if (g.stop) {
+      const who = names(teams, g.stop.teams);
+      if (g.stop.final) return { key: `${g.journey}:sista`, text: `Sista chansen. ${who ? `${who} svarar` : 'Svara nu'} för ${g.points[g.station]} poäng.` };
+      return { key: `${g.journey}:${g.station}:stopp:${g.stop.at}`, text: `Nödbroms!${who ? ` ${who} svarar.` : ''}` };
+    }
+    // Tåget rullar igen. Hann ledtråden inte läsas klart före bromsen läses den om.
+    if (g.resumed) {
+      const cut = g.resumed.early < readMs(clue);
+      return { key: `${g.journey}:${g.station}:vidare:${g.resumed.n}`, text: g.rush ? 'Alla har svarat. Nu kör vi in.' : cut ? `Tåget rullar vidare. ${clue}` : 'Tåget rullar vidare.' };
+    }
+    return { key: `${g.journey}:${g.station}`, text: clue };
   }
   if (g.step === 'arrive') return { key: `${g.journey}:framme`, text: `Framme! Vi är i ${g.arrived.name}. Har någon här varit där?` };
   if (g.step === 'plats') return { key: `${g.journey}:plats`, text: g.q.kind === 'melodi' ? 'På plats. Lyssna på melodin. Vart kommer den ifrån?' : `På plats. ${g.q.text}` };

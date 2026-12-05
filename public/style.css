@@ -288,6 +288,16 @@ input{font:inherit;padding:10px 12px;border-radius:12px;border:2px solid var(--l
 .ss-top b{font-size:6vh;color:inherit;color:var(--ink)}
 .ss-dark .ss-top b{color:#F4EFE6}
 .ss-top em{font-style:normal;padding:.4vh 1.2vw;border-radius:2vh;background:#E9B63A;color:#1B2430}
+/* Nödbroms: översta raden säger vem som svarar och hur länge tåget väntar. Raden är lika hög som den vanliga. */
+.ss-top.ss-stop{align-items:center;gap:1.4vw;margin:-.8vh -1.2vw;padding:.8vh 1.2vw;border-radius:2.2vh;background:#E9B63A;color:#1B2430;font-size:4vh;white-space:nowrap}
+.ss-top.ss-stop>b,.ss-dark .ss-top.ss-stop>b{flex:none;font-weight:900;color:#1B2430}
+.ss-whos{min-width:0;font-weight:800}
+.ss-who{display:inline-block;padding:0 1vw;border-radius:1.4vh;background:var(--c,#1B2430);color:#fff;font-weight:900}
+.ss-secs{flex:none;margin-left:auto;min-width:7.2vh;height:7.2vh;line-height:7.2vh;border-radius:50%;background:#1B2430;color:#fff;font-size:4.4vh;font-weight:900;text-align:center;font-variant-numeric:tabular-nums}
+.ss-kicker em{font-style:normal;color:#E4572E}
+.ss-dark .ss-kicker em{color:#FFD86B}
+.ss-flag.answering{animation:ss-answering 1s ease-in-out infinite alternate}
+@keyframes ss-answering{from{box-shadow:0 0 0 0 var(--c)}to{box-shadow:0 0 0 .7vh #E9B63A}}
 .ss-text{margin:.8vh 0 0;font-size:5.4vh;font-weight:800;line-height:1.18;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
 .ss-ride{grid-template-columns:minmax(0,1fr) 38vw;grid-template-rows:auto 1fr auto;grid-template-areas:"top side" "clue side" "line line"}
 .ss-ride .ss-clue{grid-area:clue;align-self:center}
@@ -314,6 +324,7 @@ input{font:inherit;padding:10px 12px;border-radius:12px;border:2px solid var(--l
 .ss-flag{padding:.2vh 1vw;border-radius:1vh;background:var(--c);color:#fff;font-size:var(--min);font-weight:800;white-space:nowrap;line-height:1.15}
 .ss-train{position:absolute;top:5.6vh;width:9vw;transform:translateX(-50%);left:calc(var(--in) + var(--a) * (100% - 2 * var(--in)) / 5);animation:ss-move var(--d) linear var(--e) forwards}
 .ss-train.paused{animation:none}
+.ss-train.held{animation-play-state:paused}
 .ss-train svg{display:block;width:100%}
 @keyframes ss-move{from{left:calc(var(--in) + var(--a) * (100% - 2 * var(--in)) / 5)}to{left:calc(var(--in) + (var(--a) + 1) * (100% - 2 * var(--in)) / 5)}}
 /* Barnresan */
@@ -417,6 +428,14 @@ input{font:inherit;padding:10px 12px;border-radius:12px;border:2px solid var(--l
 .player .ss-tix1 b{font-size:.95rem}
 .player .ss-tix1.crossed::after{background:linear-gradient(to top right,transparent calc(50% - 3px),#C0392B calc(50% - 3px) calc(50% + 3px),transparent calc(50% + 3px))}
 .ss-done{border-top:8px solid var(--c)}
+.ss-answer{border-top:8px solid var(--c);display:grid;gap:10px}
+.ss-answer .lbl{margin:0}
+.ss-wait{margin:0;font-weight:700;color:var(--muted)}
+.ss-wait b{display:inline-block;min-width:1.6em;text-align:center;font-size:1.4rem;font-weight:900;color:var(--ink);font-variant-numeric:tabular-nums}
+.ss-answer .ss-list{max-height:38vh}
+.ss-klar{width:100%}
+.ss-plist{display:grid;gap:8px}
+.ss-plist .btn{width:100%;text-align:left}
 .ss-pname{margin:0;font-size:2rem;font-weight:900}
 .ss-good{margin:0;font-size:1.5rem;font-weight:900;color:#2E8B57}
 .ss-pwin{position:relative;border-radius:18px;overflow:hidden;aspect-ratio:8/5}

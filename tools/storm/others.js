@@ -35,14 +35,19 @@ export const DRIVERS = {
       const { room, send, admin, teamDev, chance, pick } = ctx;
       const g = room.slutstation;
       if (g.step === 'ride') {
+        // Lag som har dragit i nödbromsen väljer, ångrar sig och trycker klart, eller låter tiden gå ut.
+        // De andra bromsar när som helst, också medan tåget står. Ibland svarar värden åt ett lag.
+        const answering = Object.keys(g.locked).filter((id) => g.locked[id].done === false);
         const open = Object.keys(g.scores).filter((id) => !g.locked[id]);
-        if (open.length && chance(0.7)) {
-          const id = pick(open);
-          const options = g.trip.kind === 'barn' ? g.trip.tickets : [g.trip.id, 'rom', 'kiruna', 'tokyo', 'saffle'];
-          const msg = g.draft[id] && chance(0.5) ? { t: 'brake' } : { t: 'pick', id: pick(options) };
-          const dev = teamDev(id);
-          return dev && chance(0.8) ? send(dev.token, msg) : admin({ ...msg, team: id });
+        const options = g.trip.kind === 'barn' ? g.trip.tickets : [g.trip.id, 'rom', 'kiruna', 'tokyo', 'saffle'];
+        const by = (id, msg) => { const dev = teamDev(id); return dev && chance(0.8) ? send(dev.token, msg) : admin({ ...msg, team: id }); };
+        if (answering.length && chance(0.6)) {
+          const id = pick(answering);
+          return by(id, g.locked[id].id && chance(0.5) ? { t: 'klar' } : { t: 'pick', id: chance(0.1) ? '' : pick(options) });
         }
+        if (open.length && chance(0.25)) return by(pick(open), { t: 'brake' });
+        // Ett lag som inte har bromsat försöker svara ändå.
+        if (open.length && chance(0.1)) return by(pick(open), pick([{ t: 'pick', id: pick(options) }, { t: 'klar' }]));
         if (chance(0.05)) return admin({ t: 'pause' });
       }
       // Ibland hörs inte låten, och värden (eller servern) byter till en melodi.
@@ -65,7 +70,7 @@ export const DRIVERS = {
       return admin({ t: 'next' });
     },
     done: (g) => g.step === 'hemma' || (g.step === 'end' && !(g.hem && !g.hemDone)),
-    junk: (pick) => pick([{ t: 'lok' }, { t: 'hemsvar', lat: 1, lon: 1 }, { t: 'hemsvar', lat: 'x' }, { t: 'hemresaAdd', name: 'x', lat: 1, lon: 1, clues: ['a'] }, { t: 'pick' }, { t: 'pick', id: 'rom' }, { t: 'pick', id: '' }, { t: 'pick', id: '__proto__' }, { t: 'brake' }, { t: 'brake', team: 'rod' }, { t: 'pause' }, { t: 'next' }, { t: 'setResor', n: 4 }, { t: 'svar', lat: 'x' }, { t: 'svar', year: 1.5 }, { t: 'svar', lat: 91, lon: 0 }, { t: 'klar' }, { t: 'ljud', ok: false }, { t: 'ljud' }, { t: 'setHogtalare', id: 'media_player.koket' }, { t: 'setHogtalare', id: 'switch.lampa' }, { t: 'setLage', lage: 'barn' }, { t: 'vote', game: 'syna' }]),
+    junk: (pick) => pick([{ t: 'lok' }, { t: 'hemsvar', lat: 1, lon: 1 }, { t: 'hemsvar', lat: 'x' }, { t: 'hemresaAdd', name: 'x', lat: 1, lon: 1, clues: ['a'] }, { t: 'pick' }, { t: 'pick', id: 'rom' }, { t: 'pick', id: '' }, { t: 'pick', id: '__proto__' }, { t: 'brake' }, { t: 'brake', team: 'rod' }, { t: 'pause' }, { t: 'next' }, { t: 'setResor', n: 4 }, { t: 'svar', lat: 'x' }, { t: 'svar', year: 1.5 }, { t: 'svar', lat: 91, lon: 0 }, { t: 'klar' }, { t: 'klar', team: 'rod' }, { t: 'klar', team: '__proto__' }, { t: 'pick', id: 'rom', team: 'bla' }, { t: 'ljud', ok: false }, { t: 'ljud' }, { t: 'setHogtalare', id: 'media_player.koket' }, { t: 'setHogtalare', id: 'switch.lampa' }, { t: 'setLage', lage: 'barn' }, { t: 'vote', game: 'syna' }]),
     check(room, before, views, stage) {
       const out = [];
       const g = room.slutstation;
@@ -83,7 +88,22 @@ export const DRIVERS = {
       }
       const st = stage.slutstation;
       if (st.answers || st.mine) out.push('lagens val syns på storbilden');
+      // Nödbromsen: tåget står stilla så länge något lag svarar, och bara under resan.
+      const answering = Object.keys(g.locked).filter((id) => g.locked[id].done === false);
+      if (answering.length && !g.stop) out.push('ett lag svarar fast tåget rullar');
+      if (g.stop && g.step !== 'ride') out.push('tåget står stilla utanför resan');
+      if (g.stop && g.paused == null && g.endsAt !== g.stop.until) out.push('klockan går fast tåget står stilla');
+      if (g.stop?.final && Object.keys(g.scores).some((id) => !g.locked[id])) out.push('sista chansen utan att alla lag är med');
       if (g.step === 'ride') {
+        if (JSON.stringify(st.stop?.teams ?? []) !== JSON.stringify(answering)) out.push('storbilden visar fel lag som svarar');
+        for (const [team, l] of Object.entries(g.locked)) {
+          if (l.station > g.station) out.push(`${team} bromsade vid en station som inte har kommit`);
+          // Ett lags svar får inte synas för något annat lag eller på storbilden. I barnresan är svaret
+          // en av biljetterna som alla ser, så där går det inte att leta efter det i texten.
+          if (!l.id || g.trip.kind !== 'vuxen') continue;
+          if (JSON.stringify(st).includes(`"${l.id}"`)) out.push(`svaret från ${team} syns på storbilden`);
+          for (const [other, v] of Object.entries(views)) if (other !== team && g.locked[other]?.id !== l.id && JSON.stringify(v.slutstation).includes(`"${l.id}"`)) out.push(`svaret från ${team} syns för ${other}`);
+        }
         if (st.trip.clues.length !== g.station + 1) out.push('ledtrådar som inte har kommit syns');
         // Resmålet får inte synas före ankomsten (i barnresan finns det bland biljetterna, som det ska).
         if (g.trip.kind === 'vuxen' && JSON.stringify(st).includes(`"${g.trip.id}"`)) out.push('resmålet syns före ankomsten');

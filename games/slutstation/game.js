@@ -1,6 +1,7 @@
 // Slutstation: ett tåg går mot ett hemligt resmål. Vid varje station kommer en ledtråd, från svår
-// till lätt, och poängen sjunker: 10, 8, 6, 4, 2. Ett lag väljer vart det tror att tåget ska och
-// drar i spaken när det vill låsa sitt svar. Fel svar ger noll, aldrig minus.
+// till lätt, och poängen sjunker: 10, 8, 6, 4, 2. Ett lag som tror att det vet drar i nödbromsen.
+// Då stannar tåget, laget har stationens poäng i handen och väljer sitt svar medan tåget står stilla.
+// Fel svar ger noll, aldrig minus.
 // Barnresor och vuxenresor varvas. I barnresan väljer barnen bland sex bildbiljetter, och en biljett
 // som en ledtråd utesluter stryks vid nästa station.
 // Inspirerat av tv-formatet med tåg och ledtrådar. Namn, ledtrådar och grafik är egna.
@@ -17,7 +18,7 @@ export const meta = {
   icon: '🚂',
   name: 'Slutstation',
   tagline: 'Vart är vi på väg?',
-  about: 'Ledtrådar från svåra till lätta. Dra i spaken när ni tror att ni vet vart tåget ska. Barnresor med bilder och vuxenresor med fakta, varannan gång. 25–40 minuter.',
+  about: 'Ledtrådar från svåra till lätta. Dra i nödbromsen när ni tror att ni vet vart tåget ska, och svara medan det står stilla. Barnresor med bilder och vuxenresor med fakta, varannan gång. 25–40 minuter.',
   teams: [2, 6],
 };
 
@@ -26,7 +27,10 @@ export const STATIONS = POINTS.length;
 export const STATION_MS = { barn: 20_000, vuxen: 30_000 };
 export const INTRO_MS = 20_000;
 export const ARRIVE_MS = 25_000;
-export const RUSH_MS = 3_000; // när alla lag har låst sina svar går tåget fram direkt
+export const RUSH_MS = 3_000; // när alla lag har svarat går tåget fram direkt
+export const ANSWER_MS = 20_000; // så länge har ett lag på sig att svara efter nödbromsen. Tåget står stilla under tiden.
+export const BRAKE_MS = 3_000; // så länge står tåget minst stilla vid en nödbroms, så att alla hinner se vem som drog
+export const RESUME_MS = 2_000; // så länge rullar tåget minst efter ett stopp innan nästa station kommer
 export const JOURNEYS = [4, 6];
 export const REMEMBER = 200; // så många resor sparas i resedagboken, så att samma resmål inte kommer för ofta
 // På plats: en fråga efter varje resa som alla lag svarar på samtidigt. Närmast får PLATS_POINTS.
@@ -170,8 +174,9 @@ export function start(room, now = Date.now(), rng = Math.random) {
     endsAt: now + INTRO_MS,
     paused: null,
     trip: null,
-    draft: {},
-    locked: {},
+    locked: {}, // lag som har dragit i nödbromsen: { station, at, id, done, auto }
+    stop: null, // tåget står stilla medan lag svarar: { at, left, until, final }
+    stopped: 0, // hur länge tåget har stått stilla under resan, för landskapet på storbilden
     scores: Object.fromEntries(ids.map((id) => [id, 0])),
     results: [],
     rush: false,
@@ -212,10 +217,53 @@ function depart(room, now, rng) {
   g.step = 'ride';
   g.before = { ...g.scores }; // ställningen före resan, för tågracet på storbilden
   g.station = 0;
-  g.draft = {};
   g.locked = {};
+  g.stop = null;
+  g.stopped = 0;
+  g.resumed = null;
   g.rush = false;
   g.endsAt = now + STATION_MS[kind];
+}
+
+// Ett lås gäller när laget har svarat klart eller tiden har gått ut. Lås från en äldre version har inget
+// done-fält och gäller alltid.
+const final = (l) => Boolean(l) && l.done !== false;
+const allLocked = (g) => Object.keys(g.scores).every((id) => g.locked[id]);
+
+// Nödbromsen: laget låser stationens poäng och får sedan svara. Tåget står stilla för alla tills de lag
+// som har bromsat har svarat, så att ingen får höra nästa ledtråd före sitt svar. auto är sista chansen
+// vid ankomsten, för lag som aldrig drog i spaken.
+function brake(g, team, now, auto) {
+  g.locked[team] = { id: null, station: g.station, at: auto ? null : now, auto, done: false };
+  if (!g.stop) g.stop = { at: now, left: Math.max(0, (g.endsAt ?? now) - now), until: now + ANSWER_MS, final: auto };
+  else g.stop.until = Math.max(g.stop.until, now + ANSWER_MS);
+  g.endsAt = g.stop.until;
+}
+
+// Har alla som bromsade svarat rullar tåget vidare, men tidigast när den senaste bromsen har synts en stund.
+function settleStop(g, now) {
+  if (!g.stop || Object.values(g.locked).some((l) => !final(l))) return;
+  const last = Math.max(g.stop.at, ...Object.values(g.locked).map((l) => l.at ?? 0));
+  g.stop.until = Math.max(now, last + BRAKE_MS);
+  g.endsAt = g.stop.until;
+}
+
+// Stoppet är slut. Lag som inte hann svara klart får det de hade valt, eller inget svar.
+function endStop(room, now) {
+  const g = room.slutstation;
+  for (const l of Object.values(g.locked)) if (!final(l)) l.done = true;
+  const stop = g.stop;
+  g.stopped = (g.stopped ?? 0) + Math.max(0, now - stop.at);
+  g.stop = null;
+  // Var i stationen tåget stod, så att konduktören vet om ledtråden hann läsas klart före bromsen.
+  g.resumed = { station: g.station, n: g.stopped, early: Math.max(0, STATION_MS[g.trip.kind] - stop.left), at: now };
+  if (allLocked(g)) {
+    g.rush = true;
+    if (stop.final) return arrive(room, now);
+    g.endsAt = now + RUSH_MS;
+    return;
+  }
+  g.endsAt = now + Math.max(RESUME_MS, stop.left);
 }
 
 // Där ett svar ligger, för kartan och avståndet: en ort i vuxenresan, ett land eller en ort i barnresan.
@@ -225,23 +273,19 @@ const nameOf = (kind, id) => spot(kind, id)?.name ?? id;
 function arrive(room, now) {
   const g = room.slutstation;
   const t = g.trip;
-  // Ett lag som har valt men inte dragit i spaken får sitt val låst vid sista stationen.
-  for (const [team, id] of Object.entries(g.draft)) {
-    if (!g.locked[team]) g.locked[team] = { id, station: STATIONS - 1, auto: true };
-  }
   const target = spot(t.kind, t.id);
   const guesses = {};
   for (const team of Object.keys(g.scores)) {
     const l = g.locked[team];
-    if (!l) { guesses[team] = null; continue; }
+    if (!l?.id) { guesses[team] = null; continue; } // bromsade aldrig, eller bromsade utan att svara
     const right = l.id === t.id;
     const points = right ? POINTS[l.station] * mult(g) : 0;
     g.scores[team] += points;
     const at = spot(t.kind, l.id);
     guesses[team] = { id: l.id, name: nameOf(t.kind, l.id), station: l.station, right, points, km: at && target ? Math.round(R.distanceKm(at, target)) : null, lat: at?.lat, lon: at?.lon, auto: Boolean(l.auto) };
   }
-  // Laget som drog i spaken först av dem som hade rätt får en poäng extra. Ett val som låstes av sig
-  // självt vid ankomsten räknas inte som att dra i spaken.
+  // Laget som drog i spaken först av dem som hade rätt får en poäng extra. Ett svar i sista chansen
+  // räknas inte som att dra i spaken.
   const first = Object.entries(guesses).filter(([team, x]) => x?.right && !x.auto && g.locked[team].at != null)
     .sort((a, b) => g.locked[a[0]].at - g.locked[b[0]].at)[0];
   if (first) {
@@ -259,7 +303,15 @@ function arrive(room, now) {
 
 function advance(room, now) {
   const g = room.slutstation;
-  if (g.rush || g.station >= STATIONS - 1) return arrive(room, now);
+  if (g.stop) return endStop(room, now);
+  if (g.rush) return arrive(room, now);
+  if (g.station >= STATIONS - 1) {
+    // Sista stationen är slut. Lag som inte har bromsat får en sista chans att svara, för stationens poäng.
+    const rest = Object.keys(g.scores).filter((id) => !g.locked[id]);
+    if (!rest.length) return arrive(room, now);
+    for (const id of rest) brake(g, id, now, true);
+    return;
+  }
   g.station += 1;
   g.endsAt = now + STATION_MS[g.trip.kind];
 }
@@ -362,35 +414,34 @@ export function apply(room, ctx, msg, now = Date.now(), rng = Math.random) {
   const g = room.slutstation;
   if (!g) return 'inget spel pågår';
   switch (msg.t) {
-    // Laget väljer vart det tror att tåget ska. Valet kan ändras tills laget har dragit i spaken.
-    case 'pick': {
-      if (g.step !== 'ride') return 'tåget har inte gått än';
-      const team = teamOf(ctx, msg, room);
-      if (!team) return 'bara ett lag kan välja';
-      if (g.locked[team]) return 'ni har redan dragit i spaken';
-      if (typeof msg.id !== 'string') return 'okänt resmål';
-      if (msg.id === '') { delete g.draft[team]; return null; } // laget vill välja om
-      if (g.trip.kind === 'vuxen') {
-        if (!Object.hasOwn(PLACE, msg.id)) return 'okänd ort';
-      } else {
-        if (!g.trip.tickets.includes(msg.id)) return 'okänd biljett';
-        if (crossedAt(g.trip, g.station).has(msg.id)) return 'den biljetten är struken';
-      }
-      g.draft[team] = msg.id;
-      return null;
-    }
-    // Spaken låser lagets val på stationens poäng.
+    // Nödbromsen kommer först: laget låser stationens poäng och tåget stannar. Sedan svarar laget.
     case 'brake': {
       if (g.step !== 'ride') return 'tåget har inte gått än';
       const team = teamOf(ctx, msg, room);
       if (!team) return 'bara ett lag kan dra i spaken';
       if (g.locked[team]) return 'ni har redan dragit i spaken';
-      if (!g.draft[team]) return 'välj först vart ni tror att tåget ska';
-      g.locked[team] = { id: g.draft[team], station: g.station, at: now };
-      if (Object.keys(g.scores).every((id) => g.locked[id])) {
-        g.rush = true;
-        if (g.paused == null) g.endsAt = Math.min(g.endsAt ?? Infinity, now + RUSH_MS);
+      if (g.paused != null) return 'tåget är stoppat av värden';
+      if (g.rush) return 'tåget är redan på väg in';
+      brake(g, team, now, false);
+      return null;
+    }
+    // Laget väljer vart det tror att tåget ska. Valet kan ändras tills laget trycker klart eller tiden är ute.
+    case 'pick': {
+      if (g.step !== 'ride') return 'tåget har inte gått än';
+      const team = teamOf(ctx, msg, room);
+      if (!team) return 'bara ett lag kan välja';
+      const l = g.locked[team];
+      if (!l) return 'dra i nödbromsen först';
+      if (final(l)) return 'ni har redan svarat';
+      if (typeof msg.id !== 'string') return 'okänt resmål';
+      if (msg.id === '') { l.id = null; return null; } // laget vill välja om
+      if (g.trip.kind === 'vuxen') {
+        if (!Object.hasOwn(PLACE, msg.id)) return 'okänd ort';
+      } else {
+        if (!g.trip.tickets.includes(msg.id)) return 'okänd biljett';
+        if (crossedAt(g.trip, l.station).has(msg.id)) return 'den biljetten är struken';
       }
+      l.id = msg.id;
       return null;
     }
     case 'next': {
@@ -436,6 +487,18 @@ export function apply(room, ctx, msg, now = Date.now(), rng = Math.random) {
       return null;
     }
     case 'klar': {
+      // Under resan: laget är klart med sitt svar efter nödbromsen.
+      if (g.step === 'ride') {
+        const team = teamOf(ctx, msg, room);
+        if (!team) return 'bara ett lag kan svara';
+        const l = g.locked[team];
+        if (!l) return 'dra i nödbromsen först';
+        if (final(l)) return 'ni har redan svarat';
+        if (!l.id) return 'välj först vart tåget ska';
+        l.done = true;
+        if (g.paused == null) settleStop(g, now); // har värden stoppat tåget räknas det när tåget går igen
+        return null;
+      }
       if (g.step !== 'plats') return 'det är ingen fråga nu';
       const team = teamOf(ctx, msg, room);
       if (!team) return 'bara ett lag kan svara';
@@ -460,6 +523,8 @@ export function apply(room, ctx, msg, now = Date.now(), rng = Math.random) {
       if (g.paused != null) {
         g.endsAt = now + g.paused;
         g.paused = null;
+        // Stoppet för svaren fortsätter där det var. Har alla hunnit svara under tiden rullar tåget strax.
+        if (g.stop) { g.stop.until = g.endsAt; settleStop(g, now); }
       } else if (g.endsAt != null) {
         g.paused = Math.max(1000, g.endsAt - now);
         g.endsAt = null;
@@ -615,14 +680,21 @@ export function view(room, ctx) {
     paused: g.paused != null,
     scores: g.scores,
     braked: Object.fromEntries(Object.entries(g.locked).map(([team, l]) => [team, l.station])),
-    // När lagen drog i spaken, för nödbromsen på storbilden. Val som låstes av sig själva vid ankomsten räknas inte.
+    // När lagen drog i spaken, för nödbromsen på storbilden. Sista chansen vid ankomsten räknas inte.
     brakes: Object.fromEntries(Object.entries(g.locked).filter(([, l]) => l.at).map(([team, l]) => [team, l.at])),
+    // Tåget står stilla medan lag svarar. Vilka som svarar syns för alla, men inte vad de svarar.
+    stop: g.stop ? { at: g.stop.at, until: g.stop.until, left: g.stop.left, final: Boolean(g.stop.final), teams: Object.keys(g.locked).filter((id) => !final(g.locked[id])) } : null,
+    stopped: g.stopped ?? 0,
+    rush: g.step === 'ride' && Boolean(g.rush), // alla har svarat och tåget kör in
+    // Tåget rullar igen efter ett stopp vid den här stationen: konduktören läser inte om hela ledtråden i onödan.
+    resumed: g.step === 'ride' && !g.stop && g.resumed?.station === g.station ? { n: g.resumed.n, early: g.resumed.early, at: g.resumed.at } : null,
+    answerMs: ANSWER_MS,
     before: g.before ?? g.scores, // ställningen före resan
-    mine: own ? { draft: g.draft[own] ?? null, locked: g.locked[own] ?? null } : null,
+    mine: own ? { locked: g.locked[own] ? { station: g.locked[own].station, id: g.locked[own].id ?? null, done: final(g.locked[own]), auto: Boolean(g.locked[own].auto) } : null } : null,
     history: g.results.map((r) => ({ kind: r.kind, name: r.name, lat: r.lat, lon: r.lon })),
     photo: picture(room) ? t.photo ?? 'x' : null, // nyckel till /bild/nu när ett foto får visas, annars null
   };
-  if (ctx.isAdmin) out.answers = Object.fromEntries(Object.keys(g.scores).map((id) => [id, { draft: g.draft[id] ?? null, locked: g.locked[id] ?? null, name: g.draft[id] && t ? nameOf(t.kind, g.locked[id]?.id ?? g.draft[id]) : null }]));
+  if (ctx.isAdmin) out.answers = Object.fromEntries(Object.keys(g.scores).map((id) => [id, { locked: g.locked[id] ? { station: g.locked[id].station, id: g.locked[id].id ?? null, done: final(g.locked[id]) } : null, name: g.locked[id]?.id && t ? nameOf(t.kind, g.locked[id].id) : null }]));
   if (g.step === 'ride') {
     const crossed = crossedAt(t, g.station);
     out.trip = {
@@ -701,7 +773,7 @@ export function effect(room) {
   const out = {};
   if (g.step === 'plats' && g.q?.kind === 'musik') out.play = { player: g.musik, artist: g.q.track.artist, title: g.q.track.title, journey: g.journey };
   if (g.konduktor && !(g.step === 'plats' && ['musik', 'melodi'].includes(g.q?.kind))) {
-    const line = speechLine(view(room, { device: null, isAdmin: false }));
+    const line = speechLine(view(room, { device: null, isAdmin: false }), room.teams);
     // Vid ankomsten väntar konduktören tills flipptavlan har visat namnet.
     if (line) out.say = { player: g.musik, key: `${g.startedAt ?? ''}:${line.key}`, text: line.text, delay: g.step === 'arrive' ? 2200 : 0 };
   }

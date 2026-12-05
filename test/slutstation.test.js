@@ -3,12 +3,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { setup, seeded } from './helpers.js';
-import { viewFor, tick, normalize } from '../server/room.js';
+import { viewFor, tick, normalize, apply as applyRoom } from '../server/room.js';
 import { RESMAL } from '../games/slutstation/resmal.js';
 import { BARNMAL, EGENSKAPER } from '../games/slutstation/barn.js';
 import { PLACE, PLACES, LETTERS, letterOf } from '../public/slutstation-platser.js';
 import * as R from '../games/slutstation/rakna.js';
-import { adultLadder, kidsLadder, choose, POINTS, STATION_MS, INTRO_MS, ARRIVE_MS, RUSH_MS } from '../games/slutstation/game.js';
+import { adultLadder, kidsLadder, choose, POINTS, STATION_MS, INTRO_MS, ARRIVE_MS, RUSH_MS, ANSWER_MS, BRAKE_MS, RESUME_MS } from '../games/slutstation/game.js';
 import * as V from '../public/slutstation.js';
 
 const JULAFTON = Date.UTC(2026, 11, 24, 14, 0);
@@ -124,6 +124,14 @@ function game(teams = 4, seed = 2) {
   assert.equal(g.admin({ t: 'start' }), null);
   return { ...g, s: g.room.slutstation, ids: g.room.teams.map((t) => t.id) };
 }
+// Laget drar i nödbromsen, väljer resmål och trycker klart.
+function answer(g, team, id) {
+  assert.equal(g.as(team, { t: 'brake' }), null);
+  assert.equal(g.as(team, { t: 'pick', id }), null);
+  assert.equal(g.as(team, { t: 'klar' }), null);
+}
+// Värden låter tåget rulla vidare efter ett stopp.
+const roll = (g) => { if (g.room.slutstation.stop) g.admin({ t: 'next' }); };
 
 test('tåget går av sig självt: från början till slutet utan värden', () => {
   const g = game();
@@ -148,15 +156,25 @@ test('rätt svar ger stationens poäng, fel svar noll, och sista resan dubbelt',
   const [a, b, c] = ids;
   const right = s.trip.id;
   const wrong = s.trip.tickets.find((id) => id !== right && !s.trip.clues[0].rules.includes(id));
-  assert.equal(g.as(a, { t: 'brake' }), 'välj först vart ni tror att tåget ska');
-  assert.equal(g.as(a, { t: 'pick', id: right }), null);
+  assert.equal(g.as(a, { t: 'pick', id: right }), 'dra i nödbromsen först');
+  assert.equal(g.as(a, { t: 'klar' }), 'dra i nödbromsen först');
   assert.equal(g.as(a, { t: 'brake' }), null); // vid 10
-  assert.equal(g.as(a, { t: 'pick', id: wrong }), 'ni har redan dragit i spaken');
-  g.as(b, { t: 'pick', id: wrong });
-  g.as(b, { t: 'brake' });
+  assert.equal(g.as(a, { t: 'klar' }), 'välj först vart tåget ska');
+  assert.equal(g.as(a, { t: 'pick', id: wrong }), null);
+  assert.equal(g.as(a, { t: 'pick', id: right }), null, 'valet går att ändra tills laget är klart');
+  assert.equal(g.as(a, { t: 'klar' }), null);
+  assert.equal(g.as(a, { t: 'pick', id: wrong }), 'ni har redan svarat');
+  assert.equal(g.as(a, { t: 'brake' }), 'ni har redan dragit i spaken');
+  answer(g, b, wrong); // bromsar under samma stopp, också vid 10
+  roll(g);
+  assert.equal(s.station, 0, 'tåget rullar vidare vid samma station');
+  for (let i = 0; i < 5; i++) g.admin({ t: 'next' });
+  // Lag c drog aldrig i nödbromsen och svarar i sista chansen, för 2 poäng. Lag d svarar inte alls.
+  assert.equal(s.step, 'ride');
+  assert.equal(s.stop.final, true);
+  assert.equal(g.as(c, { t: 'pick', id: right }), null);
+  assert.equal(g.as(c, { t: 'klar' }), null);
   g.admin({ t: 'next' });
-  g.as(c, { t: 'pick', id: right }); // väljer men drar aldrig i spaken: låses vid sista stationen
-  for (let i = 0; i < 4; i++) g.admin({ t: 'next' });
   assert.equal(s.step, 'arrive');
   // Lag a drog först av dem som hade rätt och får en poäng extra (FIRST_BONUS).
   assert.deepEqual([s.scores[a], s.scores[b], s.scores[c], s.scores[ids[3]]], [11, 0, 2, 0]);
@@ -169,9 +187,8 @@ test('rätt svar ger stationens poäng, fel svar noll, och sista resan dubbelt',
   while (s.journey < s.journeys - 1) { while (s.step === 'ride') g.admin({ t: 'next' }); g.admin({ t: 'next' }); }
   assert.equal(viewFor(g.room, null, 'stage').slutstation.double, true);
   const before = s.scores[a];
-  g.as(a, { t: 'pick', id: s.trip.id });
   g.admin({ t: 'next' });
-  g.as(a, { t: 'brake' }); // vid 8, dubbelt: 16
+  answer(g, a, s.trip.id); // vid 8, dubbelt: 16
   while (s.step === 'ride') g.admin({ t: 'next' });
   assert.equal(s.scores[a] - before, POINTS[1] * 2 + 1, 'dubbla poäng, och en extra för att laget drog först');
 });
@@ -181,29 +198,38 @@ test('ett lags val syns bara för laget självt och värden, och ledtrådar och 
   const { s, ids } = g;
   while (s.journey < 1) g.admin({ t: 'next' }); // förbi barnresan och frågan på plats
   assert.equal(s.trip.kind, 'vuxen');
-  g.as(ids[0], { t: 'pick', id: 'rom' });
   g.as(ids[0], { t: 'brake' });
+  g.as(ids[0], { t: 'pick', id: 'rom' });
   const own = viewFor(g.room, `tok-${ids[0]}`, 'player').slutstation;
   const other = viewFor(g.room, `tok-${ids[1]}`, 'player').slutstation;
   const stage = viewFor(g.room, null, 'stage').slutstation;
   const host = viewFor(g.room, null, 'admin').slutstation;
-  assert.equal(own.mine.locked.id, 'rom');
-  assert.deepEqual(other.mine, { draft: null, locked: null });
+  assert.deepEqual(own.mine.locked, { station: 0, id: 'rom', done: false, auto: false });
+  assert.deepEqual(other.mine, { locked: null });
   assert.equal(other.braked[ids[0]], 0, 'de andra ser vid vilken station');
+  assert.deepEqual(stage.stop.teams, [ids[0]], 'och vilket lag som svarar');
   assert.ok(!JSON.stringify(other).includes('"rom"') && !JSON.stringify(stage).includes('"rom"'));
   assert.equal(host.answers[ids[0]].locked.id, 'rom');
   assert.equal(stage.trip.clues.length, 1);
   assert.ok(!JSON.stringify(stage).includes(`"${s.trip.id}"`), 'resmålet syns inte före ankomsten');
   assert.equal(stage.trip.circle, null);
+  // Värdsidan visar att laget svarar, men inte vad: värden kan spela med i ett annat lag.
+  assert.ok(!V.admin(viewFor(g.room, null, 'admin'), g.clock.now, '').includes('Rom'));
+  roll(g);
   for (let i = 0; i < 3; i++) g.admin({ t: 'next' });
   assert.ok(viewFor(g.room, null, 'stage').slutstation.trip.circle, 'kartcirkeln vid 4 poäng');
 });
 
-test('när alla lag har dragit i spaken går tåget fram direkt', () => {
+test('när alla lag har svarat går tåget fram direkt', () => {
   const g = game(3);
   const { s, ids } = g;
   g.admin({ t: 'next' });
-  for (const id of ids) { g.as(id, { t: 'pick', id: s.trip.tickets[0] }); g.as(id, { t: 'brake' }); }
+  for (const id of ids) { g.clock.add(700); answer(g, id, s.trip.tickets[0]); }
+  assert.equal(s.endsAt, g.clock.now + BRAKE_MS, 'den senaste nödbromsen syns en stund först');
+  g.clock.add(BRAKE_MS);
+  tick(g.room, g.clock.now);
+  assert.equal(s.stop, null);
+  assert.equal(viewFor(g.room, null, 'stage').slutstation.rush, true);
   assert.equal(s.endsAt, g.clock.now + RUSH_MS);
   g.clock.add(RUSH_MS);
   tick(g.room, g.clock.now);
@@ -215,16 +241,26 @@ test('en struken biljett går inte att välja, och okända orter avvisas', () =>
   const { s, ids } = g;
   g.admin({ t: 'next' });
   const gone = s.trip.clues[0].rules[0];
+  g.as(ids[0], { t: 'brake' });
   assert.equal(g.as(ids[0], { t: 'pick', id: 'rom' }), 'okänd biljett');
+  assert.equal(g.as(ids[0], { t: 'pick', id: 7 }), 'okänt resmål');
   if (gone) {
     assert.equal(g.as(ids[0], { t: 'pick', id: gone }), null, 'före strykningen går den att välja');
+    roll(g);
     g.admin({ t: 'next' });
-    g.as(ids[1], { t: 'pick', id: gone });
+    g.as(ids[1], { t: 'brake' });
     assert.equal(g.as(ids[1], { t: 'pick', id: gone }), 'den biljetten är struken');
   }
+  g.as(ids[2], { t: 'brake' });
   assert.equal(g.as(ids[2], { t: 'pick', id: s.trip.id }), null);
   assert.equal(g.as(ids[2], { t: 'pick', id: '' }), null, 'laget kan välja om');
-  assert.equal(s.draft[ids[2]], undefined);
+  assert.equal(s.locked[ids[2]].id, null);
+  // En vuxenresa tar bara orter ur listan.
+  while (s.trip.kind !== 'vuxen') g.admin({ t: 'next' });
+  g.as(ids[0], { t: 'brake' });
+  assert.equal(g.as(ids[0], { t: 'pick', id: 'atlantis' }), 'okänd ort');
+  assert.equal(g.as(ids[0], { t: 'pick', id: '__proto__' }), 'okänd ort');
+  assert.equal(g.as(ids[0], { t: 'pick', id: 'rom' }), null);
 });
 
 test('värden kan stoppa tåget, och kan välja och bromsa åt ett lag utan mobil', () => {
@@ -237,10 +273,254 @@ test('värden kan stoppa tåget, och kan välja och bromsa åt ett lag utan mobi
   assert.equal(s.station, 0);
   g.admin({ t: 'pause' });
   assert.ok(s.endsAt > g.clock.now);
-  assert.equal(g.admin({ t: 'pick', team: ids[3], id: s.trip.tickets[0] }), null);
   assert.equal(g.admin({ t: 'brake', team: ids[3] }), null);
-  assert.equal(s.locked[ids[3]].station, 0);
+  assert.equal(g.admin({ t: 'pick', team: ids[3], id: s.trip.tickets[0] }), null);
+  assert.equal(g.admin({ t: 'klar', team: ids[3] }), null);
+  assert.deepEqual(s.locked[ids[3]], { id: s.trip.tickets[0], station: 0, at: g.clock.now, auto: false, done: true });
   assert.equal(g.as(ids[0], { t: 'next' }), 'bara värden går vidare');
+  assert.equal(g.admin({ t: 'brake', team: 'finns-inte' }), 'bara ett lag kan dra i spaken');
+  // Värdsidan har nödbromsen och svaret för ett lag utan mobil, bakom ett val av lag.
+  const html = V.admin(viewFor(g.room, null, 'admin'), g.clock.now, '');
+  assert.match(html, /Ett lag utan mobil/);
+  assert.deepEqual(V.action({ do: 'brake', team: ids[1] }), { t: 'brake', team: ids[1] });
+  assert.deepEqual(V.action({ do: 'pick', id: 'rom', team: ids[1] }), { t: 'pick', id: 'rom', team: ids[1] });
+  assert.deepEqual(V.action({ do: 'klar', team: ids[1] }), { t: 'klar', team: ids[1] });
+  assert.deepEqual(V.action({ do: 'pick', id: 'rom' }), { t: 'pick', id: 'rom' });
+  assert.deepEqual(V.action({ do: 'klar' }), { t: 'klar' });
+});
+
+test('värden stoppar tåget mitt i ett svar: tiden för svaret står stilla, och ingen kan bromsa under tiden', () => {
+  const g = game();
+  const { s, ids } = g;
+  g.admin({ t: 'next' });
+  g.as(ids[0], { t: 'brake' });
+  g.clock.add(5000);
+  g.admin({ t: 'pause' });
+  assert.equal(g.as(ids[1], { t: 'brake' }), 'tåget är stoppat av värden');
+  g.clock.add(10 * 60_000);
+  assert.equal(tick(g.room, g.clock.now), false);
+  assert.equal(s.locked[ids[0]].done, false, 'laget har kvar sin tid');
+  // Laget kan välja och bli klart medan tåget står. Då rullar det så snart värden släpper det.
+  assert.equal(g.as(ids[0], { t: 'pick', id: s.trip.id }), null);
+  g.admin({ t: 'pause' });
+  assert.equal(s.endsAt, g.clock.now + ANSWER_MS - 5000);
+  assert.equal(s.stop.until, s.endsAt);
+  g.admin({ t: 'pause' });
+  assert.equal(g.as(ids[0], { t: 'klar' }), null);
+  assert.equal(s.endsAt, null, 'klockan står fortfarande');
+  g.admin({ t: 'pause' });
+  assert.equal(s.endsAt, g.clock.now, 'alla som bromsade har svarat');
+  tick(g.room, g.clock.now);
+  assert.equal(s.stop, null);
+  assert.equal(s.step, 'ride');
+});
+
+test('nödbromsen stoppar tåget: stationens klocka står stilla medan laget svarar och fortsätter där den var', () => {
+  const g = game();
+  const { s, ids } = g;
+  g.admin({ t: 'next' });
+  const full = STATION_MS[s.trip.kind];
+  g.clock.add(8000);
+  assert.equal(g.as(ids[0], { t: 'brake' }), null);
+  assert.deepEqual(s.stop, { at: g.clock.now, left: full - 8000, until: g.clock.now + ANSWER_MS, final: false });
+  assert.equal(s.endsAt, g.clock.now + ANSWER_MS);
+  // Stationens egen tid går ut under stoppet, men ingen ny ledtråd kommer: ingen får höra mer före sitt svar.
+  g.clock.add(full - 8000 + 3000);
+  assert.ok(g.clock.now < s.stop.until);
+  assert.equal(tick(g.room, g.clock.now), false);
+  assert.equal(s.station, 0);
+  assert.equal(viewFor(g.room, null, 'stage').slutstation.trip.clues.length, 1);
+  // Laget svarar. Tåget rullar vidare med lika mycket kvar av stationen som före bromsen.
+  const waited = full - 8000 + 3000;
+  g.as(ids[0], { t: 'pick', id: s.trip.id });
+  g.as(ids[0], { t: 'klar' });
+  assert.equal(s.endsAt, g.clock.now, 'bromsen har redan synts i tre sekunder');
+  assert.equal(tick(g.room, g.clock.now), true);
+  assert.equal(s.stop, null);
+  assert.equal(s.stopped, waited);
+  assert.equal(s.station, 0);
+  assert.equal(s.endsAt, g.clock.now + full - 8000);
+  const v = viewFor(g.room, null, 'stage').slutstation;
+  assert.deepEqual([v.stop, v.stopped, v.resumed], [null, waited, { n: waited, early: 8000, at: g.clock.now }]);
+  g.clock.add(full - 8000);
+  tick(g.room, g.clock.now);
+  assert.equal(s.station, 1);
+  assert.equal(viewFor(g.room, null, 'stage').slutstation.resumed, null);
+  // En broms i stationens sista sekund: tåget rullar ändå en stund efteråt, så att stoppet syns ta slut.
+  g.clock.add(STATION_MS[s.trip.kind] - 300);
+  answer(g, ids[1], s.trip.id);
+  g.clock.add(BRAKE_MS);
+  tick(g.room, g.clock.now);
+  assert.equal(s.endsAt, g.clock.now + RESUME_MS);
+});
+
+test('ett lag som inte hinner trycka klart får sitt val, och utan val blir det inget svar', () => {
+  const g = game();
+  const { s, ids } = g;
+  g.admin({ t: 'next' });
+  const [a, b] = ids;
+  g.as(a, { t: 'brake' });
+  g.as(b, { t: 'brake' });
+  g.as(a, { t: 'pick', id: s.trip.id }); // väljer men trycker aldrig klart
+  g.clock.add(ANSWER_MS - 1);
+  assert.equal(tick(g.room, g.clock.now), false);
+  g.clock.add(1);
+  assert.equal(tick(g.room, g.clock.now), true);
+  assert.equal(s.stop, null);
+  assert.deepEqual([s.locked[a].done, s.locked[a].id, s.locked[b].done, s.locked[b].id], [true, s.trip.id, true, null]);
+  assert.equal(g.as(b, { t: 'pick', id: s.trip.id }), 'ni har redan svarat');
+  assert.equal(g.as(b, { t: 'brake' }), 'ni har redan dragit i spaken');
+  assert.match(V.player(viewFor(g.room, `tok-${b}`, 'player'), g.clock.now), /Ni hann inte svara/);
+  while (s.step === 'ride') g.admin({ t: 'next' });
+  const r = s.results.at(-1).guesses;
+  assert.equal(r[a].points, POINTS[0] + 1);
+  assert.equal(r[b], null);
+  assert.match(V.stage(viewFor(g.room, null, 'stage'), g.clock.now + 60_000), /Ingen gissning/);
+});
+
+test('fler lag kan bromsa medan tåget står, för samma poäng, och tåget väntar på dem också', () => {
+  const g = game();
+  const { s, ids } = g;
+  g.admin({ t: 'next' });
+  g.admin({ t: 'next' }); // station 2, 8 poäng
+  const [a, b, c] = ids;
+  g.as(a, { t: 'brake' });
+  g.clock.add(12_000);
+  g.as(a, { t: 'pick', id: s.trip.id });
+  assert.equal(g.as(b, { t: 'brake' }), null);
+  assert.equal(s.locked[b].station, 1);
+  assert.equal(s.stop.until, g.clock.now + ANSWER_MS, 'lag b får hela sin tid');
+  g.as(a, { t: 'klar' });
+  assert.equal(s.endsAt, s.stop.until, 'tåget väntar på lag b');
+  g.clock.add(ANSWER_MS - 12_000);
+  assert.equal(tick(g.room, g.clock.now), false, 'lag a:s tid är ute, men stoppet varar tills lag b har svarat');
+  g.as(b, { t: 'pick', id: s.trip.id });
+  g.as(b, { t: 'klar' });
+  tick(g.room, g.clock.now);
+  assert.equal(s.stop, null);
+  assert.equal(s.locked[a].station, s.locked[b].station);
+  // Ett lag som bromsar senare, när tåget rullar igen, stoppar det på nytt.
+  g.clock.add(1000);
+  assert.equal(g.as(c, { t: 'brake' }), null);
+  assert.equal(s.stop.at, g.clock.now);
+  assert.equal(viewFor(g.room, null, 'stage').slutstation.stopped, ANSWER_MS);
+});
+
+test('sista chansen: lag som aldrig drog i nödbromsen får svara för 2 poäng när sista stationen är slut', () => {
+  const g = game();
+  const { s, ids } = g;
+  g.admin({ t: 'next' });
+  answer(g, ids[0], s.trip.id);
+  roll(g);
+  for (let i = 0; i < 4; i++) g.admin({ t: 'next' });
+  assert.equal(s.station, 4);
+  assert.equal(s.stop, null);
+  g.clock.add(STATION_MS[s.trip.kind]);
+  tick(g.room, g.clock.now);
+  // Tåget står vid perrongen. De tre lagen som inte har bromsat svarar samtidigt.
+  assert.equal(s.step, 'ride');
+  assert.deepEqual(s.stop, { at: g.clock.now, left: 0, until: g.clock.now + ANSWER_MS, final: true });
+  const v = viewFor(g.room, null, 'stage').slutstation;
+  assert.deepEqual(v.stop.teams, ids.slice(1));
+  assert.deepEqual(v.brakes, { [ids[0]]: s.locked[ids[0]].at }, 'sista chansen är ingen nödbroms');
+  assert.equal(v.braked[ids[1]], 4);
+  assert.equal(g.as(ids[1], { t: 'brake' }), 'ni har redan dragit i spaken');
+  for (const id of ids.slice(1)) { g.as(id, { t: 'pick', id: s.trip.id }); g.as(id, { t: 'klar' }); }
+  assert.equal(s.endsAt, g.clock.now + BRAKE_MS);
+  g.clock.add(BRAKE_MS);
+  tick(g.room, g.clock.now);
+  assert.equal(s.step, 'arrive', 'efter sista chansen är tåget framme direkt');
+  assert.deepEqual(ids.map((id) => s.scores[id]), [11, 2, 2, 2]);
+  // Har alla bromsat före sista stationens slut blir det ingen sista chans.
+  while (s.step !== 'ride') g.admin({ t: 'next' });
+  for (const id of ids) answer(g, id, 'rom');
+  while (s.step === 'ride') { assert.ok(!s.stop?.final); g.admin({ t: 'next' }); }
+});
+
+test('mobilen under resan: bara nödbromsen före, listan efter, och svaret överst medan tåget väntar', () => {
+  const g = game();
+  const { s, ids } = g;
+  const phone = (id) => V.player(viewFor(g.room, `tok-${id}`, 'player'), g.clock.now);
+  g.admin({ t: 'next' });
+  // Barnresa: biljetterna syns men går inte att trycka på före bromsen.
+  let html = phone(ids[0]);
+  assert.match(html, /data-hold="brake"/);
+  assert.match(html, /Håll in nödbromsen/);
+  assert.ok(!html.includes('data-do="pick"') && !html.includes('data-do="klar"'));
+  g.as(ids[0], { t: 'brake' });
+  html = phone(ids[0]);
+  assert.ok(!html.includes('data-hold'));
+  assert.equal(html.match(/data-do="pick"/g).length, 6);
+  assert.match(html, /Tåget väntar på er i <b data-ends="\d+">20<\/b> s/);
+  assert.match(html, /data-do="klar" disabled/);
+  assert.ok(html.indexOf('ss-answer') < html.indexOf('ss-pclue'), 'svaret ligger före ledtråden');
+  // De andra lagen ser vem som svarar och kan bromsa själva.
+  html = phone(ids[1]);
+  assert.match(html, new RegExp(`Tåget står stilla\\. Lag ${g.room.teams[0].name} svarar\\.`));
+  assert.match(html, /Bromsa ni också\?/);
+  assert.match(V.player(viewFor(g.room, 'tok-aud', 'player'), g.clock.now), /Tåget står stilla/);
+  g.as(ids[0], { t: 'pick', id: s.trip.id });
+  assert.match(phone(ids[0]), /data-do="klar">Klart, vi svarar så/);
+  g.as(ids[0], { t: 'klar' });
+  html = phone(ids[0]);
+  assert.match(html, /Ni bromsade vid 10 poäng/);
+  assert.ok(!html.includes('data-do="pick"') && !html.includes('data-hold'));
+  // Storbilden: nödbromsen först, sedan raden som säger vem som svarar.
+  g.as(ids[1], { t: 'brake' });
+  const stage = V.stage(viewFor(g.room, null, 'stage'), g.clock.now + 4000);
+  assert.match(stage, /ss-stop/);
+  assert.match(stage, new RegExp(`Lag ${g.room.teams[1].name}</span> svarar`));
+  assert.match(stage, /10 poäng · <em>fler som bromsar\?/);
+  assert.match(stage, /ss-flag answering/);
+  assert.match(stage, /ss-train held/);
+  assert.match(V.stage(viewFor(g.room, null, 'stage'), g.clock.now + 100), /drog i nödbromsen!/);
+  // Vuxenresa: bokstäverna kommer först efter bromsen.
+  while (s.trip.kind !== 'vuxen') g.admin({ t: 'next' });
+  html = phone(ids[2]);
+  assert.ok(!html.includes('data-ui="letter"'));
+  g.as(ids[2], { t: 'brake' });
+  html = phone(ids[2]);
+  assert.match(html, /data-ui="letter"/);
+  g.as(ids[2], { t: 'pick', id: 'rom' });
+  assert.match(phone(ids[2]), /Ni tror<\/span><b>Rom/);
+  // Sista chansen säger att det är den.
+  while (!s.stop?.final) g.admin({ t: 'next' });
+  assert.match(phone(ids[3]), /Sista chansen: svara för 2 poäng/);
+  assert.match(V.stage(viewFor(g.room, null, 'stage'), g.clock.now + 4000), /<b>Sista chansen<\/b><span class="ss-whos">\d lag svarar/);
+  // Värden har stoppat tåget: spaken går inte att dra i.
+  while (s.step !== 'ride' || s.stop) g.admin({ t: 'next' });
+  g.admin({ t: 'pause' });
+  assert.match(phone(ids[0]), /Tåget är stoppat/);
+  assert.ok(!phone(ids[0]).includes('data-hold'));
+});
+
+test('ett läge sparat av förra versionen går att läsa: gamla lås gäller, och val utan broms glöms', () => {
+  const g = game();
+  const { s, ids } = g;
+  g.admin({ t: 'next' });
+  // Så såg läget ut före nödbromsen: val för sig, lås utan done, och inget stopp.
+  delete s.stop;
+  delete s.stopped;
+  delete s.resumed;
+  s.draft = { [ids[1]]: s.trip.id };
+  s.locked = { [ids[0]]: { id: s.trip.id, station: 0, at: g.clock.now } };
+  const room = normalize(JSON.parse(JSON.stringify(g.room)));
+  const old = { ...g, room, s: room.slutstation };
+  const now = g.clock.now;
+  const v = viewFor(room, `tok-${ids[0]}`, 'player');
+  assert.deepEqual(v.slutstation.mine.locked, { station: 0, id: s.trip.id, done: true, auto: false });
+  assert.deepEqual([v.slutstation.stop, v.slutstation.stopped], [null, 0]);
+  for (const tok of ids.map((id) => `tok-${id}`)) assert.ok(V.player(viewFor(room, tok, 'player'), now).length > 100);
+  assert.ok(V.stage(viewFor(room, null, 'stage'), now).length > 100);
+  assert.ok(V.admin(viewFor(room, null, 'admin'), now, '').length > 100);
+  void old;
+  // Resan går att spela klart med de nya reglerna.
+  const apply2 = (who, msg) => applyRoom(room, who, msg, who == null, now, g.rng);
+  assert.equal(apply2(`tok-${ids[1]}`, { t: 'brake' }), null);
+  assert.equal(apply2(`tok-${ids[1]}`, { t: 'pick', id: room.slutstation.trip.id }), null);
+  assert.equal(apply2(`tok-${ids[1]}`, { t: 'klar' }), null);
+  while (room.slutstation.step === 'ride') apply2(null, { t: 'next' });
+  assert.deepEqual(ids.map((id) => room.slutstation.scores[id]), [11, 10, 0, 0]);
 });
 
 test('fyra resor går att välja i lobbyn, och resedagboken följer med till nästa kväll', () => {
@@ -274,7 +554,20 @@ test('vyerna går att rita i varje steg för lag, publik, konduktör och värd',
     assert.ok(V.speech(viewFor(g.room, null, 'stage').slutstation).text);
   };
   draw();
-  for (let i = 0; i < 100 && s.step !== 'end'; i++) { g.admin({ t: 'next' }); draw(); }
+  const ids = g.room.teams.map((t) => t.id);
+  for (let i = 0; i < 200 && s.step !== 'end'; i++) {
+    g.admin({ t: 'next' });
+    draw();
+    // Under resan drar ett lag i taget i nödbromsen, väljer och blir klart, och allt ritas i varje läge.
+    if (s.step !== 'ride' || s.stop) continue;
+    const id = ids.find((x) => !s.locked[x]);
+    if (!id) continue;
+    g.as(id, { t: 'brake' });
+    draw();
+    g.as(id, { t: 'pick', id: s.trip.kind === 'barn' ? s.trip.tickets[0] : 'rom' });
+    draw();
+    if (i % 2) { g.as(id, { t: 'klar' }); draw(); }
+  }
   assert.equal(s.step, 'end');
 });
 
@@ -698,8 +991,7 @@ test('passet: varje lag får en utmärkelse, olika när det går, och bara posit
   const ids = g.room.teams.map((t) => t.id);
   g.admin({ t: 'next' });
   // Första laget svarar rätt vid första stationen. De andra väntar.
-  g.as(ids[0], { t: 'pick', id: s.trip.id });
-  g.as(ids[0], { t: 'brake' });
+  answer(g, ids[0], s.trip.id);
   while (s.step !== 'end') g.admin({ t: 'next' });
   const aw = awards(g.room);
   assert.deepEqual(Object.keys(aw).sort(), [...ids].sort());
@@ -733,13 +1025,32 @@ test('huset: konduktören läser det storbilden visar, lamporna följer resan oc
   assert.ok(want.say.text.includes(s.trip.clues[0].text));
   assert.equal(want.flash, undefined);
   const key = want.say.key;
-  g.as(ids[2], { t: 'pick', id: s.trip.tickets[0] });
   g.as(ids[2], { t: 'brake' });
   want = effect(g.room);
-  assert.equal(want.say.key, key, 'samma station: samma utrop');
+  assert.equal(want.say.text, `Nödbroms! Lag ${g.room.teams[2].name} svarar.`);
   assert.equal(want.flash.color, g.room.teams[2].color);
+  const stopKey = want.say.key;
+  g.clock.add(500);
+  g.as(ids[1], { t: 'brake' });
+  assert.equal(effect(g.room).say.key, stopKey, 'fler lag i samma stopp: inget nytt utrop');
+  assert.equal(effect(g.room).flash.color, g.room.teams[1].color);
+  // Bromsen kom innan ledtråden hade hunnit läsas: den läses om när tåget rullar.
   g.admin({ t: 'next' });
-  assert.notEqual(effect(g.room).say.key, key);
+  want = effect(g.room);
+  assert.ok(want.say.text.startsWith('Tåget rullar vidare. '));
+  assert.ok(want.say.text.includes(s.trip.clues[0].text));
+  assert.notEqual(want.say.key, key);
+  // En broms sent i stationen: ledtråden är redan läst.
+  g.clock.add(STATION_MS[s.trip.kind] - 2000);
+  g.as(ids[0], { t: 'brake' });
+  g.admin({ t: 'next' });
+  assert.equal(effect(g.room).say.text, 'Tåget rullar vidare.');
+  g.admin({ t: 'next' });
+  assert.equal(s.station, 1);
+  assert.ok(effect(g.room).say.text.includes(s.trip.clues[1].text));
+  // Sista chansen: konduktören säger vilka som svarar.
+  while (!s.stop?.final) g.admin({ t: 'next' });
+  assert.equal(effect(g.room).say.text, `Sista chansen. Lag ${g.room.teams[3].name} svarar för 2 poäng.`);
   while (s.step !== 'arrive') g.admin({ t: 'next' });
   want = effect(g.room);
   assert.equal(want.lights.mode, 'arrive');
@@ -784,16 +1095,16 @@ test('första laget som drar i spaken och har rätt får en poäng extra', () =>
   const g = game();
   const { s, ids } = g;
   g.admin({ t: 'next' });
-  // Barnresa: lag 0 drar fel först, lag 1 drar rätt, lag 2 drar rätt senare vid samma station, lag 3 väljer bara.
+  // Barnresa: lag 0 drar fel först, lag 1 drar rätt, lag 2 drar rätt senare vid samma station,
+  // lag 3 svarar rätt i sista chansen.
   const wrong = s.trip.tickets.find((id) => id !== s.trip.id);
-  g.as(ids[0], { t: 'pick', id: wrong });
-  g.as(ids[0], { t: 'brake' });
+  answer(g, ids[0], wrong);
   g.clock.add(1000);
-  g.as(ids[1], { t: 'pick', id: s.trip.id });
-  g.as(ids[1], { t: 'brake' });
+  answer(g, ids[1], s.trip.id);
   g.clock.add(1000);
-  g.as(ids[2], { t: 'pick', id: s.trip.id });
-  g.as(ids[2], { t: 'brake' });
+  answer(g, ids[2], s.trip.id);
+  while (!s.stop?.final) g.admin({ t: 'next' });
+  assert.deepEqual(viewFor(g.room, null, 'stage').slutstation.stop.teams, [ids[3]]);
   g.as(ids[3], { t: 'pick', id: s.trip.id });
   while (s.step === 'ride') g.admin({ t: 'next' });
   const r = s.results.at(-1).guesses;
@@ -801,11 +1112,17 @@ test('första laget som drar i spaken och har rätt får en poäng extra', () =>
   assert.equal(r[ids[1]].points, POINTS[0] + 1);
   assert.equal(r[ids[2]].first, undefined);
   assert.equal(r[ids[2]].points, POINTS[0]);
-  assert.equal(r[ids[3]].points, POINTS[4], 'ett val som låstes av sig självt får ingen extra poäng');
+  assert.equal(r[ids[3]].points, POINTS[4], 'sista chansen ger stationens poäng, också utan att laget hann trycka klart');
+  assert.equal(r[ids[3]].auto, true);
   assert.deepEqual([s.scores[ids[0]], s.scores[ids[1]], s.scores[ids[2]]], [0, 11, 10]);
   assert.match(V.stage(viewFor(g.room, null, 'stage'), g.clock.now), /först<\/small><b class="ss-pts">\+11/);
-  // Ingen drog rätt i spaken: ingen extra poäng.
+  // Ingen drog i nödbromsen, men ett lag svarar rätt i sista chansen: ingen extra poäng.
   while (s.step !== 'ride') g.admin({ t: 'next' });
+  while (!s.stop?.final) g.admin({ t: 'next' });
+  g.as(ids[0], { t: 'pick', id: s.trip.id });
+  g.as(ids[0], { t: 'klar' });
   while (s.step === 'ride') g.admin({ t: 'next' });
-  assert.ok(Object.values(s.results.at(-1).guesses).every((x) => !x?.first));
+  const last = s.results.at(-1).guesses;
+  assert.equal(last[ids[0]].points, POINTS[4]);
+  assert.ok(Object.values(last).every((x) => !x?.first));
 });

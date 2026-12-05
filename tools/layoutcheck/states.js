@@ -19,6 +19,9 @@ function snap(g, name) {
     const phones = { publik: viewFor(room, 'tok-aud', 'player'), lag: viewFor(room, `tok-${room.teams[0].id}`, 'player') };
     // Låtlinjen en i taget: också ett lag som inte står i tur, och ett som står utan pollett.
     if (room.latlinjen?.steal) { phones.rival = viewFor(room, `tok-${room.teams[1].id}`, 'player'); phones.pank = viewFor(room, `tok-${room.teams[2].id}`, 'player'); }
+    // Slutstation vid en nödbroms: också ett lag som svarar medan tåget står stilla.
+    const answering = room.slutstation?.stop ? room.teams.map((t) => t.id).find((id) => room.slutstation.locked[id]?.done === false) : null;
+    if (answering) phones.svarar = viewFor(room, `tok-${answering}`, 'player');
     cases.push({ name: `${room.game}-${name}`, now: clock.now, stage: viewFor(room, null, 'stage'), phones, admin: viewFor(room, null, 'admin') });
     return;
   }
@@ -230,8 +233,9 @@ for (const id of ['viskningen', 'alfabetet', 'tystnaden']) {
   snap(g, 'end');
 }
 
-// 8. Slutstation med sex lag och långa namn: en barnresa och en vuxenresa i varje steg, där alla lag
-// har bromsat vid samma station (flest flaggor på en gång), framme med gissningar långt bort och slutet.
+// 8. Slutstation med sex lag och långa namn: en barnresa och en vuxenresa i varje steg. Tre lag drar i
+// nödbromsen vid samma station (flest flaggor och flest namn i raden på en gång), de andra tre svarar i
+// sista chansen, och sedan framme med gissningar långt bort och slutet.
 {
   const g = setup(6, 4);
   longNames(g);
@@ -247,20 +251,35 @@ for (const id of ['viskningen', 'alfabetet', 'tystnaden']) {
   const ids = g.room.teams.map((t) => t.id);
   g.admin({ t: 'next' });
   for (let k = 0; k < 2; k++) {
-    // Varje lag väljer något, och hälften bromsar vid första stationen.
-    const pickOf = (i) => (s.trip.kind === 'barn' ? s.trip.tickets[i % 6] : ['rom', 'sankt-petersburg', 'buenos-aires', 'los-angeles', 'vatikanstaten', 'kopenhamn'][i]);
-    ids.forEach((id, i) => g.as(id, { t: 'pick', id: pickOf(i) }));
-    snap(g, `${s.trip.kind}-station1`);
+    const kind = s.trip.kind;
+    const pickOf = (i) => (kind === 'barn' ? s.trip.tickets[i % 6] : ['rom', 'sankt-petersburg', 'buenos-aires', 'los-angeles', 'vatikanstaten', 'kopenhamn'][i]);
+    snap(g, `${kind}-station1`);
+    // Hälften av lagen drar i nödbromsen vid första stationen: först blinkar storbilden, sedan står
+    // tåget stilla medan de svarar. Ett lag har valt orten med det längsta namnet.
     ids.slice(1, 4).forEach((id) => g.as(id, { t: 'brake' }));
+    g.clock.add(1000); // skakningen är över, blinken syns
+    snap(g, `${kind}-broms`);
+    g.clock.add(3300);
+    g.as(ids[1], { t: 'pick', id: pickOf(1) });
+    snap(g, `${kind}-stopp`);
+    ids.slice(1, 4).forEach((id, i) => { g.as(id, { t: 'pick', id: pickOf(i + 1) }); g.as(id, { t: 'klar' }); });
+    g.clock.add(3000);
+    g.admin({ t: 'next' }); // tåget rullar vidare
+    snap(g, `${kind}-vidare`);
     g.admin({ t: 'next' });
     g.admin({ t: 'next' });
-    snap(g, `${s.trip.kind}-station3`);
+    snap(g, `${kind}-station3`);
     g.admin({ t: 'next' });
-    snap(g, `${s.trip.kind}-station4`);
+    snap(g, `${kind}-station4`);
     g.admin({ t: 'next' });
-    snap(g, `${s.trip.kind}-station5`);
+    snap(g, `${kind}-station5`);
+    // Sista chansen: de tre lag som aldrig bromsade svarar samtidigt.
     g.admin({ t: 'next' });
-    snap(g, `${s.trip.kind}-framme`);
+    g.clock.add(4000);
+    [0, 4, 5].forEach((i) => g.as(ids[i], { t: 'pick', id: pickOf(i) }));
+    snap(g, `${kind}-sista`);
+    g.admin({ t: 'next' });
+    snap(g, `${kind}-framme`);
     g.admin({ t: 'next' });
     // Frågan på plats: hälften av lagen har svarat, sedan svaren.
     ids.slice(0, 3).forEach((id, i) => g.as(id, s.q.input === 'year' ? { t: 'svar', year: 1900 + i * 37 } : { t: 'svar', lat: 45 + i * 3, lon: 5 + i * 4 }));
