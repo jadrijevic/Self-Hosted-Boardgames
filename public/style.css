@@ -288,19 +288,100 @@ input{font:inherit;padding:10px 12px;border-radius:12px;border:2px solid var(--l
 .ss-top b{font-size:6vh;color:inherit;color:var(--ink)}
 .ss-dark .ss-top b{color:#F4EFE6}
 .ss-top em{font-style:normal;padding:.4vh 1.2vw;border-radius:2vh;background:#E9B63A;color:#1B2430}
-/* Nödbroms: översta raden säger vem som svarar och hur länge tåget väntar. Raden är lika hög som den vanliga. */
-.ss-top.ss-stop{align-items:center;gap:1.4vw;margin:-.8vh -1.2vw;padding:.8vh 1.2vw;border-radius:2.2vh;background:#E9B63A;color:#1B2430;font-size:4vh;white-space:nowrap}
-.ss-top.ss-stop>b,.ss-dark .ss-top.ss-stop>b{flex:none;font-weight:900;color:#1B2430}
-.ss-whos{min-width:0;font-weight:800}
-.ss-who{display:inline-block;padding:0 1vw;border-radius:1.4vh;background:var(--c,#1B2430);color:#fff;font-weight:900}
-.ss-secs{flex:none;margin-left:auto;min-width:7.2vh;height:7.2vh;line-height:7.2vh;border-radius:50%;background:#1B2430;color:#fff;font-size:4.4vh;font-weight:900;text-align:center;font-variant-numeric:tabular-nums}
+/* Landskapet utanför tåget: lager som glider förbi, se public/slutstation-landskap.js */
+.ss-scene{position:absolute;inset:0;overflow:hidden;container-type:size}
+.ss-world{position:absolute;left:50%;top:50%;width:100%;width:max(100cqw,177.78cqh);aspect-ratio:16/9;transform:translate(-50%,-50%);container-type:size;overflow:hidden}
+.ss-lay{position:absolute;left:0;width:300%;will-change:transform;animation:ss-roll var(--t) linear var(--p) infinite}
+.ss-lay svg{display:block;width:100%;height:100%}
+.ss-lay.still{animation-play-state:paused}
+.ss-lay.brake{animation:ss-glide 1.5s cubic-bezier(.5,1,.89,1) var(--pg) 1 both}
+.ss-lay.start{animation:ss-roll var(--t) linear var(--p) infinite,ss-glide 1.5s cubic-bezier(.11,0,.5,0) var(--pg) 1}
+@keyframes ss-roll{to{transform:translateX(-33.3333%)}}
+@keyframes ss-glide{from{transform:translateX(var(--x0))}to{transform:translateX(var(--x1))}}
+.ss-sun{position:absolute;left:0;top:0;width:10cqh;height:10cqh;margin:-5cqh;border-radius:50%;background:var(--c);box-shadow:0 0 7cqh 2cqh color-mix(in srgb,var(--c) 55%,transparent);animation:ss-sun var(--sd) linear var(--sp) 1 both}
+.ss-sun.still{animation-play-state:paused}
+@keyframes ss-sun{from{transform:translate(calc(var(--sx0)*1cqw),calc(var(--sy0)*1cqh))}to{transform:translate(calc(var(--sx1)*1cqw),calc(var(--sy1)*1cqh))}}
+.ss-haze{position:absolute;left:0;right:0;top:42%;height:24%;background:linear-gradient(transparent,var(--c));opacity:.5}
+.ss-dusk{position:absolute;inset:0;background:#0B1630;pointer-events:none}
+.ss-stars,.ss-snow{position:absolute;left:0;top:0;width:100%;pointer-events:none}
+.ss-world>.ss-stars{height:44%}
+.ss-world>.ss-snow{height:100%}
+.ss-flake2{animation:ss-fall2 var(--t) linear var(--p) infinite}
+@keyframes ss-fall2{to{transform:translate(-160px,960px)}}
+/* En webbläsare som inte kan mäta mot rutan (äldre än 2022) visar landskapet utan sol, skylt och tunnel */
+@supports not (width:1cqw){.ss-sun,.ss-skylt,.ss-tunnel{display:none}}
+/* Stationsskylten vid spåret och tunneln vid varje ny station ligger i landskapet */
+.ss-skylt{position:absolute;left:100%;top:13%;animation:ss-skylt var(--d) linear var(--p) 1 both}
+.ss-skylt.still{animation-play-state:paused}
+@keyframes ss-skylt{to{transform:translateX(-140cqw)}}
+.ss-skylt-in{position:relative;width:34cqw;padding:2cqh 1.6cqw 2.4cqh;border:.9cqh solid #fff;border-radius:2cqh;background:#1E4E8C;color:#fff;text-align:center;box-shadow:0 1.2cqh 3cqh rgba(0,0,0,.3)}
+.ss-skylt-in::before,.ss-skylt-in::after{content:"";position:absolute;top:100%;width:1.1cqw;height:60cqh;background:#3A2E25}
+.ss-skylt-in::before{left:5cqw}
+.ss-skylt-in::after{right:5cqw}
+.ss-skylt-in b{display:block;font-size:8cqh;font-weight:900;line-height:1.05}
+.ss-skylt-in span{display:block;font-size:4.6cqh;font-weight:800;color:#FFD86B}
+.ss-skylt-in.brake{animation:ss-skyltbroms 1.5s cubic-bezier(.5,1,.89,1) var(--pg) 1 both}
+.ss-skylt-in.start{animation:ss-skyltstart 1.5s cubic-bezier(.5,1,.89,1) var(--pg) 1 both}
+@keyframes ss-skyltbroms{to{transform:translateX(-7.5cqw)}}
+@keyframes ss-skyltstart{from{transform:translateX(-7.5cqw)}to{transform:none}}
+.ss-tunnel{position:absolute;inset:0;background:#080C18;box-shadow:5cqw 0 6cqw 3cqw #080C18;overflow:hidden;animation:ss-tunnel 1.6s cubic-bezier(.6,0,.4,1) var(--p) 1 both}
+.ss-tunnel::before{content:"";position:absolute;left:0;top:34%;width:300%;height:1.4cqh;border-radius:1cqh;background:repeating-linear-gradient(90deg,#FFD86B 0 7cqw,transparent 7cqw 34cqw);opacity:.85;animation:ss-lampor .4s linear infinite}
+@keyframes ss-tunnel{0%,48%{transform:translateX(0)}100%{transform:translateX(-112%)}}
+@keyframes ss-lampor{to{transform:translateX(-34cqw)}}
+
+/* Resan på storbilden: landskapet över hela bilden, och ovanpå det skylten högst upp, ledtråden,
+   kartan eller biljetterna och linjen med tåget längst ner. */
+.ss-resa{grid-template-columns:minmax(0,1fr) 34vw;grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:"hud hud" "clue aside" "band band";padding-bottom:0;background:#0F1B2D}
+.ss-hud{grid-area:hud;position:relative;z-index:2;display:flex;align-items:center;gap:1.4vw;min-height:7.6vh;font-size:4vh;color:#fff}
+.ss-tag{display:inline-flex;align-items:baseline;gap:1vw;padding:.8vh 1.6vw;border-radius:2.4vh;background:rgba(9,16,32,.74)}
+.ss-tag b{font-size:5vh;font-weight:900}
+.ss-hud em{font-style:normal;padding:.8vh 1.4vw;border-radius:2.4vh;background:#E9B63A;color:#1B2430;font-weight:800}
+.ss-skytag{padding:.8vh 1.6vw;border-radius:2.4vh;background:rgba(9,16,32,.6);font-weight:700}
+.ss-cluebox{grid-area:clue;position:relative;z-index:2;align-self:end;justify-self:start;max-width:100%;padding:2.4vh 2.4vw 2.8vh;border-radius:3vh;background:rgba(9,16,32,.86);box-shadow:0 1.6vh 4vh rgba(0,0,0,.35)}
+.ss-cluebox .ss-kicker{color:#FFD86B}
+.ss-cluebox .ss-text{font-size:6.4vh;-webkit-line-clamp:5}
+.ss-cluebox.mid .ss-text{font-size:5.2vh;-webkit-line-clamp:6}
+.ss-cluebox.long .ss-text{font-size:4.4vh;-webkit-line-clamp:7}
+.ss-cluebox.in{animation:ss-cluein .5s cubic-bezier(.2,.9,.3,1) var(--d) both}
+@keyframes ss-cluein{from{opacity:0;transform:translateY(4vh)}}
+.ss-aside{grid-area:aside;position:relative;z-index:2;align-self:end;display:flex;flex-direction:column;gap:1.2vh;min-height:0}
+.ss-aside .ss-frame.map{align-self:flex-end;width:auto;height:38vh;max-width:100%;border-color:#fff;background:#fff;box-shadow:0 1.6vh 4vh rgba(0,0,0,.35)}
+.ss-aside .ss-cap{color:#fff;text-shadow:0 .3vh 1vh rgba(0,0,0,.7)}
+.ss-kidsride{grid-template-columns:minmax(0,1fr) 44vw}
+.ss-tixbox{padding:1.6vh 1.2vw 2vh;border-radius:3vh;background:#FBF6EE;color:var(--ink);box-shadow:0 1.6vh 4vh rgba(0,0,0,.35)}
+.ss-tixbox .ss-kicker{margin-bottom:1vh;color:#B9760F}
+.ss-photo.post{position:absolute;z-index:1;left:5vw;top:15vh;width:21vw;aspect-ratio:4/3;object-fit:cover;border:.9vh solid #fff;border-radius:.8vh;transform:rotate(-3deg);box-shadow:0 1.2vh 3vh rgba(0,0,0,.45)}
+/* Linjen längst ner: flaggorna överst, tåget under dem och stationerna på rälsen */
+.ss-band{grid-area:band;position:relative;z-index:2;margin:0 -4vw;padding:0 4vw;background:linear-gradient(transparent,rgba(9,16,32,.88) 56%)}
+.ss-band .ss-line{height:31vh}
+.ss-band .ss-rail{top:25vh;background:repeating-linear-gradient(90deg,#C9D2DC 0 1.4vw,transparent 1.4vw 2.2vw)}
+.ss-band .ss-node b{top:22.5vh;background:#0F1B2D;border-color:#C9D2DC;color:#E8EDF3}
+.ss-band .ss-node.now b{top:21vh;background:#E9B63A;border-color:#E9B63A;color:#1B2430}
+.ss-band .ss-node.past b{background:#8A7330;border-color:#8A7330;color:#0F1B2D;opacity:1}
+.ss-band .ss-node small{display:none}
+.ss-band .ss-flags{top:13.6vh;flex-direction:row;flex-wrap:wrap-reverse;justify-content:center;width:max-content;max-width:30vw}
+.ss-band .ss-node.i0 .ss-flags{justify-content:flex-start}
+.ss-band .ss-train{top:14.2vh}
+/* Nödbroms: skylten över bildens överkant, en blink i lagets färg och ett rött sken så länge tåget står */
+.ss-hud.ss-stop{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"title who clock" "title more clock";align-items:center;gap:.4vh 2vw;padding:1.2vh 2vw;border-radius:3vh;background:#E9B63A;color:#1B2430;box-shadow:0 1.6vh 4vh rgba(0,0,0,.4);animation:ss-skyltner .45s cubic-bezier(.2,1.4,.4,1) var(--p) 1 both}
+@keyframes ss-skyltner{from{transform:translateY(-160%)}}
+.ss-stitle{grid-area:title;font-size:8vh;font-weight:900;line-height:1;text-transform:uppercase;letter-spacing:.02em}
+.ss-stop.final .ss-stitle{font-size:6vh;text-transform:none;letter-spacing:0}
+.ss-whos{grid-area:who;display:flex;flex-wrap:wrap;align-items:center;gap:.6vh 1vw;min-width:0;font-size:4.4vh;font-weight:800}
+.ss-whos b{font-weight:900}
+.ss-whos i{font-style:normal}
+.ss-who{padding:.2vh 1.2vw;border-radius:1.6vh;background:var(--c,#1B2430);color:#fff;font-size:3.8vh;font-weight:900;white-space:nowrap}
+.ss-more{grid-area:more;font-size:var(--min);font-weight:800}
+.ss-secs{grid-area:clock;min-width:11vh;height:11vh;line-height:11vh;border-radius:50%;background:#1B2430;color:#fff;font-size:6.4vh;font-weight:900;text-align:center;font-variant-numeric:tabular-nums}
+.ss-blixt{position:absolute;inset:0;z-index:6;background:var(--c);pointer-events:none;animation:ss-blixt .9s ease-out var(--p) 1 both}
+@keyframes ss-blixt{from{opacity:.8}to{opacity:0}}
+.ss-resa.stopped::after{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;box-shadow:inset 0 0 14vh rgba(228,87,46,.75);animation:ss-larm 1s ease-in-out infinite alternate}
+@keyframes ss-larm{from{opacity:.35}to{opacity:1}}
 .ss-kicker em{font-style:normal;color:#E4572E}
 .ss-dark .ss-kicker em{color:#FFD86B}
 .ss-flag.answering{animation:ss-answering 1s ease-in-out infinite alternate}
 @keyframes ss-answering{from{box-shadow:0 0 0 0 var(--c)}to{box-shadow:0 0 0 .7vh #E9B63A}}
 .ss-text{margin:.8vh 0 0;font-size:5.4vh;font-weight:800;line-height:1.18;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
-.ss-ride{grid-template-columns:minmax(0,1fr) 38vw;grid-template-rows:auto 1fr auto;grid-template-areas:"top side" "clue side" "line line"}
-.ss-ride .ss-clue{grid-area:clue;align-self:center}
 .ss-side{grid-area:side;display:flex;flex-direction:column;gap:1.4vh;justify-content:center;min-height:0}
 .ss-frame{border-radius:3vh;overflow:hidden;border:1vh solid #22324D;background:#22324D;aspect-ratio:5/3;max-height:52vh}
 .ss-kids .ss-frame{border-color:#7A4B2A;background:#7A4B2A}
@@ -327,12 +408,13 @@ input{font:inherit;padding:10px 12px;border-radius:12px;border:2px solid var(--l
 .ss-train.held{animation-play-state:paused}
 .ss-train svg{display:block;width:100%}
 @keyframes ss-move{from{left:calc(var(--in) + var(--a) * (100% - 2 * var(--in)) / 5)}to{left:calc(var(--in) + (var(--a) + 1) * (100% - 2 * var(--in)) / 5)}}
+/* Kan webbläsaren mäta mot linjen flyttas tåget utan att sidan räknas om för varje bildruta */
+@supports (width:1cqw){
+  .ss-line{container-type:inline-size}
+  @keyframes ss-move{from{transform:translateX(-50%)}to{transform:translateX(calc(-50% + (100cqw - 2 * var(--in)) / 5))}}
+}
 /* Barnresan */
 .ss-kids.ss-ride,.ss-kids:not(.ss-arrive){grid-template-columns:minmax(0,1fr) 44vw;grid-template-rows:auto 1fr auto;grid-template-areas:"top top" "win side" "line line"}
-.ss-kwin{grid-area:win;display:flex;flex-direction:column;gap:2vh;min-height:0}
-.ss-kwin .ss-frame{max-height:32vh} /* plats för lagens flaggor ovanför linjen */
-.ss-kwin .ss-text{font-size:5vh;-webkit-line-clamp:3}
-.ss-kside{grid-area:side;display:flex;flex-direction:column;gap:1.6vh;min-height:0}
 .ss-tix{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1.4vh 1vw}
 .ss-tix1{position:relative;display:flex;flex-direction:column;align-items:center;gap:.4vh;padding:1.4vh .6vw;border-radius:2.4vh;background:var(--bg);border:.5vh solid transparent;box-shadow:0 .8vh 2vh rgba(27,36,48,.12);background:linear-gradient(var(--bg) 0 0) padding-box}
 .ss-tix1 .pic{display:grid;place-items:center;width:100%;aspect-ratio:4/3;border-radius:1.6vh;background:var(--bg);font-size:9vh;line-height:1}
@@ -357,9 +439,12 @@ input{font:inherit;padding:10px 12px;border-radius:12px;border:2px solid var(--l
 .ss-pts{display:grid;place-items:center;width:8vh;height:8vh;border-radius:50%;background:#E9B63A;color:#1B2430;font-size:5vh!important;font-weight:900}
 .ss-far,.ss-none{color:var(--muted)}
 /* Början och slutet */
-.ss-intro{background:#0F1B2D;color:#F4EFE6;--muted:#A9B4C6;align-content:center;justify-items:start;padding:6vh 8vw}
+.ss-intro{align-content:center;justify-items:start}
+.ss-ipanel{position:relative;z-index:2;max-width:50vw;padding:3vh 3vw 3.4vh;border-radius:3vh;background:rgba(9,16,32,.86);box-shadow:0 1.6vh 4vh rgba(0,0,0,.35)}
+.ss-ipanel .ss-sub{color:#E8EDF3}
+.ss-ipanel .ss-big{font-size:min(12vh,7.4vw)}
 .ss-big{font-size:16vh;font-weight:900;letter-spacing:-.03em;line-height:1;color:#E9B63A}
-.ss-rules{margin:1vh 0;padding-left:5vh;display:grid;gap:1.2vh;font-size:4.4vh;font-weight:700;line-height:1.25}
+.ss-rules{margin:1.6vh 0;padding-left:5vh;display:grid;gap:1.2vh;font-size:3.8vh;font-weight:700;line-height:1.25}
 .ss-end{grid-template-columns:minmax(0,1fr) 44vw;grid-template-rows:minmax(0,1fr) auto;grid-template-areas:"map text" "stamps stamps"}
 .ss-endmap{grid-area:map;border-radius:3vh;overflow:hidden;min-height:0}
 .ss-endtext{grid-area:text;align-self:center;display:flex;flex-direction:column;gap:2vh}
@@ -550,20 +635,10 @@ input{font:inherit;padding:10px 12px;border-radius:12px;border:2px solid var(--l
 /* ---- Slutstation: rörelse, broms, ankomst och ställning ----
    Allt som rör sig räknas från klockan eller från när något hände (negativ fördröjning), så att
    storbilden kan ritas om mitt i en rörelse utan att den börjar om. */
-.ss-par{animation:ss-pan var(--t) linear var(--p) infinite}
-.ss-win:not(.moving) .ss-par{animation-play-state:paused}
-@keyframes ss-pan{to{transform:translateX(-400px)}}
-.ss-flake{animation:ss-fall var(--t) linear var(--p) infinite}
-@keyframes ss-fall{to{transform:translate(-40px,260px)}}
-.ss-sign{animation:ss-sign 5.5s cubic-bezier(.2,.7,.3,1) var(--p) both}
-@keyframes ss-sign{0%{transform:translateX(330px)}30%{transform:translateX(0)}78%{transform:translateX(0)}100%{transform:translateX(-340px)}}
-.ss-st1,.ss-st2{fill:#FFF;text-anchor:middle;font-weight:900}
-.ss-st1{font-size:22px}.ss-st2{font-size:17px;font-weight:700}
 
-.ss-nod{position:absolute;inset:0;z-index:6;display:grid;place-content:center;gap:2vh;padding:0 6vw;text-align:center;background:var(--c);color:#FFF;pointer-events:none;animation:ss-nod 2.6s ease-out var(--p) both}
-.ss-nod b{font-size:10vh;font-weight:900;line-height:1.05;letter-spacing:-.02em}
-.ss-nod small{font-size:5vh;font-weight:800}
-@keyframes ss-nod{0%{opacity:0;transform:scale(.9)}7%{opacity:.96;transform:scale(1)}78%{opacity:.96}100%{opacity:0;visibility:hidden}}
+
+
+
 .ss.shake{animation:ss-shake .55s linear var(--sp) both}
 @keyframes ss-shake{0%,100%{transform:none}15%{transform:translate(-1.2vw,.8vh) rotate(-.4deg)}35%{transform:translate(1.1vw,-.7vh) rotate(.3deg)}55%{transform:translate(-.7vw,.5vh)}75%{transform:translate(.4vw,-.2vh)}}
 
@@ -584,11 +659,25 @@ input{font:inherit;padding:10px 12px;border-radius:12px;border:2px solid var(--l
 @keyframes ss-drop{from{opacity:0;transform:translateY(-2vh) rotate(-12deg) scale(.7)}to{opacity:1;transform:rotate(3deg)}}
 .ss-photo.drop.l{animation-name:ss-dropl}
 @keyframes ss-dropl{from{opacity:0;transform:translateY(-2vh) rotate(12deg) scale(.7)}to{opacity:1;transform:rotate(-3deg)}}
-.ss-arrive .ss-card{position:relative;animation:ss-in .5s ease-out var(--d) both}
-.ss-conf{position:absolute;left:50%;top:50%;width:0;height:0;pointer-events:none}
-.ss-conf i{position:absolute;width:1.1vh;height:1.8vh;border-radius:.2vh;background:var(--c);animation:ss-burst 1.3s cubic-bezier(.1,.8,.3,1) calc(var(--d) + 300ms) both}
-.ss-conf i:nth-child(3n){background:#F5C342}.ss-conf i:nth-child(3n+1){background:#FFF}
-@keyframes ss-burst{from{opacity:1;transform:rotate(calc(var(--k) * 25.7deg)) translateY(0) scale(.3)}70%{opacity:1}to{opacity:0;transform:rotate(calc(var(--k) * 25.7deg + 90deg)) translateY(-14vh) scale(1)}}
+.ss-arrive .ss-card,.ss-cards.timed .ss-card{position:relative;animation:ss-in .5s ease-out var(--d) both}
+/* Ankomsten ligger över landskapet: texten och korten får en mörk botten så att de går att läsa */
+.ss-arrive>.ss-atext,.ss-arrive>.ss-amap,.ss-arrive>.ss-cards{position:relative;z-index:2}
+.ss-arrive .ss-atext{justify-self:start;max-width:100%;padding:2.4vh 2.4vw 2.8vh;border-radius:3vh;background:rgba(9,16,32,.84);box-shadow:0 1.6vh 4vh rgba(0,0,0,.35)}
+.ss-arrive .ss-sub{color:#E8EDF3}
+.ss-arrive .ss-amap{border:.9vh solid #fff;box-shadow:0 1.6vh 4vh rgba(0,0,0,.35)}
+.ss-arrive .ss-card{display:flex;flex-wrap:wrap;align-items:center;gap:.2vh 1vw;background:rgba(9,16,32,.9);box-shadow:0 1vh 3vh rgba(0,0,0,.35)}
+.ss-arrive .ss-cn{flex:0 0 100%;overflow-wrap:normal;color:#C9D2DC}
+.ss-arrive .ss-card>.ss-dom{margin-left:auto}
+.ss-arrive .ss-cards.n4{grid-template-columns:repeat(2,minmax(0,1fr))}
+.ss-arrive .ss-cards.n5,.ss-arrive .ss-cards.n6{grid-template-columns:repeat(3,minmax(0,1fr))}
+.ss-arrive .ss-cg{overflow-wrap:normal;font-size:max(var(--min),min(5vh,calc(38vw / var(--w))))}
+.ss-fwords{display:flex;flex-wrap:wrap;align-items:center;gap:.6vh .3em;min-width:0}
+.ss-arrive .ss-dom,.ss-cards.timed .ss-dom{animation:ss-dom .45s cubic-bezier(.3,1.6,.5,1) calc(var(--d) + 450ms) both}
+@keyframes ss-dom{from{opacity:0;transform:scale(.4)}}
+.ss-conf{position:absolute;left:50%;top:50%;width:1.3vh;height:1.3vh;margin:-.65vh;border-radius:.3vh;pointer-events:none;animation:ss-burst 1.3s cubic-bezier(.1,.8,.3,1) calc(var(--d) + 500ms) both}
+@keyframes ss-burst{from{opacity:0;box-shadow:0 0 var(--c),0 0 #F5C342,0 0 #FFF,0 0 var(--c),0 0 #F5C342,0 0 #FFF,0 0 var(--c),0 0 #F5C342,0 0 #FFF,0 0 var(--c),0 0 #F5C342,0 0 #FFF,0 0 var(--c),0 0 #F5C342}
+  6%{opacity:1}70%{opacity:1}
+  to{opacity:0;box-shadow:-13vh -3vh var(--c),-11vh -8vh #F5C342,-8vh -12vh #FFF,-5vh -15vh var(--c),-2vh -13vh #F5C342,1vh -16vh #FFF,4vh -14vh var(--c),7vh -12vh #F5C342,10vh -9vh #FFF,13vh -4vh var(--c),-7vh -5vh #F5C342,6vh -6vh #FFF,-3vh -9vh var(--c),3vh -10vh #F5C342}}
 
 @property --n{syntax:'<integer>';inherits:false;initial-value:0}
 .ss-race{position:absolute;inset:5vh 6vw;z-index:5;display:flex;flex-direction:column;justify-content:center;gap:1.4vh;padding:3vh 4vw;border-radius:3vh;background:#13233A;color:#F4EFE6;box-shadow:0 3vh 8vh rgba(0,0,0,.5);animation:ss-raise .6s ease-out var(--p) both}
@@ -615,7 +704,8 @@ input{font:inherit;padding:10px 12px;border-radius:12px;border:2px solid var(--l
 .player .ss-race.small .ss-rn{font-size:1.1rem;animation:none}
 
 @media (prefers-reduced-motion: reduce){
-  .ss-par,.ss-flake,.ss.shake{animation:none}
+  .ss-lay,.ss-sun,.ss-flake2,.ss-skylt,.ss-skylt-in,.ss-tunnel,.ss.shake,.ss-resa.stopped::after{animation:none}
+  .ss-tunnel{display:none}
 }
 
 /* ---- Slutstation: passet och hemresan ---- */

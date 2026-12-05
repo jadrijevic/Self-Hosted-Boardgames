@@ -44,12 +44,18 @@ MEASURE = """
     if (el.ownerSVGElement) continue;
     const r = el.getBoundingClientRect();
     if (!r.width || !r.height) continue;
-    const name = '.' + String(el.className || el.tagName).trim().split(' ').join('.');
-    if (r.left < -0.5 || r.right > vw + 0.5) bad.add(name + ': sticker ut i sidled');
-    if (el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).display !== 'inline') bad.add(name + ': innehållet är bredare än rutan');
+    const name = '.' + String(el.getAttribute('class') || el.tagName).trim().split(' ').join('.');
+    // En ruta märkt data-clip klipper sitt innehåll (landskapet i Slutstation, där lagren är bredare
+    // än bilden och glider förbi). Rutan själv ska rymmas. Det som ligger i den mäts bara på textens storlek.
+    const clip = el.closest('[data-clip]');
+    const inside = clip && clip !== el;
+    if (!inside && (r.left < -0.5 || r.right > vw + 0.5)) bad.add(name + ': sticker ut i sidled');
+    if (!clip && el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).display !== 'inline') bad.add(name + ': innehållet är bredare än rutan');
     if (!big) continue;
-    margin = Math.min(margin, r.top, vh - r.bottom);
-    if (r.top < -0.5 || r.bottom > vh + 0.5) bad.add(name + ': utanför bilden i höjdled');
+    if (!inside) {
+      margin = Math.min(margin, r.top, vh - r.bottom);
+      if (r.top < -0.5 || r.bottom > vh + 0.5) bad.add(name + ': utanför bilden i höjdled');
+    }
     const text = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
     // Värdens egna knappar på storbilden får vara mindre.
     if (text && !el.classList.contains('ctl') && parseFloat(getComputedStyle(el).fontSize) < min) bad.add(name + ': text under 3,5 % av bildhöjden');

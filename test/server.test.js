@@ -7,6 +7,7 @@ import path from 'node:path';
 import WebSocket from 'ws';
 import QRCode from 'qrcode';
 import { startServer } from '../server/server.js';
+import { voice } from '../server/rost.js';
 import { wifiPayload } from '../server/wifi.js';
 
 function client(port, hello) {
@@ -656,4 +657,42 @@ test('lokförarens knapp tas emot från storbilden men inte från en mobil', asy
   } finally {
     await app.close();
   }
+});
+
+test('konduktören säger varje replik en gång, och repliken efteråt bara om spelet står kvar där', () => {
+  const said = [];
+  const timers = [];
+  const speak = voice((player, text) => said.push(`${player}: ${text}`), { timer: (fn, ms) => { timers.push({ fn, ms }); return {}; } });
+  const run = (ms) => timers.filter((t) => t.ms === ms).forEach((t) => t.fn());
+  // En replik utan väntan sägs direkt, och inte igen för samma nyckel.
+  speak({ player: 'kök', key: 'a', text: 'Ledtråd ett.' });
+  speak({ player: 'kök', key: 'a', text: 'Ledtråd ett.' });
+  assert.deepEqual(said, ['kök: Ledtråd ett.']);
+  // Vid ankomsten: först var tåget är, efter en stund. Sedan vilka som hade rätt.
+  const arrive = { player: 'kök', key: 'framme', text: 'Framme!', delay: 2200, then: { text: 'Lag Röd hade rätt.', delay: 9200 } };
+  speak(arrive);
+  speak(arrive);
+  assert.deepEqual(timers.map((t) => t.ms), [2200, 9200]);
+  assert.equal(said.length, 1, 'inget sägs före sin tid');
+  run(2200);
+  run(9200);
+  assert.deepEqual(said.slice(1), ['kök: Framme!', 'kök: Lag Röd hade rätt.']);
+  // Har spelet gått vidare till en ny replik tiger den gamla repliken efteråt.
+  timers.length = 0;
+  speak({ ...arrive, key: 'framme2' });
+  speak({ player: 'kök', key: 'fråga', text: 'Var ligger Rom?' });
+  run(9200);
+  assert.ok(!said.slice(3).includes('kök: Lag Röd hade rätt.'));
+  assert.equal(said.at(-1), 'kök: Var ligger Rom?');
+  // Och likaså när inget ska sägas längre, som under en melodi.
+  timers.length = 0;
+  const count = said.length;
+  speak({ ...arrive, key: 'framme3' });
+  speak(undefined);
+  run(9200);
+  assert.equal(said.length, count);
+  // En replik efteråt utan text räknas inte.
+  timers.length = 0;
+  speak({ player: 'kök', key: 'x', text: 'Hej.', then: null });
+  assert.deepEqual(timers, []);
 });
