@@ -54,6 +54,7 @@ Finns Kiwix (Wikipedia offline) på servern visas ett foto ur resmålets artikel
 ## Poäng
 
 - Rätt svar ger stationens poäng. Fel svar och inget svar ger noll. Närmast på plats ger 2. Ingen ställning sjunker.
+- Laget som drog i spaken först av dem som hade rätt får en poäng extra, också på den sista resan. Ett val som låstes av sig självt vid ankomsten räknas inte. Lag som drar vid samma station får annars samma poäng.
 - Mest poäng efter sista resan vinner. Vid lika delar lagen segern.
 - Slutet visar vinnaren och kvällens resor på kartan. Övriga lag visas med sina poäng, utan plats.
 - Mellan resorna visas ställningen som tåg på var sitt spår som rullar fram till lagets poäng.

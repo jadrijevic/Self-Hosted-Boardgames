@@ -632,6 +632,10 @@ input{font:inherit;padding:10px 12px;border-radius:12px;border:2px solid var(--l
 .ss-pts{width:auto!important;min-width:8vh;padding:0 1.2vh;border-radius:4vh!important}
 .player .ss-pts{min-width:48px;padding:0 8px}
 .player .ss-stamps{grid-template-columns:1fr}
+.ss-firstpts{display:flex;align-items:center;justify-content:flex-end;gap:.8vw}
+.ss-firstpts small{font-size:var(--min);font-weight:900;color:#E9B63A;text-transform:uppercase;letter-spacing:.06em}
+.ss-kids .ss-firstpts small{color:#B9760F}
+.player .ss-firstpts{gap:8px}.player .ss-firstpts small{font-size:.8rem}
 
 /* Låtlinjen: en mörk scen med vinylskiva, och lagens tidslinjer som kort i årets färg. */
 .ll{position:fixed;inset:0;padding:3.5vh 3.5vw;display:flex;flex-direction:column;gap:2vh;font-size:var(--min);overflow:hidden;background:radial-gradient(ellipse at 15% 0%,#3B2A6B 0,#1A1333 50%,#0C0A1C 100%);color:#F6F0FF;--muted:#C9B8FF}

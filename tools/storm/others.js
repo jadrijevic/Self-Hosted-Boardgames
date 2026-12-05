@@ -70,6 +70,12 @@ export const DRIVERS = {
       const out = [];
       const g = room.slutstation;
       if (before) for (const [id, v] of Object.entries(before.scores)) if (g.scores[id] < v) out.push(`poängen minskade för ${id}: ${v} → ${g.scores[id]}`);
+      // Extrapoängen till första rätta: högst ett lag per resa, och bara ett som drog rätt i spaken.
+      for (const r of g.results) {
+        const firsts = Object.values(r.guesses).filter((x) => x?.first);
+        if (firsts.length > 1) out.push('flera lag fick extrapoängen');
+        if (firsts.some((x) => !x.right || x.auto)) out.push('extrapoängen gick till ett lag som inte drog rätt');
+      }
       for (const [team, v] of Object.entries(views)) {
         const s = v.slutstation;
         if (s.answers) out.push(`värdens svarslista syns för ${team}`);
