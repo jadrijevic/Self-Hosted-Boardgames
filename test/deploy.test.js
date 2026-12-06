@@ -501,7 +501,33 @@ test('kontrollen godkänner en fungerande server och underkänner en som inte sv
   assert.equal(count(good.out, '  OK      '), 13);
   assert.match(good.out, /  OK      händelseloggen skrivs\n  OK      händelseloggen går att läsa som text/);
   assert.match(good.out, /  \.\.      ingen wifi-kod är inställd \(WIFI_SSID\)/);
+  assert.match(good.out, /  \.\.      Slutstation: inga foton till Julafton 2026 finns på servern\. De hämtas med knappen Hämta fotona/);
   assert.doesNotMatch(good.out, /FEL|VARNING/);
+
+  // Fotona till Slutstations program: ett foto räknas när värden har lagt upp alla sex versionerna.
+  const key = await new Promise((resolve, reject) => {
+    const ws = new WebSocket(`ws://127.0.0.1:${app.port}/ws`);
+    ws.on('open', () => ws.send(JSON.stringify({ t: 'hello', kind: 'admin', pin: '1234' })));
+    ws.on('message', (raw) => { const m = JSON.parse(raw.toString()); if (m.t === 'welcome') { ws.close(); resolve(m.key); } });
+    ws.on('error', reject);
+  });
+  const upload = async (foto, levels) => {
+    for (const n of levels) {
+      const res = await fetch(`http://127.0.0.1:${app.port}/foto/${foto}/${n}`, { method: 'POST', headers: { 'X-Admin-Key': key }, body: Buffer.from([0xff, 0xd8, 0xff, 0xe0, n]) });
+      assert.equal(res.status, 204);
+    }
+  };
+  await upload('jul2026-1', [0, 1, 2, 3, 4, 5]);
+  await upload('jul2026-2', [0, 1, 2]); // avbruten: den skarpa bilden kom aldrig fram
+  const some = await kontroll({ PORT: String(app.port), DATA_DIR: dataDir, ADMIN_PIN: '1234' });
+  assert.equal(some.code, 0, some.out);
+  assert.match(some.out, /  VARNING Slutstation: 1 av 4 foton till Julafton 2026 finns på servern/);
+  for (const n of [2, 3, 4]) await upload(`jul2026-${n}`, [0, 1, 2, 3, 4, 5]);
+  const all = await kontroll({ PORT: String(app.port), DATA_DIR: dataDir, ADMIN_PIN: '1234' });
+  assert.equal(all.code, 0, all.out);
+  assert.match(all.out, /  OK      Slutstation: alla 4 foton till Julafton 2026 finns på servern/);
+  assert.equal(count(all.out, '  OK      '), 14);
+  assert.doesNotMatch(all.out, /FEL|VARNING/);
 
   // Med ett gästnät inställt provas wifi-koden också. Är det inställt i .env men inte hos servern är något fel.
   const wifi = await kontroll({ PORT: String(withWifi.port), DATA_DIR: wifiDir, ADMIN_PIN: '1234', WIFI_SSID: 'Syna-gast' });

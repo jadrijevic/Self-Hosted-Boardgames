@@ -1778,3 +1778,106 @@ test('utan frågor på plats har kvällens program inga, och lottade resor har e
   h.admin({ t: 'next' });
   assert.deepEqual([r.step, r.journey], ['ride', 1]);
 });
+
+// ---- värdens foton, som klarnar under resan ----
+
+import { fotoNow } from '../games/slutstation/game.js';
+
+test('värdens foto klarnar station för station, och den skarpa bilden kommer vid ankomsten', () => {
+  const g = setup(4, 3);
+  g.admin({ t: 'setGame', game: 'slutstation' });
+  g.admin({ t: 'setProgram', id: 'jul2026' });
+  // Servern säger till när ett foto är upplagt. Ingen annan får det, och nyckeln ska gå att ha som mapp.
+  assert.equal(g.as('rod', { t: 'foto', key: 'jul2026-1' }), 'bara servern säger det');
+  for (const bad of ['', 'Fel', '../x', 'a b', '__proto__', 7, null]) assert.equal(g.admin({ t: 'foto', key: bad }), 'ogiltig nyckel', String(bad));
+  assert.equal(g.admin({ t: 'foto', key: 'jul2026-1', by: 'Anna Andersson', licens: 'CC BY-SA 4.0' }), null);
+  assert.equal(g.admin({ t: 'foto', key: 'jul2026-2', by: '<script>x</script>'.repeat(20) }), null);
+  assert.equal(g.room.foton['jul2026-2'].by.length, 80);
+  assert.ok(!/[<>]/.test(g.room.foton['jul2026-2'].by));
+  assert.equal(g.admin({ t: 'fotoBort', key: 'finns-inte' }), 'fotot finns inte');
+  assert.equal(g.as('rod', { t: 'fotoBort', key: 'jul2026-2' }), 'bara värden får göra det');
+  // Värden ser vilka foton som finns och vilka programmet vill ha. Titlarna ritas aldrig i lobbyn.
+  const admin = viewFor(g.room, null, 'admin');
+  assert.deepEqual(admin.foton, ['jul2026-1', 'jul2026-2']);
+  assert.equal(admin.fotoJobb.length, 4);
+  const lobby = V.lobby(admin);
+  assert.match(lobby, /2 av 4 foton finns på servern/);
+  assert.match(lobby, /data-ui="foton">Hämta fotona igen</);
+  for (const j of admin.fotoJobb) assert.ok(!lobby.includes(j.titel) && !lobby.includes(j.titel.split(' ')[0]), 'fotots titel står i lobbyn');
+  // Varje foto har en titel på Commons, och upphovsman och licens att falla tillbaka på. Egna steg är
+  // fem bredder som växer, från några få punkter till högst 80: fotot ska klarna, aldrig bli suddigare.
+  for (const j of admin.fotoJobb) {
+    assert.match(j.titel, /^[^/\\:]+\.jpe?g$/i);
+    assert.ok(j.av && j.licens, `foto ${j.key} saknar upphovsman eller licens`);
+    if (!j.steg) continue;
+    assert.equal(j.steg.length, 5);
+    assert.ok(j.steg.every((w, i) => Number.isInteger(w) && w >= 3 && w <= 80 && (i === 0 || w > j.steg[i - 1])), `foto ${j.key} har stegen ${j.steg}`);
+  }
+  for (const who of [viewFor(g.room, 'tok-rod', 'player'), viewFor(g.room, null, 'stage')]) assert.deepEqual([who.foton, who.fotoJobb], [undefined, undefined]);
+  assert.equal(fotoNow(g.room), null, 'i lobbyn finns inget foto att visa');
+
+  g.admin({ t: 'start' });
+  const s = g.room.slutstation;
+  assert.equal(fotoNow(g.room), null, 'inte i introt heller');
+  g.admin({ t: 'next' });
+  const stage = () => viewFor(g.room, null, 'stage');
+  const phone = () => viewFor(g.room, 'tok-rod', 'player');
+  const v = g.room.foton['jul2026-1'].v;
+  // Barnresan: en version per station, från den suddigaste. Fotot fyller storbilden bakom biljetterna.
+  for (let st = 0; st < 5; st++) {
+    assert.deepEqual(fotoNow(g.room), { key: 'jul2026-1', level: st });
+    for (const view of [stage(), phone()]) assert.deepEqual(view.slutstation.foto, { n: st, k: `0.${v}` });
+    const html = V.stage(stage(), g.clock.now);
+    const want = st === 0 ? [0] : [st - 1, st]; // den förra versionen ligger under medan den nya tonar in
+    assert.deepEqual([...html.matchAll(/src="\/foto\/nu\/(\d)\?k=0\.\d+"/g)].map((m) => Number(m[1])), want);
+    assert.match(html, /<div class="ss-fotobg ride" data-clip aria-hidden="true"><img class="ss-photo fill/);
+    assert.ok(!html.includes('ss-scene'), 'i barnresan står fotot i stället för landskapet');
+    assert.ok(!html.includes('/bild/nu'), 'med värdens foto visas inte fotot ur Kiwix');
+    assert.match(V.player(phone(), g.clock.now), new RegExp(`src="/foto/nu/${st}\\?k=0\\.${v}"`));
+    if (st < 4) g.admin({ t: 'next' });
+  }
+  while (s.step === 'ride') g.admin({ t: 'next' });
+  // Framme: den skarpa bilden fyller storbilden, med namnet på den som tog den.
+  assert.deepEqual(fotoNow(g.room), { key: 'jul2026-1', level: 5 });
+  assert.deepEqual(stage().slutstation.foto, { n: 5, k: `0.${v}`, by: 'Anna Andersson', licens: 'CC BY-SA 4.0' });
+  let html = V.stage(stage(), g.clock.now + 4000);
+  assert.match(html, /class="ss ss-dark ss-arrive hasfoto"/);
+  assert.match(html, /<div class="ss-fotobg" data-clip aria-hidden="true"><img class="ss-photo fill" src="\/foto\/nu\/5\?k=/);
+  assert.match(html, /<p class="ss-fotoby" data-solo>Foto: Anna Andersson, CC BY-SA 4\.0<\/p>/);
+  assert.ok(!html.includes('ss-scene'), 'fotot står i stället för landskapet');
+  assert.match(V.player(phone(), g.clock.now + 4000), /<div class="ss-pphoto"><img class="ss-photo " src="\/foto\/nu\/5\?k=[^"]+"[^>]*><span>Foto: Anna Andersson, CC BY-SA 4\.0<\/span>/);
+  // Fotot står kvar under frågorna på plats.
+  g.admin({ t: 'next' });
+  assert.deepEqual([s.step, fotoNow(g.room).level], ['plats', 5]);
+
+  // Vuxenresan: fotot står i en ram bredvid ledtråden, lika stort hela resan. Från 4 poäng ligger kartan
+  // som en liten ruta i fotots hörn, med texten om ringen under.
+  while (!(s.step === 'ride' && s.journey === 1)) g.admin({ t: 'next' });
+  html = V.stage(stage(), g.clock.now);
+  assert.match(html, /<div class="ss-aside"><div class="ss-frame foto" data-solo><img class="ss-photo fill/);
+  assert.ok(!html.includes('ss-resa wide'), 'ledtråden delar bredden med fotot');
+  g.admin({ t: 'next' }); g.admin({ t: 'next' }); g.admin({ t: 'next' });
+  assert.equal(s.station, 3);
+  html = V.stage(stage(), g.clock.now);
+  assert.match(html, /<div class="ss-aside"><div class="ss-frame foto" data-solo><img class="ss-photo fill[^>]*><img class="ss-photo fill[^>]*><div class="ss-frame map inset"><svg.*<\/svg><\/div><\/div><p class="ss-cap">Någonstans i ringen<\/p><\/div>/s);
+  assert.equal(html.split('class="ss-frame map').length - 1, 1, 'kartan ritas en gång');
+  // Tas fotot bort försvinner det ur spelet direkt.
+  assert.equal(g.admin({ t: 'fotoBort', key: 'jul2026-2' }), null);
+  assert.equal(fotoNow(g.room), null);
+  assert.equal(stage().slutstation.foto, null);
+  assert.ok(!V.stage(stage(), g.clock.now).includes('/foto/nu/'));
+  // En resa utan foto på servern, och en kväll med lottade resmål, har inget.
+  while (!(s.step === 'ride' && s.journey === 2)) g.admin({ t: 'next' });
+  assert.equal(fotoNow(g.room), null);
+  const h = setup(3, 2);
+  h.admin({ t: 'foto', key: 'jul2026-1' });
+  h.admin({ t: 'setGame', game: 'slutstation' });
+  h.admin({ t: 'start' });
+  h.admin({ t: 'next' });
+  assert.equal(fotoNow(h.room), null);
+  assert.equal(viewFor(h.room, null, 'stage').slutstation.foto, null);
+  // Ett sparat läge från före fotona saknar listan över foton.
+  delete h.room.foton;
+  normalize(h.room);
+  assert.deepEqual(h.room.foton, {});
+});

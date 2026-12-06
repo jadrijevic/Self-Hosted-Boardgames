@@ -2,19 +2,19 @@
 // och får tillbaka en ögonblicksbild av läget, filtrerad efter sin roll.
 
 import http from 'node:http';
-import { mkdirSync, readFileSync, renameSync } from 'node:fs';
-import { readFile } from 'node:fs/promises';
+import { existsSync, mkdirSync, readFileSync, renameSync } from 'node:fs';
+import { readFile, mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomBytes, randomInt } from 'node:crypto';
 import { WebSocketServer } from 'ws';
 import QRCode from 'qrcode';
-import { newRoom, addDevice, apply, viewFor, prune, isValidRoom, normalize, tick } from './room.js';
+import { newRoom, addDevice, apply, viewFor, prune, isValidRoom, normalize, tick, FOTO_KEY } from './room.js';
 import { wifiPayload } from './wifi.js';
 import { createLog, summary } from './log.js';
 import { GAMES } from './games.js';
 import { voice } from './rost.js';
-import { saver } from './save.js';
+import { saver, writeWhole } from './save.js';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const PUBLIC = path.join(ROOT, 'public');
@@ -56,6 +56,22 @@ function load(file) {
 
 // Sätter en omvänd proxy sådana här rubriker kommer anropet inte direkt från nätet hemma.
 const PROXY_HEADERS = ['forwarded', 'x-forwarded-for', 'x-forwarded-host', 'x-forwarded-proto', 'x-real-ip'];
+// Ett foto som värden lägger upp får vara högst så här stort, i byte. Den skarpa versionen är ungefär en tiondel.
+const FOTO_MAX = 4_000_000;
+// Läser kroppen i ett anrop, eller ger null om den är större än gränsen.
+function readBody(req, max) {
+  return new Promise((resolve, reject) => {
+    const parts = [];
+    let size = 0;
+    req.on('data', (part) => {
+      size += part.length;
+      if (size <= max) parts.push(part); // det som kommer över gränsen läses förbi, så att svaret går fram
+      else parts.length = 0;
+    });
+    req.on('end', () => resolve(size > max ? null : Buffer.concat(parts)));
+    req.on('error', reject);
+  });
+}
 
 // logic går att byta ut i tester. I drift är det alltid spellogiken i room.js.
 // wifi är gästnätets namn och lösenord ({ ssid, password }), eller null. Med wifi visar storbilden en wifi-kod före spelets kod.
@@ -66,6 +82,13 @@ export async function startServer({ port = 8080, dataDir = './data', adminPin, p
   const file = path.join(dataDir, 'room.json');
   const pin = adminPin ? String(adminPin) : String(randomInt(1000, 10000));
   const room = load(file);
+  // Ett foto som står i läget men saknar filer på disken, till exempel efter en återställd säkerhetskopia,
+  // stryks. Resan får då sitt foto ur Kiwix, och lobbyn visar att fotot behöver hämtas igen.
+  for (const key of Object.keys(room.foton ?? {})) {
+    if (FOTO_KEY.test(key) && [0, 1, 2, 3, 4, 5].every((n) => existsSync(path.join(dataDir, 'foton', key, `${n}.jpg`)))) continue;
+    delete room.foton[key];
+    console.error(`Fotot ${key} saknar filer i ${path.join(dataDir, 'foton')}. Det hämtas igen från lobbyn.`);
+  }
   const log = createLog(dataDir);
   await log.boot(room);
   const conns = new Map(); // ws -> { token, kind, isAdmin }
@@ -279,6 +302,39 @@ export async function startServer({ port = 8080, dataDir = './data', adminPin, p
         // Adressen har en ny nyckel varje resa (?k=), så mobilen får spara bilden och slipper hämta den vid varje uppdatering.
         res.writeHead(200, { 'Content-Type': img.type, 'Cache-Control': 'private, max-age=3600', 'X-Content-Type-Options': 'nosniff' });
         return res.end(img.body);
+      }
+      // Egna foton, som klarnar under resan. Värdens webbläsare gör sex versioner av varje foto, från
+      // färgfläckar (0) till skarp bild (5), och lägger upp dem här. Bara värden får det.
+      const up = req.method === 'POST' ? /^\/foto\/([^/]+)\/([0-5])$/.exec(pathname) : null;
+      if (up) {
+        if (!adminKeys.has(String(req.headers['x-admin-key'] ?? ''))) return reply(res, 403, 'text/plain; charset=utf-8', 'Bara värden får lägga upp foton');
+        const [, key, level] = up;
+        if (!FOTO_KEY.test(key)) return reply(res, 400, 'text/plain; charset=utf-8', 'Ogiltig nyckel');
+        const body = await readBody(req, FOTO_MAX);
+        if (!body) return reply(res, 413, 'text/plain; charset=utf-8', 'Fotot är för stort');
+        if (!(body[0] === 0xff && body[1] === 0xd8 && body[2] === 0xff)) return reply(res, 400, 'text/plain; charset=utf-8', 'Fotot ska vara en JPEG');
+        const dir = path.join(dataDir, 'foton', key);
+        await mkdir(dir, { recursive: true });
+        await writeWhole(path.join(dir, `${level}.jpg`), body);
+        // Den skarpa bilden kommer sist. Då finns alla versioner, och spelet får veta att fotot går att visa.
+        if (level === '5') {
+          let info = {};
+          try { info = JSON.parse(decodeURIComponent(String(req.headers['x-foto-info'] ?? '%7B%7D'))); } catch { /* utan uppgifter visas fotot utan namn */ }
+          if (!logic.apply(room, null, { t: 'foto', key, by: info?.by, licens: info?.licens }, true, Date.now())) changed('foto');
+        }
+        return reply(res, 204, 'text/plain; charset=utf-8', '');
+      }
+      // Fotot till det som visas just nu, i en av sina versioner. Spelet avgör vilket foto det är och hur
+      // skarp version som får lämnas ut, så att ingen mobil kan hämta den skarpa bilden i förväg.
+      const nu = /^\/foto\/nu\/([0-5])$/.exec(pathname);
+      if (nu) {
+        const allowed = room.phase === 'game' ? GAMES[room.game].fotoNow?.(room) ?? null : null;
+        const level = Number(nu[1]);
+        if (!allowed || level > allowed.level || !FOTO_KEY.test(allowed.key)) return reply(res, 404, 'text/plain; charset=utf-8', 'Ingen bild');
+        const img = await readFile(path.join(dataDir, 'foton', allowed.key, `${level}.jpg`)).catch(() => null);
+        if (!img) return reply(res, 404, 'text/plain; charset=utf-8', 'Ingen bild');
+        res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, max-age=3600', 'X-Content-Type-Options': 'nosniff' });
+        return res.end(img);
       }
       // Släktens galleri: gubbarna från Gubben, de senaste först. Sidan /galleri.html ritar dem.
       if (pathname === '/galleri.json') return reply(res, 200, 'application/json; charset=utf-8', JSON.stringify(room.gallery ?? []));

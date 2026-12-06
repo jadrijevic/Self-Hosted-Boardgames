@@ -18,8 +18,12 @@ Skärmbilder sparas för varje steg och roll, en per steg, till granskning.
     python3 tools/robots/robots.py [spel ...]          (standard: alla)
 
 Miljövariabler: CHROME, PORT (8098), BILDER (mapp för skärmbilderna), FRO (frö), LAG (antal lag, 4),
-STOLD=1 (Låtlinjen spelas en i taget, med stöld), MAL (Låtlinjens mål: 6, 8 eller 10) och
-PROGRAM (Slutstation spelas med kvällens program, till exempel jul2026).
+STOLD=1 (Låtlinjen spelas en i taget, med stöld), MAL (Låtlinjens mål: 6, 8 eller 10),
+PROGRAM (Slutstation spelas med kvällens program, till exempel jul2026) och FOTO (en bildfil som
+får vara programmets foton; annars en ritad toning).
+
+Med PROGRAM hämtar värden programmets foton med knappen i lobbyn, från ett låtsat Wikimedia Commons,
+och storbilden ska sedan visa ett foto under varje resa och när tåget är framme.
 """
 import importlib.util
 import json
@@ -257,6 +261,26 @@ def main():
             phones.append(Phone(browser, "publik (tappar)", "tappar", "audience", None, rep))
             pages = {"storbild": stage, "värd": host, **{ph.name: ph.page for ph in phones}}
 
+            foton = {"hämtade": False, "antal": 0, "sedda": set(), "saknas": set()}
+
+            def fetch_photos():
+                # Värden trycker på Hämta fotona. Commons är låtsat: samma bild till alla resor.
+                cors = {"access-control-allow-origin": "*"}
+                real = os.environ.get("FOTO")
+                body = pathlib.Path(real).read_bytes() if real else check.png(960, 640)
+                kind = "image/jpeg" if real and real.lower().endswith((".jpg", ".jpeg")) else "image/png"
+                info = {"width": 960, "height": 640, "thumbwidth": 960, "thumbheight": 640, "thumburl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1a/Robot.jpg/960px-Robot.jpg?utm_source=commons.wikimedia.org",
+                        "extmetadata": {"Artist": {"value": "Robotarnas fotograf"}, "LicenseShortName": {"value": "CC BY-SA 4.0"}}}
+                host.route("https://commons.wikimedia.org/w/api.php*", lambda route: route.fulfill(json={"query": {"pages": {"1": {"imageinfo": [info]}}}}, headers=cors))
+                host.route("https://thumb.wikimedia.org/**", lambda route: route.fulfill(content_type=kind, body=body, headers=cors))
+                host.click("[data-ui=foton]")
+                try:
+                    host.wait_for_function("document.querySelector('#ss-fotolage')?.textContent.startsWith('Alla ')", timeout=30000)
+                    foton["hämtade"] = True
+                    foton["antal"] = int(host.inner_text("#ss-fotolage").split()[1])  # "Alla 4 foton är hämtade."
+                except Exception:
+                    rep.fail("fotona hämtades inte", host.inner_text("#ss-fotolage"))
+
             def shoot(game):
                 step = host.evaluate("document.documentElement.dataset.step || ''")
                 for role, pg, ph in (("storbild", stage, None), ("värd", host, None), ("lag", phones[0].page, phones[0]), ("publik", phones[-1].page, phones[-1])):
@@ -273,6 +297,32 @@ def main():
                     if role in ("lag", "publik", "värd"):
                         for bad in pg.evaluate(check.PAGE)["bad"]:
                             rep.fail("sidan ryms inte i bredd", f"{step} {role}: {bad}")
+
+            def photo_check():
+                # Med programmets foton på servern ska storbilden visa ett under resan och när tåget är framme,
+                # en ny version för varje station. Varje version fotograferas en gång.
+                if not foton["hämtade"]:
+                    return
+                last = "[...document.querySelectorAll(\"img.ss-photo[data-photo^='foto:']\")].pop()"
+                key = stage.evaluate(f"document.querySelector('.ss-resa, .ss-arrive') ? ({last}?.dataset.photo ?? '') : null")
+                if key is None or key in foton["sedda"]:
+                    return
+                step = stage.evaluate("document.documentElement.dataset.step || ''")
+                if key == "":
+                    if step not in foton["saknas"]:
+                        foton["saknas"].add(step)
+                        rep.fail("fotot saknas på storbilden", step)
+                    return
+                foton["sedda"].add(key)
+                try:
+                    stage.wait_for_function(f"(() => {{ const i = {last}; return i && i.dataset.photo === {json.dumps(key)} && i.complete && i.naturalWidth > 0 && i.classList.contains('ok'); }})()", timeout=4000)
+                except Exception:
+                    rep.fail("fotot laddas inte på storbilden", f"{step}: {key}")
+                    return
+                rep.counts["versioner av foton på storbilden"] += 1
+                stage.wait_for_timeout(650)  # fotot tonar in
+                _, resa, version = key.split(":")
+                stage.screenshot(path=str(SHOTS / f"foto-resa{int(resa.split('.')[0]) + 1}-version{version}-storbild.png"))
 
             def caught_up():
                 # Alla skärmar ska visa serverns läge inom tre sekunder.
@@ -308,6 +358,7 @@ def main():
                     host.click(f"button[data-do=setProgram][data-id='{os.environ['PROGRAM']}']")
                     host.wait_for_selector(f"button.on[data-do=setProgram][data-id='{os.environ['PROGRAM']}']")
                     LIMIT_S[game] = 720  # programmet har tre frågor på plats per resa och förklaringar vid ankomsten
+                    fetch_photos()
                 host.click("button[data-do=start]")
                 started = time.time()
                 last_v, last_change = -1, time.time()
@@ -341,6 +392,7 @@ def main():
                         except Exception as e:
                             rep.counts["tryck som missade"] += 1
                     shoot(game)
+                    photo_check()
                     v = lage()["v"]
                     if v != last_v:
                         last_v, last_change = v, time.time()
@@ -353,6 +405,11 @@ def main():
                             rep.fail("en skärm kom inte ikapp", f"{game} {step}: {lagging}")
                 shoot(game)
                 ended = host.evaluate("document.documentElement.dataset.step || ''").endswith(":end")
+                if foton["hämtade"] and ended:
+                    # Varje resa i programmet ska ha visat sitt skarpa foto när tåget var framme.
+                    sharp = {k.split(":")[1].split(".")[0] for k in foton["sedda"] if k.endswith(":5")}
+                    if len(sharp) < foton["antal"]:
+                        rep.fail("det skarpa fotot visades inte för alla resor", f"{len(sharp)} av {foton['antal']} resor: {sorted(foton['sedda'])}")
                 results[game] = {"klar": ended, "sekunder": round(time.time() - started), "värdens tryck": clicks}
                 for lagging in caught_up():
                     rep.fail("en skärm kom inte ikapp", f"{game} slutet: {lagging}")

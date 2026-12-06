@@ -8,6 +8,8 @@ import { TASKS, taskById } from '../../games/syna/tasks.js';
 import { setup, playRound } from '../../test/helpers.js';
 import { platsQuestion } from '../../games/slutstation/game.js';
 import { LATAR } from '../../games/latlinjen/latar.js';
+import { PROGRAM } from '../../games/slutstation/program.js';
+import { STEG } from '../../public/foto.js';
 
 const LONG = ['Mormors gänget', 'Kusinerna Berg', 'Farfars pojkar', 'Tomtenissarna', 'Glöggmästarna', 'Pepparkakorna'];
 const cases = [];
@@ -337,6 +339,10 @@ for (const id of ['viskningen', 'alfabetet', 'tystnaden']) {
   longNames(g);
   g.admin({ t: 'setGame', game: 'slutstation' });
   g.admin({ t: 'setProgram', id: 'jul2026' });
+  // Värden har lagt upp foton till den andra och den tredje resan, en vuxenresa och en barnresa. Då står
+  // fotot bredvid ledtråden och fyller ankomsten. De två andra resorna ritas utan foto.
+  // Upphovsmannen är så lång som servern tar emot, 80 tecken: raden under fotot ska rymmas ändå.
+  for (const n of [2, 3]) g.admin({ t: 'foto', key: `jul2026-${n}`, by: 'Matti&Keti; Lorenz.King at Giessen.university.de och Anna-Karin Andersson-Lindqvist', licens: 'CC BY-SA 4.0' });
   g.admin({ t: 'start' });
   const s = g.room.slutstation;
   const ids = g.room.teams.map((t) => t.id);
@@ -345,7 +351,7 @@ for (const id of ['viskningen', 'alfabetet', 'tystnaden']) {
     const kind = s.trip.kind;
     const label = `program-resa${n + 1}`;
     const wrong = kind === 'barn' ? s.trip.tickets.find((x) => x !== s.trip.id) : 'sankt-petersburg';
-    for (let st = 0; st < (kind === 'barn' ? 2 : 4); st++) {
+    for (let st = 0; st < (kind === 'barn' ? 2 : 5); st++) {
       // Sex sekunder in på stationen: de första trådarna har kommit, den sista är på väg.
       g.clock.add(6000);
       snap(g, `${label}-station${st + 1}`);
@@ -521,4 +527,6 @@ for (const id of ['viskningen', 'alfabetet', 'tystnaden']) {
 const lobby = setup(6, 5);
 longNames(lobby);
 
-process.stdout.write(JSON.stringify({ lobby: lobby.room, cases }));
+// Bredderna som fotona till kvällens program ska få i sina fem suddiga versioner, resa för resa.
+const fotosteg = PROGRAM.jul2026.resor.map((r) => r.foto?.steg ?? STEG);
+process.stdout.write(JSON.stringify({ lobby: lobby.room, cases, fotosteg }));

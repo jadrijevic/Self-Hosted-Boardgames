@@ -788,6 +788,7 @@ export function view(room, ctx) {
     mine: own ? { locked: g.locked[own] ? { station: g.locked[own].station, id: g.locked[own].id ?? null, done: final(g.locked[own]), auto: Boolean(g.locked[own].auto) } : null } : null,
     history: g.results.map((r) => ({ kind: r.kind, name: r.name, lat: r.lat, lon: r.lon })),
     photo: picture(room) ? t.photo ?? 'x' : null, // nyckel till /bild/nu när ett foto får visas, annars null
+    foto: fotoView(room), // värdens eget foto av resmålet, i den version som får visas nu
   };
   if (ctx.isAdmin) out.answers = Object.fromEntries(Object.keys(g.scores).map((id) => [id, { locked: g.locked[id] ? { station: g.locked[id].station, id: g.locked[id].id ?? null, done: final(g.locked[id]) } : null, name: g.locked[id]?.id && t ? nameOf(t.kind, g.locked[id].id) : null }]));
   if (g.step === 'ride') {
@@ -891,6 +892,28 @@ export function effect(room) {
 
 // Artikeln i svenska Wikipedia vars foto får visas just nu: från 4 poäng för vuxna, 6 poäng för barnen,
 // och när tåget är framme. Före det finns ingen bild att hämta, så adressen avslöjar inget.
+// Det klienterna får veta om fotot: vilken version som gäller, en nyckel som byts med resan och fotot,
+// och vem som har tagit det när den skarpa bilden visas.
+function fotoView(room) {
+  const f = fotoNow(room);
+  if (!f) return null;
+  const { v, by, licens } = room.foton[f.key];
+  return { n: f.level, k: `${room.slutstation.journey}.${v}`, ...(f.level === 5 ? { by, licens } : {}) };
+}
+
+// Fotot som värden har lagt upp för resan, och hur skarp version som får visas nu: 0 till 4 för
+// resans fem stationer och 5, den skarpa, när tåget är framme. Servern lämnar aldrig ut en skarpare
+// version än så. Nyckeln säger vilken resa i programmet det är, inte vart resan går.
+const fotoKey = (g) => (g.program && PROGRAM[g.program] ? `${g.program}-${g.journey + 1}` : null);
+export function fotoNow(room) {
+  const g = room.slutstation;
+  if (!g?.trip) return null;
+  const key = fotoKey(g);
+  if (!key || !Object.hasOwn(room.foton ?? {}, key)) return null;
+  if (g.step === 'ride') return { key, level: Math.min(g.station, STATIONS - 1) };
+  return ['arrive', 'plats', 'platssvar'].includes(g.step) ? { key, level: 5 } : null;
+}
+
 export function picture(room) {
   const g = room.slutstation;
   const t = g?.trip;

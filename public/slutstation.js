@@ -1,7 +1,8 @@
 // Vyerna för Slutstation: storbild, mobil och värd. Varje funktion tar hela läget och ger tillbaka HTML.
 // Mobilen visar allt som storbilden visar. Storbilden är oftast en laptop på några meters håll, så den
 // bär linjen, flaggorna, fönstret och kartan i stora former; ledtrådens text läses också upp.
-import { esc } from './common.js';
+import { esc, store } from './common.js';
+import { fetchAll } from './foto.js';
 import { lag, col, fmt, winners, others, endButton, team } from './vy.js';
 import { PLACES, PLACE, LETTERS, letterOf } from './slutstation-platser.js';
 import { LAND, LAKES } from './slutstation-karta.js';
@@ -72,6 +73,16 @@ const TRAIN = '<svg viewBox="0 0 120 44"><rect x="2" y="6" width="104" height="3
 // inte finns tas bort och efterfrågas inte igen, och då syns det som ligger under: fönstret eller kartan.
 const photoState = new Map(); // nyckel -> true när fotot har laddats, false när det inte finns
 function photo(g, cls = '') {
+  // Värdens eget foto av resmålet, i den version som får visas nu. Den förra versionen ligger kvar
+  // under medan den nya tonar in, så att bilden klarnar utan att blinka till.
+  if (g.foto) {
+    const img = (n) => {
+      const key = `foto:${g.foto.k}:${n}`;
+      if (photoState.get(key) === false) return '';
+      return `<img class="ss-photo ${cls}${photoState.get(key) ? ' ok' : ''}" src="/foto/nu/${n}?k=${encodeURIComponent(g.foto.k)}" data-photo="${esc(key)}" alt="">`;
+    };
+    return `${g.foto.n > 0 && g.foto.n < 5 ? img(g.foto.n - 1) : ''}${img(g.foto.n)}`;
+  }
   const k = g.photo;
   if (!k || photoState.get(k) === false) return '';
   return `<img class="ss-photo ${cls}${photoState.get(k) ? ' ok' : ''}" src="/bild/nu?k=${encodeURIComponent(k)}" data-photo="${esc(k)}" alt="">`;
@@ -158,7 +169,7 @@ function rideScene(g, { id = 'ss', withSign = true } = {}) {
 const skyText = (sky) => ({ dag: 'Där är det dag nu', skymning: 'Där skymmer det nu', natt: 'Där är det natt nu' }[sky] ?? '');
 
 // Kartan. points: orter att få med i bilden. Rutan anpassas efter dem och efter bildens form.
-function mapSvg({ points = [], pins = [], circle = null, ring = null, lines = [], aspect = 1.6, minKm = 1600, labels = [], box = null, tap = false }) {
+function mapSvg({ points = [], pins = [], circle = null, ring = null, lines = [], aspect = 1.6, minKm = 1600, labels = [], box = null, tap = false, thick = 1 }) {
   const all = [...points, ...pins, ...(circle ? [circle] : [])].map((p) => project(p.lat, p.lon));
   if (circle) {
     const [cx, cy] = project(circle.lat, circle.lon);
@@ -181,11 +192,11 @@ function mapSvg({ points = [], pins = [], circle = null, ring = null, lines = []
   let extra = '';
   if (ring) {
     const [hx, hy] = P(HOME);
-    extra += `<circle cx="${hx}" cy="${hy}" r="${kmToUnits(ring.km, HOME.lat)}" class="ss-ring" style="stroke-width:${u * 0.5}"/>`;
+    extra += `<circle cx="${hx}" cy="${hy}" r="${kmToUnits(ring.km, HOME.lat)}" class="ss-ring" style="stroke-width:${u * 0.5 * thick}"/>`;
   }
   if (circle) {
     const [x, y] = P(circle);
-    extra += `<circle cx="${x}" cy="${y}" r="${kmToUnits(circle.km, circle.lat)}" class="ss-circle" style="stroke-width:${u * 0.6}"/>`;
+    extra += `<circle cx="${x}" cy="${y}" r="${kmToUnits(circle.km, circle.lat)}" class="ss-circle" style="stroke-width:${u * 0.6 * thick}"/>`;
   }
   for (const l of lines) {
     const [ax, ay] = P(l.from);
@@ -201,7 +212,7 @@ function mapSvg({ points = [], pins = [], circle = null, ring = null, lines = []
       : `<path d="M${x} ${y} l${-u * 1.1} ${-u * 2.2} a${u * 1.25} ${u * 1.25} 0 1 1 ${u * 2.2} 0Z" fill="${p.color}" stroke="#fff" stroke-width="${u * 0.25}"/>`;
   }
   const [hx, hy] = P(HOME);
-  extra += `<circle cx="${hx}" cy="${hy}" r="${u * 0.9}" class="ss-home" style="stroke-width:${u * 0.35}"/>`;
+  extra += `<circle cx="${hx}" cy="${hy}" r="${u * 0.9 * thick}" class="ss-home" style="stroke-width:${u * 0.35 * thick}"/>`;
   for (const l of labels) {
     const [x, y] = P(l);
     // Etiketten står till vänster om punkten när punkten ligger i bildens högra halva.
@@ -280,11 +291,21 @@ function rideStage(s, g) {
   // Ledtråden kommer in när tunneln har passerat. Efter ett stopp står den kvar.
   const text = clueText(g, c.text);
   const clue = `<div class="ss-cluebox${words > 24 ? ' xl' : words > 22 ? ' long' : words > 12 ? ' mid' : ''}${fresh ? ' in' : ''}" data-solo style="--d:${Math.round((g.station ? 1100 : 500) - done)}ms"><p class="ss-kicker">Ledtråd ${g.station + 1} · ${g.points[g.station]} poäng</p><p class="ss-text${text.includes('class="ss-tr') ? ' tr' : ''}">${text}</p></div>`;
+  // Värdens foto av resmålet klarnar för varje station. I vuxenresan står det i en ram bredvid ledtråden,
+  // lika stort hela resan: när kartan kommer ligger den som en liten ruta i fotots hörn, så att fotot
+  // inte krymper just när det börjar gå att tyda. I barnresan, där biljetterna står till höger, fyller
+  // fotot hela bilden bakom dem: barnen tävlar med ögonen.
+  // Som liten ruta i fotots hörn ritas ringarna och Säffle med tjockare streck, så att de syns på håll.
+  const map = !kids && t.circle ? mapSvg({ points: [HOME], circle: t.circle, ring: t.ring, aspect: 1.25, minKm: 900, thick: g.foto ? 2.2 : 1 }) : '';
+  const cap = map ? `<p class="ss-cap">${t.ring ? `${milText(t.ring.km)} från Säffle` : 'Någonstans i ringen'}</p>` : '';
+  const fotoFrame = g.foto && !kids ? `<div class="ss-frame foto" data-solo>${photo(g, 'fill')}${map ? `<div class="ss-frame map inset">${map}</div>` : ''}</div>` : '';
+  const back = g.foto && kids ? `<div class="ss-fotobg ride" data-clip aria-hidden="true">${photo(g, 'fill')}</div>` : rideScene(g);
   const aside = kids
     ? `<div class="ss-aside"><div class="ss-tixbox" data-solo><p class="ss-kicker">Vart åker vi? Barnen svarar.</p>${tickets(t, null, false)}</div></div>`
-    : t.circle ? `<div class="ss-aside"><div class="ss-frame map" data-solo>${mapSvg({ points: [HOME], circle: t.circle, ring: t.ring, aspect: 1.25, minKm: 900 })}${photo(g, `card ${awayFrom([HOME, t.circle], t.circle)}`)}</div><p class="ss-cap">${t.ring ? `${milText(t.ring.km)} från Säffle` : 'Någonstans i ringen'}</p></div>` : '';
+    : fotoFrame ? `<div class="ss-aside">${fotoFrame}${cap}</div>`
+    : map ? `<div class="ss-aside"><div class="ss-frame map" data-solo>${map}${photo(g, `card ${awayFrom([HOME, t.circle], t.circle)}`)}</div>${cap}</div>` : '';
   const flash = brakeFlash(s, g);
-  return `<div class="ss ss-dark ss-resa${kids ? ' ss-kidsride' : ''}${aside ? '' : ' wide'}${g.stop ? ' stopped' : ''}${flash.html ? ' shake' : ''}" style="--sp:${flash.at - g.now}ms">${rideScene(g)}${hud}${kids ? photo(g, 'post') : ''}${clue}${aside}<div class="ss-band">${line(s, g)}</div>${flash.html}</div>`;
+  return `<div class="ss ss-dark ss-resa${kids ? ' ss-kidsride' : ''}${aside ? '' : ' wide'}${g.stop ? ' stopped' : ''}${flash.html ? ' shake' : ''}" style="--sp:${flash.at - g.now}ms">${back}${hud}${kids && !g.foto ? photo(g, 'post') : ''}${clue}${aside}<div class="ss-band">${line(s, g)}</div>${flash.html}</div>`;
 }
 
 // Nödbromsen: bilden skakar och blinkar till i lagets färg, och landskapet bromsar in.
@@ -415,12 +436,17 @@ function arriveStage(s, g) {
   // Barnresans namn delar raden med bilden. Golvet är lägre där, så att också Australien ryms på en 16:10-skärm.
   const size = `font-size:max(${a.kind === 'barn' ? 4 : 6}vh, min(13vh, ${(a.kind === 'barn' ? 26 : 39) / longest}vw))`;
   const rolled = (a.at ?? g.now) - (g.stopped ?? 0) - (g.departed ?? 0);
-  const back = scene({ land: a.landskap ?? 'skog', progress: 5, rolled, moving: false, glide: { kind: 'brake', from: rolled, tau: since } });
+  // Med värdens foto fyller den skarpa bilden hela ankomsten, med namnet på den som tog fotot. Annars
+  // står tåget i resmålets landskap.
+  const by = g.foto ? [g.foto.by, g.foto.licens].filter(Boolean).join(', ') : '';
+  const back = g.foto
+    ? `<div class="ss-fotobg" data-clip aria-hidden="true">${photo(g, 'fill')}</div>${by ? `<p class="ss-fotoby" data-solo>Foto: ${esc(by)}</p>` : ''}`
+    : scene({ land: a.landskap ?? 'skog', progress: 5, rolled, moving: false, glide: { kind: 'brake', from: rolled, tau: since } });
   const plats = s.settings.plats !== false;
-  return `<div class="ss ss-dark ss-arrive" style="--d:${d(1500)};--dm:${d(300)}">${back}
-    <div class="ss-atext"><p class="ss-kicker">Framme i</p><div class="ss-aname" style="${size}" aria-label="${esc(a.name)}">${name}</div>
+  return `<div class="ss ss-dark ss-arrive${g.foto ? ' hasfoto' : ''}" style="--d:${d(1500)};--dm:${d(300)}">${back}
+    <div class="ss-atext" data-solo><p class="ss-kicker">Framme i</p><div class="ss-aname" style="${size}" aria-label="${esc(a.name)}">${name}</div>
       <p class="ss-sub ss-late" style="--d:${d(2600)}">${a.land ? `${esc(a.land)} · ` : ''}${milText(a.km)} från Säffle</p></div>
-    <div class="ss-amap">${map}${photo(g, `card drop ${awayFrom([a, ...pins], a)}`).replace('<img ', `<img style="--d:${d(3300)}" `)}</div>
+    <div class="ss-amap">${map}${g.foto ? '' : photo(g, `card drop ${awayFrom([a, ...pins], a)}`).replace('<img ', `<img style="--d:${d(3300)}" `)}</div>
     ${whys ? `<div class="ss-whys">${whys}</div>` : ''}<div class="ss-cards n${order.length}">${order.map(({ team, at }) => guessCard(s, g, team, d(at))).join('')}</div>
     ${plats ? '' : race(s, g, (a.at ?? g.now) + end + 1500)}${lokButton(g)}</div>`;
 }
@@ -530,7 +556,7 @@ export function player(s, now) {
     // och sedan svaren. Fotot och kartan ligger under.
     return `${top}<section class="card2"><p class="ss-kicker">Framme i</p><p class="ss-pname">${a.pic ? `${a.pic} ` : ''}${esc(a.name)}</p>${res}</section>
       ${whys ? `<ul class="ss-whylist">${whys}</ul>` : ''}<div class="ss-cards timed">${order.map(({ team, at }) => guessCard(s, g, team, d(at))).join('')}</div>${s.settings.plats === false ? `<div class="ss-late" style="--d:${d(revealEnd(a.guesses, s.teams, a.why) + 1500)}">${race(s, g, 0, true)}</div>` : ''}
-      ${g.photo ? `<div class="ss-pphoto">${photo(g)}</div>` : ''}<div class="ss-pmap">${mapSvg({ points: [a, ...pins], pins: [{ ...a, target: true }, ...pins], lines: [{ from: HOME, to: a }], labels: [{ ...a, text: a.name, big: true }], aspect: 1.3, minKm: a.kind === 'barn' ? 3000 : 1200 })}</div>`;
+      ${g.photo || g.foto ? `<div class="ss-pphoto">${photo(g)}${g.foto?.by ? `<span>Foto: ${esc([g.foto.by, g.foto.licens].filter(Boolean).join(', '))}</span>` : ''}</div>` : ''}<div class="ss-pmap">${mapSvg({ points: [a, ...pins], pins: [{ ...a, target: true }, ...pins], lines: [{ from: HOME, to: a }], labels: [{ ...a, text: a.name, big: true }], aspect: 1.3, minKm: a.kind === 'barn' ? 3000 : 1200 })}</div>`;
   }
   if (g.step === 'plats' || g.step === 'platssvar') return `${top}${platsPlayer(s, g, mine, me.role)}`;
   // Under resan.
@@ -718,9 +744,28 @@ function hemLobby(s) {
 
 // Värdsidan: fälten sparas medan värden skriver, och ett tryck på kartan sätter nålen.
 let adminApp = null;
+let lastLobby = null; // det senaste läget på värdsidan: därifrån kommer listan över foton att hämta
+// Fotona till kvällens program hämtas ett i taget medan värden väntar. Raden under rubriken säger hur det går.
+let fotoBusy = false;
+let fotoSay = '';
 export function adminAfter(app, state, link) {
+  lastLobby = state;
   if (adminApp === app) return;
   adminApp = app;
+  app.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-ui=foton]');
+    if (!b || fotoBusy) return;
+    fotoBusy = true;
+    b.disabled = true;
+    const say = (text) => { fotoSay = text; const p = app.querySelector('#ss-fotolage'); if (p) p.textContent = text; };
+    try {
+      await fetchAll(lastLobby?.fotoJobb ?? [], store.get('adminKey') ?? '', say);
+    } finally {
+      fotoBusy = false;
+      const again = app.querySelector('[data-ui=foton]');
+      if (again) again.disabled = false;
+    }
+  });
   app.addEventListener('input', (e) => {
     const k = e.target.dataset?.hem;
     if (k) hemForm[k] = e.target.value;
@@ -766,8 +811,14 @@ export function lobby(s) {
   const choose = `<p class="lbl">Resorna</p><div class="gtwo"><button class="btn ghost${program ? '' : ' on'}" data-do="setProgram" data-id="">Lottade resmål</button>${Object.entries(PROGRAMS).map(([id, name]) => `<button class="btn ghost${program === id ? ' on' : ''}" data-do="setProgram" data-id="${esc(id)}">${esc(name)}</button>`).join('')}</div>`;
   const platsBtn = `<button class="btn ghost" data-do="setPlats" data-on="${plats ? 0 : 1}">Fråga på plats: ${plats ? 'på' : 'av'}</button>`;
   if (program) {
-    return `${choose}<p class="muted">Fyra bestämda resor, två för barnen och två för de vuxna, med ledtrådar att resonera om och en förklaring när tåget är framme. Resmålen är hemliga, också för dig. Sista resan ger dubbla poäng.</p>
-      ${platsBtn}${ljud}${hemLobby(s)}`;
+    // Fotona till resorna hämtas från Wikimedia Commons med värdens webbläsare, och visas aldrig här.
+    const jobs = s.fotoJobb ?? [];
+    const have = jobs.filter((j) => (s.foton ?? []).includes(j.key)).length;
+    const foton = !jobs.length ? '' : `<p class="lbl">Foton till resorna</p>
+      <p class="muted" id="ss-fotolage">${fotoSay || `${have} av ${jobs.length} foton finns på servern. De hämtas från Wikimedia Commons med den här datorn, och visas inte här. Under resan klarnar fotot station för station.`}</p>
+      <button class="btn ghost" data-ui="foton"${fotoBusy ? ' disabled' : ''}>${have ? 'Hämta fotona igen' : 'Hämta fotona'}</button>`;
+    return `${choose}<p class="muted">Fyra bestämda resor, två för barnen och två för de vuxna, med ledtrådar att resonera om och en förklaring när tåget är framme. Efter varje resa kommer tre frågor på plats. Resmålen är hemliga, också för dig. Sista resan ger dubbla poäng.</p>
+      ${platsBtn}${foton}${ljud}${hemLobby(s)}`;
   }
   return `${choose}<div class="gthree">${Object.entries(LAGE).map(([k, t]) => `<button class="btn ghost${lage === k ? ' on' : ''}" data-do="setLage" data-lage="${k}">${t}</button>`).join('')}</div>
     <div class="gtwo">${[4, 6].map((k) => `<button class="btn ghost${n === k ? ' on' : ''}" data-do="setResor" data-n="${k}">${k} resor</button>`).join('')}</div>

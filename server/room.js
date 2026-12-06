@@ -15,6 +15,8 @@ export const TEAM_PRESETS = [
 export const ROLES = ['team', 'audience', 'judge'];
 export const MIN_TEAMS = 2;
 export const MAX_TEAMS = TEAM_PRESETS.length;
+// Nyckeln till ett foto på servern: små bokstäver, siffror och bindestreck. Den blir en mapp på disken.
+export const FOTO_KEY = /^[a-z0-9][a-z0-9-]{0,39}$/;
 export const VOTE_MS = 10_000; // nedräkningen när värden stänger omröstningen
 export const WHEEL_MS = 4500; // lyckohjulet när flera spel fick lika många röster
 
@@ -36,6 +38,7 @@ export function newRoom(teamCount = 4) {
     speakers: [], // högtalarna som Home Assistant har, hämtade av servern
     vote: freshVote(), // omröstningen om nästa spel
     hemresor: [], // familjens egna resmål till hemresan i Slutstation. Följer med mellan kvällarna.
+    foton: {}, // foton som värden har lagt upp på servern: nyckel -> { v, by, licens }. Följer med mellan kvällarna.
   };
 }
 
@@ -56,6 +59,7 @@ export function normalize(room) {
   room.settings.mal ??= 8; // Låtlinjen: så många låtar i linjen vinner
   room.settings.steal ??= false; // Låtlinjen: en i taget, med stöld
   room.hemresor ??= []; // familjens egna resmål
+  room.foton ??= {}; // foton som värden har lagt upp på servern
   room.speakers ??= []; // högtalarna som Home Assistant har, hämtade av servern
   room.travelled ??= []; // resedagboken i Slutstation
   room.vote ??= freshVote(); // omröstningen om nästa spel
@@ -222,6 +226,21 @@ export function apply(room, token, msg, isAdmin = false, now = Date.now(), rng =
       room.hemresor.splice(i, 1);
       return null;
     }
+    // Ett foto har lagts upp på servern, i alla sina sex versioner. Servern säger det själv när den
+    // sista versionen är sparad, och spelen får då visa fotot. by och licens visas med den skarpa bilden.
+    case 'foto': {
+      if (!isAdmin) return 'bara servern säger det';
+      if (typeof msg.key !== 'string' || !FOTO_KEY.test(msg.key)) return 'ogiltig nyckel';
+      const text = (x) => (typeof x === 'string' ? x.replace(/[\u0000-\u001f<>]/g, ' ').trim().slice(0, 80) : '');
+      room.foton[msg.key] = { v: now, by: text(msg.by), licens: text(msg.licens) };
+      return null;
+    }
+    case 'fotoBort': {
+      if (!isAdmin) return 'bara värden får göra det';
+      if (typeof msg.key !== 'string' || !Object.hasOwn(room.foton, msg.key)) return 'fotot finns inte';
+      delete room.foton[msg.key];
+      return null;
+    }
     // Kvällens program i Slutstation: bestämda resor i stället för lottade. Tomt betyder lottade.
     case 'setProgram': {
       if (!isAdmin) return 'bara värden får göra det';
@@ -302,6 +321,11 @@ export function viewFor(room, token, kind, online = new Set()) {
     view.unseated = entries.filter(([tok, d]) => !d.role && online.has(tok)).length;
     view.speakers = room.speakers ?? [];
     view.hemresor = room.hemresor ?? []; // bara värden ser familjens resmål i förväg
+    // Vilka foton som finns på servern, och vilka kvällens program vill ha. Värdens webbläsare hämtar dem
+    // och gör versionerna. Titlarna säger vart resorna går, och ritas därför aldrig på sidan.
+    view.foton = Object.keys(room.foton ?? {});
+    const program = PROGRAM[room.settings.program];
+    view.fotoJobb = program ? program.resor.map((r, i) => (r.foto ? { key: `${room.settings.program}-${i + 1}`, ...r.foto } : null)).filter(Boolean) : [];
   }
   return view;
 }
