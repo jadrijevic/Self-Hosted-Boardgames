@@ -13,6 +13,7 @@ import { newRoom, addDevice, apply, viewFor, prune, isValidRoom, normalize, tick
 import { wifiPayload } from './wifi.js';
 import { createLog, summary } from './log.js';
 import { GAMES } from './games.js';
+import { voice } from './rost.js';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const PUBLIC = path.join(ROOT, 'public');
@@ -113,7 +114,7 @@ export async function startServer({ port = 8080, dataDir = './data', adminPin, p
   // Det spelet vill ska hända i huset: musik, konduktörens röst och lamporna. Spelet säger vad (effect),
   // och här görs det, en gång per ny önskan. Går musiken inte att spela får spelet veta det och väljer
   // något annat. Inget här får stoppa spelet: varje anrop har en tidsgräns och ett fel skrivs bara i loggen.
-  const done = { play: 'null', say: '', lights: '', flash: '' };
+  const done = { play: 'null', lights: '', flash: '' };
   let playing = null; // högtalaren som spelar för spelets räkning
   let lightJob = Promise.resolve(); // lampornas anrop görs i tur och ordning
   const warn = (what) => (e) => console.error(`${what}:`, e.message);
@@ -146,18 +147,16 @@ export async function startServer({ port = 8080, dataDir = './data', adminPin, p
       hemma?.stop(player).catch(warn('Musiken gick inte att stoppa'));
     }
   }
+  // Konduktören: varje replik en gång, och ibland en till en stund senare (se rost.js).
+  const talk = voice((player, text) => {
+    try {
+      Promise.resolve(hemma.say(player, text)).catch(warn('Konduktören kom inte fram'));
+    } catch (e) {
+      console.error('Konduktören kom inte fram:', e.message);
+    }
+  });
   function speak(say) {
-    if (!say || say.key === done.say || !hemma?.music) return;
-    done.say = say.key;
-    const go = () => {
-      try {
-        Promise.resolve(hemma.say(say.player, say.text)).catch(warn('Konduktören kom inte fram'));
-      } catch (e) {
-        console.error('Konduktören kom inte fram:', e.message);
-      }
-    };
-    if (say.delay) setTimeout(go, say.delay).unref?.();
-    else go();
+    if (hemma?.music) talk(say);
   }
   // Lamporna: ögonblicksbild före första ändringen, och tillbaka till den när spelet är slut.
   // Att bilden är tagen sparas i läget, så att en omstart mitt i spelet inte tar en ny bild av de dimmade lamporna.

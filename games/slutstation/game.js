@@ -13,6 +13,7 @@ import { boxAround, project, SIZE } from '../../public/slutstation-projektion.js
 import { AR, PEKA, MELODIER, LATAR } from './platsfragor.js';
 import * as R from './rakna.js';
 import { speechLine } from '../../public/slutstation-repliker.js';
+import { revealEnd, lokAfter } from '../../public/slutstation-tider.js';
 
 export const meta = {
   icon: '🚂',
@@ -26,7 +27,10 @@ export const POINTS = [10, 8, 6, 4, 2];
 export const STATIONS = POINTS.length;
 export const STATION_MS = { barn: 20_000, vuxen: 30_000 };
 export const INTRO_MS = 20_000;
-export const ARRIVE_MS = 25_000;
+// Ankomsten varar tills alla lags svar har visats, ett i taget, och en stund till: längre när ställningen
+// visas som tågrace (utan fråga på plats). Tiderna för svaren står i public/slutstation-tider.js.
+export const ARRIVE_AFTER = { plats: 9000, race: 15_000 };
+export const arriveMs = (g, guesses, teams) => revealEnd(guesses, teams) + (g.platsOn ? ARRIVE_AFTER.plats : ARRIVE_AFTER.race);
 export const RUSH_MS = 3_000; // när alla lag har svarat går tåget fram direkt
 export const ANSWER_MS = 20_000; // så länge har ett lag på sig att svara efter nödbromsen. Tåget står stilla under tiden.
 export const BRAKE_MS = 3_000; // så länge står tåget minst stilla vid en nödbroms, så att alla hinner se vem som drog
@@ -47,11 +51,11 @@ export const PLATS_MS = { karta: 30_000, ar: 30_000, melodi: 45_000, musik: 45_0
 export const SVAR_MS = 12_000;
 export const PLATS_POINTS = 2;
 export const FIRST_BONUS = 1; // till laget som drog i spaken först av dem som hade rätt
-export const LOK_MS = { arrive: 7000, platssvar: 6000 }; // så länge visas ankomsten och svaren innan lokföraren får trycka
+export const LOK_MS = { platssvar: 6000 }; // så länge visas svaren på plats innan lokföraren får trycka. Vid ankomsten: när alla svar har visats.
 // Om lokföraren får trycka nu. Samma regel ritar knappen på storbilden.
 export function lokReady(g, now) {
   if (g.step === 'intro') return true;
-  if (g.step === 'arrive') return now - (g.results.at(-1)?.at ?? now) >= LOK_MS.arrive;
+  if (g.step === 'arrive') return now - (g.results.at(-1)?.at ?? now) >= (g.lokAt ?? 7000);
   if (g.step === 'platssvar') return now - (g.q?.result?.at ?? now) >= LOK_MS.platssvar;
   return false;
 }
@@ -198,6 +202,14 @@ export function start(room, now = Date.now(), rng = Math.random) {
 
 const mult = (g) => (g.journey === g.journeys - 1 ? 2 : 1);
 
+// Värden släpper tåget. Tiden det stod räknas in i tiden tåget har stått stilla, så att landskapet på
+// storbilden fortsätter där det var. Under en nödbroms räknas tiden redan av stoppet.
+function unpause(g, now) {
+  if (g.paused != null && g.step === 'ride' && !g.stop && g.pausedAt != null) g.stopped = (g.stopped ?? 0) + Math.max(0, now - g.pausedAt);
+  g.paused = null;
+  g.pausedAt = null;
+}
+
 function depart(room, now, rng) {
   const g = room.slutstation;
   const kind = g.kinds[g.journey];
@@ -217,6 +229,7 @@ function depart(room, now, rng) {
   g.step = 'ride';
   g.before = { ...g.scores }; // ställningen före resan, för tågracet på storbilden
   g.station = 0;
+  g.departedAt = now; // när tåget gick: landskapet på storbilden räknas därifrån
   g.locked = {};
   g.stop = null;
   g.stopped = 0;
@@ -282,7 +295,7 @@ function arrive(room, now) {
     const points = right ? POINTS[l.station] * mult(g) : 0;
     g.scores[team] += points;
     const at = spot(t.kind, l.id);
-    guesses[team] = { id: l.id, name: nameOf(t.kind, l.id), station: l.station, right, points, km: at && target ? Math.round(R.distanceKm(at, target)) : null, lat: at?.lat, lon: at?.lon, auto: Boolean(l.auto) };
+    guesses[team] = { id: l.id, name: nameOf(t.kind, l.id), station: l.station, right, points, km: at && target ? Math.round(R.distanceKm(at, target)) : null, lat: at?.lat, lon: at?.lon, auto: Boolean(l.auto), at: l.at ?? null };
   }
   // Laget som drog i spaken först av dem som hade rätt får en poäng extra. Ett svar i sista chansen
   // räknas inte som att dra i spaken.
@@ -298,7 +311,8 @@ function arrive(room, now) {
   room.travelled.push({ id: t.id, kind: t.kind, at: now });
   room.travelled.splice(0, Math.max(0, room.travelled.length - REMEMBER));
   g.step = 'arrive';
-  g.endsAt = now + ARRIVE_MS;
+  g.lokAt = lokAfter(guesses, room.teams); // så långt efter ankomsten får lokföraren trycka
+  g.endsAt = now + arriveMs(g, guesses, room.teams);
 }
 
 function advance(room, now) {
@@ -446,7 +460,7 @@ export function apply(room, ctx, msg, now = Date.now(), rng = Math.random) {
     }
     case 'next': {
       if (!ctx.isAdmin) return 'bara värden går vidare';
-      g.paused = null;
+      unpause(g, now);
       if (!step(room, now, rng)) return 'resan är slut';
       return null;
     }
@@ -513,7 +527,7 @@ export function apply(room, ctx, msg, now = Date.now(), rng = Math.random) {
     case 'lok': {
       if (!ctx.isAdmin) return 'bara storbilden har lokförarens knapp';
       if (!lokReady(g, now)) return 'vänta lite';
-      g.paused = null;
+      unpause(g, now);
       step(room, now, rng);
       return null;
     }
@@ -522,11 +536,12 @@ export function apply(room, ctx, msg, now = Date.now(), rng = Math.random) {
       if (g.step === 'end') return 'resan är slut';
       if (g.paused != null) {
         g.endsAt = now + g.paused;
-        g.paused = null;
+        unpause(g, now);
         // Stoppet för svaren fortsätter där det var. Har alla hunnit svara under tiden rullar tåget strax.
         if (g.stop) { g.stop.until = g.endsAt; settleStop(g, now); }
       } else if (g.endsAt != null) {
         g.paused = Math.max(1000, g.endsAt - now);
+        g.pausedAt = now;
         g.endsAt = null;
       }
       return null;
@@ -678,6 +693,9 @@ export function view(room, ctx) {
     endsAt: g.endsAt,
     stationMs: t ? STATION_MS[t.kind] : null,
     paused: g.paused != null,
+    // När värden stoppade tåget och hur mycket tid som var kvar, så att tåget och landskapet står där de var.
+    pausedAt: g.paused != null ? g.pausedAt ?? null : null,
+    pauseLeft: g.paused,
     scores: g.scores,
     braked: Object.fromEntries(Object.entries(g.locked).map(([team, l]) => [team, l.station])),
     // När lagen drog i spaken, för nödbromsen på storbilden. Sista chansen vid ankomsten räknas inte.
@@ -685,6 +703,7 @@ export function view(room, ctx) {
     // Tåget står stilla medan lag svarar. Vilka som svarar syns för alla, men inte vad de svarar.
     stop: g.stop ? { at: g.stop.at, until: g.stop.until, left: g.stop.left, final: Boolean(g.stop.final), teams: Object.keys(g.locked).filter((id) => !final(g.locked[id])) } : null,
     stopped: g.stopped ?? 0,
+    departed: g.departedAt ?? 0,
     rush: g.step === 'ride' && Boolean(g.rush), // alla har svarat och tåget kör in
     // Tåget rullar igen efter ett stopp vid den här stationen: konduktören läser inte om hela ledtråden i onödan.
     resumed: g.step === 'ride' && !g.stop && g.resumed?.station === g.station ? { n: g.resumed.n, early: g.resumed.early, at: g.resumed.at } : null,
@@ -721,6 +740,7 @@ export function view(room, ctx) {
       guesses: r.guesses,
       clues: t.clues.map((c) => c.text),
       at: r.at ?? null, // när tåget kom fram: ankomstscenen räknas därifrån
+      lokAt: g.lokAt ?? 7000, // så långt efter ankomsten får lokföraren trycka
     };
   }
   if (g.step === 'plats' || g.step === 'platssvar') {
@@ -775,7 +795,7 @@ export function effect(room) {
   if (g.konduktor && !(g.step === 'plats' && ['musik', 'melodi'].includes(g.q?.kind))) {
     const line = speechLine(view(room, { device: null, isAdmin: false }), room.teams);
     // Vid ankomsten väntar konduktören tills flipptavlan har visat namnet.
-    if (line) out.say = { player: g.musik, key: `${g.startedAt ?? ''}:${line.key}`, text: line.text, delay: g.step === 'arrive' ? 2200 : 0 };
+    if (line) out.say = { player: g.musik, key: `${g.startedAt ?? ''}:${line.key}`, text: line.text, delay: g.step === 'arrive' ? 2200 : 0, then: line.then ?? undefined };
   }
   const lights = g.ljus ? (room.speakers ?? []).find((s) => s.id === g.musik)?.lights ?? [] : [];
   if (lights.length) {

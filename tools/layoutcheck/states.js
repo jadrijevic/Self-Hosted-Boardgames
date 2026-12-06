@@ -276,10 +276,14 @@ for (const id of ['viskningen', 'alfabetet', 'tystnaden']) {
     // Sista chansen: de tre lag som aldrig bromsade svarar samtidigt.
     g.admin({ t: 'next' });
     g.clock.add(4000);
-    [0, 4, 5].forEach((i) => g.as(ids[i], { t: 'pick', id: pickOf(i) }));
+    // I barnresan är alla biljetter utom den rätta strukna vid det här laget.
+    [0, 4, 5].forEach((i) => g.as(ids[i], { t: 'pick', id: kind === 'barn' ? s.trip.id : pickOf(i) }));
     snap(g, `${kind}-sista`);
     g.admin({ t: 'next' });
     snap(g, `${kind}-framme`);
+    // Lagens svar visas ett i taget. Här har de flesta kommit fram, och konfettin har landat.
+    g.clock.add(15_000);
+    snap(g, `${kind}-framme-svar`);
     g.admin({ t: 'next' });
     // Frågan på plats: hälften av lagen har svarat, sedan svaren.
     ids.slice(0, 3).forEach((id, i) => g.as(id, s.q.input === 'year' ? { t: 'svar', year: 1900 + i * 37 } : { t: 'svar', lat: 45 + i * 3, lon: 5 + i * 4 }));

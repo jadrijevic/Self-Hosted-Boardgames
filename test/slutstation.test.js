@@ -8,8 +8,10 @@ import { RESMAL } from '../games/slutstation/resmal.js';
 import { BARNMAL, EGENSKAPER } from '../games/slutstation/barn.js';
 import { PLACE, PLACES, LETTERS, letterOf } from '../public/slutstation-platser.js';
 import * as R from '../games/slutstation/rakna.js';
-import { adultLadder, kidsLadder, choose, POINTS, STATION_MS, INTRO_MS, ARRIVE_MS, RUSH_MS, ANSWER_MS, BRAKE_MS, RESUME_MS } from '../games/slutstation/game.js';
+import { adultLadder, kidsLadder, choose, POINTS, STATION_MS, INTRO_MS, ARRIVE_AFTER, RUSH_MS, ANSWER_MS, BRAKE_MS, RESUME_MS } from '../games/slutstation/game.js';
 import * as V from '../public/slutstation.js';
+import { REVEAL, revealOrder, revealEnd, lokAfter } from '../public/slutstation-tider.js';
+import { scene, motion, sky, sunAt, LANDS, GLIDE_MS, TILE } from '../public/slutstation-landskap.js';
 
 const JULAFTON = Date.UTC(2026, 11, 24, 14, 0);
 const words = (s) => s.trim().split(/\s+/).length;
@@ -140,7 +142,7 @@ test('tåget går av sig självt: från början till slutet utan värden', () =>
   assert.deepEqual(s.kinds, ['barn', 'vuxen', 'barn', 'vuxen', 'barn', 'vuxen']);
   let guard = 0;
   while (s.step !== 'end' && guard++ < 200) {
-    g.clock.add(Math.max(INTRO_MS, STATION_MS.vuxen, ARRIVE_MS));
+    g.clock.add(Math.max(INTRO_MS, STATION_MS.vuxen, 40_000)); // längre än något steg, också ankomsten med fyra lag
     tick(g.room, g.clock.now);
   }
   assert.equal(s.step, 'end');
@@ -375,7 +377,7 @@ test('ett lag som inte hinner trycka klart får sitt val, och utan val blir det 
   const r = s.results.at(-1).guesses;
   assert.equal(r[a].points, POINTS[0] + 1);
   assert.equal(r[b], null);
-  assert.match(V.stage(viewFor(g.room, null, 'stage'), g.clock.now + 60_000), /Ingen gissning/);
+  assert.match(V.stage(viewFor(g.room, null, 'stage'), g.clock.now + 60_000), /Inget svar/);
 });
 
 test('fler lag kan bromsa medan tåget står, för samma poäng, och tåget väntar på dem också', () => {
@@ -468,12 +470,14 @@ test('mobilen under resan: bara nödbromsen före, listan efter, och svaret öve
   // Storbilden: nödbromsen först, sedan raden som säger vem som svarar.
   g.as(ids[1], { t: 'brake' });
   const stage = V.stage(viewFor(g.room, null, 'stage'), g.clock.now + 4000);
-  assert.match(stage, /ss-stop/);
-  assert.match(stage, new RegExp(`Lag ${g.room.teams[1].name}</span> svarar`));
-  assert.match(stage, /10 poäng · <em>fler som bromsar\?/);
+  assert.match(stage, /ss-hud ss-stop/);
+  assert.match(stage, new RegExp(`Lag ${g.room.teams[1].name}</span><i>svarar`));
+  assert.match(stage, /Fler som bromsar för 10 poäng\?/);
   assert.match(stage, /ss-flag answering/);
   assert.match(stage, /ss-train held/);
-  assert.match(V.stage(viewFor(g.room, null, 'stage'), g.clock.now + 100), /drog i nödbromsen!/);
+  assert.match(stage, /ss-lay brake/, 'landskapet bromsar in och står stilla');
+  assert.ok(!stage.includes('ss-blixt'), 'blinken är över efter en sekund');
+  assert.match(V.stage(viewFor(g.room, null, 'stage'), g.clock.now + 100), /class="ss ss-dark ss-resa ss-kidsride stopped shake".*ss-blixt/s);
   // Vuxenresa: bokstäverna kommer först efter bromsen.
   while (s.trip.kind !== 'vuxen') g.admin({ t: 'next' });
   html = phone(ids[2]);
@@ -486,7 +490,7 @@ test('mobilen under resan: bara nödbromsen före, listan efter, och svaret öve
   // Sista chansen säger att det är den.
   while (!s.stop?.final) g.admin({ t: 'next' });
   assert.match(phone(ids[3]), /Sista chansen: svara för 2 poäng/);
-  assert.match(V.stage(viewFor(g.room, null, 'stage'), g.clock.now + 4000), /<b>Sista chansen<\/b><span class="ss-whos">\d lag svarar/);
+  assert.match(V.stage(viewFor(g.room, null, 'stage'), g.clock.now + 4000), /Sista chansen · 2 poäng<\/b><span class="ss-whos"><b>3 lag<\/b><i>svarar/);
   // Värden har stoppat tåget: spaken går inte att dra i.
   while (s.step !== 'ride' || s.stop) g.admin({ t: 'next' });
   g.admin({ t: 'pause' });
@@ -502,6 +506,8 @@ test('ett läge sparat av förra versionen går att läsa: gamla lås gäller, o
   delete s.stop;
   delete s.stopped;
   delete s.resumed;
+  delete s.departedAt;
+  delete s.pausedAt;
   s.draft = { [ids[1]]: s.trip.id };
   s.locked = { [ids[0]]: { id: s.trip.id, station: 0, at: g.clock.now } };
   const room = normalize(JSON.parse(JSON.stringify(g.room)));
@@ -521,6 +527,15 @@ test('ett läge sparat av förra versionen går att läsa: gamla lås gäller, o
   assert.equal(apply2(`tok-${ids[1]}`, { t: 'klar' }), null);
   while (room.slutstation.step === 'ride') apply2(null, { t: 'next' });
   assert.deepEqual(ids.map((id) => room.slutstation.scores[id]), [11, 10, 0, 0]);
+  // En ankomst sparad av förra versionen har ingen tid för lokföraren och inga tider för bromsarna.
+  delete room.slutstation.lokAt;
+  for (const x of Object.values(room.slutstation.results.at(-1).guesses)) if (x) delete x.at;
+  const arrived = viewFor(room, null, 'stage');
+  assert.equal(arrived.slutstation.arrived.lokAt, 7000);
+  assert.match(V.stage(arrived, now), /ss-arrive/);
+  assert.equal(revealOrder(arrived.slutstation.arrived.guesses, room.teams).length, 4);
+  assert.equal(applyRoom(room, null, { t: 'lok' }, true, now + 6999, g.rng), 'vänta lite');
+  assert.equal(applyRoom(room, null, { t: 'lok' }, true, now + 7000, g.rng), null);
 });
 
 test('fyra resor går att välja i lobbyn, och resedagboken följer med till nästa kväll', () => {
@@ -1055,6 +1070,9 @@ test('huset: konduktören läser det storbilden visar, lamporna följer resan oc
   want = effect(g.room);
   assert.equal(want.lights.mode, 'arrive');
   assert.equal(want.say.delay, 2200, 'konduktören väntar in flipptavlan');
+  // När alla lags svar har visats säger konduktören vilka som hade rätt.
+  assert.equal(want.say.then.delay, revealEnd(s.results.at(-1).guesses, g.room.teams));
+  assert.match(want.say.then.text, /hade rätt/);
   // Vid melodin tiger konduktören.
   while (!(s.step === 'plats' && s.q.kind !== 'karta')) g.admin({ t: 'next' });
   if (['melodi', 'musik'].includes(s.q.kind)) assert.equal(effect(g.room).say, undefined);
@@ -1078,7 +1096,14 @@ test('lokföraren: storbildens knapp får tåget att gå i introt, och efter en 
   assert.equal(g.admin({ t: 'lok' }), 'vänta lite', 'inte under resan');
   while (s.step !== 'arrive') g.admin({ t: 'next' });
   assert.equal(g.admin({ t: 'lok' }), 'vänta lite', 'ankomsten visas först');
-  g.clock.add(7000);
+  // Lokföraren får trycka när alla lags svar har visats. Ingen svarade, så de fyra korten går fort.
+  const after = lokAfter(s.results.at(-1).guesses, g.room.teams);
+  assert.equal(after, REVEAL.first + 3 * REVEAL.blank + REVEAL.gap + REVEAL.after);
+  assert.equal(viewFor(g.room, null, 'stage').slutstation.arrived.lokAt, after);
+  g.clock.add(after - 1);
+  assert.equal(g.admin({ t: 'lok' }), 'vänta lite');
+  assert.match(V.stage(viewFor(g.room, null, 'stage'), g.clock.now), new RegExp(`data-stage="lok" style="--p:1ms"`));
+  g.clock.add(1);
   assert.equal(g.admin({ t: 'lok' }), null);
   assert.equal(s.step, 'plats');
   g.admin({ t: 'next' });
@@ -1125,4 +1150,182 @@ test('första laget som drar i spaken och har rätt får en poäng extra', () =>
   const last = s.results.at(-1).guesses;
   assert.equal(last[ids[0]].points, POINTS[4]);
   assert.ok(Object.values(last).every((x) => !x?.first));
+});
+
+// ---- resan på hela skärmen och ankomsten som en scen ----
+
+test('landskapet: varje landskap går att rita i varje läge av himlen, och ser likadant ut varje gång', () => {
+  assert.deepEqual([...LANDS].sort(), ['berg', 'hav', 'oken', 'savann', 'skog', 'sno', 'stad']);
+  for (const land of LANDS) {
+    for (const progress of [0, 1.5, 3, 5]) {
+      const html = scene({ land, progress, rolled: 123_456 });
+      assert.equal(html.match(/class="ss-lay"/g).length, 5, `${land}: fem lager`);
+      assert.match(html, /^<div class="ss-scene moving" data-clip aria-hidden="true">/);
+      assert.ok(!/NaN|undefined|Infinity/.test(html), `${land} vid ${progress}`);
+      assert.equal(html, scene({ land, progress, rolled: 123_456 }), 'samma bild varje gång');
+    }
+  }
+  // Ett landskap som inte finns blir skog, som före stationen där landskapet visas.
+  assert.equal(scene({ land: 'finns-inte', rolled: 5 }), scene({ land: 'skog', rolled: 5 }));
+  assert.equal(scene({ land: '__proto__', rolled: 5 }), scene({ land: 'skog', rolled: 5 }));
+  assert.match(scene({ land: 'sno' }), /ss-flake2/);
+  assert.ok(!scene({ land: 'hav' }).includes('ss-flake2'));
+  // Himlen följer resan: gryning först, ljust mitt på resan, skymning med stjärnor och tända fönster sist.
+  assert.deepEqual([sky(0).dark > 0, sky(2).dark, sky(5).dark > sky(0).dark], [true, 0, true]);
+  assert.ok(scene({ land: 'stad', progress: 5 }).includes('ss-stars') && scene({ land: 'stad', progress: 5 }).includes('#FFD86B'));
+  assert.ok(!scene({ land: 'stad', progress: 2 }).includes('ss-stars') && !scene({ land: 'stad', progress: 2 }).includes('#FFD86B'));
+  // Solen går upp i öster, står högst mitt på resan och går ner i väster.
+  const [[x0, y0], [x1, y1], [x2, y2]] = [sunAt(0), sunAt(2.5), sunAt(5)];
+  assert.ok(x0 < x1 && x1 < x2 && y1 < y0 && y1 < y2 && y0 === y2);
+});
+
+test('landskapet står stilla där tåget står: inbromsning, stopp och start hänger ihop utan hopp', () => {
+  const T = 10_000;
+  const tile = 100 / 3;
+  const near = (a, b) => Math.abs(a - b) < 1e-6 || Math.abs(Math.abs(a - b) - tile) < 1e-6; // samma läge, eller en hel bildbredd ifrån
+  const half = (tile * GLIDE_MS) / 2 / T;
+  // Rullar: läget följer tiden tåget har rullat, och går runt efter en bildbredd.
+  assert.equal(motion(T, 2500, true, null).x, -tile / 4);
+  assert.equal(motion(T, 12_500, true, null).style, '--t:10000ms;--p:-2500ms');
+  assert.equal(motion(T, 2500, false, null).cls, ' still');
+  // Inbromsningen börjar där lagret var och hinner halva sträckan det annars hade gått.
+  const from = 2500;
+  assert.ok(near(motion(T, from, false, { kind: 'brake', from, tau: 0 }).x, motion(T, from, true, null).x));
+  const stoppedAt = motion(T, from, false, { kind: 'brake', from, tau: GLIDE_MS }).x;
+  assert.ok(near(stoppedAt, -tile / 4 - half));
+  assert.equal(motion(T, from, false, { kind: 'brake', from, tau: 60_000 }).x, stoppedAt, 'och står sedan stilla hur länge stoppet än varar');
+  assert.equal(motion(T, from, false, { kind: 'brake', from, tau: 60_000 }).cls, ' brake');
+  // Starten börjar där lagret stod, och efteråt ligger lagret där det hade legat om tåget aldrig stått.
+  assert.ok(near(motion(T, from, true, { kind: 'start', from, tau: 0 }).x, stoppedAt));
+  const after = motion(T, from + GLIDE_MS, true, { kind: 'start', from, tau: GLIDE_MS });
+  assert.equal(after.cls, '');
+  assert.ok(near(after.x, stoppedAt - half));
+  assert.ok(near(after.x, motion(T, from + GLIDE_MS, true, null).x));
+  // Lagren är tre bildbredder långa, så inbromsningen ryms också när lagret nästan har gått runt.
+  const late = motion(3200, 3199, false, { kind: 'brake', from: 3199, tau: GLIDE_MS }).x;
+  assert.ok(late > -2 * tile);
+  assert.equal(TILE, 1600);
+});
+
+test('storbilden under resan: tunnel och skylt vid en ny station, och landskapet följer nödbromsen och värdens stopp', () => {
+  const g = game();
+  const { s, ids } = g;
+  const stage = (plus = 0) => V.stage(viewFor(g.room, null, 'stage'), g.clock.now + plus);
+  // Introt: tåget står på stationen i Säffle.
+  assert.match(stage(), /ss-intro.*ss-lay still.*<b>Säffle<\/b><span>Avgång<\/span>/s);
+  g.admin({ t: 'next' });
+  // Avgång: landskapet får upp farten, Säffle-skylten glider undan och ingen tunnel.
+  let html = stage(200);
+  assert.match(html, /class="ss ss-dark ss-resa ss-kidsride"/);
+  assert.match(html, /ss-lay start/);
+  assert.match(html, /<b>Säffle<\/b><span>Avgång<\/span>/);
+  assert.ok(!html.includes('ss-tunnel'));
+  assert.match(html, /ss-cluebox in/);
+  assert.ok(stage(3000).includes('class="ss-lay"') && !stage(3000).includes('ss-lay start'));
+  // Nästa station: tunnel först, sedan stationens skylt.
+  g.clock.add(STATION_MS[s.trip.kind]);
+  tick(g.room, g.clock.now);
+  assert.equal(s.station, 1);
+  assert.match(stage(300), /ss-tunnel" style="--p:-300ms"/);
+  assert.ok(!stage(2000).includes('ss-tunnel'));
+  assert.match(stage(2000), /<b>Station 2<\/b><span>8 poäng<\/span>/);
+  // Nödbromsen: landskapet bromsar in och står, ingen tunnel, och ledtråden kommer inte in på nytt.
+  g.clock.add(4000);
+  g.as(ids[0], { t: 'brake' });
+  html = stage(5000);
+  assert.match(html, /ss-resa ss-kidsride stopped"/);
+  assert.equal(html.match(/class="ss-lay brake"/g).length, 5);
+  assert.ok(!html.includes('ss-cluebox in') && !html.includes('ss-tunnel'));
+  const frozen = (h) => h.match(/--x0:[^;]+;--x1:[^;]+/g).join('|');
+  assert.equal(frozen(stage(1000)), frozen(stage(15_000)), 'lagren står på samma ställe hela stoppet');
+  // Tåget rullar igen: en start, och sedan samma läge som om klockan hade stått under stoppet.
+  g.clock.add(5000);
+  g.as(ids[0], { t: 'pick', id: s.trip.id });
+  g.as(ids[0], { t: 'klar' });
+  tick(g.room, g.clock.now);
+  assert.equal(s.stop, null);
+  assert.match(stage(100), /ss-lay start/);
+  assert.ok(!stage(GLIDE_MS + 100).includes('ss-lay start'));
+  // Värden stoppar tåget: landskapet och tåget på linjen står där de var, hur länge det än varar.
+  g.clock.add(3000);
+  g.admin({ t: 'pause' });
+  const v = viewFor(g.room, null, 'stage').slutstation;
+  assert.deepEqual([v.pausedAt, v.pauseLeft], [g.clock.now, s.paused]);
+  const still = (plus) => stage(plus).match(/class="ss-lay still" style="[^"]+"|class="ss-train held" style="[^"]+"/g).join('|');
+  assert.equal(still(0).split('|').length, 6);
+  assert.equal(still(0), still(600_000));
+  // När tåget går igen räknas stoppet in, så att landskapet fortsätter där det var.
+  const before = s.stopped;
+  g.clock.add(60_000);
+  g.admin({ t: 'pause' });
+  assert.equal(s.stopped, before + 60_000);
+  assert.equal(viewFor(g.room, null, 'stage').slutstation.pausedAt, null);
+});
+
+test('ankomsten: svaren visas ett i taget, det djärvaste sist, och lika på mobilen', () => {
+  const g = game();
+  const { s, ids } = g;
+  g.admin({ t: 'next' });
+  const [a, b, c, d] = ids;
+  const wrong = s.trip.tickets.find((id) => id !== s.trip.id);
+  // a bromsar först vid 10 poäng och b strax efter. c bromsar vid 8 och har fel. d svarar aldrig.
+  answer(g, a, s.trip.id);
+  g.clock.add(700);
+  answer(g, b, s.trip.id);
+  roll(g);
+  g.admin({ t: 'next' });
+  answer(g, c, wrong);
+  while (s.step === 'ride') g.admin({ t: 'next' });
+  const r = s.results.at(-1);
+  assert.equal(r.guesses[a].at < r.guesses[b].at, true);
+  const order = revealOrder(r.guesses, g.room.teams);
+  assert.deepEqual(order, [
+    { team: d, at: REVEAL.first },
+    { team: c, at: REVEAL.first + REVEAL.blank },
+    { team: b, at: REVEAL.first + REVEAL.blank + REVEAL.gap },
+    { team: a, at: REVEAL.first + REVEAL.blank + 2 * REVEAL.gap },
+  ]);
+  const end = revealEnd(r.guesses, g.room.teams);
+  assert.equal(end, order.at(-1).at + REVEAL.gap);
+  // Ankomsten varar tills alla svar har visats och en stund till.
+  assert.equal(s.endsAt, g.clock.now + end + ARRIVE_AFTER.plats);
+  // Storbilden: korten i den ordningen, vart och ett med sin tid, räknat från ankomsten.
+  const stage = V.stage(viewFor(g.room, null, 'stage'), g.clock.now + 2000);
+  const cards = [...stage.matchAll(/class="ss-card" style="--c:([^;]+);--d:(-?\d+)ms/g)].map((m) => [m[1], Number(m[2])]);
+  assert.deepEqual(cards, order.map((o) => [g.room.teams.find((t) => t.id === o.team).color, o.at - 2000]));
+  assert.match(stage, /class="ss-cards n4"/);
+  assert.match(stage, /ss-lay brake/, 'tåget bromsar in vid perrongen');
+  // Mobilen: samma ordning och samma tider, och lagets egen dom kommer med dess kort.
+  const phone = V.player(viewFor(g.room, `tok-${a}`, 'player'), g.clock.now + 2000);
+  const mobile = [...phone.matchAll(/class="ss-card" style="--c:([^;]+);--d:(-?\d+)ms/g)].map((m) => Number(m[2]));
+  assert.deepEqual(mobile, order.map((o) => o.at - 2000));
+  assert.match(phone, new RegExp(`class="ss-late" style="--d:${order.at(-1).at + 450 - 2000}ms"><p class="ss-good">Rätt!`));
+  // Rösten säger först var vi är, och vilka som hade rätt när alla svar har visats.
+  const speech = () => { const v = viewFor(g.room, null, 'stage'); return V.speech(v.slutstation, v); };
+  const say = speech();
+  const name = (id) => `Lag ${g.room.teams.find((t) => t.id === id).name}`;
+  assert.match(say.text, /^Framme! Vi är i /);
+  assert.deepEqual(say.then, { text: `Rätt svar hade ${name(a)} och ${name(b)}. ${name(a)} drog i nödbromsen först och får en poäng extra.`, delay: end });
+  // Utan fråga på plats visas ställningen som tågrace efter svaren, och ankomsten varar längre.
+  while (s.step !== 'end') g.admin({ t: 'next' });
+  g.admin({ t: 'endGame' });
+  g.admin({ t: 'setPlats', on: false });
+  g.admin({ t: 'start' });
+  const n = g.room.slutstation; // ett nytt spel
+  g.admin({ t: 'next' });
+  answer(g, a, n.trip.tickets.find((id) => id !== n.trip.id)); // ensam om att svara, och har fel
+  while (n.step === 'ride') g.admin({ t: 'next' });
+  const r2 = n.results.at(-1).guesses;
+  assert.equal(n.endsAt, g.clock.now + revealEnd(r2, g.room.teams) + ARRIVE_AFTER.race);
+  assert.equal(speech().then.text, 'Ingen hade rätt den här gången.');
+  // Ett lag ensamt om rätt svar, och alla lag rätt.
+  g.admin({ t: 'next' });
+  assert.equal(n.step, 'ride');
+  answer(g, b, n.trip.id);
+  while (n.step === 'ride') g.admin({ t: 'next' });
+  assert.equal(speech().then.text, `${name(b)} hade rätt, vid 10 poäng.`);
+  g.admin({ t: 'next' });
+  for (const id of ids) answer(g, id, n.trip.id);
+  while (n.step === 'ride') g.admin({ t: 'next' });
+  assert.equal(speech().then.text, `Alla hade rätt! ${name(a)} drog i nödbromsen först och får en poäng extra.`);
 });

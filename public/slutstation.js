@@ -8,6 +8,8 @@ import { LAND, LAKES } from './slutstation-karta.js';
 import { project, kmToUnits, unproject, boxAround } from './slutstation-projektion.js';
 import * as SFX from './slutstation-ljud.js';
 import { speechLine, platsAnswerText } from './slutstation-repliker.js';
+import { scene, GLIDE_MS, NEAR_MS } from './slutstation-landskap.js';
+import { revealOrder, revealEnd } from './slutstation-tider.js';
 import { clock } from './vy.js';
 
 export const judge = true; // kontrollanten är konduktör: läser ledtrådarna högt
@@ -35,10 +37,8 @@ function line(s, g, small) {
   const last = `<div class="ss-node end" style="--i:${g.points.length}"><div class="ss-flags"></div><b>?</b><small>framme</small></div>`;
   let train = '';
   if (g.step === 'ride') {
-    // Vid en nödbroms står tåget kvar där det var, och rullar vidare därifrån.
-    const left = g.stop ? g.stop.left : g.paused || !g.endsAt ? 0 : Math.max(0, g.endsAt - (g.now ?? 0));
-    const elapsed = Math.max(0, g.stationMs - left);
-    train = `<div class="ss-train${g.stop ? ' held' : g.paused ? ' paused' : ''}" style="--a:${g.station};--d:${g.stationMs}ms;--e:${-elapsed}ms" aria-hidden="true">${TRAIN}</div>`;
+    // Vid en nödbroms, och när värden har stoppat tåget, står tåget kvar där det var och rullar vidare därifrån.
+    train = `<div class="ss-train${g.stop || g.paused ? ' held' : ''}" style="--a:${g.station};--d:${g.stationMs}ms;--e:${-Math.round(stationDone(g))}ms" aria-hidden="true">${TRAIN}</div>`;
   }
   return `<div class="ss-line${small ? ' small' : ''}"><div class="ss-rail"></div>${nodes}${last}${train}</div>`;
 }
@@ -74,53 +74,49 @@ function awayFrom(points, focus) {
   return `${fx > mid(0) ? 'l' : 'r'} ${fy < mid(1) ? 'b' : 't'}`;
 }
 
-// Tågfönstret. Landskapet ligger i lager som glider förbi i olika fart: berg och stad långt bort
-// långsamt, närmare fortare, och stolparna vid spåret fortast. Varje lager ritas två gånger i rad,
-// så att det går runt utan skarv. Var i rörelsen lagren är räknas från klockan, så att fönstret inte
-// hoppar när sidan ritas om. moving: tåget rullar. sign: stationsskylten { title, sub, since }.
-const tile = (content, secs, now) => `<g class="ss-par" style="--t:${secs}s;--p:${-(now % (secs * 1000))}ms"><g>${content}</g><g transform="translate(400 0)">${content}</g></g>`;
-const FAR = {
-  berg: (c) => `<path d="M0 150 L50 112 L95 140 L150 86 L205 132 L260 100 L315 138 L360 108 L400 150 V240 H0Z" fill="${c}"/><path d="M140 98 L150 86 L160 98Z M250 112 L260 100 L270 112Z M352 118 L360 108 L368 118Z" fill="#FFFFFF"/>`,
-  hills: (c) => `<path d="M0 160 Q50 135 100 155 T200 150 T300 152 T400 160 V240 H0Z" fill="${c}"/>`,
-  dunes: (c) => `<path d="M0 165 Q60 140 130 160 T260 158 T400 165 V240 H0Z" fill="${c}"/>`,
-  sky: (c) => [0, 36, 70, 118, 160, 205, 248, 296, 336, 368].map((x, i) => `<rect x="${x}" y="${150 - [40, 70, 52, 88, 60, 76, 46, 92, 58, 66][i]}" width="30" height="${[40, 70, 52, 88, 60, 76, 46, 92, 58, 66][i] + 90}" fill="${c}"/>`).join(''),
-  islands: (c) => `<rect x="0" y="162" width="400" height="78" fill="#2A639A"/><path d="M60 163 Q100 146 140 163Z M250 163 Q275 152 300 163Z" fill="${c}"/>`,
-};
-const MID = {
-  sno: () => `<path d="M0 178 Q100 165 200 178 T400 178 V240 H0Z" fill="#FFFFFF"/>${[30, 120, 215, 300, 370].map((x) => `<path d="M${x} 184 l12 -42 l12 42Z" fill="#2F5D4A"/><path d="M${x + 6} 162 l6 -20 l6 20Z" fill="#F4F8FB"/>`).join('')}`,
-  skog: () => `<rect x="0" y="176" width="400" height="64" fill="#2F6B3E"/>${[20, 75, 135, 195, 255, 315, 370].map((x, i) => `<circle cx="${x}" cy="${172 - (i % 2) * 10}" r="${28 + (i % 3) * 6}" fill="${i % 2 ? '#3D8A4F' : '#2F7A45'}"/>`).join('')}`,
-  berg: () => `<path d="M0 188 Q100 176 200 188 T400 188 V240 H0Z" fill="#4C6B53"/>${[60, 170, 300].map((x) => `<path d="M${x} 190 l9 -30 l9 30Z" fill="#2E4E3A"/>`).join('')}`,
-  oken: () => `<path d="M0 184 Q100 168 200 184 T400 184 V240 H0Z" fill="#E3A956"/>${[90, 290].map((x) => `<path d="M${x} 186 q3 -24 -2 -44" stroke="#7A5531" stroke-width="5" fill="none"/><path d="M${x - 2} 142 q-18 -2 -26 10 M${x - 2} 142 q18 -6 28 6 M${x - 2} 142 q-6 -14 -20 -16 M${x - 2} 142 q8 -14 22 -12" stroke="#4F7A35" stroke-width="5" fill="none" stroke-linecap="round"/>`).join('')}`,
-  savann: () => `<rect x="0" y="178" width="400" height="62" fill="#D9B45A"/>${[70, 260].map((x) => `<path d="M${x} 180 v-34" stroke="#5B4A2E" stroke-width="5"/><path d="M${x - 34} 150 q34 -22 68 0Z" fill="#6B7A35"/>`).join('')}`,
-  hav: () => `<rect x="0" y="176" width="400" height="64" fill="#2E6FA8"/>${[0, 1, 2, 3, 4, 5].map((k) => `<path d="M${10 + k * 66} ${190 + (k % 2) * 16} q11 -6 22 0 t22 0" stroke="#BFE0F5" stroke-width="3" fill="none"/>`).join('')}`,
-  stad: (sky) => [10, 58, 100, 150, 205, 250, 298, 345].map((x, i) => {
-    const h = [80, 118, 92, 136, 100, 124, 84, 108][i];
-    const win = Array.from({ length: Math.floor(h / 22) }, (_, k) => `<rect x="${x + 8}" y="${222 - h + 10 + k * 22}" width="8" height="8" fill="${sky === 'dag' ? '#CFE3F2' : '#FFD86B'}"/><rect x="${x + 24}" y="${222 - h + 10 + k * 22}" width="8" height="8" fill="${sky === 'dag' ? '#CFE3F2' : (k + i) % 3 ? '#FFD86B' : '#2B3950'}"/>`).join('');
-    return `<rect x="${x}" y="${222 - h}" width="40" height="${h}" fill="#3A4A63"/>${win}`;
-  }).join(''),
-  null: () => `<path d="M0 182 Q100 170 200 182 T400 182 V240 H0Z" fill="#4A6A55"/>${[50, 160, 280, 360].map((x) => `<circle cx="${x}" cy="176" r="22" fill="#3B5A47"/>`).join('')}`,
-};
-const FAR_OF = { sno: ['hills', '#C9D6E3'], skog: ['hills', '#5E8C6A'], berg: ['berg', '#7D8BA1'], oken: ['dunes', '#EBC98F'], savann: ['hills', '#C9A45A'], hav: ['islands', '#4E7A58'], stad: ['sky', '#53637F'], null: ['hills', '#6E8F78'] };
-const NEAR = '<rect x="0" y="224" width="400" height="16" fill="#3B3A36"/><path d="M-140 132 Q-40 148 60 132 Q160 148 260 132 Q360 148 460 132" stroke="#1E1E1E" stroke-width="1.3" fill="none"/>'
-  + [60, 260].map((x) => `<rect x="${x - 2}" y="126" width="4" height="100" fill="#3A2E25"/><rect x="${x - 10}" y="130" width="20" height="3" fill="#3A2E25"/>`).join('');
+// ---- landskapet under resan ----
+// Själva bilden ritas i slutstation-landskap.js. Här bestäms vad den ska visa: hur långt tåget har
+// kommit, om det rullar, bromsar in eller står, och tunneln och skylten vid varje ny station.
 
-function windowSvg(sky, land, { moving = false, now = 0, clock = now, sign = null } = {}) {
-  const SKY = { dag: ['#7EC8F2', '#D7EFFB'], skymning: ['#5B4C8A', '#F4A36B'], natt: ['#0B1630', '#22355F'] }[sky] ?? ['#7EC8F2', '#D7EFFB'];
-  const dark = sky === 'natt' ? 0.45 : sky === 'skymning' ? 0.2 : 0;
-  const stars = sky === 'natt' ? Array.from({ length: 22 }, (_, i) => `<circle cx="${(i * 73) % 400}" cy="${(i * 37) % 110 + 6}" r="${i % 3 ? 1.2 : 1.8}" fill="#fff" opacity=".8"/>`).join('') : '';
-  const body = sky === 'natt' ? '<circle cx="320" cy="50" r="18" fill="#F3EBC8"/><circle cx="328" cy="44" r="16" fill="#0E1B38"/>' : sky === 'skymning' ? '<circle cx="300" cy="140" r="26" fill="#FFD27A"/>' : '<circle cx="320" cy="52" r="22" fill="#FFE27A"/>';
-  const key = Object.hasOwn(MID, land) ? land : 'null';
-  const [far, farColor] = FAR_OF[key];
-  const flakes = key === 'sno' ? Array.from({ length: 26 }, (_, k) => {
-    const secs = 6 + (k % 5);
-    return `<circle cx="${(k * 53) % 420}" cy="-8" r="${k % 3 ? 1.6 : 2.4}" fill="#fff" class="ss-flake" style="--t:${secs}s;--p:${-((clock + k * 997) % (secs * 1000))}ms"/>`;
-  }).join('') : '';
-  const station = sign ? `<g class="ss-sign" style="--p:${-sign.since}ms"><rect x="122" y="34" width="156" height="62" rx="6" fill="#123E7C" stroke="#FFFFFF" stroke-width="3"/><text x="200" y="62" class="ss-st1">${esc(sign.title)}</text><text x="200" y="86" class="ss-st2">${esc(sign.sub)}</text></g>` : '';
-  return `<svg class="ss-win${moving ? ' moving' : ''}" viewBox="0 0 400 240" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-    <defs><linearGradient id="ssky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${SKY[0]}"/><stop offset="1" stop-color="${SKY[1]}"/></linearGradient></defs>
-    <rect width="400" height="240" fill="url(#ssky)"/>${stars}${body}
-    ${tile(FAR[far](farColor), 90, now)}${tile(MID[key](sky), 26, now)}${flakes}${station}${tile(NEAR, 4, now)}
-    ${dark ? `<rect width="400" height="240" fill="#0B1630" opacity="${dark}"/>` : ''}</svg>`;
+const TUNNEL_MS = 1600; // tunneln vid varje ny station: mörkt en stund, sedan öppnar sig landskapet
+const SIGN_AT = 1500; // så långt in i stationen kommer stationsskylten in från höger
+const SIGN_PASS = NEAR_MS * 1.4; // så länge tar skylten på sig att passera, i samma fart som marken närmast spåret
+
+// Hur långt in i stationen tåget är, i ms. Stationens klocka går bara medan tåget rullar.
+function stationDone(g) {
+  const left = g.stop ? g.stop.left : g.paused ? g.pauseLeft ?? 0 : g.endsAt ? g.endsAt - (g.now ?? 0) : 0;
+  return Math.min(g.stationMs, Math.max(0, g.stationMs - left));
+}
+
+// Stationsskylten står vid spåret och passerar i markens fart. Vid avgången står den redan mitt i bilden:
+// tåget lämnar Säffle. Under en inbromsning glider den med marken och stannar.
+function stationSign(g, done, moving, glide) {
+  const first = g.station === 0;
+  const enter = first ? -SIGN_PASS * 0.3 : SIGN_AT;
+  if (done - enter > SIGN_PASS) return '';
+  const text = first ? '<b>Säffle</b><span>Avgång</span>' : `<b>Station ${g.station + 1}</b><span>${g.points[g.station]} poäng</span>`;
+  return `<div class="ss-skylt${moving ? '' : ' still'}" style="--d:${Math.round(SIGN_PASS)}ms;--p:${Math.round(enter - done)}ms"><div class="ss-skylt-in${glide ? ` ${glide.kind}` : ''}" style="--pg:${glide ? -Math.round(Math.max(0, glide.tau)) : 0}ms">${text}</div></div>`;
+}
+
+// Landskapet under resan: hela storbilden, och fönstret på mobilen. Före stationen där landskapet
+// visas rullar tåget genom skog. id skiljer bilderna åt när det finns fler än en på sidan.
+function rideScene(g, { id = 'ss', withSign = true } = {}) {
+  const done = stationDone(g);
+  // Tiden tåget har stått stilla, och när det gick: tiden det har rullat räknas från avgången.
+  const stopped = (g.stopped ?? 0) + (g.departed ?? 0);
+  const rolled = (g.stop ? g.stop.at : g.paused && g.pausedAt ? g.pausedAt : g.now) - stopped;
+  const moving = !g.paused && !g.stop;
+  const fresh = moving && !g.resumed; // tåget har inte stått vid den här stationen
+  let glide = null;
+  if (g.stop) glide = { kind: 'brake', from: g.stop.at - stopped, tau: g.now - g.stop.at };
+  else if (moving && g.resumed && g.now - g.resumed.at < GLIDE_MS) glide = { kind: 'start', from: g.resumed.at - stopped, tau: g.now - g.resumed.at };
+  else if (fresh && g.station === 0 && done < GLIDE_MS) glide = { kind: 'start', from: rolled - done, tau: done };
+  const tunnel = fresh && g.station > 0 && done < TUNNEL_MS ? `<div class="ss-tunnel" style="--p:${-Math.round(done)}ms"></div>` : '';
+  return scene({
+    land: g.trip.landskap ?? 'skog', progress: g.station + done / g.stationMs, rolled, moving, glide, id,
+    sun: { from: g.station, to: g.station + 1, ms: g.stationMs, done },
+    extra: `${withSign ? stationSign(g, done, moving, glide) : ''}${tunnel}`,
+  });
 }
 const skyText = (sky) => ({ dag: 'Där är det dag nu', skymning: 'Där skymmer det nu', natt: 'Där är det natt nu' }[sky] ?? '');
 
@@ -202,12 +198,14 @@ export function speech(g, s) {
 export function stage(s, now) {
   const g = { ...s.slutstation, now };
   if (g.step === 'intro') {
-    return `<div class="ss ss-intro"><div class="ss-big">Slutstation</div><p class="ss-sub">Vart är vi på väg?</p>
+    // Tåget står på stationen i Säffle i gryningen. När det går börjar samma landskap rulla.
+    const still = scene({ land: 'skog', progress: 0, rolled: 0, moving: false, extra: stationSign({ station: 0, points: g.points }, 0, false, null) });
+    return `<div class="ss ss-dark ss-intro">${still}<div class="ss-ipanel"><div class="ss-big">Slutstation</div><p class="ss-sub">Vart är vi på väg?</p>
       <ol class="ss-rules"><li>Vid varje station kommer en ledtråd. Den blir lättare och lättare.</li>
       <li>Håll in nödbromsen på mobilen när ni tror att ni vet. Tåget stannar, och ni svarar.</li>
       <li>Ju tidigare, desto fler poäng. Fel svar ger noll, aldrig minus.</li>
       <li>${{ blandat: 'Varannan resa är en barnresa. Då svarar barnen.', vuxen: 'Alla resor är vuxenresor.', barn: 'Alla resor är barnresor. Barnen svarar.' }[g.lage ?? 'blandat']}</li></ol>
-      <p class="ss-sub">Första tåget går om <span data-ends="${g.endsAt ?? ''}">${g.endsAt ? Math.max(0, Math.ceil((g.endsAt - now) / 1000)) : '–'}</span> sekunder${g.paused ? ' (stoppat)' : ''}</p>${lokButton(g)}</div>`;
+      <p class="ss-sub">Första tåget går om <span data-ends="${g.endsAt ?? ''}">${g.endsAt ? Math.max(0, Math.ceil((g.endsAt - now) / 1000)) : '–'}</span> sekunder${g.paused ? ' (stoppat)' : ''}</p></div>${lokButton(g)}</div>`;
   }
   if (g.step === 'end') {
     const lines = g.history.map((h) => ({ from: HOME, to: h, dotted: h.kind === 'barn' }));
@@ -218,65 +216,62 @@ export function stage(s, now) {
   if (g.step === 'hemma') return hemmaStage(s, g);
   if (g.step === 'arrive') return arriveStage(s, g);
   if (g.step === 'plats' || g.step === 'platssvar') return platsStage(s, g);
-  const t = g.trip;
-  const c = t.clues.at(-1);
-  const top = stopBar(s, g) || `<div class="ss-top"><span>${head(g)}</span><b>${kindName(t.kind)}</b>${g.double ? '<em>Dubbla poäng</em>' : ''}${g.paused ? '<em>Tåget står still</em>' : ''}</div>`;
-  const clue = `<div class="ss-clue"><p class="ss-kicker">${more(s, g) ? `${g.points[g.station]} poäng · <em>fler som bromsar?</em>` : `Ledtråd ${g.station + 1} · ${g.points[g.station]} poäng`}</p><p class="ss-text">${esc(c.text)}</p></div>`;
-  const { html: flash, at: flashAt } = brakeFlash(s, g);
-  if (t.kind === 'barn') {
-    return `<div class="ss ss-kids${flash ? ' shake' : ''}" style="--sp:${flashAt - g.now}ms">${top}
-      <div class="ss-kwin"><div class="ss-frame">${rideWin(g, true)}${photo(g, 'win')}</div>${clue}</div>
-      <div class="ss-kside"><p class="ss-kicker">Vart åker vi? Barnen svarar.</p>${tickets(t, null, false)}</div>
-      ${line(s, g)}${flash}</div>`;
-  }
-  const side = t.circle
-    ? `<div class="ss-frame map">${mapSvg({ points: [HOME], circle: t.circle, ring: t.ring, aspect: 1.25, minKm: 900 })}${photo(g, `card ${awayFrom([HOME, t.circle], t.circle)}`)}</div><p class="ss-cap">${t.ring ? `${milText(t.ring.km)} från Säffle` : 'Någonstans i ringen'}</p>`
-    : `<div class="ss-frame">${rideWin(g, true)}</div><p class="ss-cap">${skyText(t.sky)}</p>`;
-  return `<div class="ss ss-dark ss-ride${flash ? ' shake' : ''}" style="--sp:${flashAt - g.now}ms">${top}${clue}<div class="ss-side">${side}</div>${line(s, g)}${flash}</div>`;
+  return rideStage(s, g);
 }
 
+// Kortet för ett lags svar. delay: när kortet visas, räknat från nu. Domen kommer strax efter svaret.
 function guessCard(s, g, id, delay = '0ms') {
   const x = g.arrived.guesses[id];
-  const res = !x ? '<span class="ss-none">Ingen gissning</span>'
-    : x.right ? (x.first ? `<span class="ss-firstpts"><small>först</small><b class="ss-pts">+${x.points}</b></span>` : `<span class="ss-pts">+${x.points}</span>`)
-      : `<span class="ss-far">${x.km != null ? `${milText(x.km)} bort` : 'Fel'}</span>`;
-  return `<div class="ss-card" style="--c:${col(s, id)};--d:${delay}"><div class="ss-cn">${lag(s, id)}</div><div class="ss-cg">${x ? esc(x.name) : '–'}</div>${res}${x?.right ? confetti() : ''}</div>`;
+  const res = !x ? '<span class="ss-none ss-dom">Inget svar</span>'
+    : x.right ? (x.first ? `<span class="ss-firstpts ss-dom"><small>först</small><b class="ss-pts">+${x.points}</b></span>` : `<span class="ss-pts ss-dom">+${x.points}</span>`)
+      : `<span class="ss-far ss-dom">${x.km != null ? `${milText(x.km)} bort` : 'Fel'}</span>`;
+  // Ortens namn bryts mellan orden, aldrig mitt i ett ord: ett långt ord får mindre text i stället.
+  const longest = x ? Math.max(...x.name.split(/[\s-]+/).map((w) => w.length)) : 1;
+  return `<div class="ss-card" style="--c:${col(s, id)};--d:${delay};--w:${Math.max(8, longest)}"><div class="ss-cn">${lag(s, id)}</div><div class="ss-cg">${x ? esc(x.name) : '–'}</div>${res}${x?.right ? confetti() : ''}</div>`;
 }
 
-// Fönstret under resan: det rullar när tåget går, och stationsskylten kommer in vid varje ny station.
-// Landskapet räknas från den tid tåget har rullat, så att det står stilla under en nödbroms och
-// fortsätter därifrån. Skylten visas inte igen vid en station där tåget redan har stått.
-function rideWin(g, withSign) {
-  const rolling = g.step === 'ride' && !g.paused && !g.stop;
-  const since = rolling && g.endsAt && !g.resumed ? g.stationMs - (g.endsAt - g.now) : 1e9;
-  const sign = withSign ? { title: `Station ${g.station + 1}`, sub: `${g.points[g.station]} poäng`, since } : null;
-  const rolled = (g.stop ? g.stop.at : g.now) - (g.stopped ?? 0);
-  return windowSvg(g.trip.sky, g.trip.landskap, { moving: rolling, now: rolled, clock: g.now, sign });
+// Resan på storbilden: landskapet över hela bilden, ledtråden stort nere till vänster, kartan eller
+// barnens biljetter till höger, och linjen med tåget längst ner.
+function rideStage(s, g) {
+  const t = g.trip;
+  const c = t.clues.at(-1);
+  const kids = t.kind === 'barn';
+  const done = stationDone(g);
+  const fresh = !g.paused && !g.stop && !g.resumed;
+  const words = c.text.trim().split(/\s+/).length;
+  const hud = stopBanner(s, g) || `<div class="ss-hud" data-solo><span class="ss-tag"><span>${head(g)}</span><b>${kindName(t.kind)}</b></span>${g.double ? '<em>Dubbla poäng</em>' : ''}${g.paused ? '<em>Tåget står still</em>' : ''}<span class="ss-skytag">${skyText(t.sky)}</span></div>`;
+  // Ledtråden kommer in när tunneln har passerat. Efter ett stopp står den kvar.
+  const clue = `<div class="ss-cluebox${words > 22 ? ' long' : words > 12 ? ' mid' : ''}${fresh ? ' in' : ''}" data-solo style="--d:${Math.round((g.station ? 1100 : 500) - done)}ms"><p class="ss-kicker">Ledtråd ${g.station + 1} · ${g.points[g.station]} poäng</p><p class="ss-text">${esc(c.text)}</p></div>`;
+  const aside = kids
+    ? `<div class="ss-aside"><div class="ss-tixbox" data-solo><p class="ss-kicker">Vart åker vi? Barnen svarar.</p>${tickets(t, null, false)}</div></div>`
+    : t.circle ? `<div class="ss-aside"><div class="ss-frame map" data-solo>${mapSvg({ points: [HOME], circle: t.circle, ring: t.ring, aspect: 1.25, minKm: 900 })}${photo(g, `card ${awayFrom([HOME, t.circle], t.circle)}`)}</div><p class="ss-cap">${t.ring ? `${milText(t.ring.km)} från Säffle` : 'Någonstans i ringen'}</p></div>` : '';
+  const flash = brakeFlash(s, g);
+  return `<div class="ss ss-dark ss-resa${kids ? ' ss-kidsride' : ''}${g.stop ? ' stopped' : ''}${flash.html ? ' shake' : ''}" style="--sp:${flash.at - g.now}ms">${rideScene(g)}${hud}${kids ? photo(g, 'post') : ''}${clue}${aside}<div class="ss-band">${line(s, g)}</div>${flash.html}</div>`;
 }
 
-// Nödbromsen: storbilden skakar och blinkar i lagets färg en kort stund efter att ett lag drog i spaken.
-const FLASH_MS = 2600;
+// Nödbromsen: bilden skakar och blinkar till i lagets färg, och landskapet bromsar in.
+const FLASH_MS = 900;
 function brakeFlash(s, g) {
   const last = Object.entries(g.brakes ?? {}).sort((a, b) => b[1] - a[1])[0];
   if (!last || g.now - last[1] > FLASH_MS) return { html: '', at: 0 };
   const [team, at] = last;
-  return { html: `<div class="ss-nod" style="--c:${col(s, team)};--p:${at - g.now}ms"><b>${lag(s, team)} drog i nödbromsen!</b><small>vid ${g.points[g.braked[team]]} poäng</small></div>`, at };
+  return { html: `<div class="ss-blixt" style="--c:${col(s, team)};--p:${at - g.now}ms"></div>`, at };
 }
 
-// Medan tåget står stilla säger översta raden att det gör det, vem som svarar och hur länge tåget väntar.
-// Raden är lika hög som den vanliga, så att inget annat på bilden flyttar sig. Svarar flera lag står
-// antalet där, och lagens flaggor på linjen blinkar.
-function stopBar(s, g) {
+// Medan tåget står stilla ligger en skylt över bildens överkant: att det är nödbroms, vilka lag som
+// svarar och hur länge tåget väntar på dem. Svarar fler än två står antalet där, och lagens flaggor
+// blinkar på linjen. De lag som inte har bromsat får veta att de också kan göra det nu, för samma poäng.
+function stopBanner(s, g) {
   const st = g.stop;
   if (!st) return '';
+  const pts = g.points[g.station];
   const who = !st.teams.length ? '<span class="ss-whos">Tåget rullar strax vidare</span>'
-    : st.teams.length === 1 ? `<span class="ss-whos"><span class="ss-who" style="--c:${col(s, st.teams[0])}">${lag(s, st.teams[0])}</span> svarar</span>`
-      : `<span class="ss-whos">${st.teams.length} lag svarar</span>`;
+    : `<span class="ss-whos">${st.teams.length > 2 ? `<b>${st.teams.length} lag</b>` : st.teams.map((id) => `<span class="ss-who" style="--c:${col(s, id)}">${lag(s, id)}</span>`).join('')}<i>svarar</i></span>`;
+  const open = !st.final && st.teams.length && s.teams.some((t) => g.braked[t.id] == null);
+  const more = open ? `<span class="ss-more">Fler som bromsar för ${pts} poäng?</span>` : st.final && st.teams.length ? '<span class="ss-more">Svara på mobilen innan tiden är ute.</span>' : '';
   const clock = !st.teams.length ? '' : g.paused ? '<span class="ss-secs">–</span>' : `<span class="ss-secs" data-ends="${st.until}">${Math.max(0, Math.ceil((st.until - g.now) / 1000))}</span>`;
-  return `<div class="ss-top ss-stop${st.final ? ' final' : ''}"><b>${st.final ? 'Sista chansen' : 'Nödbroms'}</b>${who}${clock}</div>`;
+  return `<div class="ss-hud ss-stop${st.final ? ' final' : ''}" data-solo style="--p:${st.at - g.now}ms"><b class="ss-stitle">${st.final ? `Sista chansen · ${pts} poäng` : 'Nödbroms'}</b>${who}${more}${clock}</div>`;
 }
-// De lag som inte har bromsat får veta att de också kan göra det nu, för samma poäng.
-const more = (s, g) => Boolean(g.stop && !g.stop.final && g.stop.teams.length && s.teams.some((t) => g.braked[t.id] == null));
 
 // Flipptavlan: varje ruta visar några andra bokstäver innan den stannar på sin egen. De andra
 // bokstäverna ligger över rutan som en ::before och är bestämda av namnet, så att tavlan ser likadan
@@ -293,8 +288,9 @@ function flapName(name) {
   }).join('')}</span>`).join('<span class="ss-fsp"> </span>');
 }
 
-// Konfetti i lagets färg på kortet för ett lag som hade rätt.
-const confetti = () => `<span class="ss-conf" aria-hidden="true">${Array.from({ length: 14 }, (_, k) => `<i style="--k:${k}"></i>`).join('')}</span>`;
+// Konfetti i lagets färg på kortet för ett lag som hade rätt. Bitarna är skuggor av en enda punkt, så
+// att de kan flyga utanför kortet utan att kortet eller sidan blir bredare av det.
+const confetti = () => '<span class="ss-conf" aria-hidden="true"></span>';
 
 // Ställningen som tågrace: lagen är tåg på var sitt spår och rullar fram från poängen före resan till
 // poängen nu. at: när racet visas. small: mobilens variant, utan att täcka något.
@@ -326,9 +322,8 @@ function stamps(s, g) {
 // Hemresan på storbilden: ledtråden stort, fönstret som rullar, och vilka lag som har satt sin nål.
 function hemStage(s, g) {
   const h = g.hem;
-  const since = g.endsAt && !g.paused ? h.stationMs - (g.endsAt - g.now) : 1e9;
   const older = h.clues.slice(0, -1).map((c) => `<li>${esc(c)}</li>`).reverse().join('');
-  const win = windowSvg('dag', 'skog', { moving: !g.paused, now: g.now, sign: { title: 'Hemresan', sub: `Ledtråd ${h.clues.length} av ${h.total}`, since } });
+  const win = scene({ land: 'skog', progress: 4.4, rolled: g.now, moving: !g.paused, id: 'ssh' });
   return `<div class="ss ss-dark ss-hem"><div class="ss-top"><span>Utan poäng</span><b>Hemresan</b>${g.paused ? '<em>Tåget står still</em>' : ''}</div>
     <div class="ss-clue"><p class="ss-kicker">Ledtråd ${h.clues.length} av ${h.total}</p><p class="ss-text">${esc(h.clues.at(-1))}</p>${older ? `<ul class="ss-older">${older}</ul>` : ''}</div>
     <div class="ss-side"><div class="ss-frame">${win}</div>
@@ -360,25 +355,30 @@ function hemmaStage(s, g) {
     <div class="ss-pmap2">${hemmaMap(s, g, 1.2)}</div></div>`;
 }
 
+// Ankomsten som en scen, räknad från när tåget kom fram: tåget bromsar in vid perrongen under en
+// trumvirvel, namnet klickar fram på tavlan, rutten ritas från Säffle och vykortet faller in. Sedan
+// visas lagens svar ett i taget, det djärvaste sist, med konfetti för dem som hade rätt.
 function arriveStage(s, g) {
   const a = g.arrived;
-  const ids = s.teams.map((t) => t.id);
-  const pins = ids.filter((id) => a.guesses[id] && !a.guesses[id].right && a.guesses[id].lat != null).map((id) => ({ lat: a.guesses[id].lat, lon: a.guesses[id].lon, color: col(s, id) }));
-  // Ankomsten som en filmscen, räknad från när tåget kom fram: trumvirvel och flipptavla, rutten som
-  // ritas från Säffle, vykortet som faller in, och sist lagens kort, med konfetti för dem som hade rätt.
+  const pins = s.teams.map((t) => t.id).filter((id) => a.guesses[id] && !a.guesses[id].right && a.guesses[id].lat != null).map((id) => ({ lat: a.guesses[id].lat, lon: a.guesses[id].lon, color: col(s, id) }));
   const since = a.at ? Math.max(0, g.now - a.at) : 1e9;
-  const d = (ms) => `${ms - since}ms`;
+  const d = (ms) => `${Math.round(ms - since)}ms`;
+  const order = revealOrder(a.guesses, s.teams);
+  const end = revealEnd(a.guesses, s.teams);
   const map = mapSvg({ points: [a, ...pins], pins: [{ ...a, target: true }, ...pins], labels: [{ ...a, text: a.name, big: true }], lines: [{ from: HOME, to: a, draw: true }], aspect: 1.2, minKm: a.kind === 'barn' ? 3000 : 1200 });
-  const name = a.kind === 'barn' ? `<span class="ss-apic" style="--bg:${esc(a.bg)}">${a.pic}</span>${flapName(a.name)}` : flapName(a.name);
-  // Långa namn krymper så att de ryms på en rad, med plats för flipptavlans rutor.
-  const size = `font-size:min(13vh, ${(a.kind === 'barn' ? 30 : 40) / Math.max(4, a.name.length)}vw)`;
+  const name = `${a.kind === 'barn' ? `<span class="ss-apic" style="--bg:${esc(a.bg)}">${a.pic}</span>` : ''}<span class="ss-fwords">${flapName(a.name)}</span>`;
+  // Långa namn bryts mellan orden och krymper så att det längsta ordet ryms, med plats för tavlans rutor.
+  const longest = Math.max(4, ...a.name.split(' ').map((w) => w.length));
+  const size = `font-size:max(6vh, min(13vh, ${(a.kind === 'barn' ? 26 : 39) / longest}vw))`;
+  const rolled = (a.at ?? g.now) - (g.stopped ?? 0) - (g.departed ?? 0);
+  const back = scene({ land: a.landskap ?? 'skog', progress: 5, rolled, moving: false, glide: { kind: 'brake', from: rolled, tau: since } });
   const plats = s.settings.plats !== false;
-  return `<div class="ss ${a.kind === 'barn' ? 'ss-kids' : 'ss-dark'} ss-arrive" style="--d:${d(1500)};--dm:${d(300)}">
+  return `<div class="ss ss-dark ss-arrive" style="--d:${d(1500)};--dm:${d(300)}">${back}
     <div class="ss-atext"><p class="ss-kicker">Framme i</p><div class="ss-aname" style="${size}" aria-label="${esc(a.name)}">${name}</div>
-      <p class="ss-sub ss-late" style="--d:${d(2600)}">${a.land ? `${esc(a.land)} · ` : ''}${milText(a.km)} från Säffle</p><p class="ss-sub ss-late" style="--d:${d(3000)}">Har någon här varit där?</p></div>
+      <p class="ss-sub ss-late" style="--d:${d(2600)}">${a.land ? `${esc(a.land)} · ` : ''}${milText(a.km)} från Säffle</p></div>
     <div class="ss-amap">${map}${photo(g, `card drop ${awayFrom([a, ...pins], a)}`).replace('<img ', `<img style="--d:${d(3300)}" `)}</div>
-    <div class="ss-cards${ids.length > 4 ? ' many' : ''}">${ids.map((id, i) => guessCard(s, g, id, d(3800 + i * 220))).join('')}</div>
-    ${plats ? '' : race(s, g, (a.at ?? g.now) + 14_000)}${lokButton(g)}</div>`;
+    <div class="ss-cards n${order.length}">${order.map(({ team, at }) => guessCard(s, g, team, d(at))).join('')}</div>
+    ${plats ? '' : race(s, g, (a.at ?? g.now) + end + 1500)}${lokButton(g)}</div>`;
 }
 
 // ---- mobil ----
@@ -473,11 +473,17 @@ export function player(s, now) {
   if (g.step === 'arrive') {
     const a = g.arrived;
     const x = mine ? a.guesses[mine] : null;
-    const res = !mine ? '' : !x ? '<p class="txt">Ni gissade inte den här gången.</p>' : x.right ? `<p class="ss-good">Rätt! +${x.points} poäng${x.first ? ', med en extra för att ni drog först' : ''}</p>` : `<p class="txt">Ni gissade ${esc(x.name)}, ${x.km != null ? `${milText(x.km)} bort` : 'fel'}.</p>`;
+    // Lagens svar visas ett i taget, i samma ordning och vid samma tid som på storbilden. Lagets egen
+    // dom kommer när dess kort visas, inte före.
+    const since = a.at ? Math.max(0, g.now - a.at) : 1e9;
+    const d = (ms) => `${Math.round(ms - since)}ms`;
+    const order = revealOrder(a.guesses, s.teams);
+    const own = order.find((o) => o.team === mine);
+    const res = !mine ? '' : `<div class="ss-late" style="--d:${d((own?.at ?? 0) + 450)}">${!x ? '<p class="txt">Ni svarade inte den här gången.</p>' : x.right ? `<p class="ss-good">Rätt! +${x.points} poäng${x.first ? ', med en extra för att ni drog först' : ''}</p>` : `<p class="txt">Ni gissade ${esc(x.name)}, ${x.km != null ? `${milText(x.km)} bort` : 'fel'}.</p>`}</div>`;
     const pins = s.teams.filter((t) => a.guesses[t.id] && !a.guesses[t.id].right && a.guesses[t.id].lat != null).map((t) => ({ lat: a.guesses[t.id].lat, lon: a.guesses[t.id].lon, color: col(s, t.id) }));
     return `${top}<section class="card2"><p class="ss-kicker">Framme i</p><p class="ss-pname">${a.pic ? `${a.pic} ` : ''}${esc(a.name)}</p>${res}</section>${g.photo ? `<div class="ss-pphoto">${photo(g)}</div>` : ''}
       <div class="ss-pmap">${mapSvg({ points: [a, ...pins], pins: [{ ...a, target: true }, ...pins], lines: [{ from: HOME, to: a }], labels: [{ ...a, text: a.name, big: true }], aspect: 1.3, minKm: a.kind === 'barn' ? 3000 : 1200 })}</div>
-      <div class="ss-cards">${s.teams.map((t) => guessCard(s, g, t.id)).join('')}</div>${s.settings.plats === false ? race(s, g, 0, true) : ''}`;
+      <div class="ss-cards timed">${order.map(({ team, at }) => guessCard(s, g, team, d(at))).join('')}</div>${s.settings.plats === false ? `<div class="ss-late" style="--d:${d(revealEnd(a.guesses, s.teams) + 1500)}">${race(s, g, 0, true)}</div>` : ''}`;
   }
   if (g.step === 'plats' || g.step === 'platssvar') return `${top}${platsPlayer(s, g, mine, me.role)}`;
   // Under resan.
@@ -501,7 +507,7 @@ export function player(s, now) {
   } else if (t.kind === 'barn') {
     act = `<section class="card2">${tickets(t, null, false)}</section>`;
   }
-  const win = `<div class="ss-pwin">${t.circle ? mapSvg({ points: [HOME], circle: t.circle, ring: t.ring, aspect: 1.6, minKm: 900 }) : rideWin(g, false)}${photo(g, t.circle ? `card ${awayFrom([HOME, t.circle], t.circle)}` : 'win')}<span>${t.circle ? (t.ring ? `${milText(t.ring.km)} från Säffle` : 'Någonstans i ringen') : skyText(t.sky)}</span></div>`;
+  const win = `<div class="ss-pwin">${t.circle ? mapSvg({ points: [HOME], circle: t.circle, ring: t.ring, aspect: 1.6, minKm: 900 }) : rideScene(g, { id: 'ssp', withSign: false })}${photo(g, t.circle ? `card ${awayFrom([HOME, t.circle], t.circle)}` : 'win')}<span>${t.circle ? (t.ring ? `${milText(t.ring.km)} från Säffle` : 'Någonstans i ringen') : skyText(t.sky)}</span></div>`;
   const konduktor = me.role === 'judge' ? '<p class="ss-note">Läs ledtråden högt för alla.</p>' : '';
   // Ledtråden och fönstret (eller kartan) först, sedan nödbromsen. Äldre ledtrådar sist.
   // Laget som svarar har sitt svar överst, så att det inte behöver leta medan tåget väntar.
@@ -511,9 +517,9 @@ export function player(s, now) {
 
 // Lokföraren: ett barn trycker på mellanslag, eller på knappen på storbilden, så tutar tåget och går.
 // Knappen syns i introt och när ankomsten och svaren på plats har hunnit visas en stund (servern avgör).
-const LOK_AFTER = { arrive: 7000, platssvar: 6000 };
+const LOK_AFTER = { platssvar: 6000 }; // vid ankomsten: när alla lags svar har visats (lokAt)
 function lokButton(g) {
-  const from = g.step === 'intro' ? 0 : g.step === 'arrive' ? (g.arrived?.at ?? g.now) + LOK_AFTER.arrive : g.step === 'platssvar' ? (g.q?.result?.at ?? g.now) + LOK_AFTER.platssvar : null;
+  const from = g.step === 'intro' ? 0 : g.step === 'arrive' ? (g.arrived?.at ?? g.now) + (g.arrived?.lokAt ?? 7000) : g.step === 'platssvar' ? (g.q?.result?.at ?? g.now) + LOK_AFTER.platssvar : null;
   if (from == null) return '';
   return `<button class="ss-lok" data-stage="lok" style="--p:${from - g.now}ms">🚂 Lokföraren: tryck här eller på mellanslag</button>`;
 }
@@ -903,9 +909,14 @@ function sounds(s, g, now) {
       SFX.drumroll(t(), 1.5);
       SFX.fanfare(t(1500));
       [...a.name].forEach((ch, i) => { if (ch !== ' ') SFX.clack(t(1950 + i * 70)); });
-      s.teams.forEach((team, i) => { if (a.guesses[team.id]?.right) SFX.chime(t(4100 + i * 220)); });
+      // Varje svar klickar fram, och ett rätt svar klingar när domen kommer.
+      for (const { team, at } of revealOrder(a.guesses, s.teams)) {
+        if (!a.guesses[team]) continue;
+        SFX.clack(t(at));
+        if (a.guesses[team].right) SFX.chime(t(at + 450));
+      }
     }, 5000);
-    if (s.settings.plats === false) once(`race:${j}`, a.at + 14_000, now, (t) => SFX.toot(t(700)));
+    if (s.settings.plats === false) once(`race:${j}`, a.at + revealEnd(a.guesses, s.teams) + 1500, now, (t) => SFX.toot(t(700)));
   }
   if (g.step === 'platssvar' && g.q?.result?.at) once(`race:${j}`, g.q.result.at + 4500, now, (t) => SFX.toot(t(700)));
   if (g.step === 'end') once('end', null, now, (t) => SFX.fanfare(t()));
