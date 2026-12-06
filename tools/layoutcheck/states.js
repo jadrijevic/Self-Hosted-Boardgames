@@ -328,6 +328,53 @@ for (const id of ['viskningen', 'alfabetet', 'tystnaden']) {
   snap(g, 'hemma');
 }
 
+// 8b. Slutstation med kvällens program: alla fyra resorna. Vuxenresornas skrivna ledtrådar är kvällens
+// längsta texter, och ritas vid varje station både medan tåget rullar och under en nödbroms, där skylten
+// överst är som högst. Vid ankomsten förklaras ledtrådarna en i taget före svaren. Sex lag med långa
+// namn, som har svarat vid olika stationer.
+{
+  const g = setup(6, 4);
+  longNames(g);
+  g.admin({ t: 'setGame', game: 'slutstation' });
+  g.admin({ t: 'setProgram', id: 'jul2026' });
+  g.admin({ t: 'start' });
+  const s = g.room.slutstation;
+  const ids = g.room.teams.map((t) => t.id);
+  for (let n = 0; n < 4; n++) {
+    while (!(s.step === 'ride' && s.journey === n)) g.admin({ t: 'next' });
+    const kind = s.trip.kind;
+    const label = `program-resa${n + 1}`;
+    const wrong = kind === 'barn' ? s.trip.tickets.find((x) => x !== s.trip.id) : 'sankt-petersburg';
+    for (let st = 0; st < (kind === 'barn' ? 2 : 4); st++) {
+      // Sex sekunder in på stationen: de första trådarna har kommit, den sista är på väg.
+      g.clock.add(6000);
+      snap(g, `${label}-station${st + 1}`);
+      g.as(ids[st], { t: 'brake' });
+      g.clock.add(4300);
+      if (kind === 'vuxen') snap(g, `${label}-stopp${st + 1}`);
+      g.as(ids[st], { t: 'pick', id: st === 1 ? wrong : s.trip.id });
+      g.as(ids[st], { t: 'klar' });
+      g.clock.add(3000);
+      g.admin({ t: 'next' }); // tåget rullar vidare
+      g.admin({ t: 'next' }); // nästa station
+    }
+    while (s.step === 'ride') g.admin({ t: 'next' });
+    // Första förklaringen står på storbilden.
+    g.clock.add(6400);
+    snap(g, `${label}-framme-forklaring`);
+    // Alla förklaringar är lästa och svaren visas.
+    g.clock.add(kind === 'barn' ? 12_000 : 26_000);
+    snap(g, `${label}-framme-svar`);
+    if (n > 1) continue;
+    // Samma ankomst med det längsta namnet i banken, som ska rymmas bredvid kartan. Namnen har också
+    // de bredaste bokstäverna, M och W, som ska rymmas i tavlans rutor.
+    const long = JSON.parse(JSON.stringify(cases.at(-1)));
+    long.name = `slutstation-${label}-framme-langst`;
+    for (const v of [long.stage, long.admin, ...Object.values(long.phones)]) v.slutstation.arrived.name = kind === 'barn' ? 'Wallabyland' : 'Köpenhamn Mw';
+    cases.push(long);
+  }
+}
+
 // 9. Låtlinjen med sex lag och långa namn: linjer med nio låtar (en från målet), den längsta titeln
 // som text, ett svar där varje sorts utfall finns med och alla når målet, och slutet med utmärkelser.
 {

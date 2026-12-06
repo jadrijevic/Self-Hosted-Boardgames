@@ -14,6 +14,7 @@ import { AR, PEKA, MELODIER, LATAR } from './platsfragor.js';
 import * as R from './rakna.js';
 import { speechLine } from '../../public/slutstation-repliker.js';
 import { revealEnd, lokAfter } from '../../public/slutstation-tider.js';
+import { PROGRAM } from './program.js';
 
 export const meta = {
   icon: '🚂',
@@ -30,7 +31,7 @@ export const INTRO_MS = 20_000;
 // Ankomsten varar tills alla lags svar har visats, ett i taget, och en stund till: längre när ställningen
 // visas som tågrace (utan fråga på plats). Tiderna för svaren står i public/slutstation-tider.js.
 export const ARRIVE_AFTER = { plats: 9000, race: 15_000 };
-export const arriveMs = (g, guesses, teams) => revealEnd(guesses, teams) + (g.platsOn ? ARRIVE_AFTER.plats : ARRIVE_AFTER.race);
+export const arriveMs = (g, guesses, teams, why) => revealEnd(guesses, teams, why) + (g.platsOn ? ARRIVE_AFTER.plats : ARRIVE_AFTER.race);
 export const RUSH_MS = 3_000; // när alla lag har svarat går tåget fram direkt
 export const ANSWER_MS = 20_000; // så länge har ett lag på sig att svara efter nödbromsen. Tåget står stilla under tiden.
 export const BRAKE_MS = 3_000; // så länge står tåget minst stilla vid en nödbroms, så att alla hinner se vem som drog
@@ -93,15 +94,6 @@ export function adultLadder(d, now, rng) {
   };
   const computed = [R.sunClue(place, now), R.clockClue(place, now), R.saffleClue(place)].filter(Boolean);
   const km = R.distanceKm(R.HOME, place);
-  // Kartcirkeln vid 4 poäng: resmålet ligger någonstans i den, men inte i mitten.
-  const radius = Math.min(800, Math.max(120, km * 0.12));
-  const off = radius * (0.25 + 0.45 * rng());
-  const dir = rng() * 2 * Math.PI;
-  const circle = {
-    lat: place.lat + (off * Math.cos(dir)) / 111,
-    lon: place.lon + (off * Math.sin(dir)) / (111 * Math.cos((place.lat * Math.PI) / 180)),
-    km: Math.round(radius),
-  };
   return {
     clues: [
       { kind: 'fakta', text: fact(1, 2) },
@@ -110,8 +102,38 @@ export function adultLadder(d, now, rng) {
       { kind: 'karta', text: fact(4, 2, 1) },
       { kind: 'avstånd', text: R.distanceClue(place, d.sista) },
     ],
-    circle,
+    ...onMap(place, km, rng),
+  };
+}
+
+// Kartan i en vuxenresa. Cirkeln vid 4 poäng: resmålet ligger någonstans i den, men inte i mitten.
+// Ringen vid 2 poäng: avståndet från Säffle.
+function onMap(place, km, rng) {
+  const radius = Math.min(800, Math.max(120, km * 0.12));
+  const off = radius * (0.25 + 0.45 * rng());
+  const dir = rng() * 2 * Math.PI;
+  return {
+    circle: {
+      lat: place.lat + (off * Math.cos(dir)) / 111,
+      lon: place.lon + (off * Math.sin(dir)) / (111 * Math.cos((place.lat * Math.PI) / 180)),
+      km: Math.round(radius),
+    },
     ring: { km: Math.round(km), dir: R.direction(R.bearing(R.HOME, place)) },
+  };
+}
+
+// Stegen för en vuxenresa i kvällens program: skrivna ledtrådar för 10, 8, 6 och 4 poäng, var och en
+// med en förklaring som visas vid ankomsten. Ledtråden för 2 poäng är avståndet från Säffle, som vanligt.
+export function programLadder(d, resa, rng) {
+  const place = { ...PLACE[d.id], tz: d.tz, pop: d.pop };
+  const km = R.distanceKm(R.HOME, place);
+  return {
+    clues: [
+      ...resa.steg.map((s, i) => ({ kind: i === 3 ? 'karta' : 'fakta', text: s.text })),
+      { kind: 'avstånd', text: R.distanceClue(place, resa.sista ?? d.sista) },
+    ],
+    why: resa.steg.map((s, i) => ({ p: POINTS[i], text: s.why })),
+    ...onMap(place, km, rng),
   };
 }
 
@@ -159,9 +181,12 @@ export function start(room, now = Date.now(), rng = Math.random) {
   const ids = room.teams.map((t) => t.id);
   const [min, max] = meta.teams;
   if (ids.length < min || ids.length > max) return `Slutstation spelas med ${min}–${max} lag`;
-  const journeys = JOURNEYS.includes(room.settings.resor) ? room.settings.resor : 6;
-  const lage = LAGEN.includes(room.settings.lage) ? room.settings.lage : 'blandat';
-  const kinds = Array.from({ length: journeys }, (_, i) => (lage === 'blandat' ? (i % 2 ? 'vuxen' : 'barn') : lage));
+  // Kvällens program bestämmer resorna: hur många, vilken sort och vart. Utan program lottas de.
+  const program = Object.hasOwn(PROGRAM, room.settings.program) ? room.settings.program : '';
+  const fixed = program ? PROGRAM[program].resor : null;
+  const journeys = fixed ? fixed.length : JOURNEYS.includes(room.settings.resor) ? room.settings.resor : 6;
+  const lage = fixed ? (fixed.every((r) => r.kind === fixed[0].kind) ? fixed[0].kind : 'blandat') : LAGEN.includes(room.settings.lage) ? room.settings.lage : 'blandat';
+  const kinds = fixed ? fixed.map((r) => r.kind) : Array.from({ length: journeys }, (_, i) => (lage === 'blandat' ? (i % 2 ? 'vuxen' : 'barn') : lage));
   const travelled = room.travelled ?? [];
   room.slutstation = {
     step: 'intro',
@@ -170,6 +195,7 @@ export function start(room, now = Date.now(), rng = Math.random) {
     journeys,
     lage, // blandat, vuxen eller barn
     kinds,
+    program, // kvällens program, eller tomt när resmålen lottas
     plan: {
       vuxen: choose(RESMAL, travelled, journeys, rng),
       barn: choose(BARNMAL, travelled, journeys, rng),
@@ -214,15 +240,18 @@ function depart(room, now, rng) {
   const g = room.slutstation;
   const kind = g.kinds[g.journey];
   const n = g.kinds.slice(0, g.journey).filter((k) => k === kind).length;
-  const id = g.plan[kind][n % g.plan[kind].length];
+  // I kvällens program är resan bestämd. Annars tas nästa resmål ur den lottade planen.
+  const resa = g.program ? PROGRAM[g.program]?.resor[g.journey] : null;
+  const id = resa ? resa.id : g.plan[kind][n % g.plan[kind].length];
   if (kind === 'vuxen') {
     const d = RESMAL.find((x) => x.id === id);
     const place = PLACE[id];
-    const ladder = adultLadder(d, now, rng);
+    const ladder = resa?.steg ? programLadder(d, resa, rng) : adultLadder(d, now, rng);
     g.trip = { kind, id, landskap: d.landskap, sky: R.sky(R.sunAltitude(place.lat, place.lon, now)), ...ladder };
   } else {
     const t = BARNMAL.find((x) => x.id === id);
     g.trip = { kind, id, landskap: t.landskap, sky: R.sky(R.sunAltitude(t.lat, t.lon, now)), ...kidsLadder(t, rng) };
+    if (resa?.efter) g.trip.why = [{ p: null, text: resa.efter }];
   }
   // Fotots adress får en ny nyckel varje resa, så att mobilerna inte visar förra resans bild ur sitt minne.
   g.trip.photo = Math.floor(rng() * 1e9).toString(36);
@@ -311,8 +340,8 @@ function arrive(room, now) {
   room.travelled.push({ id: t.id, kind: t.kind, at: now });
   room.travelled.splice(0, Math.max(0, room.travelled.length - REMEMBER));
   g.step = 'arrive';
-  g.lokAt = lokAfter(guesses, room.teams); // så långt efter ankomsten får lokföraren trycka
-  g.endsAt = now + arriveMs(g, guesses, room.teams);
+  g.lokAt = lokAfter(guesses, room.teams, t.why); // så långt efter ankomsten får lokföraren trycka
+  g.endsAt = now + arriveMs(g, guesses, room.teams, t.why);
 }
 
 function advance(room, now) {
@@ -686,6 +715,7 @@ export function view(room, ctx) {
     kind: g.step === 'intro' ? g.kinds[0] : t?.kind ?? null,
     kinds: g.kinds,
     lage: g.lage ?? 'blandat',
+    program: g.program ? PROGRAM[g.program]?.name ?? '' : '', // bara namnet: resmålen är hemliga
     konduktor: Boolean(g.konduktor && g.musik), // då läser högtalaren upp, och storbilden tiger
     double: mult(g) === 2,
     station: g.station,
@@ -741,6 +771,7 @@ export function view(room, ctx) {
       clues: t.clues.map((c) => c.text),
       at: r.at ?? null, // när tåget kom fram: ankomstscenen räknas därifrån
       lokAt: g.lokAt ?? 7000, // så långt efter ankomsten får lokföraren trycka
+      why: t.why ?? null, // förklaringarna till ledtrådarna i kvällens program: visas först när tåget är framme
     };
   }
   if (g.step === 'plats' || g.step === 'platssvar') {

@@ -1071,8 +1071,9 @@ test('huset: konduktören läser det storbilden visar, lamporna följer resan oc
   assert.equal(want.lights.mode, 'arrive');
   assert.equal(want.say.delay, 2200, 'konduktören väntar in flipptavlan');
   // När alla lags svar har visats säger konduktören vilka som hade rätt.
-  assert.equal(want.say.then.delay, revealEnd(s.results.at(-1).guesses, g.room.teams));
-  assert.match(want.say.then.text, /hade rätt/);
+  assert.equal(want.say.then.length, 1);
+  assert.equal(want.say.then[0].delay, revealEnd(s.results.at(-1).guesses, g.room.teams));
+  assert.match(want.say.then[0].text, /hade rätt/);
   // Vid melodin tiger konduktören.
   while (!(s.step === 'plats' && s.q.kind !== 'karta')) g.admin({ t: 'next' });
   if (['melodi', 'musik'].includes(s.q.kind)) assert.equal(effect(g.room).say, undefined);
@@ -1287,6 +1288,10 @@ test('ankomsten: svaren visas ett i taget, det djärvaste sist, och lika på mob
   ]);
   const end = revealEnd(r.guesses, g.room.teams);
   assert.equal(end, order.at(-1).at + REVEAL.gap);
+  // Två lag i samma ögonblick: det som får extrapoängen visas sist, vilken ordning lagen än står i.
+  const tie = { x: { station: 0, at: 5, right: true }, y: { station: 0, at: 5, right: true, first: true } };
+  assert.deepEqual(revealOrder(tie, [{ id: 'y' }, { id: 'x' }]).map((o) => o.team), ['x', 'y']);
+  assert.deepEqual(revealOrder(tie, [{ id: 'x' }, { id: 'y' }]).map((o) => o.team), ['x', 'y']);
   // Ankomsten varar tills alla svar har visats och en stund till.
   assert.equal(s.endsAt, g.clock.now + end + ARRIVE_AFTER.plats);
   // Storbilden: korten i den ordningen, vart och ett med sin tid, räknat från ankomsten.
@@ -1305,7 +1310,7 @@ test('ankomsten: svaren visas ett i taget, det djärvaste sist, och lika på mob
   const say = speech();
   const name = (id) => `Lag ${g.room.teams.find((t) => t.id === id).name}`;
   assert.match(say.text, /^Framme! Vi är i /);
-  assert.deepEqual(say.then, { text: `Rätt svar hade ${name(a)} och ${name(b)}. ${name(a)} drog i nödbromsen först och får en poäng extra.`, delay: end });
+  assert.deepEqual(say.then, [{ text: `Rätt svar hade ${name(a)} och ${name(b)}. ${name(a)} drog i nödbromsen först och får en poäng extra.`, delay: end }]);
   // Utan fråga på plats visas ställningen som tågrace efter svaren, och ankomsten varar längre.
   while (s.step !== 'end') g.admin({ t: 'next' });
   g.admin({ t: 'endGame' });
@@ -1317,15 +1322,218 @@ test('ankomsten: svaren visas ett i taget, det djärvaste sist, och lika på mob
   while (n.step === 'ride') g.admin({ t: 'next' });
   const r2 = n.results.at(-1).guesses;
   assert.equal(n.endsAt, g.clock.now + revealEnd(r2, g.room.teams) + ARRIVE_AFTER.race);
-  assert.equal(speech().then.text, 'Ingen hade rätt den här gången.');
+  assert.equal(speech().then.at(-1).text, 'Ingen hade rätt den här gången.');
   // Ett lag ensamt om rätt svar, och alla lag rätt.
   g.admin({ t: 'next' });
   assert.equal(n.step, 'ride');
   answer(g, b, n.trip.id);
   while (n.step === 'ride') g.admin({ t: 'next' });
-  assert.equal(speech().then.text, `${name(b)} hade rätt, vid 10 poäng.`);
+  assert.equal(speech().then.at(-1).text, `${name(b)} hade rätt, vid 10 poäng.`);
   g.admin({ t: 'next' });
   for (const id of ids) answer(g, id, n.trip.id);
   while (n.step === 'ride') g.admin({ t: 'next' });
-  assert.equal(speech().then.text, `Alla hade rätt! ${name(a)} drog i nödbromsen först och får en poäng extra.`);
+  assert.equal(speech().then.at(-1).text, `Alla hade rätt! ${name(a)} drog i nödbromsen först och får en poäng extra.`);
+});
+
+// ---- kvällens program ----
+import { PROGRAM } from '../games/slutstation/program.js';
+import { programLadder } from '../games/slutstation/game.js';
+import { whyPlan, whyMs, WHY_AT, threads, threadPlan, THREAD } from '../public/slutstation-tider.js';
+
+test('kvällens program: varje resa finns, ledtrådarna avslöjar inte resmålet och varje uppgift har en källa', () => {
+  assert.deepEqual(Object.fromEntries(Object.entries(PROGRAM).map(([id, p]) => [id, p.name])), V.PROGRAMS, 'lobbyn visar samma program som servern har');
+  const words = (text) => text.trim().split(/\s+/).length;
+  for (const [key, p] of Object.entries(PROGRAM)) {
+    assert.ok(p.resor.length >= 4 && p.resor.length <= 6, key);
+    assert.equal(new Set(p.resor.map((r) => r.id)).size, p.resor.length, 'inget resmål två gånger');
+    for (const r of p.resor) {
+      if (r.kind === 'barn') {
+        assert.ok(BARNMAL.some((b) => b.id === r.id), r.id);
+        assert.ok(words(r.efter) >= 6 && words(r.efter) <= 22, `${r.id}: det rösten berättar vid ankomsten`);
+        assert.ok(r.kalla.length);
+        continue;
+      }
+      const d = RESMAL.find((x) => x.id === r.id);
+      assert.ok(d, r.id);
+      assert.equal(r.steg.length, 4, `${r.id}: ledtrådar för 10, 8, 6 och 4 poäng`);
+      // Varken ortens namn, former av det eller landets namn får stå i en ledtråd.
+      const place = PLACE[r.id];
+      const hidden = [place.name, ...place.name.split(/[\s-]+/).filter((w) => w.length >= 4), ...(d.former ?? []), place.land].map((x) => x.toLowerCase());
+      for (const [i, s] of r.steg.entries()) {
+        for (const h of hidden) assert.ok(!s.text.toLowerCase().includes(h), `${r.id}, ${POINTS[i]} poäng: "${h}" står i ledtråden`);
+        assert.ok(words(s.text) >= 12 && words(s.text) <= 34, `${r.id}, ${POINTS[i]} poäng: ${words(s.text)} ord`);
+        assert.ok(words(s.why) >= 3 && words(s.why) <= 13, `${r.id}, ${POINTS[i]} poäng: förklaringen är ${words(s.why)} ord`);
+        assert.ok(Array.isArray(s.kalla) && s.kalla.length >= 1, `${r.id}, ${POINTS[i]} poäng: källa saknas`);
+        assert.match(s.text, /[.!?]$/);
+        // Tre trådar per ledtråd, en mening var, och ingen så kort att den inte säger något.
+        const parts = threads(s.text);
+        assert.equal(parts.length, 3, `${r.id}, ${POINTS[i]} poäng: ${parts.length} trådar`);
+        for (const part of parts) assert.ok(words(part) >= 3, `${r.id}, ${POINTS[i]} poäng: "${part}"`);
+        // Alla trådar har kommit, och rösten har läst klart, i god tid före nästa station.
+        const plan = threadPlan(s.text, i);
+        assert.ok(plan.at(-1).at + words(plan.at(-1).text) * THREAD.word < STATION_MS.vuxen - 10_000, `${r.id}, ${POINTS[i]} poäng: sista tråden kommer för sent`);
+      }
+      // Ledtrådarna blir kortare och lättare: den för 4 poäng är kortast.
+      assert.ok(words(r.steg[3].text) < words(r.steg[0].text));
+      const ladder = programLadder(d, r, seeded(3));
+      assert.equal(ladder.clues.length, 5);
+      assert.deepEqual(ladder.clues.map((c) => c.kind), ['fakta', 'fakta', 'fakta', 'karta', 'avstånd']);
+      assert.match(ladder.clues[4].text, /^Jag är \d[\d ]* mil .* om Säffle, /);
+      assert.ok(ladder.clues[4].text.endsWith(`${r.sista}.`));
+      assert.deepEqual(ladder.why.map((w) => w.p), [10, 8, 6, 4]);
+      assert.ok(R.distanceKm(ladder.circle, place) < ladder.circle.km, 'resmålet ligger i cirkeln');
+    }
+  }
+});
+
+test('flaggorna på storbildens linje läggs i rader så att ingen täcker en annan', () => {
+  const names = { a: 'Röd', b: 'Blå', c: 'Mormors gänget', d: 'Kusinerna Berg', e: 'Tomtenissarna', f: 'Grön' };
+  // Korta namn vid var sin station ryms på samma rad. Långa namn vid grannstationer får var sin rad.
+  assert.deepEqual(V.flagRows({ braked: { a: 0, b: 1, f: 2 } }, names), { a: 0, b: 0, f: 0 });
+  assert.deepEqual(V.flagRows({ braked: { c: 0, d: 1 } }, names), { c: 0, d: 1 });
+  assert.deepEqual(V.flagRows({ braked: { c: 0, d: 1, e: 2 } }, names), { c: 0, d: 1, e: 0 });
+  // Flera lag vid samma station staplas. Ett lag som inte har bromsat har ingen flagga.
+  assert.deepEqual(V.flagRows({ braked: { a: 3, b: 3, c: 3, d: null } }, names), { a: 0, b: 1, c: 2 });
+  assert.deepEqual(V.flagRows({ braked: {} }, names), {});
+  assert.deepEqual(V.flagRows({}, names), {});
+  // På storbilden står raden på varje flagga, och i mobilens lilla linje finns inga namn.
+  const g = setup(4, 2);
+  g.admin({ t: 'setGame', game: 'slutstation' });
+  g.admin({ t: 'start' });
+  g.admin({ t: 'next' });
+  const ids = g.room.teams.map((t) => t.id);
+  ids.slice(0, 2).forEach((id) => g.as(id, { t: 'brake' }));
+  const html = V.stage(viewFor(g.room, null, 'stage'), g.clock.now);
+  assert.deepEqual([...html.matchAll(/class="ss-flag[^"]*" style="--c:[^;"]+;--row:(\d)"/g)].map((m) => m[1]), ['0', '1']);
+  assert.ok(!V.player(viewFor(g.room, `tok-${ids[2]}`, 'player'), g.clock.now).includes('--row:'));
+});
+
+test('en ledtråd med flera meningar kommer en tråd i taget, i den takt rösten läser', () => {
+  // Meningar delas vid punkt, frågetecken och utropstecken. Initialer och förkortningar delar inte.
+  assert.deepEqual(threads('Här finns inga bilar. Man åker gondol eller båt.'), ['Här finns inga bilar.', 'Man åker gondol eller båt.']);
+  assert.deepEqual(threads('Sagoförfattaren H.C. Andersen bodde här större delen av sitt liv.'), ['Sagoförfattaren H.C. Andersen bodde här större delen av sitt liv.']);
+  assert.deepEqual(threads('Det ligger ca. 30 mil bort. Ja! Där bor många älgar'), ['Det ligger ca. 30 mil bort. Ja!', 'Där bor många älgar']);
+  assert.deepEqual(threads('Vad heter staden? Den ligger vid havet.'), ['Vad heter staden?', 'Den ligger vid havet.']);
+  assert.deepEqual(threads('En mening utan punkt'), ['En mening utan punkt']);
+  assert.deepEqual(threads(''), []);
+  // Den första tråden kommer med ledtråden. Nästa kommer när rösten har sagt poängen och läst den första.
+  const text = 'Ett två tre fyra. Fem sex sju. Åtta nio tio elva tolv.';
+  const read = (n) => n * THREAD.word + THREAD.gap;
+  assert.deepEqual(threadPlan(text, 2).map((p) => p.at), [1100, 1100 + 1300 + read(4), 1100 + 1300 + read(4) + read(3)]);
+  // Vid resans första station säger rösten först vilken resa det är.
+  assert.deepEqual(threadPlan(text, 0).map((p) => p.at), [500, 500 + 3000 + read(4), 500 + 3000 + read(4) + read(3)]);
+  assert.equal(threadPlan(text, 2)[2].at - threadPlan(text, 2)[1].at, 3 * THREAD.word + THREAD.gap);
+
+  // På storbilden och i mobilen: alla trådar ligger på plats från början, och kommer fram en i taget.
+  const g = setup(4, 2);
+  g.admin({ t: 'setGame', game: 'slutstation' });
+  g.admin({ t: 'setProgram', id: 'jul2026' });
+  g.admin({ t: 'start' });
+  const s = g.room.slutstation;
+  const ids = g.room.teams.map((t) => t.id);
+  while (!(s.step === 'ride' && s.trip.kind === 'vuxen')) g.admin({ t: 'next' });
+  const clue = viewFor(g.room, null, 'stage').slutstation.trip.clues.at(-1).text;
+  const plan = threadPlan(clue, 0);
+  assert.equal(plan.length, 3);
+  const stage = (ms) => V.stage(viewFor(g.room, null, 'stage'), g.clock.now + ms);
+  const phone = (ms) => V.player(viewFor(g.room, `tok-${ids[0]}`, 'player'), g.clock.now + ms);
+  const spans = (html) => [...html.matchAll(/<span class="ss-tr( in| soon)?"(?: style="--d:(-?\d+)ms")?>([^<]*)<\/span>/g)].map((m) => [m[1]?.trim() ?? '', m[2] == null ? null : Number(m[2]), m[3]]);
+  for (const html of [stage(0), phone(0)]) {
+    const got = spans(html);
+    assert.deepEqual(got.map((x) => x[2].replace(/&#39;/g, "'")), plan.map((p) => p.text));
+    assert.deepEqual(got.map((x) => x[0]), ['in', 'in', 'in']);
+    assert.deepEqual(got.map((x) => x[1]), plan.map((p) => p.at), 'varje tråd väntar tills det är dess tur');
+  }
+  assert.match(stage(0), /<p class="ss-text tr">/);
+  // Fyra sekunder in: den första står där, den andra är på väg.
+  g.clock.add(plan[1].at - 500);
+  tick(g.room, g.clock.now);
+  assert.deepEqual(spans(stage(0)).map((x) => [x[0], x[1]]), [['', null], ['in', 500], ['in', plan[2].at - plan[1].at + 500]]);
+  // Nödbroms: stationens klocka står, och ingen ny tråd kommer medan tåget står stilla.
+  g.as(ids[0], { t: 'brake' });
+  g.clock.add(BRAKE_MS + 5000);
+  tick(g.room, g.clock.now);
+  assert.ok(s.stop);
+  for (const html of [stage(0), phone(0)]) assert.deepEqual(spans(html).map((x) => x[0]), ['', 'soon', 'soon']);
+  // En ledtråd med en enda mening ritas som förut.
+  while (!(s.step === 'ride' && s.trip.kind === 'barn')) g.admin({ t: 'next' });
+  assert.equal(spans(stage(0)).length, 0);
+  assert.match(stage(0), /<p class="ss-text">/);
+});
+
+test('kvällens program väljs i lobbyn och bestämmer resorna, och förklaringarna syns först när tåget är framme', () => {
+  const g = setup(4, 2);
+  g.admin({ t: 'setGame', game: 'slutstation' });
+  assert.equal(g.as('rod', { t: 'setProgram', id: 'jul2026' }), 'bara värden får göra det');
+  assert.equal(g.admin({ t: 'setProgram', id: 'finns-inte' }), 'okänt program');
+  assert.equal(g.admin({ t: 'setProgram', id: '__proto__' }), 'okänt program');
+  assert.equal(g.admin({ t: 'setProgram', id: 7 }), 'okänt program');
+  assert.equal(g.admin({ t: 'setProgram', id: 'jul2026' }), null);
+  // Lobbyn säger att resorna är bestämda, men inte vart de går.
+  const lobby = V.lobby(viewFor(g.room, null, 'admin'));
+  assert.match(lobby, /class="btn ghost on" data-do="setProgram" data-id="jul2026">Julafton 2026/);
+  assert.match(lobby, /Resmålen är hemliga, också för dig/);
+  assert.ok(!lobby.includes('data-do="setLage"') && !lobby.includes('data-do="setResor"'));
+  for (const r of PROGRAM.jul2026.resor) assert.ok(!lobby.toLowerCase().includes(r.id));
+  g.admin({ t: 'setResor', n: 6 });
+  g.admin({ t: 'setLage', lage: 'vuxen' });
+  assert.equal(g.admin({ t: 'start' }), null);
+  assert.equal(g.admin({ t: 'setProgram', id: '' }), 'inställningen kan bara ändras i lobbyn');
+  const s = g.room.slutstation;
+  const ids = g.room.teams.map((t) => t.id);
+  const plan = PROGRAM.jul2026.resor;
+  assert.deepEqual([s.journeys, s.kinds, s.lage, s.program], [4, plan.map((r) => r.kind), 'blandat', 'jul2026']);
+  assert.equal(viewFor(g.room, null, 'stage').slutstation.program, 'Julafton 2026');
+  const secret = (v) => JSON.stringify(v);
+  for (const [j, r] of plan.entries()) {
+    if (s.step !== 'ride') g.admin({ t: 'next' });
+    assert.deepEqual([s.step, s.journey, s.trip.kind, s.trip.id], ['ride', j, r.kind, r.id]);
+    // Under resan: de skrivna ledtrådarna en station i taget, och inga förklaringar någonstans.
+    for (let st = 0; st < 5; st++) {
+      const v = viewFor(g.room, null, 'stage').slutstation;
+      if (r.kind === 'vuxen' && st < 4) assert.equal(v.trip.clues.at(-1).text, r.steg[st].text);
+      for (const view of [v, viewFor(g.room, `tok-${ids[0]}`, 'player').slutstation, viewFor(g.room, null, 'admin').slutstation]) {
+        assert.equal(view.trip.why, undefined);
+        for (const w of s.trip.why) assert.ok(!secret(view).includes(w.text), 'förklaringen syns under resan');
+      }
+      assert.ok(V.stage(viewFor(g.room, null, 'stage'), g.clock.now).includes('ss-resa'));
+      if (st === 0) { g.as(ids[0], { t: 'brake' }); g.as(ids[0], { t: 'pick', id: r.id }); g.as(ids[0], { t: 'klar' }); g.admin({ t: 'next' }); }
+      if (st < 4) g.admin({ t: 'next' });
+    }
+    while (s.step === 'ride') g.admin({ t: 'next' });
+    assert.equal(s.step, 'arrive');
+    // Framme: förklaringarna, i ordning, före svaren.
+    const view = viewFor(g.room, null, 'stage');
+    const a = view.slutstation.arrived;
+    const want = r.kind === 'vuxen' ? r.steg.map((x, i) => ({ p: POINTS[i], text: x.why })) : [{ p: null, text: r.efter }];
+    assert.deepEqual(a.why, want);
+    const lines = whyPlan(a.why);
+    assert.equal(lines[0].at, WHY_AT);
+    lines.slice(1).forEach((w, i) => assert.equal(w.at, lines[i].at + whyMs(lines[i].text)));
+    const order = revealOrder(a.guesses, g.room.teams, a.why);
+    assert.equal(order[0].at, lines.at(-1).at + lines.at(-1).ms + 600, 'första svaret visas när sista förklaringen är klar');
+    assert.equal(s.endsAt, g.clock.now + revealEnd(a.guesses, g.room.teams, a.why) + ARRIVE_AFTER.plats);
+    assert.equal(a.lokAt, lokAfter(a.guesses, g.room.teams, a.why));
+    const html = V.stage(view, g.clock.now + 1000);
+    assert.equal(html.match(/class="ss-why"/g).length, want.length);
+    assert.match(html, new RegExp(`class="ss-why" style="--d:${WHY_AT - 1000}ms;--ms:${lines[0].ms}ms">`));
+    const phone = V.player(viewFor(g.room, `tok-${ids[1]}`, 'player'), g.clock.now + 1000);
+    assert.equal(phone.match(/<li class="ss-late"/g).length, want.length);
+    // Rösten: var vi är, sedan förklaringarna i takt med storbilden, och sist vilka som hade rätt.
+    const say = V.speech(view.slutstation, view);
+    assert.equal(say.text, `Framme! Vi är i ${a.name}.`);
+    assert.deepEqual(say.then.slice(0, -1), lines.map((w) => ({ text: w.text, delay: w.at })));
+    assert.deepEqual(say.then.at(-1), { text: `Lag ${g.room.teams[0].name} hade rätt, vid ${view.slutstation.points[0]} poäng.`, delay: revealEnd(a.guesses, g.room.teams, a.why) });
+    while (s.step !== 'ride' && s.step !== 'end') g.admin({ t: 'next' });
+  }
+  assert.equal(s.step, 'end');
+  assert.equal(s.results.length, 4);
+  // Sista resan gav dubbla poäng, som alltid: 10 + 1, 10 + 1, 10 + 1 och 20 + 1.
+  assert.equal(s.results.reduce((sum, x) => sum + x.guesses[ids[0]].points, 0), 54);
+  // Ett program som inte längre finns: resorna lottas som vanligt.
+  g.admin({ t: 'endGame' });
+  g.room.settings.program = 'jul2019';
+  g.admin({ t: 'start' });
+  assert.deepEqual([g.room.slutstation.program, g.room.slutstation.journeys], ['', 6]);
+  assert.match(V.lobby({ ...viewFor(g.room, null, 'admin'), phase: 'lobby' }), /class="btn ghost on" data-do="setProgram" data-id="">Lottade resmål/);
 });
