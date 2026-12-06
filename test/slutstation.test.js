@@ -1537,3 +1537,244 @@ test('kvällens program väljs i lobbyn och bestämmer resorna, och förklaringa
   assert.deepEqual([g.room.slutstation.program, g.room.slutstation.journeys], ['', 6]);
   assert.match(V.lobby({ ...viewFor(g.room, null, 'admin'), phase: 'lobby' }), /class="btn ghost on" data-do="setProgram" data-id="">Lottade resmål/);
 });
+
+// ---- frågorna på plats i kvällens program ----
+
+import { programQuestion, SVAR_NEXT_MS, BILD_POINTS, lokReady, LOK_MS } from '../games/slutstation/game.js';
+import { project } from '../public/slutstation-projektion.js';
+
+test('kvällens program: varje resa har tre frågor på plats, en bild, ett tal och kartan', () => {
+  for (const [key, p] of Object.entries(PROGRAM)) {
+    for (const r of p.resor) {
+      const where = `${key}, ${r.id}`;
+      assert.deepEqual(r.plats.map((q) => q.kind), ['bild', 'tal', 'karta'], where);
+      const [bild, tal, karta] = r.plats;
+      // Bildfrågan: fyra olika bilder med var sitt ord, och en av dem är rätt.
+      assert.match(bild.text, /\?$/, where);
+      assert.equal(bild.val.length, 4, where);
+      assert.equal(new Set(bild.val.map((v) => v[0])).size, 4, where);
+      assert.equal(new Set(bild.val.map((v) => v[1])).size, 4, where);
+      for (const [pic, name] of bild.val) assert.ok(pic && name && name.length <= 10, `${where}: ${name}`);
+      assert.ok(Number.isInteger(bild.ratt) && bild.ratt >= 0 && bild.ratt < 4, where);
+      // Talfrågan: svaret ligger inom gränserna, knapparna börjar en bit ifrån, och svaret har en källa.
+      assert.ok(Number.isInteger(tal.min) && Number.isInteger(tal.max) && Number.isInteger(tal.start), where);
+      const [lo, hi] = Array.isArray(tal.svar) ? tal.svar : [tal.svar, tal.svar];
+      assert.ok(tal.min <= tal.start && tal.start <= tal.max && tal.min < lo && lo <= hi && hi < tal.max, where);
+      assert.ok(tal.start < lo - 2 || tal.start > hi + 2, `${where}: knapparna börjar på svaret`);
+      assert.ok(tal.visa && tal.visa.length <= 9 && tal.enhet, `${where}: svaret som det visas`);
+      assert.ok(Array.isArray(tal.kalla) && tal.kalla.length, `${where}: källa saknas`);
+      // Kartfrågan: en ort ur ortlistan, som inte är resmålet, på en karta där orten syns.
+      const ort = PLACE[karta.ort];
+      assert.ok(ort && karta.ort !== r.id, `${where}: ${karta.ort}`);
+      for (let seed = 1; seed <= 20; seed++) {
+        const q = programQuestion(karta, seeded(seed));
+        const [x, y, w, h] = q.box;
+        const [px, py] = project(ort.lat, ort.lon);
+        assert.ok(px > x + w * 0.04 && px < x + w * 0.96 && py > y + h * 0.04 && py < y + h * 0.96, `${where}: orten hamnar utanför kartan (frö ${seed})`);
+        assert.equal(q.text, `Peka ut ${ort.name} på kartan.`);
+        assert.deepEqual(q.answer, { name: ort.name, lat: ort.lat, lon: ort.lon });
+      }
+      // Bilderna blandas, och den rätta följer med.
+      const seen = new Set();
+      const rnd = seeded(11);
+      for (let k = 0; k < 60; k++) {
+        const q = programQuestion(bild, rnd);
+        assert.deepEqual(q.options[q.answer.i], { pic: bild.val[bild.ratt][0], name: bild.val[bild.ratt][1] });
+        assert.deepEqual(q.options.map((o) => o.name).sort(), bild.val.map((v) => v[1]).sort());
+        seen.add(q.answer.i);
+      }
+      assert.equal(seen.size, 4, `${where}: den rätta bilden står inte alltid på samma plats`);
+    }
+  }
+});
+
+test('frågorna på plats i programmet: ordning, poäng, tider och vad som syns', () => {
+  const g = setup(4, 5);
+  g.admin({ t: 'setGame', game: 'slutstation' });
+  g.admin({ t: 'setProgram', id: 'jul2026' });
+  g.admin({ t: 'start' });
+  const s = g.room.slutstation;
+  const ids = g.room.teams.map((t) => t.id);
+  const stage = () => viewFor(g.room, null, 'stage');
+  const phone = (id) => viewFor(g.room, `tok-${id}`, 'player');
+  const toArrive = () => { while (s.step !== 'arrive') g.admin({ t: 'next' }); };
+  const wait = (ms) => { g.clock.add(ms); tick(g.room, g.clock.now); };
+  toArrive();
+  const before = { ...s.scores };
+  g.admin({ t: 'next' });
+
+  // Första frågan: bilden. Alla ser de fyra bilderna, ingen ser vilken som är rätt.
+  assert.deepEqual([s.step, s.q.kind, s.qn, s.qTotal], ['plats', 'bild', 0, 3]);
+  assert.equal(s.endsAt, g.clock.now + PLATS_MS.bild);
+  let q = stage().slutstation.q;
+  assert.deepEqual([q.kind, q.input, q.n, q.of, q.points, q.answer, q.result], ['bild', 'pick', 0, 3, BILD_POINTS, null, null]);
+  assert.equal(q.options.length, 4);
+  assert.ok(!JSON.stringify(stage().slutstation).includes('"i":'));
+  assert.equal(speechLine(stage().slutstation, g.room.teams).text, 'På plats. Vilket djur drar tomtens släde?');
+  assert.equal(speechLine(stage().slutstation, g.room.teams).key, '0:plats:0');
+  const right = s.q.answer.i;
+  const wrong = (right + 1) % 4;
+  for (const bad of [4, -1, 1.5, '1', null, undefined]) assert.equal(g.as(ids[0], { t: 'svar', pick: bad }), 'ogiltigt val', String(bad));
+  assert.equal(g.as(ids[0], { t: 'svar', n: 3 }), 'ogiltigt val');
+  assert.equal(g.as(ids[0], { t: 'svar', lat: 1, lon: 1 }), 'ogiltigt val');
+  assert.equal(g.as(ids[0], { t: 'klar' }), 'svara först');
+  assert.equal(g.as(ids[0], { t: 'svar', pick: wrong }), null);
+  assert.equal(g.as(ids[0], { t: 'svar', pick: right }), null, 'valet går att byta');
+  assert.equal(g.as(ids[1], { t: 'svar', pick: wrong }), null);
+  assert.equal(g.as(ids[2], { t: 'svar', pick: right }), null);
+  assert.equal(g.as(ids[0], { t: 'klar' }), null);
+  assert.equal(g.as(ids[0], { t: 'svar', pick: wrong }), 'ni har redan svarat');
+  // Laget ser sitt eget val, inget annat lags, och storbilden inget alls.
+  assert.deepEqual(phone(ids[0]).slutstation.svar, { [ids[0]]: { pick: right } });
+  assert.deepEqual(phone(ids[3]).slutstation.svar, {});
+  assert.deepEqual(stage().slutstation.svar, {});
+  let html = V.stage(stage(), g.clock.now);
+  assert.equal(html.match(/class="ss-opt"/g).length, 4);
+  assert.ok(!html.includes('ss-opt right') && !html.includes('ss-lok'));
+  assert.match(html, /På plats · fråga 1 av 3 · rätt bild ger 1 poäng/);
+  let mob = V.player(phone(ids[0]), g.clock.now);
+  assert.equal(mob.match(/class="ss-tix1/g).length, 4);
+  assert.equal(mob.match(/class="ss-tix1 on" disabled/g).length, 1, 'laget som är klart ser sitt val men kan inte ändra det');
+  mob = V.player(phone(ids[1]), g.clock.now);
+  assert.equal(mob.match(/data-ui="bild" data-i="\d"/g).length, 4);
+  assert.match(mob, /data-do="klar"/);
+  assert.equal(V.player(viewFor(g.room, 'tok-aud', 'player'), g.clock.now).match(/class="ss-tix1" disabled/g).length, 4, 'publiken ser bilderna');
+
+  // Svaren: varje rätt bild ger en poäng. Ingen stämpel för närmast, ingen lokförare, och snart nästa fråga.
+  g.admin({ t: 'next' });
+  assert.deepEqual([s.step, s.qn], ['platssvar', 0]);
+  assert.deepEqual(s.q.result.won.sort(), [ids[0], ids[2]].sort());
+  assert.deepEqual(s.q.result.off, { [ids[0]]: 0, [ids[1]]: 1, [ids[2]]: 0 });
+  assert.equal(s.q.result.points, 1);
+  for (const id of ids) assert.equal(s.scores[id] - before[id], [ids[0], ids[2]].includes(id) ? 1 : 0, id);
+  assert.deepEqual(s.platsWon ?? {}, {});
+  assert.equal(s.endsAt, g.clock.now + SVAR_NEXT_MS);
+  q = stage().slutstation.q;
+  assert.deepEqual(q.answer, { i: right, pic: '🦌', name: 'Ren' });
+  assert.equal(speechLine(stage().slutstation, g.room.teams).text, 'Rätt svar: ren.');
+  html = V.stage(stage(), g.clock.now + 7000);
+  assert.equal(html.match(/class="ss-opt right"/g).length, 1);
+  assert.equal(html.match(/class="ss-opt dim"/g).length, 3);
+  assert.equal(html.match(/class="ss-pts">\+1</g).length, 2);
+  assert.match(html, /Svarade inte: /);
+  assert.ok(!html.includes('ss-lok') && !html.includes('ss-race'), 'ingen lokförare och inget tågrace mellan frågorna');
+  assert.match(V.player(phone(ids[0]), g.clock.now), /Rätt! \+1 poäng/);
+  assert.match(V.player(phone(ids[1]), g.clock.now), /Det var inte rätt bild\./);
+  assert.match(V.player(phone(ids[3]), g.clock.now), /Ni svarade inte\./);
+  assert.match(V.player(phone(ids[3]), g.clock.now), /Strax kommer nästa fråga\./);
+  wait(LOK_MS.platssvar + 500);
+  assert.equal(lokReady(s, g.clock.now), false);
+  assert.equal(g.admin({ t: 'lok' }), 'vänta lite');
+  assert.equal(V.stageKey(' ', stage()), null, 'mellanslag gör ingenting mellan frågorna');
+
+  // Andra frågan kommer av sig själv: talet. Närmast får två poäng.
+  wait(SVAR_NEXT_MS);
+  assert.deepEqual([s.step, s.q.kind, s.qn], ['plats', 'tal', 1]);
+  assert.equal(s.endsAt, g.clock.now + PLATS_MS.tal);
+  q = stage().slutstation.q;
+  assert.deepEqual([q.input, q.min, q.max, q.start, q.unit, q.points, q.answer], ['number', -90, 0, -30, '°C', PLATS_POINTS, null]);
+  assert.equal(speechLine(stage().slutstation, g.room.teams).text, 'Nästa fråga. Hur kallt var det när Sverige slog sitt köldrekord? Svara i grader.');
+  for (const bad of [1.5, -91, 1, 'x', null, NaN]) assert.equal(g.as(ids[0], { t: 'svar', n: bad }), 'ogiltigt tal', String(bad));
+  assert.equal(g.as(ids[0], { t: 'svar', pick: 1 }), 'ogiltigt tal');
+  mob = V.player(phone(ids[0]), g.clock.now);
+  assert.match(mob, /<div class="ss-pyear dim">−30 °C<\/div>/);
+  assert.deepEqual([...mob.matchAll(/data-ui="tal" data-n="(-?\d+)"/g)].map((m) => Number(m[1])), [-40, -31, -29, -20]);
+  g.as(ids[0], { t: 'svar', n: -50 });
+  g.as(ids[1], { t: 'svar', n: -55 });
+  g.as(ids[2], { t: 'svar', n: -10 });
+  mob = V.player(phone(ids[2]), g.clock.now);
+  assert.match(mob, /<div class="ss-pyear">−10 °C<\/div>/);
+  assert.deepEqual([...mob.matchAll(/data-ui="tal" data-n="(-?\d+)"/g)].map((m) => Number(m[1])), [-20, -11, -9, 0], 'knapparna stannar vid gränsen');
+  g.admin({ t: 'next' });
+  assert.deepEqual(s.q.result.off, { [ids[0]]: 2.6, [ids[1]]: 2.4, [ids[2]]: 42.6 });
+  assert.deepEqual(s.q.result.won, [ids[1]]);
+  assert.equal(s.scores[ids[1]] - before[ids[1]], 2);
+  assert.deepEqual(s.platsWon, { [ids[1]]: 1 });
+  assert.equal(speechLine(stage().slutstation, g.room.teams).text, 'Rätt svar: minus 52,6 grader. I Vuoggatjålme i Lappland den 2 februari 1966.');
+  html = V.stage(stage(), g.clock.now);
+  assert.match(html, /<div class="ss-year long">−52,6 °C<\/div><p class="ss-sub">I Vuoggatjålme i Lappland den 2 februari 1966\.<\/p>/);
+  assert.match(html, /<b>−55 °C<\/b><span class="ss-pts">\+2<\/span>/);
+  assert.match(html, /<b>−50 °C<\/b><small>2,6 ifrån<\/small>/);
+  assert.match(V.player(phone(ids[1]), g.clock.now), /Närmast! \+2 poäng/);
+  assert.match(V.player(phone(ids[0]), g.clock.now), /Ni var 2,6 ifrån\./);
+
+  // Tredje frågan: kartan. När alla har svarat klart går det fort. Efter den kör lokföraren.
+  wait(SVAR_NEXT_MS);
+  assert.deepEqual([s.step, s.q.kind, s.qn], ['plats', 'karta', 2]);
+  assert.equal(speechLine(stage().slutstation, g.room.teams).text, 'Sista frågan. Peka ut Kiruna på kartan.');
+  ids.forEach((id, i) => { g.as(id, { t: 'svar', lat: 67.9 - i * 4, lon: 20 + i * 3 }); g.as(id, { t: 'klar' }); });
+  assert.equal(s.endsAt, g.clock.now + RUSH_MS);
+  wait(RUSH_MS);
+  assert.deepEqual([s.step, s.qn], ['platssvar', 2]);
+  assert.deepEqual(s.q.result.won, [ids[0]]);
+  assert.equal(s.endsAt, g.clock.now + SVAR_MS);
+  assert.deepEqual(s.platsWon, { [ids[1]]: 1, [ids[0]]: 1 });
+  html = V.stage(stage(), g.clock.now + 7000);
+  assert.ok(html.includes('ss-lok') && html.includes('ss-race'), 'efter sista frågan kommer tågracet och lokföraren');
+  assert.match(html, /På plats · fråga 3 av 3/);
+  assert.equal(lokReady(s, g.clock.now), false);
+  wait(LOK_MS.platssvar);
+  assert.equal(lokReady(s, g.clock.now), true);
+  assert.deepEqual(V.stageKey(' ', stage()), { t: 'lok' });
+  assert.equal(g.admin({ t: 'lok' }), null);
+  assert.deepEqual([s.step, s.journey], ['ride', 1]);
+  // På en resa: högst en poäng för bilden och två gånger två för att vara närmast.
+  assert.deepEqual(ids.map((id) => s.scores[id] - before[id]), [3, 2, 1, 0]);
+
+  // Tredje resans talfråga: både 5 och 6 meter är närmast, och båda lagen får sina poäng.
+  while (!(s.step === 'plats' && s.journey === 2 && s.q.kind === 'tal')) g.admin({ t: 'next' });
+  const mid = { ...s.scores };
+  g.as(ids[0], { t: 'svar', n: 5 });
+  g.as(ids[1], { t: 'svar', n: 6 });
+  g.as(ids[2], { t: 'svar', n: 9 });
+  g.admin({ t: 'next' });
+  assert.deepEqual(s.q.result.off, { [ids[0]]: 0, [ids[1]]: 0, [ids[2]]: 3 });
+  assert.deepEqual(s.q.result.won.sort(), [ids[0], ids[1]].sort());
+  assert.deepEqual(ids.map((id) => s.scores[id] - mid[id]), [2, 2, 0, 0]);
+  assert.match(V.stage(stage(), g.clock.now), /<div class="ss-year long">Över 5 m<\/div>/);
+  assert.equal(speechLine(stage().slutstation, g.room.teams).text, 'Rätt svar: över fem meter.');
+
+  // En bildfråga där ingen har rätt ger ingen poäng, och ingen kallas närmast.
+  while (!(s.step === 'plats' && s.journey === 3 && s.q.kind === 'bild')) g.admin({ t: 'next' });
+  const late = { ...s.scores };
+  const miss = (s.q.answer.i + 2) % 4;
+  ids.slice(0, 3).forEach((id) => g.as(id, { t: 'svar', pick: miss }));
+  g.admin({ t: 'next' });
+  assert.deepEqual(s.q.result.won, []);
+  assert.deepEqual(s.scores, late);
+  assert.ok(!V.stage(stage(), g.clock.now).includes('ss-pts'));
+  // Ett sparat läge från före frågekön har inget nummer på frågan: då är frågan resans enda.
+  delete s.qn;
+  delete s.qTotal;
+  assert.deepEqual([stage().slutstation.q.n, stage().slutstation.q.of], [0, 1]);
+  g.admin({ t: 'next' });
+  assert.notEqual(s.step, 'plats');
+});
+
+test('utan frågor på plats har kvällens program inga, och lottade resor har en som förut', () => {
+  const g = setup(3, 2);
+  g.admin({ t: 'setGame', game: 'slutstation' });
+  g.admin({ t: 'setProgram', id: 'jul2026' });
+  g.admin({ t: 'setPlats', on: false });
+  g.admin({ t: 'start' });
+  const s = g.room.slutstation;
+  while (s.step !== 'arrive') g.admin({ t: 'next' });
+  g.admin({ t: 'next' });
+  assert.deepEqual([s.step, s.journey], ['ride', 1]);
+
+  const h = setup(3, 2);
+  h.admin({ t: 'setGame', game: 'slutstation' });
+  h.admin({ t: 'start' });
+  const r = h.room.slutstation;
+  while (r.step !== 'arrive') h.admin({ t: 'next' });
+  h.admin({ t: 'next' });
+  assert.deepEqual([r.step, r.qn, r.qTotal], ['plats', 0, 1]);
+  assert.ok(['karta', 'ar', 'melodi'].includes(r.q.kind));
+  const q = viewFor(h.room, null, 'stage').slutstation.q;
+  assert.deepEqual([q.n, q.of, q.points, q.options], [0, 1, PLATS_POINTS, null]);
+  assert.match(V.stage(viewFor(h.room, null, 'stage'), h.clock.now), /På plats · (Peka på kartan|Gissa året|Melodin) · närmast får 2 poäng/);
+  h.admin({ t: 'next' });
+  assert.equal(r.step, 'platssvar');
+  h.admin({ t: 'next' });
+  assert.deepEqual([r.step, r.journey], ['ride', 1]);
+});

@@ -39,6 +39,8 @@ export const RESUME_MS = 2_000; // så länge rullar tåget minst efter ett stop
 export const JOURNEYS = [4, 6];
 export const REMEMBER = 200; // så många resor sparas i resedagboken, så att samma resmål inte kommer för ofta
 // På plats: en fråga efter varje resa som alla lag svarar på samtidigt. Närmast får PLATS_POINTS.
+// I kvällens program är det tre frågor per resa: en bildfråga där varje rätt svar ger BILD_POINTS,
+// en fråga om ett tal och en om kartan, där det lag som är närmast får PLATS_POINTS.
 export const PLATS_KINDS = ['karta', 'ar', 'melodi'];
 export const PLATS_KINDS_BARN = ['karta', 'melodi']; // bara barn: inga årtal
 export const LAGEN = ['blandat', 'vuxen', 'barn']; // blandat: varannan resa barn, varannan vuxen
@@ -48,16 +50,22 @@ const WORLD = (() => {
   const [, bottom] = project(-46, 0);
   return [0, top, SIZE, bottom - top];
 })();
-export const PLATS_MS = { karta: 30_000, ar: 30_000, melodi: 45_000, musik: 45_000 };
+export const PLATS_MS = { karta: 30_000, ar: 30_000, melodi: 45_000, musik: 45_000, bild: 20_000, tal: 25_000 };
 export const SVAR_MS = 12_000;
+export const SVAR_NEXT_MS = 9000; // så länge visas svaren när en fråga till väntar
 export const PLATS_POINTS = 2;
+export const BILD_POINTS = 1;
+// Frågorna på plats för resan: kvällens program har sina egna, annars lottas en.
+const programQuestions = (g) => (g.program ? PROGRAM[g.program]?.resor[g.journey]?.plats : null) ?? null;
+const lastQuestion = (g) => (g.qn ?? 0) + 1 >= (g.qTotal ?? 1);
 export const FIRST_BONUS = 1; // till laget som drog i spaken först av dem som hade rätt
 export const LOK_MS = { platssvar: 6000 }; // så länge visas svaren på plats innan lokföraren får trycka. Vid ankomsten: när alla svar har visats.
 // Om lokföraren får trycka nu. Samma regel ritar knappen på storbilden.
 export function lokReady(g, now) {
   if (g.step === 'intro') return true;
   if (g.step === 'arrive') return now - (g.results.at(-1)?.at ?? now) >= (g.lokAt ?? 7000);
-  if (g.step === 'platssvar') return now - (g.q?.result?.at ?? now) >= LOK_MS.platssvar;
+  // Mellan två frågor på plats går spelet vidare av sig självt. Lokföraren kör när den sista är besvarad.
+  if (g.step === 'platssvar') return lastQuestion(g) && now - (g.q?.result?.at ?? now) >= LOK_MS.platssvar;
   return false;
 }
 export const PHOTO_STATION = { vuxen: 3, barn: 2 }; // stationen där fotot visas första gången
@@ -405,9 +413,29 @@ export function platsQuestion(g, rng, { noMusic = false } = {}) {
   return { kind: 'melodi', input: 'map', key: m.id, text: 'Vart kommer melodin ifrån? Peka på kartan.', notes: m.notes, tempo: m.tempo, answer: { name: m.land, title: m.title, lat: m.lat, lon: m.lon }, box: boxAround(40, -40, 20000, 1.6) };
 }
 
-function beginPlats(room, now, rng) {
+// En fråga ur kvällens program. Bildfrågans fyra bilder blandas, så att den rätta inte står först.
+export function programQuestion(spec, rng) {
+  if (spec.kind === 'bild') {
+    const order = shuffle(spec.val.map((_, i) => i), rng);
+    const [pic, name] = spec.val[spec.ratt];
+    return { kind: 'bild', input: 'pick', key: spec.text, text: spec.text, options: order.map((i) => ({ pic: spec.val[i][0], name: spec.val[i][1] })), answer: { i: order.indexOf(spec.ratt), pic, name } };
+  }
+  if (spec.kind === 'tal') {
+    return { kind: 'tal', input: 'number', key: spec.text, text: spec.text, min: spec.min, max: spec.max, start: spec.start, unit: spec.enhet, answer: { n: spec.svar, text: spec.visa, say: spec.sag ?? null, fact: spec.fakta ?? null } };
+  }
+  const p = PLACE[spec.ort];
+  // Kartan visar en ruta där orten inte ligger i mitten.
+  const [x, y, w, h] = boxAround(p.lat, p.lon, spec.km ?? 3600);
+  const box = [x + (rng() - 0.5) * w * 0.5, y + (rng() - 0.5) * h * 0.5, w, h];
+  return { kind: 'karta', input: 'map', key: p.name, text: `Peka ut ${p.name} på kartan.`, answer: { name: p.name, lat: p.lat, lon: p.lon }, box };
+}
+
+function beginPlats(room, now, rng, n = 0) {
   const g = room.slutstation;
-  g.q = platsQuestion(g, rng);
+  const specs = programQuestions(g);
+  g.qn = n;
+  g.qTotal = specs ? specs.length : 1;
+  g.q = specs ? programQuestion(specs[n], rng) : platsQuestion(g, rng);
   g.usedQ.push(`${g.q.kind}:${g.q.key}`);
   g.answers = {};
   g.done = {};
@@ -416,24 +444,36 @@ function beginPlats(room, now, rng) {
   g.endsAt = now + PLATS_MS[g.q.kind];
 }
 
-// Svaren på plats räknas: avståndet i km eller i år. Närmast får poängen, och delar vid lika.
+// Hur långt ett tal är från svaret. Svaret kan vara ett spann (från, till): allt i spannet är rätt.
+const numberOff = (n, answer) => {
+  const [lo, hi] = Array.isArray(answer) ? answer : [answer, answer];
+  return Math.round((n < lo ? lo - n : n > hi ? n - hi : 0) * 10) / 10;
+};
+
+// Svaren på plats räknas: avståndet i km, i år eller i talets enhet. Närmast får poängen, och delar vid
+// lika. I bildfrågan får varje lag som valde rätt bild sin poäng, och ingen om ingen hade rätt.
 function revealPlats(room, now) {
   const g = room.slutstation;
   const q = g.q;
   const off = {};
   for (const [team, a] of Object.entries(g.answers)) {
-    off[team] = q.input === 'year' ? Math.abs(a.year - q.answer.year) : Math.round(R.distanceKm(a, q.answer));
+    off[team] = q.input === 'pick' ? (a.pick === q.answer.i ? 0 : 1)
+      : q.input === 'year' ? Math.abs(a.year - q.answer.year)
+        : q.input === 'number' ? numberOff(a.n, q.answer.n)
+          : Math.round(R.distanceKm(a, q.answer));
   }
-  const best = Math.min(...Object.values(off));
+  const best = q.input === 'pick' ? 0 : Math.min(...Object.values(off));
   const won = Object.keys(off).filter((id) => off[id] === best);
+  const points = q.input === 'pick' ? BILD_POINTS : PLATS_POINTS;
   for (const id of won) {
-    g.scores[id] += PLATS_POINTS;
+    g.scores[id] += points;
+    if (q.input === 'pick') continue; // passets stämpel räknar gångerna laget var närmast
     g.platsWon ??= {};
     g.platsWon[id] = (g.platsWon[id] ?? 0) + 1;
   }
-  q.result = { off, won, at: now };
+  q.result = { off, won, points, at: now };
   g.step = 'platssvar';
-  g.endsAt = now + SVAR_MS;
+  g.endsAt = now + (lastQuestion(g) ? SVAR_MS : SVAR_NEXT_MS);
 }
 
 function nextJourney(room, now, rng) {
@@ -511,6 +551,12 @@ export function apply(room, ctx, msg, now = Date.now(), rng = Math.random) {
       if (g.q.input === 'year') {
         if (!Number.isInteger(msg.year) || msg.year < 0 || msg.year > 2100) return 'ogiltigt år';
         g.answers[team] = { year: msg.year };
+      } else if (g.q.input === 'pick') {
+        if (!Number.isInteger(msg.pick) || msg.pick < 0 || msg.pick >= g.q.options.length) return 'ogiltigt val';
+        g.answers[team] = { pick: msg.pick };
+      } else if (g.q.input === 'number') {
+        if (!Number.isInteger(msg.n) || msg.n < g.q.min || msg.n > g.q.max) return 'ogiltigt tal';
+        g.answers[team] = { n: msg.n };
       } else {
         const { lat, lon } = msg;
         if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return 'ogiltig plats';
@@ -587,7 +633,7 @@ function step(room, now, rng) {
   else if (g.step === 'ride') advance(room, now);
   else if (g.step === 'arrive') { if (g.platsOn) beginPlats(room, now, rng); else nextJourney(room, now, rng); }
   else if (g.step === 'plats') revealPlats(room, now);
-  else if (g.step === 'platssvar') nextJourney(room, now, rng);
+  else if (g.step === 'platssvar') { if (lastQuestion(g)) nextJourney(room, now, rng); else beginPlats(room, now, rng, (g.qn ?? 0) + 1); }
   else if (g.step === 'end' && g.hem && !g.hemDone) beginHem(room, now);
   else if (g.step === 'hem') advanceHem(room, now);
   else return false;
@@ -777,7 +823,13 @@ export function view(room, ctx) {
   if (g.step === 'plats' || g.step === 'platssvar') {
     const q = g.q;
     const open = g.step === 'platssvar';
-    out.q = { kind: q.kind, input: q.input, text: q.text, box: q.box ?? null, notes: q.notes ?? null, tempo: q.tempo ?? null, answer: open ? q.answer : null, result: open ? q.result : null };
+    out.q = {
+      kind: q.kind, input: q.input, text: q.text, box: q.box ?? null, notes: q.notes ?? null, tempo: q.tempo ?? null,
+      n: g.qn ?? 0, of: g.qTotal ?? 1, points: q.input === 'pick' ? BILD_POINTS : PLATS_POINTS,
+      options: q.options ?? null, // bildfrågans fyra bilder. Vilken som är rätt står i answer.
+      min: q.min ?? null, max: q.max ?? null, start: q.start ?? null, unit: q.unit ?? null,
+      answer: open ? q.answer : null, result: open ? q.result : null,
+    };
     // Lagens svar syns för alla först när svaren visas. Innan dess ser laget bara sitt eget.
     out.svar = open ? g.answers : own && g.answers[own] ? { [own]: g.answers[own] } : {};
     out.done = Object.fromEntries(Object.keys(g.scores).map((id) => [id, Boolean(g.done[id]) || (open && Boolean(g.answers[id]))]));
@@ -851,7 +903,7 @@ export function picture(room) {
 // Händelseloggen: en rad per station, broms och ankomst.
 export const logKey = (room) => {
   const g = room.slutstation;
-  return g ? `${g.journey}|${g.step}|${g.station}|${Object.keys(g.locked).length}` : '';
+  return g ? `${g.journey}|${g.step}|${g.station}|${Object.keys(g.locked).length}|${g.qn ?? 0}` : '';
 };
 export function logEntry(v) {
   return {
