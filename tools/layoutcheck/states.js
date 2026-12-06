@@ -287,8 +287,9 @@ for (const id of ['viskningen', 'alfabetet', 'tystnaden']) {
     g.clock.add(15_000);
     snap(g, `${kind}-framme-svar`);
     g.admin({ t: 'next' });
-    // Frågan på plats: hälften av lagen har svarat, sedan svaren.
-    ids.slice(0, 3).forEach((id, i) => g.as(id, s.q.input === 'year' ? { t: 'svar', year: 1900 + i * 37 } : { t: 'svar', lat: 45 + i * 3, lon: 5 + i * 4 }));
+    // Frågan på plats: hälften av lagen har svarat, sedan svaren. Nålarna står inom kartan som mobilen
+    // visar, kring det rätta svaret: en mobil kan inte sätta en nål utanför sin egen karta.
+    ids.slice(0, 3).forEach((id, i) => g.as(id, s.q.input === 'year' ? { t: 'svar', year: 1900 + i * 37 } : { t: 'svar', lat: s.q.answer.lat + (i - 1) * 3, lon: s.q.answer.lon + (i - 1) * 4 }));
     g.as(ids[0], { t: 'klar' });
     snap(g, `plats-${s.q.kind}`);
     g.admin({ t: 'next' });
@@ -299,7 +300,7 @@ for (const id of ['viskningen', 'alfabetet', 'tystnaden']) {
   // tar över när låten inte hörs. Frågan byggs om här för att få med båda formerna.
   while (s.step === 'ride') g.admin({ t: 'next' });
   g.admin({ t: 'next' });
-  const answerAll = () => ids.slice(0, 4).forEach((id, i) => g.as(id, s.q.input === 'year' ? { t: 'svar', year: 1950 + i * 11 } : { t: 'svar', lat: 40 + i * 5, lon: -5 + i * 9 }));
+  const answerAll = () => ids.slice(0, 4).forEach((id, i) => g.as(id, s.q.input === 'year' ? { t: 'svar', year: 1950 + i * 11 } : { t: 'svar', lat: s.q.answer.lat + (i - 1.5) * 4, lon: s.q.answer.lon + (i - 1.5) * 7 }));
   for (const input of ['year', 'map']) {
     let tries = 0;
     while (s.q.input !== input && tries++ < 50) s.q = platsQuestion(s, Math.random);

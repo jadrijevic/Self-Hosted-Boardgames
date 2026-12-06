@@ -1881,3 +1881,46 @@ test('värdens foto klarnar station för station, och den skarpa bilden kommer v
   normalize(h.room);
   assert.deepEqual(h.room.foton, {});
 });
+
+test('ankomstkartan: resmålet, namnet och lagens nålar ligger inom den del av kartan som alltid syns', () => {
+  // Kartans ruta är olika bred med en och två rader svarskort och på olika skärmar, och kartan klipps
+  // där den inte ryms. Förr ritades kartan högre än rutan, så att ett resmål rakt söder om lagens
+  // gissningar hamnade i kanten med namnet halvt utanför.
+  const g = game(6, 5);
+  const { s } = g;
+  g.admin({ t: 'next' });
+  while (s.step !== 'arrive') g.admin({ t: 'next' });
+  const view = viewFor(g.room, null, 'stage');
+  const ids = g.ids;
+  // Ett litet slumptal med frö, så att provet är detsamma varje gång.
+  let seed = 12345;
+  const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+  const names = ['Rom', 'Rio de Janeiro', 'Köpenhamn Mw', 'San Francisco', 'Ushuaia'];
+  for (let round = 0; round < 300; round++) {
+    const a = view.slutstation.arrived;
+    Object.assign(a, { name: names[round % names.length], lat: -50 + rnd() * 115, lon: -150 + rnd() * 300 });
+    a.guesses = Object.fromEntries(ids.map((id, i) => [id, i === 0 ? { ...(a.guesses[id] ?? {}), right: true, name: a.name, points: 2 }
+      : rnd() < 0.2 ? null : { right: false, name: 'Fel', points: 0, lat: -50 + rnd() * 115, lon: -150 + rnd() * 300 }]));
+    const html = V.stage(view, g.clock.now + 60_000);
+    const svg = html.slice(html.indexOf('<div class="ss-amap">'), html.indexOf('</svg>', html.indexOf('<div class="ss-amap">')));
+    const [x0, y0, w, h] = svg.match(/viewBox="([^"]+)"/)[1].split(' ').map(Number);
+    assert.ok(Math.abs(w / h - 1.45) < 0.01, 'kartan ritas i ungefär rutans form');
+    const u = w / 100;
+    // Rutan är mellan 1,1 och 1,7 gånger så bred som hög. Det som syns i alla de formerna:
+    const safe = { x0: x0 + (w * (1 - 1.1 / 1.45)) / 2, x1: x0 + w - (w * (1 - 1.1 / 1.45)) / 2, y0: y0 + (h * (1 - 1.45 / 1.7)) / 2, y1: y0 + h - (h * (1 - 1.45 / 1.7)) / 2 };
+    const inside = (x, y, what) => assert.ok(x >= safe.x0 - 1e-6 && x <= safe.x1 + 1e-6 && y >= safe.y0 - 1e-6 && y <= safe.y1 + 1e-6, `${what} i omgång ${round} (${a.name}): ${x.toFixed(1)}, ${y.toFixed(1)} utanför ${JSON.stringify(safe)}`);
+    const t = svg.match(/<circle cx="([-\d.]+)" cy="([-\d.]+)" r="[-\d.]+" class="ss-target"/);
+    inside(Number(t[1]) - 1.6 * u, Number(t[2]) - 1.6 * u, 'resmålets punkt');
+    inside(Number(t[1]) + 1.6 * u, Number(t[2]) + 1.6 * u, 'resmålets punkt');
+    for (const p of svg.matchAll(/<path class="ss-pin" d="M([-\d.]+) ([-\d.]+) /g)) {
+      inside(Number(p[1]) - 1.25 * u, Number(p[2]) - 4.1 * u, 'nålens huvud');
+      inside(Number(p[1]) + 1.25 * u, Number(p[2]), 'nålens spets');
+    }
+    const l = svg.match(/<text x="([-\d.]+)" y="([-\d.]+)" text-anchor="(\w+)" style="font-size:([-\d.]+)px" class="ss-mlabel big">/);
+    const [lx, ly, size] = [Number(l[1]), Number(l[2]), Number(l[4])];
+    const len = a.name.length * size * 0.6; // ungefär så bred blir texten med appens typsnitt
+    const from = l[3] === 'start' ? lx : l[3] === 'end' ? lx - len : lx - len / 2;
+    inside(from, ly - size * 0.75, 'namnets början');
+    inside(from + len, ly + size * 0.25, 'namnets slut');
+  }
+});

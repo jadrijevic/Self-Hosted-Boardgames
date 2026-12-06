@@ -169,7 +169,12 @@ function rideScene(g, { id = 'ss', withSign = true } = {}) {
 const skyText = (sky) => ({ dag: 'Där är det dag nu', skymning: 'Där skymmer det nu', natt: 'Där är det natt nu' }[sky] ?? '');
 
 // Kartan. points: orter att få med i bilden. Rutan anpassas efter dem och efter bildens form.
-function mapSvg({ points = [], pins = [], circle = null, ring = null, lines = [], aspect = 1.6, minKm = 1600, labels = [], box = null, tap = false, thick = 1 }) {
+// frame är formen (bredd genom höjd, minst och störst) på rutan som kartan visas i, när den inte är
+// kartans egen form: ankomstkartans ruta är bredare med två rader svarskort än med en, och olika på en
+// 16:9- och en 16:10-skärm. Kartan fyller rutan och klipps där den inte ryms. Punkterna, nålarna och
+// namnen hålls därför inom den del av kartan som syns i alla de formerna.
+// grow förstorar en given ruta (frågan på plats) något och tar med lagens nålar, så att alla syns hela.
+function mapSvg({ points = [], pins = [], circle = null, ring = null, lines = [], aspect = 1.6, minKm = 1600, labels = [], box = null, tap = false, thick = 1, frame = null, grow = 1 }) {
   const all = [...points, ...pins, ...(circle ? [circle] : [])].map((p) => project(p.lat, p.lon));
   if (circle) {
     const [cx, cy] = project(circle.lat, circle.lon);
@@ -178,16 +183,27 @@ function mapSvg({ points = [], pins = [], circle = null, ring = null, lines = []
   }
   let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
   for (const [x, y] of all) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  // Den del av kartans bredd och höjd som syns i rutans alla former.
+  const fx = frame ? Math.min(1, frame[0] / aspect) : 1;
+  const fy = frame ? Math.min(1, aspect / frame[1]) : 1;
   const minW = kmToUnits(minKm, 50);
-  let w = Math.max(x1 - x0, minW) * 1.35;
-  let h = Math.max(y1 - y0, minW / aspect) * 1.35;
+  let w = Math.max((x1 - x0) / fx, minW) * 1.35;
+  let h = Math.max((y1 - y0) / fy, minW / aspect) * 1.35;
   if (w / h > aspect) h = w / aspect; else w = h * aspect;
-  // En given ruta (frågan på plats) går före rutan som räknas fram ur punkterna.
-  if (box) [x0, y0, w, h] = [box[0] + box[2] / 2, box[1] + box[3] / 2, box[2], box[3]];
+  // En given ruta (frågan på plats) går före rutan som räknas fram ur punkterna. När svaren visas (grow)
+  // tas också lagens nålar med: mobilens karta visar lite mer än rutan, så en nål kan ligga strax utanför.
+  if (box) {
+    let [bx0, by0, bx1, by1] = [box[0], box[1], box[0] + box[2], box[1] + box[3]];
+    if (grow > 1) for (const [x, y] of all) { bx0 = Math.min(bx0, x); bx1 = Math.max(bx1, x); by0 = Math.min(by0, y); by1 = Math.max(by1, y); }
+    w = (bx1 - bx0) * grow;
+    h = (by1 - by0) * grow + (grow > 1 ? w * 0.1 : 0); // plats för nålens huvud ovanför dess spets
+    [x0, y0] = [(bx0 + bx1) / 2, (by0 + by1) / 2];
+  }
   const cx = box ? x0 : (x0 + x1) / 2;
   const cy = box ? y0 : (y0 + y1) / 2;
   const vb = [cx - w / 2, cy - h / 2, w, h];
   const u = w / 100; // en hundradel av bildens bredd
+  const safe = { x0: cx - (fx * w) / 2 + u, x1: cx + (fx * w) / 2 - u, y0: cy - (fy * h) / 2 + u, y1: cy + (fy * h) / 2 - u };
   const P = (p) => project(p.lat, p.lon);
   let extra = '';
   if (ring) {
@@ -209,16 +225,34 @@ function mapSvg({ points = [], pins = [], circle = null, ring = null, lines = []
     const [x, y] = P(p);
     extra += p.target
       ? `<circle cx="${x}" cy="${y}" r="${u * 1.6}" class="ss-target" style="stroke-width:${u * 0.5}"/>`
-      : `<path d="M${x} ${y} l${-u * 1.1} ${-u * 2.2} a${u * 1.25} ${u * 1.25} 0 1 1 ${u * 2.2} 0Z" fill="${p.color}" stroke="#fff" stroke-width="${u * 0.25}"/>`;
+      : `<path class="ss-pin" d="M${x} ${y} l${-u * 1.1} ${-u * 2.2} a${u * 1.25} ${u * 1.25} 0 1 1 ${u * 2.2} 0Z" fill="${p.color}" stroke="#fff" stroke-width="${u * 0.25}"/>`;
   }
   const [hx, hy] = P(HOME);
   extra += `<circle cx="${hx}" cy="${hy}" r="${u * 0.9 * thick}" class="ss-home" style="stroke-width:${u * 0.35 * thick}"/>`;
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
   for (const l of labels) {
     const [x, y] = P(l);
-    // Etiketten står till vänster om punkten när punkten ligger i bildens högra halva.
-    const right = x > cx;
+    const size = u * (l.big ? 5 : 4);
+    const len = String(l.text).length * size * 0.62; // textens bredd, hellre för lång än för kort
+    // Etiketten står till vänster om punkten när punkten ligger i bildens högra halva, om den ryms där.
+    // Annars på andra sidan, och ryms den inte där heller står den mitt under eller över punkten.
+    const roomLeft = x - u * 2 - safe.x0;
+    const roomRight = safe.x1 - (x + u * 2);
+    let left = x > cx;
+    if (left ? len > roomLeft && len <= roomRight : len > roomRight && len <= roomLeft) left = !left;
+    const beside = left ? len <= roomLeft : len <= roomRight;
     const below = y < cy - h * 0.3;
-    extra += `<text x="${x + (right ? -u * 2 : u * 2)}" y="${y + (below ? u * 5.5 : u * 1.4)}" text-anchor="${right ? 'end' : 'start'}" style="font-size:${u * (l.big ? 5 : 4)}px" class="ss-mlabel${l.big ? ' big' : ''}">${esc(l.text)}</text>`;
+    let tx = x + (left ? -u * 2 : u * 2);
+    let ty = y + (below ? u * 5.5 : u * 1.4);
+    let anchor = left ? 'end' : 'start';
+    if (!beside) {
+      anchor = 'middle';
+      tx = clamp(x, safe.x0 + len / 2, safe.x1 - len / 2);
+      const under = y + u * 2.6 + size * 0.8; // under punkten, fri från den
+      ty = under + size * 0.3 <= safe.y1 ? under : y - u * 2.8;
+    }
+    ty = clamp(ty, safe.y0 + size * 0.8, safe.y1 - size * 0.3);
+    extra += `<text x="${tx}" y="${ty}" text-anchor="${anchor}" style="font-size:${size}px" class="ss-mlabel${l.big ? ' big' : ''}">${esc(l.text)}</text>`;
   }
   return `<svg class="ss-map${tap ? ' ss-tap' : ''}" ${tap ? 'data-tap="1"' : ''} viewBox="${vb.map((n) => n.toFixed(2)).join(' ')}" preserveAspectRatio="xMidYMid ${box ? 'meet' : 'slice'}" aria-hidden="true">
     <rect x="${vb[0]}" y="${vb[1]}" width="${vb[2]}" height="${vb[3]}" class="ss-sea"/>
@@ -429,7 +463,8 @@ function arriveStage(s, g) {
   const end = revealEnd(a.guesses, s.teams, a.why);
   // I kvällens program förklaras ledtrådarna före svaren, en i taget, där korten sedan ligger.
   const whys = whyPlan(a.why).map((w) => `<p class="ss-why" style="--d:${d(w.at)};--ms:${w.ms}ms">${w.p ? `<b>${w.p}</b>` : ''}<span>${esc(w.text)}</span></p>`).join('');
-  const map = mapSvg({ points: [a, ...pins], pins: [{ ...a, target: true }, ...pins], labels: [{ ...a, text: a.name, big: true }], lines: [{ from: HOME, to: a, draw: true }], aspect: 1.2, minKm: a.kind === 'barn' ? 3000 : 1200 });
+  // Rutan är ungefär 1,3 till 1,55 gånger så bred som hög med två rader svarskort, och högre med en rad.
+  const map = mapSvg({ points: [a, ...pins], pins: [{ ...a, target: true }, ...pins], labels: [{ ...a, text: a.name, big: true }], lines: [{ from: HOME, to: a, draw: true }], aspect: 1.45, frame: [1.1, 1.7], minKm: a.kind === 'barn' ? 3000 : 1200 });
   const name = `${a.kind === 'barn' ? `<span class="ss-apic" style="--bg:${esc(a.bg)}">${a.pic}</span>` : ''}<span class="ss-fwords">${flapName(a.name)}</span>`;
   // Långa namn bryts mellan orden och krymper så att det längsta ordet ryms, med plats för tavlans rutor.
   const longest = Math.max(4, ...a.name.split(' ').map((w) => w.length));
@@ -902,7 +937,8 @@ function platsMap(s, g, opts = {}) {
   const q = g.q;
   const pins = Object.entries(g.svar ?? {}).filter(([, a]) => a.lat != null).map(([id, a]) => ({ lat: a.lat, lon: a.lon, color: col(s, id) }));
   if (q.answer?.lat != null) pins.unshift({ lat: q.answer.lat, lon: q.answer.lon, target: true });
-  return mapSvg({ box: q.box, pins, labels: q.answer?.lat != null ? [{ ...q.answer, text: q.answer.name, big: true }] : [], ...opts });
+  // När svaren visas ritas rutan något större, så att en nål som satts vid kartans kant syns hel.
+  return mapSvg({ box: q.box, pins, labels: q.answer?.lat != null ? [{ ...q.answer, text: q.answer.name, big: true }] : [], grow: q.answer?.lat != null ? 1.12 : 1, ...opts });
 }
 
 function platsResults(s, g) {
