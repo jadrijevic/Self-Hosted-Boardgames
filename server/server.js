@@ -3,7 +3,7 @@
 
 import http from 'node:http';
 import { existsSync, mkdirSync, readFileSync, renameSync } from 'node:fs';
-import { readFile, writeFile, rename, mkdir } from 'node:fs/promises';
+import { readFile, mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomBytes, randomInt } from 'node:crypto';
@@ -14,6 +14,7 @@ import { wifiPayload } from './wifi.js';
 import { createLog, summary } from './log.js';
 import { GAMES } from './games.js';
 import { voice } from './rost.js';
+import { saver, writeWhole } from './save.js';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const PUBLIC = path.join(ROOT, 'public');
@@ -94,6 +95,7 @@ export async function startServer({ port = 8080, dataDir = './data', adminPin, p
   let saveTimer = null;
   let castTimer = null;
   let lastChange = Date.now();
+  const store = saver(file); // en sparning i taget, också när servern stängs medan en pågår
 
   const online = () => new Set([...conns.values()].map((c) => c.token).filter(Boolean));
   const send = (ws, msg) => { if (ws.readyState === 1) ws.send(JSON.stringify(msg)); };
@@ -101,9 +103,10 @@ export async function startServer({ port = 8080, dataDir = './data', adminPin, p
   async function save() {
     saveTimer = null;
     try {
-      prune(room, online());
-      await writeFile(`${file}.tmp`, JSON.stringify(room));
-      await rename(`${file}.tmp`, file);
+      await store(() => {
+        prune(room, online());
+        return JSON.stringify(room);
+      });
     } catch (e) {
       console.error('Kunde inte spara läget:', e.message);
     }
@@ -312,8 +315,7 @@ export async function startServer({ port = 8080, dataDir = './data', adminPin, p
         if (!(body[0] === 0xff && body[1] === 0xd8 && body[2] === 0xff)) return reply(res, 400, 'text/plain; charset=utf-8', 'Fotot ska vara en JPEG');
         const dir = path.join(dataDir, 'foton', key);
         await mkdir(dir, { recursive: true });
-        await writeFile(path.join(dir, `${level}.tmp`), body);
-        await rename(path.join(dir, `${level}.tmp`), path.join(dir, `${level}.jpg`));
+        await writeWhole(path.join(dir, `${level}.jpg`), body);
         // Den skarpa bilden kommer sist. Då finns alla versioner, och spelet får veta att fotot går att visa.
         if (level === '5') {
           let info = {};
