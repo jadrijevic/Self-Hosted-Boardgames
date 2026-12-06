@@ -76,6 +76,19 @@ MEASURE = """
       if (wide > 1 && high > 1) bad.add(`${label(a)} och ${label(b)} ligger över varandra`);
     }
   }
+  // Kartor: namn, målpunkt och lagens nålar ska synas hela. Kartan klipper det som hamnar utanför dess ruta,
+  // och rutans form ändras med antalet lag och med skärmen. På kartan som laget pekar på räcker det att
+  // nålens spets syns: den står där laget tryckte, också vid kartans kant.
+  for (const map of root.querySelectorAll('svg.ss-map')) {
+    const m = map.getBoundingClientRect();
+    if (!m.width || !m.height) continue;
+    const out = (r) => r.left < m.left - 0.5 || r.right > m.right + 0.5 || r.top < m.top - 0.5 || r.bottom > m.bottom + 0.5;
+    const whole = (el) => out(el.getBoundingClientRect());
+    const tip = (el) => { const r = el.getBoundingClientRect(); const x = (r.left + r.right) / 2; return out({ left: x, right: x, top: r.bottom, bottom: r.bottom }); };
+    for (const t of map.querySelectorAll('.ss-mlabel')) if (whole(t)) bad.add(`kartan: namnet ${t.textContent} sticker ut ur kartan`);
+    if ([...map.querySelectorAll('.ss-target')].some(whole)) bad.add('kartan: resmålets punkt sticker ut ur kartan');
+    if ([...map.querySelectorAll('.ss-pin')].some(map.dataset.tap ? tip : whole)) bad.add('kartan: en nål sticker ut ur kartan');
+  }
   // Måtten gäller bara om sidan ritas med typsnittet som följer med appen, inte med ett som råkar finnas här.
   const own = [...document.fonts].some((f) => f.family.replace(/"/g, '') === 'Syna' && f.status === 'loaded');
   if (!own || !getComputedStyle(document.body).fontFamily.startsWith('Syna')) bad.add('typsnittet som följer med appen är inte laddat');
