@@ -85,7 +85,8 @@ MEASURE = """
     const out = (r) => r.left < m.left - 0.5 || r.right > m.right + 0.5 || r.top < m.top - 0.5 || r.bottom > m.bottom + 0.5;
     const whole = (el) => out(el.getBoundingClientRect());
     const tip = (el) => { const r = el.getBoundingClientRect(); const x = (r.left + r.right) / 2; return out({ left: x, right: x, top: r.bottom, bottom: r.bottom }); };
-    for (const t of map.querySelectorAll('.ss-mlabel')) if (whole(t)) bad.add(`kartan: namnet ${t.textContent} sticker ut ur kartan`);
+    // Namnet skrivs inte ut: i kvällens program är det resmålet, och värden ska kunna läsa en logg utan att få veta det.
+    if ([...map.querySelectorAll('.ss-mlabel')].some(whole)) bad.add('kartan: ett namn sticker ut ur kartan');
     if ([...map.querySelectorAll('.ss-target')].some(whole)) bad.add('kartan: resmålets punkt sticker ut ur kartan');
     if ([...map.querySelectorAll('.ss-pin')].some(map.dataset.tap ? tip : whole)) bad.add('kartan: en nål sticker ut ur kartan');
   }
