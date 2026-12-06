@@ -10,6 +10,8 @@ Ritar varje läge från states.js på storbilden, mobilen och värdsidan och mä
 - länkarna mellan sidorna: storbilden och startsidan öppnar värdsidan i ett eget fönster
 - värdsidans knappar: att ångra kräver två tryck, och ett tryck på något annat avbryter
 - alla sidor: typsnittet som följer med appen är laddat, så att måtten gäller på alla skärmar
+- fotona till kvällens program: knappen i lobbyn hämtar dem (från ett låtsat Wikimedia Commons), webbläsaren
+  gör sex versioner av varje foto och servern sparar dem
 
 Kräver Python med Playwright och en Chrome eller Chromium. Körs från repots rot:
 
@@ -20,11 +22,13 @@ Miljövariabler: CHROME (sökväg till webbläsaren), SHOTS (mapp för skärmbil
 import json
 import os
 import pathlib
+import struct
 import subprocess
 import sys
 import tempfile
 import time
 import urllib.request
+import zlib
 
 from playwright.sync_api import sync_playwright
 
@@ -121,6 +125,29 @@ PHOTO = ('<svg xmlns="http://www.w3.org/2000/svg" width="640" height="427" viewB
          '<rect width="640" height="427" fill="#4A7A9C"/><circle cx="480" cy="110" r="60" fill="#F3D27A"/>'
          '<path d="M0 330 L160 210 L300 300 L450 180 L640 320 V427 H0Z" fill="#2E4E3A"/></svg>')
 
+# Ett foto som det kommer från Wikimedia Commons, som PNG: en toning i färg, bredare än 16:10 så att det beskärs.
+def png(w, h):
+    rows = b"".join(b"\x00" + b"".join(bytes((x * 255 // w, y * 255 // h, 140)) for x in range(w)) for y in range(h))
+    chunk = lambda kind, body: struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body))
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b"")
+
+
+# Bredd och höjd ur en JPEG-fil, eller None om det inte är en.
+def jpeg_size(body):
+    if body[:3] != b"\xff\xd8\xff":
+        return None
+    i = 2
+    while i + 9 < len(body):
+        if body[i] != 0xFF:
+            return None
+        kind, size = body[i + 1], struct.unpack(">H", body[i + 2:i + 4])[0]
+        if kind in (0xC0, 0xC1, 0xC2):
+            h, w = struct.unpack(">HH", body[i + 5:i + 9])
+            return w, h
+        i += 2 + size
+    return None
+
+
 # Ett nätnamn på 32 tecken, det längsta som finns, och ett långt lösenord: den tätaste koden och den längsta texten.
 WIFI = {"WIFI_SSID": "Gästnätet på övervåningen jul 26", "WIFI_PASSWORD": "ett-langt-losenord-for-provet-0123456789"}
 
@@ -153,6 +180,7 @@ def main():
                 if not wifi:
                     page.route("**/wifi", lambda route: route.fulfill(json={"ssid": None}))
                 page.route("**/bild/nu*", lambda route: route.fulfill(content_type="image/svg+xml", body=PHOTO))
+                page.route("**/foto/nu/*", lambda route: route.fulfill(content_type="image/svg+xml", body=PHOTO))
                 page.goto(URL + path)
                 page.wait_for_selector(wait)
                 page.wait_for_function("[...document.images].filter((i) => i.getAttribute('src')).every((i) => i.complete && i.naturalWidth)")
@@ -280,6 +308,74 @@ def main():
             host = open_page("/admin", 390, 844, "#pinform")
             host.fill("#pinform input", "1234")
             host.click("#pinform button")
+
+            # Fotona till kvällens program i Slutstation: knappen i lobbyn hämtar dem från Wikimedia Commons (här
+            # ett låtsat), webbläsaren gör sex versioner av varje foto och servern sparar dem.
+            # Det första fotot är ett panorama, 2,5 gånger så brett som högt: i bredden 1920 blir det för lågt, så
+            # webbläsaren ska fråga en gång till efter den större versionen. De andra tre är vanliga foton.
+            cors = {"access-control-allow-origin": "*"}
+            meta = {"Artist": {"value": "<a href='//commons.wikimedia.org/wiki/User:A'>Anna Andersson</a>"}, "LicenseShortName": {"value": "CC BY-SA 4.0"}}
+            asked = []
+
+            def commons(route):
+                url = route.request.url
+                asked.append(url)
+                big = "iiurlwidth=3840" in url
+                wide = url.split("titles=")[1] == asked[0].split("titles=")[1]
+                # Adresserna ser ut som Commons egna: en annan värd än API:et, och en fråga efter filnamnet.
+                thumb = lambda name, w: f"https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1a/{name}.jpg/{w}px-{name}.jpg?utm_source=commons.wikimedia.org&utm_content=thumbnail"
+                info = ({"width": 6000, "height": 2400, "thumbwidth": 3840 if big else 1920, "thumbheight": 1536 if big else 768, "thumburl": thumb("stor" if big else "panorama", 3840 if big else 1920)} if wide
+                        else {"width": 4000, "height": 3000, "thumbwidth": 1920, "thumbheight": 1440, "thumburl": thumb("vanlig", 1920)})
+                route.fulfill(json={"query": {"pages": {"1": {"imageinfo": [{**info, "extmetadata": meta}]}}}}, headers=cors)
+
+            pictures = {"panorama": png(960, 384), "stor": png(1920, 768), "vanlig": png(960, 720)}
+            fetched = []
+
+            def upload(route):
+                name = route.request.url.split("px-")[1].split(".")[0]
+                fetched.append(name)
+                route.fulfill(content_type="image/png", body=pictures[name], headers=cors)
+
+            host.route("https://commons.wikimedia.org/w/api.php*", commons)
+            host.route("https://thumb.wikimedia.org/**", upload)
+            host.click("button[data-do=setGame][data-game=slutstation]")
+            host.wait_for_selector("button.game.on[data-game=slutstation]")
+            host.click("button[data-do=setProgram][data-id=jul2026]")
+            host.wait_for_selector("[data-ui=foton]")
+            if "0 av 4 foton finns" not in host.inner_text("#ss-fotolage"):
+                failures.append(f"värdsidan: lobbyn säger {host.inner_text('#ss-fotolage')!r} innan något foto är hämtat")
+            failures += [f"värdsidan i Slutstations lobby: {b}" for b in host.evaluate(PAGE)["bad"]]
+            host.click("[data-ui=foton]")
+            try:
+                host.wait_for_function("document.querySelector('#ss-fotolage')?.textContent.startsWith('Alla 4 foton')", timeout=30000)
+            except Exception:
+                failures.append(f"fotona hämtades inte: {host.inner_text('#ss-fotolage')!r}")
+            if len(asked) != 5 or fetched != ["stor", "vanlig", "vanlig", "vanlig"]:
+                failures.append(f"Commons fick {len(asked)} frågor om fyra foton och lämnade ut {fetched}: panoramat ska hämtas i den större bredden")
+            host.wait_for_timeout(600)  # läget sparas strax efter den sista uppladdningen
+            for n in range(1, 5):
+                sizes = []
+                for level in range(6):
+                    f = pathlib.Path(tmp, "foton", f"jul2026-{n}", f"{level}.jpg")
+                    sizes.append(jpeg_size(f.read_bytes()) if f.exists() else None)
+                # Fem små versioner för stationerna, i de bredder programmet säger, och den skarpa. Alla är
+                # beskurna till 16:10 kring mitten.
+                small = [(w, max(1, int(w / 1.6 + 0.5))) for w in data["fotosteg"][n - 1]]
+                if sizes != small + [(1229, 768) if n == 1 else (960, 600)]:
+                    failures.append(f"fotot till resa {n} har versionerna {sizes}")
+            saved = json.loads(pathlib.Path(tmp, "room.json").read_text())
+            if sorted(saved.get("foton", {})) != [f"jul2026-{n}" for n in range(1, 5)] or any(f.get("by") != "Anna Andersson" or f.get("licens") != "CC BY-SA 4.0" for f in saved.get("foton", {}).values()):
+                failures.append(f"servern har sparat fotona som {saved.get('foton')}")
+            if "Hämta fotona igen" not in host.inner_text("[data-ui=foton]"):
+                failures.append("värdsidan: knappen säger inte att fotona redan finns")
+            if SHOTS:
+                host.screenshot(path=str(SHOTS / "vard-slutstation-foton.png"), full_page=True)
+            host.unroute("https://commons.wikimedia.org/w/api.php*")
+            host.unroute("https://thumb.wikimedia.org/**")
+            host.click("button[data-do=setProgram][data-id='']")
+            host.click("button[data-do=setGame][data-game=syna]")
+            host.wait_for_selector("button.game.on[data-game=syna]")
+
             host.click("button[data-do=start]")
             host.wait_for_selector("button[data-do=swapTask]")
             undo = "button[data-do=undo]"

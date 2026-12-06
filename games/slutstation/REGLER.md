@@ -78,7 +78,37 @@ I kvällens program har varje resa tre egna frågor på plats, som kommer efter 
 
 ## Foton
 
-Finns Kiwix (Wikipedia offline) på servern visas ett foto ur resmålets artikel: från 4 poäng i vuxenresorna, som ett vykort över kartan, och från 6 poäng i barnresorna, som ett vykort över landskapet på storbilden och i fönstret på mobilen. Fotot visas också när tåget är framme. Artikeln står vid varje resmål (`wiki`). Fotot är artikelns första bild som är ett foto, inte en flagga, karta eller vapensköld. Finns inget foto syns landskapet eller kartan som vanligt.
+Ett foto av resmålet kommer från ett av två håll.
+
+### Fotot som klarnar
+
+Kvällens program har ett eget foto till varje resa, från Wikimedia Commons. Fotot är en ledtråd som inte kräver läsning: det syns från första stationen och blir skarpare för varje station.
+
+| Poäng | Fotots bredd i punkter | Så ser det ut |
+|---|---|---|
+| 10 | 6 | Några färgfält |
+| 8 | 10 | Färger och ljus |
+| 6 | 18 | Stora former |
+| 4 | 36 | Former går att tyda |
+| 2 | 80 | Motivet syns, utan detaljer |
+| Framme | upp till 1600 | Skarpt |
+
+- I vuxenresan står fotot i en ram bredvid ledtråden, lika stort hela resan. Från 4 poäng ligger kartan som en liten ruta i fotots nedre högra hörn.
+- I barnresan fyller fotot hela storbilden bakom ledtråden och biljetterna, i stället för landskapet.
+- När tåget är framme fyller det skarpa fotot hela storbilden. Resmålets namn står då uppe till vänster, med fotografens namn och licensen under.
+- Mobilen visar samma version: i tågfönstret under resan, som ett kort över kartan från 4 poäng i vuxenresan, och skarpt när tåget är framme.
+- Servern lämnar aldrig ut en skarpare version än stationen tillåter. Under en nödbroms står fotot still, som resten av resan.
+- Fotot beskärs till formatet 16:10 kring mitten.
+
+Fotona hämtas en gång, med knappen Hämta fotona i lobbyn. Datorn eller mobilen som värdsidan visas på hämtar dem från Wikimedia Commons, gör de sex versionerna och lägger upp dem på servern. Den behöver alltså internet just då. Fotona visas inte på värdsidan, så att värden kan spela med. De ligger kvar på servern tills de hämtas igen.
+
+Bredderna i tabellen är de vanliga. Ett motiv som fyller bilden och står mot en jämn himmel går att känna igen tidigare än ett landskap. Ett sådant foto har egna, lägre bredder i programmet (`steg`), så att det inte avslöjar resmålet före ledtrådarna. Två av julaftonens fyra foton har det.
+
+Bredderna är valda efter små förhandsbilder av fotona. Hur tidigt ett lag känner igen ett foto är inte provat med människor.
+
+### Foton ur Wikipedia
+
+En resa utan eget foto, alltså en lottad resa eller en resa i programmet innan fotona är hämtade, får sitt foto ur Kiwix (Wikipedia offline) om det finns på servern. Fotot kommer ur resmålets artikel: från 4 poäng i vuxenresorna, som ett vykort över kartan, och från 6 poäng i barnresorna, som ett vykort över landskapet på storbilden och i fönstret på mobilen. Fotot visas också när tåget är framme. Artikeln står vid varje resmål (`wiki`). Fotot är artikelns första bild som är ett foto, inte en flagga, karta eller vapensköld. Finns inget foto syns landskapet eller kartan som vanligt.
 
 ## Poäng
 

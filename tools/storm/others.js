@@ -26,6 +26,9 @@ export const DRIVERS = {
       admin({ t: 'setLage', lage: pick(['blandat', 'blandat', 'vuxen', 'barn']) });
       // En kväll av tre spelas kvällens program, med bestämda resor och skrivna ledtrådar.
       admin({ t: 'setProgram', id: chance(0.33) ? 'jul2026' : '' });
+      // Ibland har värden lagt upp foton till några av resorna, ibland tagit bort ett igen.
+      for (const n of [1, 2, 3, 4]) if (chance(0.4)) admin({ t: 'foto', key: `jul2026-${n}`, by: 'Anna Andersson', licens: 'CC BY-SA 4.0' });
+      if (chance(0.1)) admin({ t: 'fotoBort', key: 'jul2026-2' });
       // Två kvällar av tre har egna resmål till hemresan.
       if (chance(0.67)) admin({ t: 'hemresaAdd', name: pick(['Mormors stuga', '<b>Fet</b>', 'Lissabon 2023']), lat: 40 + chance(0.5) * 20, lon: pick([-9, 13, 150]), clues: ['Här fyllde mormor 70.', pick(['', 'Hit åker vi och plockar svamp.'])] });
       if (!chance(0.5)) return;
@@ -157,6 +160,14 @@ export const DRIVERS = {
           if (g.q.input === 'pick' && !(a.pick >= 0 && a.pick < g.q.options.length)) out.push(`en bild som inte finns sparades för ${id}`);
           if (g.q.input === 'number' && !(a.n >= g.q.min && a.n <= g.q.max)) out.push(`ett tal utanför gränserna sparades för ${id}`);
         }
+      }
+      // Värdens foto: versionen följer stationen, och vem som tog det sägs först med den skarpa bilden.
+      for (const v of [st, ...Object.values(views).map((x) => x.slutstation)]) {
+        if (!v.foto) continue;
+        if (!g.program || !Object.hasOwn(room.foton, `${g.program}-${g.journey + 1}`)) out.push('ett foto visas som inte finns för resan');
+        if (g.step === 'ride' && v.foto.n !== Math.min(g.station, 4)) out.push(`fotots version ${v.foto.n} visas vid station ${g.station + 1}`);
+        if (g.step === 'ride' && (v.foto.by != null || v.foto.licens != null)) out.push('fotografens namn syns under resan');
+        if (['intro', 'end', 'hem', 'hemma'].includes(g.step)) out.push(`ett foto visas i steget ${g.step}`);
       }
       if (g.step === 'plats') {
         if (st.q.answer) out.push('svaret på plats syns före tiden');

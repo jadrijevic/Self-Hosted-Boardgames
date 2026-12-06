@@ -1,7 +1,7 @@
 // Prov med riktiga WebSocket-klienter mot en riktig server på en ledig port.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import WebSocket from 'ws';
@@ -695,4 +695,116 @@ test('konduktören säger varje replik en gång, och repliken efteråt bara om s
   timers.length = 0;
   speak({ player: 'kök', key: 'x', text: 'Hej.', then: null });
   assert.deepEqual(timers, []);
+});
+
+test('egna foton: bara värden lägger upp dem, och servern lämnar aldrig ut en skarpare version än spelet tillåter', async () => {
+  const dataDir = mkdtempSync(path.join(tmpdir(), 'boardgames-'));
+  const app = await startServer({ port: 0, dataDir, adminPin: '4321' });
+  const base = `http://127.0.0.1:${app.port}`;
+  try {
+    const host = client(app.port, { kind: 'admin', pin: '4321' });
+    const welcome = await host.next((m) => m.t === 'welcome');
+    await host.next((m) => m.t === 'state');
+    const jpg = (n) => Buffer.from([0xff, 0xd8, 0xff, 0xe0, n, n, n, n]);
+    const post = (key, n, body, headers = {}) => fetch(`${base}/foto/${key}/${n}`, { method: 'POST', headers, body });
+    const get = (n) => fetch(`${base}/foto/nu/${n}?k=x`);
+    const auth = { 'X-Admin-Key': welcome.key };
+
+    // Utan värdens nyckel, eller med en påhittad, tas inget emot.
+    assert.equal((await post('jul2026-1', 0, jpg(0))).status, 403);
+    assert.equal((await post('jul2026-1', 0, jpg(0), { 'X-Admin-Key': 'a'.repeat(32) })).status, 403);
+    // Nyckeln blir en mapp på disken och får bara ha små bokstäver, siffror och bindestreck.
+    for (const bad of ['Fel_Nyckel', 'a.b', '-x', 'a'.repeat(41)]) assert.equal((await post(bad, 0, jpg(0), auth)).status, 400, bad);
+    assert.equal((await post('jul2026-1', 0, Buffer.from('inte en bild'), auth)).status, 400);
+    assert.equal((await post('jul2026-1', 0, Buffer.alloc(4_000_001, 0xff), auth)).status, 413);
+    assert.equal((await post('jul2026-1', 6, jpg(0), auth)).status, 404, 'det finns sex versioner, 0 till 5');
+    assert.deepEqual(readdirSync(dataDir).filter((f) => f === 'foton'), [], 'inget sparades av försöken');
+
+    // Lobbyn: värden får veta vilka foton programmet vill ha och vilka som finns. Ingen annan får det.
+    host.send({ t: 'setGame', game: 'slutstation' });
+    host.send({ t: 'setProgram', id: 'jul2026' });
+    const lobby = await host.next((m) => m.t === 'state' && m.state.fotoJobb?.length === 4);
+    assert.deepEqual(lobby.state.foton, []);
+    assert.deepEqual(lobby.state.fotoJobb.map((j) => j.key), ['jul2026-1', 'jul2026-2', 'jul2026-3', 'jul2026-4']);
+    for (const j of lobby.state.fotoJobb) assert.match(j.titel, /\.jpg$/);
+    const phone = client(app.port, { kind: 'player' });
+    const pv = await phone.next((m) => m.t === 'state');
+    assert.deepEqual([pv.state.foton, pv.state.fotoJobb], [undefined, undefined]);
+    const stage = client(app.port, { kind: 'stage' });
+    const sv = await stage.next((m) => m.t === 'state');
+    assert.deepEqual([sv.state.foton, sv.state.fotoJobb], [undefined, undefined]);
+
+    // Fem versioner för stationerna och den skarpa. Fotot finns för spelet först när den skarpa är uppe.
+    for (let n = 0; n < 5; n++) assert.equal((await post('jul2026-1', n, jpg(n), auth)).status, 204);
+    assert.equal((await get(0)).status, 404, 'i lobbyn lämnas inget foto ut');
+    const info = encodeURIComponent(JSON.stringify({ by: 'Anna <b>Andersson</b>', licens: 'CC BY-SA 4.0' }));
+    assert.equal((await post('jul2026-1', 5, jpg(5), { ...auth, 'X-Foto-Info': info })).status, 204);
+    await host.next((m) => m.t === 'state' && m.state.foton?.includes('jul2026-1'));
+    assert.deepEqual(readdirSync(path.join(dataDir, 'foton', 'jul2026-1')).sort(), ['0.jpg', '1.jpg', '2.jpg', '3.jpg', '4.jpg', '5.jpg']);
+
+    // Introt: inget foto. Första stationen: bara den suddigaste versionen.
+    host.send({ t: 'start' });
+    await host.next((m) => m.t === 'state' && m.state.slutstation?.step === 'intro');
+    assert.equal((await get(0)).status, 404);
+    stage.send({ t: 'lok' });
+    let v = await stage.next((m) => m.t === 'state' && m.state.slutstation?.step === 'ride');
+    assert.equal(v.state.slutstation.foto.n, 0);
+    assert.match(v.state.slutstation.foto.k, /^0\.\d+$/);
+    assert.deepEqual(Object.keys(v.state.slutstation.foto).sort(), ['k', 'n'], 'vem som tog fotot sägs först när den skarpa bilden visas');
+    const first = await get(0);
+    assert.equal(first.status, 200);
+    assert.equal(first.headers.get('content-type'), 'image/jpeg');
+    assert.deepEqual(Buffer.from(await first.arrayBuffer()), jpg(0));
+    for (const n of [1, 2, 3, 4, 5]) assert.equal((await get(n)).status, 404, `version ${n} vid första stationen`);
+
+    // Varje station släpper en version till, och ankomsten den skarpa.
+    for (let station = 1; station < 5; station++) {
+      host.send({ t: 'next' });
+      v = await stage.next((m) => m.t === 'state' && m.state.slutstation?.station === station);
+      assert.equal(v.state.slutstation.foto.n, station);
+      assert.deepEqual(Buffer.from(await (await get(station)).arrayBuffer()), jpg(station));
+      assert.equal((await get(station + 1)).status, 404);
+    }
+    host.send({ t: 'next' });
+    host.send({ t: 'next' });
+    v = await stage.next((m) => m.t === 'state' && m.state.slutstation?.step === 'arrive');
+    assert.deepEqual([v.state.slutstation.foto.n, v.state.slutstation.foto.by, v.state.slutstation.foto.licens], [5, 'Anna  b Andersson /b', 'CC BY-SA 4.0']);
+    assert.deepEqual(Buffer.from(await (await get(5)).arrayBuffer()), jpg(5));
+
+    // Nästa resa har inget foto på servern: då visas inget, och inget lämnas ut.
+    while (!(v.state.slutstation.step === 'ride' && v.state.slutstation.journey === 1)) {
+      host.send({ t: 'next' });
+      v = await stage.next((m) => m.t === 'state' && m.state.v > v.state.v);
+    }
+    assert.equal(v.state.slutstation.foto, null);
+    assert.equal((await get(0)).status, 404);
+    for (const c of [host, phone, stage]) c.ws.close();
+  } finally {
+    await app.close();
+  }
+
+  // Efter en omstart finns fotot kvar. Saknas en av filerna, till exempel efter en återställd
+  // säkerhetskopia av bara läget, stryks fotot ur läget, så att lobbyn visar att det ska hämtas igen.
+  const lobbyFoton = async () => {
+    const again = await startServer({ port: 0, dataDir, adminPin: '4321' });
+    try {
+      const host = client(again.port, { kind: 'admin', pin: '4321' });
+      const m = await host.next((x) => x.t === 'state' && Array.isArray(x.state.foton));
+      host.ws.close();
+      return m.state.foton;
+    } finally {
+      await again.close();
+    }
+  };
+  assert.deepEqual(await lobbyFoton(), ['jul2026-1']);
+  rmSync(path.join(dataDir, 'foton', 'jul2026-1', '3.jpg'));
+  const errors = [];
+  const error = console.error;
+  console.error = (...a) => errors.push(a.join(' '));
+  try {
+    assert.deepEqual(await lobbyFoton(), []);
+  } finally {
+    console.error = error;
+  }
+  assert.match(errors.join('\n'), /Fotot jul2026-1 saknar filer/);
 });

@@ -605,6 +605,18 @@ input{font:inherit;padding:10px 12px;border-radius:12px;border:2px solid var(--l
 /* Slutstation: fotot ur Wikipedia. I barnens fönster täcker det hela rutan, annars ligger det som ett
    vykort över kartan. Det syns först när det har laddats; finns det inget ligger fönstret eller kartan kvar. */
 .ss-frame,.ss-amap,.ss-pwin{position:relative}
+/* Värdens foto av resmålet: en ram bredvid ledtråden under resan, och hela bilden vid ankomsten. De små
+   versionerna förstoras mjukt av webbläsaren och blir färgfläckar. */
+.ss-photo.fill{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover}
+.ss-aside .ss-frame.foto{align-self:flex-end;width:34vw;max-width:100%;aspect-ratio:16/10;border-color:#fff;background:#22324D;box-shadow:0 1.6vh 4vh rgba(0,0,0,.35)}
+.ss-frame.foto .ss-frame.map.inset{position:absolute;z-index:1;right:1.2vh;bottom:1.2vh;width:auto;height:15vh;max-height:44%;border-width:.6vh;border-radius:2vh;box-shadow:0 .8vh 2.4vh rgba(0,0,0,.45)}
+.ss-fotobg{position:absolute;inset:0;overflow:hidden;background:#0F1B2D}
+.ss-fotobg.ride::after{background:linear-gradient(0deg,rgba(9,16,32,.8),transparent 42%),linear-gradient(180deg,rgba(9,16,32,.35),transparent 22%)}
+.ss-fotobg::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(9,16,32,.72),rgba(9,16,32,.15) 55%),linear-gradient(0deg,rgba(9,16,32,.8),transparent 45%)}
+.ss-fotoby{grid-area:text;align-self:end;justify-self:start;position:relative;z-index:2;margin:0;padding:.2vh 1vw;border-radius:1vh;background:rgba(9,16,32,.6);color:#E8EDF3;font-size:var(--min);font-weight:600;overflow-wrap:anywhere}
+.ss-arrive.hasfoto>.ss-atext{align-self:start}
+.ss-pphoto{position:relative}
+.ss-pphoto span{position:absolute;right:8px;bottom:8px;padding:2px 8px;border-radius:8px;background:rgba(15,27,45,.7);color:#fff;font-size:.75rem}
 .ss-photo{opacity:0;transition:opacity .6s}
 .ss-photo.ok{opacity:1}
 .ss-photo.win{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover}

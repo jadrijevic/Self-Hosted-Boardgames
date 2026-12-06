@@ -3,12 +3,13 @@
 // och i CI mot den byggda avbilden. En container som är uppe behöver inte fungera, så varje del provas.
 // Skriver en rad per prov och avslutar med 1 om något föll.
 
-import { readFile, stat } from 'node:fs/promises';
+import { access, readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import WebSocket from 'ws';
 import { createHemma } from '../server/hemma.js';
 import { RESMAL } from '../games/slutstation/resmal.js';
 import { BARNMAL } from '../games/slutstation/barn.js';
+import { PROGRAM } from '../games/slutstation/program.js';
 
 const port = Number(process.env.PORT) || 8080;
 const dataDir = process.env.DATA_DIR || './data';
@@ -72,14 +73,32 @@ else ok(`WebSocket: läget kom fram (${s.state.teams.length} lag, ${s.state.phas
 // Anslutningen ovan ändrar läget, och servern sparar strax efter varje ändring.
 await new Promise((resolve) => setTimeout(resolve, 600));
 const file = path.join(dataDir, 'room.json');
+let foton = null; // fotona som läget säger finns på servern, eller null när läget inte går att läsa
 try {
   const room = JSON.parse(await readFile(file, 'utf8'));
   const { mtimeMs } = await stat(file);
   if (!Array.isArray(room.teams)) fel(`${file} går inte att läsa som ett spelläge`);
   else if (s.error || mtimeMs < started - 1000) fel(`${file} skrevs inte efter en ändring`);
   else ok(`läget sparas i ${dataDir}`);
+  foton = room.foton ?? {};
 } catch (e) {
   fel(`läget sparas inte i ${dataDir} (${e.code ?? e.message})`);
+}
+
+// Fotona som klarnar under resorna i Slutstations program. Värden hämtar dem från lobbyn. De är
+// frivilliga: utan dem går resorna med foton ur Kiwix. Ett foto räknas när alla sex versionerna finns.
+for (const [id, program] of Object.entries(PROGRAM)) {
+  const keys = program.resor.map((r, i) => (r.foto ? `${id}-${i + 1}` : null)).filter(Boolean);
+  if (!keys.length || !foton) continue;
+  let have = 0;
+  for (const key of keys) {
+    const whole = Object.hasOwn(foton, key) && (await Promise.all([0, 1, 2, 3, 4, 5].map((n) => access(path.join(dataDir, 'foton', key, `${n}.jpg`)).then(() => true, () => false)))).every(Boolean);
+    if (whole) have += 1;
+  }
+  const how = 'De hämtas med knappen Hämta fotona i Slutstations lobby på värdsidan';
+  if (have === keys.length) ok(`Slutstation: alla ${keys.length} foton till ${program.name} finns på servern`);
+  else if (have) varn(`Slutstation: ${have} av ${keys.length} foton till ${program.name} finns på servern. ${how}`);
+  else console.log(`  ..      Slutstation: inga foton till ${program.name} finns på servern. ${how}`);
 }
 
 // Händelseloggen ligger bredvid läget, och servern skriver en rad i den när den startar.
