@@ -696,3 +696,29 @@ test('konduktören säger varje replik en gång, och repliken efteråt bara om s
   speak({ player: 'kök', key: 'x', text: 'Hej.', then: null });
   assert.deepEqual(timers, []);
 });
+
+test('servern stängs medan en sparning pågår, och läget går att läsa efteråt', async () => {
+  // Varje ändring sparas 150 ms senare. Stängs servern just då sparar den en gång till, med mobilerna
+  // bortstädade. De två sparningarna får inte skriva samtidigt: då kunde filen bli oläslig, och nästa
+  // start började om utan rekordbok.
+  const dataDir = mkdtempSync(path.join(tmpdir(), 'boardgames-'));
+  for (const wait of [140, 146, 150, 152, 154, 156, 158, 162, 166, 172]) {
+    const app = await startServer({ port: 0, dataDir, adminPin: '4321' });
+    try {
+      const host = client(app.port, { kind: 'admin', pin: '4321' });
+      const phones = [1, 2, 3, 4, 5, 6].map(() => client(app.port, { kind: 'player' }));
+      await Promise.all([host, ...phones].map((c) => c.next((m) => m.t === 'welcome')));
+      const name = `Lag ${wait}`;
+      const renamed = host.next((m) => m.t === 'state' && m.state.teams[0].name === name);
+      const sent = Date.now();
+      host.send({ t: 'renameTeam', team: 'rod', name });
+      await renamed;
+      await new Promise((resolve) => setTimeout(resolve, Math.max(0, sent + wait - Date.now())));
+    } finally {
+      await app.close();
+    }
+    const saved = JSON.parse(readFileSync(path.join(dataDir, 'room.json'), 'utf8'));
+    assert.equal(saved.teams[0].name, `Lag ${wait}`, `det senaste läget är sparat efter ${wait} ms`);
+    assert.deepEqual(readdirSync(dataDir).filter((f) => f.includes('olasbar') || f.endsWith('.tmp')), [], `inget ligger kvar efter ${wait} ms`);
+  }
+});
