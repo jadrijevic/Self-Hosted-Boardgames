@@ -246,7 +246,7 @@ export function runEvening(seed, report) {
       const who = judge() ?? d;
       const team = pick((s ? duelOf(s) : null) ?? teams);
       send(who.token, pick([{ t: 'next' }, { t: 'count', team, delta: pick([1, -1]) }, { t: 'stop', team }, { t: 'setResult', team, value: pick([0, 0.1, 59, 9999, 1e9, null]) }, { t: 'undo', step: s?.step }]));
-    } else if (kind === 'spam') send(d.token, pick([{ t: 'next' }, { t: 'lockBid' }, { t: 'bid', value: pick([-5, 0, 3.7, 1e6]) }, { t: 'call', target: pick([...teams, 'pass']) }, { t: 'start' }, { t: 'endGame' }, { t: 'swapTask' }, { t: 'finalResult', success: true }, { t: 'undo' }, { t: 'vote', game: pick(['syna', 'slutstation', '__proto__', 7]) }, { t: 'lok' }, { t: 'steal', slot: 0 }, { t: 'pass' }, { t: 'setSteal', on: true }]));
+    } else if (kind === 'spam') send(d.token, pick([{ t: 'next' }, { t: 'lockBid' }, { t: 'svar', pick: pick([-1, 9, 1.5, 'x']) }, { t: 'svar', n: pick([1e9, -1e9, 2.5, 'x']) }, { t: 'bid', value: pick([-5, 0, 3.7, 1e6]) }, { t: 'call', target: pick([...teams, 'pass']) }, { t: 'start' }, { t: 'endGame' }, { t: 'swapTask' }, { t: 'finalResult', success: true }, { t: 'undo' }, { t: 'vote', game: pick(['syna', 'slutstation', '__proto__', 7]) }, { t: 'lok' }, { t: 'setProgram', id: pick(['jul2026', '', '__proto__']) }, { t: 'steal', slot: 0 }, { t: 'pass' }, { t: 'setSteal', on: true }]));
     else if (kind === 'mistap') { admin({ t: 'next' }); if (chance(0.5)) admin({ t: 'next' }); }
     else if (kind === 'undo') { if (admin({ t: 'undo' }) === null) report.undone += 1; }
     else if (kind === 'kick') admin({ t: 'kick', device: dev(d)?.id });

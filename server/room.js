@@ -2,6 +2,7 @@
 // Ren logik utan nätverk, så att den går att testa för sig.
 
 import { GAMES, GAME_LIST, DEFAULT_GAME } from './games.js';
+import { PROGRAM } from '../games/slutstation/program.js';
 
 export const TEAM_PRESETS = [
   { id: 'rod', name: 'Röd', color: '#E4572E' },
@@ -219,6 +220,14 @@ export function apply(room, token, msg, isAdmin = false, now = Date.now(), rng =
       const i = room.hemresor.findIndex((h) => h.id === msg.id);
       if (i < 0) return 'okänt resmål';
       room.hemresor.splice(i, 1);
+      return null;
+    }
+    // Kvällens program i Slutstation: bestämda resor i stället för lottade. Tomt betyder lottade.
+    case 'setProgram': {
+      if (!isAdmin) return 'bara värden får göra det';
+      if (room.phase !== 'lobby') return 'inställningen kan bara ändras i lobbyn';
+      if (msg.id !== '' && !(typeof msg.id === 'string' && Object.hasOwn(PROGRAM, msg.id))) return 'okänt program';
+      room.settings.program = msg.id;
       return null;
     }
     case 'setLage': {

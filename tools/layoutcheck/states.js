@@ -276,10 +276,14 @@ for (const id of ['viskningen', 'alfabetet', 'tystnaden']) {
     // Sista chansen: de tre lag som aldrig bromsade svarar samtidigt.
     g.admin({ t: 'next' });
     g.clock.add(4000);
-    [0, 4, 5].forEach((i) => g.as(ids[i], { t: 'pick', id: pickOf(i) }));
+    // I barnresan är alla biljetter utom den rätta strukna vid det här laget.
+    [0, 4, 5].forEach((i) => g.as(ids[i], { t: 'pick', id: kind === 'barn' ? s.trip.id : pickOf(i) }));
     snap(g, `${kind}-sista`);
     g.admin({ t: 'next' });
     snap(g, `${kind}-framme`);
+    // Lagens svar visas ett i taget. Här har de flesta kommit fram, och konfettin har landat.
+    g.clock.add(15_000);
+    snap(g, `${kind}-framme-svar`);
     g.admin({ t: 'next' });
     // Frågan på plats: hälften av lagen har svarat, sedan svaren.
     ids.slice(0, 3).forEach((id, i) => g.as(id, s.q.input === 'year' ? { t: 'svar', year: 1900 + i * 37 } : { t: 'svar', lat: 45 + i * 3, lon: 5 + i * 4 }));
@@ -322,6 +326,73 @@ for (const id of ['viskningen', 'alfabetet', 'tystnaden']) {
   snap(g, 'hem');
   g.admin({ t: 'next' });
   snap(g, 'hemma');
+}
+
+// 8b. Slutstation med kvällens program: alla fyra resorna. Vuxenresornas skrivna ledtrådar är kvällens
+// längsta texter, och ritas vid varje station både medan tåget rullar och under en nödbroms, där skylten
+// överst är som högst. Vid ankomsten förklaras ledtrådarna en i taget före svaren. Sex lag med långa
+// namn, som har svarat vid olika stationer.
+{
+  const g = setup(6, 4);
+  longNames(g);
+  g.admin({ t: 'setGame', game: 'slutstation' });
+  g.admin({ t: 'setProgram', id: 'jul2026' });
+  g.admin({ t: 'start' });
+  const s = g.room.slutstation;
+  const ids = g.room.teams.map((t) => t.id);
+  for (let n = 0; n < 4; n++) {
+    while (!(s.step === 'ride' && s.journey === n)) g.admin({ t: 'next' });
+    const kind = s.trip.kind;
+    const label = `program-resa${n + 1}`;
+    const wrong = kind === 'barn' ? s.trip.tickets.find((x) => x !== s.trip.id) : 'sankt-petersburg';
+    for (let st = 0; st < (kind === 'barn' ? 2 : 4); st++) {
+      // Sex sekunder in på stationen: de första trådarna har kommit, den sista är på väg.
+      g.clock.add(6000);
+      snap(g, `${label}-station${st + 1}`);
+      g.as(ids[st], { t: 'brake' });
+      g.clock.add(4300);
+      if (kind === 'vuxen') snap(g, `${label}-stopp${st + 1}`);
+      g.as(ids[st], { t: 'pick', id: st === 1 ? wrong : s.trip.id });
+      g.as(ids[st], { t: 'klar' });
+      g.clock.add(3000);
+      g.admin({ t: 'next' }); // tåget rullar vidare
+      g.admin({ t: 'next' }); // nästa station
+    }
+    while (s.step === 'ride') g.admin({ t: 'next' });
+    // Första förklaringen står på storbilden.
+    g.clock.add(6400);
+    snap(g, `${label}-framme-forklaring`);
+    // Alla förklaringar är lästa och svaren visas.
+    g.clock.add(kind === 'barn' ? 12_000 : 26_000);
+    snap(g, `${label}-framme-svar`);
+    if (n < 2) {
+      // Samma ankomst med det längsta namnet i banken, som ska rymmas bredvid kartan. Namnen har också
+      // de bredaste bokstäverna, M och W, som ska rymmas i tavlans rutor.
+      const long = JSON.parse(JSON.stringify(cases.at(-1)));
+      long.name = `slutstation-${label}-framme-langst`;
+      for (const v of [long.stage, long.admin, ...Object.values(long.phones)]) v.slutstation.arrived.name = kind === 'barn' ? 'Wallabyland' : 'Köpenhamn Mw';
+      cases.push(long);
+    }
+    // Resans tre frågor på plats: bilden, talet och kartan. Först medan lagen svarar (två är klara,
+    // tre har valt, bland dem laget vars mobil ritas, och ett har inte svarat), sedan med svaren.
+    g.admin({ t: 'next' });
+    for (let k = 0; k < 3; k++) {
+      const q = s.q;
+      const target = Array.isArray(q.answer?.n) ? q.answer.n[0] : q.answer?.n; // svaret kan vara ett spann
+      ids.slice(0, 5).forEach((id, i) => {
+        if (q.input === 'pick') g.as(id, { t: 'svar', pick: i < 3 ? q.answer.i : (q.answer.i + i) % 4 });
+        else if (q.input === 'number') g.as(id, { t: 'svar', n: Math.round(Math.min(q.max, Math.max(q.min, target + (i - 2) * 7))) });
+        else g.as(id, { t: 'svar', lat: q.answer.lat + (i - 2) * 3, lon: q.answer.lon + (i - 1) * 4 });
+        if (i === 1 || i === 2) g.as(id, { t: 'klar' });
+      });
+      g.clock.add(5000);
+      snap(g, `${label}-plats${k + 1}`);
+      g.admin({ t: 'next' });
+      g.clock.add(7000);
+      snap(g, `${label}-platssvar${k + 1}`);
+      g.admin({ t: 'next' });
+    }
+  }
 }
 
 // 9. Låtlinjen med sex lag och långa namn: linjer med nio låtar (en från målet), den längsta titeln

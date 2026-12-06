@@ -10,6 +10,16 @@ Ett tåg går mot ett hemligt resmål. Vid varje station kommer en ledtråd, och
 - Efter varje resa kommer en fråga på plats (går att slå av i lobbyn).
 - Tåget går av sig självt. Värden kan stoppa det en stund eller gå vidare fortare.
 
+## Kvällens program
+
+I lobbyn väljer värden mellan lottade resmål och ett program. Programmet Julafton 2026 har fyra bestämda resor: barnresa, vuxenresa, barnresa och vuxenresa. Resmålen står bara på servern (`games/slutstation/program.js`), så att värden kan spela med.
+
+- En vuxenresa i programmet har skrivna ledtrådar för 10, 8, 6 och 4 poäng. Varje ledtråd har tre trådar, en mening var, som var för sig pekar åt flera håll och tillsammans åt ett, så att laget har något att resonera om. Ledtråden för 2 poäng är avståndet från Säffle, som vanligt.
+- När tåget är framme förklaras ledtrådarna, en i taget, på storbilden och av rösten. Sedan visas lagens svar.
+- En barnresa i programmet har de vanliga ledtrådarna med biljetter som stryks. Vid ankomsten berättar rösten något om platsen.
+- Varje uppgift i programmet är kontrollerad mot Wikipedia på svenska i Kiwix på servern. Artikeln står vid varje ledtråd.
+- Med ett program gäller inte valen av sort och antal resor. Sista resan ger dubbla poäng, som alltid.
+
 ## En resa
 
 1. Resan har fem stationer. Vid varje station kommer en ny ledtråd, och den är värd 10, 8, 6, 4 och sist 2 poäng. Ledtrådarna blir lättare och lättare.
@@ -22,12 +32,12 @@ Ett tåg går mot ett hemligt resmål. Vid varje station kommer en ledtråd, och
 8. De andra lagen ser en flagga vid stationen där laget bromsade, men inte svaret.
 9. Har alla lag svarat går tåget fram direkt.
 10. Sista chansen: när sista stationen är slut får de lag som aldrig bromsade svara, för 2 poäng. Tåget står vid perrongen under tiden.
-11. Framme visas resmålet och alla lags svar på kartan, med hur långt bort ett fel svar var.
+11. Framme visas resmålet. Sedan visas lagens svar ett i taget: lag utan svar först, sedan det som bromsade senast, och sist det som bromsade först. Fel svar visas med hur långt bort de var, och på kartan.
 
 ## Barnresan
 
 - Barnen svarar med en av sex bildbiljetter. Biljetterna syns hela resan, men går att välja först när laget har dragit i nödbromsen. De vuxna får bara peka.
-- Ledtrådarna är enkla påståenden: om resmålet ligger i Europa, om det är varmt på julafton, om det ligger snö. Vid 6 poäng öppnas fönstret och visar landskapet.
+- Ledtrådarna är enkla påståenden: om resmålet ligger i Europa, om det är varmt på julafton, om det ligger snö. Vid 6 poäng byter landskapet utanför tåget till resmålets.
 - En biljett som en ledtråd utesluter stryks vid nästa station. Den som förstår ledtråden själv kan alltså bromsa tidigare.
 - Den sista ledtråden pekar ut resmålet.
 
@@ -51,9 +61,24 @@ Efter varje resa kommer en fråga som alla lag svarar på samtidigt. Tre sorter 
 
 Närmast får 2 poäng, och lag som är lika nära delar. Svaren syns för alla först när tiden är slut (30 sekunder, 45 för låten och melodin), eller när alla lag har tryckt Klart. Samma fråga kommer inte två gånger samma kväll.
 
+### Tre frågor i kvällens program
+
+I kvällens program har varje resa tre egna frågor på plats, som kommer efter varandra:
+
+1. **Välj bilden:** en fråga och fyra bilder. Laget trycker på en bild och kan byta tills det är klart. Varje lag som väljer rätt får 1 poäng. Har ingen rätt får ingen poäng. Tid: 20 sekunder.
+2. **Gissa talet:** laget ställer in ett tal med knapparna −10, −1, +1 och +10. Närmast får 2 poäng, och lag som är lika nära delar. Är svaret ett spann räknas allt i spannet som rätt. Tid: 25 sekunder.
+3. **Peka på kartan:** en ort nära resmålet, som ovan. Närmast får 2 poäng. Tid: 30 sekunder.
+
+- På en resa kan ett lag alltså få högst 5 poäng på plats.
+- Svaren på en fråga visas i 9 sekunder, och sedan kommer nästa fråga av sig själv. Efter den tredje visas tågracet, och lokföraren kör vidare.
+- Bildernas ordning blandas varje gång.
+- Stämpeln Närmast på plats räknar talfrågan och kartfrågan, inte bildfrågan.
+- Är frågan på plats avslagen i lobbyn kommer ingen av de tre.
+- Lottade resor har en fråga på plats, som förut.
+
 ## Foton
 
-Finns Kiwix (Wikipedia offline) på servern visas ett foto ur resmålets artikel: från 4 poäng i vuxenresorna, som ett vykort över kartan, och från 6 poäng i barnresorna, i tågets fönster. Fotot visas också när tåget är framme. Artikeln står vid varje resmål (`wiki`). Fotot är artikelns första bild som är ett foto, inte en flagga, karta eller vapensköld. Finns inget foto syns fönstret eller kartan som vanligt.
+Finns Kiwix (Wikipedia offline) på servern visas ett foto ur resmålets artikel: från 4 poäng i vuxenresorna, som ett vykort över kartan, och från 6 poäng i barnresorna, som ett vykort över landskapet på storbilden och i fönstret på mobilen. Fotot visas också när tåget är framme. Artikeln står vid varje resmål (`wiki`). Fotot är artikelns första bild som är ett foto, inte en flagga, karta eller vapensköld. Finns inget foto syns landskapet eller kartan som vanligt.
 
 ## Poäng
 
@@ -87,16 +112,38 @@ Kvällen kan sluta med en resa till ett av familjens egna resmål, efter att vin
 - Hemresan ger inga poäng. Laget som är närmast får guldnålen.
 - Storbilden och mobilerna ser inte resmålen i förväg, bara värden.
 
+## Storbilden under resan
+
+- Landskapet utanför tåget fyller hela bilden och glider förbi i lager: bergen långt bort långsamt, stolparna vid spåret fort. Mobilen visar samma landskap i ett fönster.
+- I introt står tåget på stationen i Säffle. När det går börjar samma landskap rulla, och Säffle-skylten glider undan.
+- Tåget rullar genom skog tills resmålets landskap visas: från 6 poäng i barnresorna och från 4 poäng i vuxenresorna. Landskapen är snö, skog, berg, öken, savann, hav och stad.
+- Himlen följer resan och inte klockan: gryning vid första stationen, middag mitt på resan och skymning när tåget är framme. Hur ljust det är på resmålet just nu står som text högst upp.
+- Vid varje ny station går tåget genom en tunnel, och sedan passerar stationens skylt med poängen.
+- Ledtråden står stort nere till vänster. Till höger ligger barnens biljetter, eller kartan med ringen från 4 poäng. Längst ner går linjen med stationerna, tåget som klocka och lagens flaggor.
+- En ledtråd med flera meningar kommer en mening i taget, i den takt rösten läser, på storbilden och i mobilen. Den som läser fort får alltså inget försprång. Rutan har sin fulla storlek från början. Medan tåget står stilla kommer ingen ny mening.
+- I mobilen ligger nödbromsen direkt under ledtråden och följer med i nederkanten om sidan är högre än skärmen.
+- Vid en nödbroms bromsar landskapet in och står stilla tills tåget rullar igen. Detsamma gäller när värden stoppar tåget.
+
+## Ankomsten
+
+1. Tåget bromsar in vid perrongen under en trumvirvel.
+2. Namnet klickar fram på en flipptavla, rutten ritas från Säffle och vykortet faller in.
+3. I kvällens program förklaras ledtrådarna först, en i taget. Varje förklaring står kvar så länge den tar att läsa.
+4. Sedan visas lagens svar ett i taget, med 1,7 sekunder emellan. Utan förklaringar kommer det första svaret efter 6 sekunder. Ett rätt svar får poängen, en klang och konfetti. Lag utan svar går fort förbi.
+5. När alla svar har visats säger rösten vilka som hade rätt, och vem som drog i nödbromsen först av dem.
+6. Sedan får lokföraren trycka. Trycker ingen går det vidare av sig självt efter 9 sekunder, eller efter 15 när ställningen visas som tågrace (utan fråga på plats).
+
+Mobilen visar förklaringarna och svaren i samma ordning och vid samma tid som storbilden, överst på sidan. Fotot och kartan ligger under. Lagets eget resultat kommer när dess svar visas, inte före.
+
 ## Lokföraren
 
-Ett barn kan vara lokförare. I introt, och när ankomsten och svaren på plats har visats en stund, syns en knapp på storbilden. Ett tryck på den, eller på mellanslag, får tåget att tuta och gå. Trycker ingen går tåget av sig självt som vanligt.
+Ett barn kan vara lokförare. I introt, och när ankomsten eller svaren på plats har visats klart, syns en knapp på storbilden. Ett tryck på den, eller på mellanslag, får tåget att tuta och gå. Trycker ingen går tåget av sig självt som vanligt.
 
 ## Ljud, konduktör och lampor
 
 - Storbilden har egna ljud: ångvissla, rälsdunk, ding-dong vid varje station, gnissel när ett lag drar i nödbromsen, trumvirvel och fanfar vid ankomsten. Rälsdunket tystnar medan tåget står stilla, och visslan hörs när det rullar igen. Det finns inga ljud för fel svar. Ljudet slås på med knappen Slå på ljud och röst.
-- När ett lag drar i nödbromsen blinkar storbilden i lagets färg och skakar. Sedan säger översta raden att tåget står stilla, vem som svarar och hur många sekunder tåget väntar. Flaggorna för de lag som svarar blinkar.
+- När ett lag drar i nödbromsen blinkar storbilden till i lagets färg och skakar, och landskapet bromsar in. En skylt över bildens överkant säger Nödbroms, vilka lag som svarar och hur många sekunder tåget väntar, och frågar om fler vill bromsa. Svarar fler än två lag står antalet där. Flaggorna för de lag som svarar blinkar, och bildens kanter lyser rött så länge tåget står.
 - Konduktören ropar ut nödbromsen och vilket lag som svarar. När tåget rullar igen säger konduktören det, och läser om ledtråden om bromsen kom innan den var uppläst.
-- Vid ankomsten klickar namnet fram på en flipptavla, rutten ritas från Säffle, vykortet faller in, och lagen som hade rätt får konfetti.
 - Med en högtalare vald läser konduktören upp det storbilden visar, i högtalaren, efter en ding-dong. Storbilden tiger då. Konduktören tiger medan låten eller melodin spelas.
 - Lamporna i högtalarens rum kan följa resan: de dimmas när tåget går och lyser upp vid ankomsten. Lampor som kan byta färg blinkar i lagets färg vid nödbromsen. Efter spelet blir lamporna som de var före. Det slås på i lobbyn och är avslaget från början.
 

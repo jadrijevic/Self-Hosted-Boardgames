@@ -60,11 +60,16 @@ voice.addEventListener('click', () => {
   say('Husets röst är på.');
 });
 // Spelets vyer säger vad rösten ska läsa. Nyckeln ändras när det finns något nytt att säga.
+// En replik kan ha fler som sägs en stund senare (then), om inget annat har sagts under tiden.
+let later = [];
 function announce(m, s) {
   const line = m.speech?.(s[s.game], s);
-  if (!line || `${s.game}:${line.key}` === spoken) return;
-  spoken = `${s.game}:${line.key}`;
+  const key = `${s.game}:${line?.key}`;
+  if (!line || key === spoken) return;
+  spoken = key;
+  later.forEach(clearTimeout);
   if (line.text) say(line.text);
+  later = [].concat(line.then ?? []).filter((t) => t?.text).map((t) => setTimeout(() => { if (spoken === key) say(t.text); }, t.delay));
 }
 
 fetch('/adress').then((r) => r.text()).then((u) => {

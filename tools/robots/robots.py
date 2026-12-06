@@ -18,7 +18,8 @@ Skärmbilder sparas för varje steg och roll, en per steg, till granskning.
     python3 tools/robots/robots.py [spel ...]          (standard: alla)
 
 Miljövariabler: CHROME, PORT (8098), BILDER (mapp för skärmbilderna), FRO (frö), LAG (antal lag, 4),
-STOLD=1 (Låtlinjen spelas en i taget, med stöld) och MAL (Låtlinjens mål: 6, 8 eller 10).
+STOLD=1 (Låtlinjen spelas en i taget, med stöld), MAL (Låtlinjens mål: 6, 8 eller 10) och
+PROGRAM (Slutstation spelas med kvällens program, till exempel jul2026).
 """
 import importlib.util
 import json
@@ -303,6 +304,10 @@ def main():
                 if game == "latlinjen" and os.environ.get("MAL"):
                     host.click(f"button[data-do=setMal][data-n='{os.environ['MAL']}']")
                     host.wait_for_selector(f"button.on[data-do=setMal][data-n='{os.environ['MAL']}']")
+                if game == "slutstation" and os.environ.get("PROGRAM"):
+                    host.click(f"button[data-do=setProgram][data-id='{os.environ['PROGRAM']}']")
+                    host.wait_for_selector(f"button.on[data-do=setProgram][data-id='{os.environ['PROGRAM']}']")
+                    LIMIT_S[game] = 720  # programmet har tre frågor på plats per resa och förklaringar vid ankomsten
                 host.click("button[data-do=start]")
                 started = time.time()
                 last_v, last_change = -1, time.time()
