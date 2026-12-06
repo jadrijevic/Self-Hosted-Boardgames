@@ -2,7 +2,7 @@
 // Byggs bara av det storbilden får se (spelets vy), så att inget hemligt kan sägas för tidigt.
 // Används av storbilden (public/slutstation.js) och av servern (games/slutstation/game.js).
 
-import { revealEnd } from './slutstation-tider.js';
+import { revealEnd, whyPlan } from './slutstation-tider.js';
 
 export function platsAnswerText(q) {
   if (!q?.answer) return '';
@@ -48,7 +48,10 @@ export function speechLine(g, teams = []) {
       : right.length === 1 ? `${names(teams, right)} hade rätt, vid ${g.points[a.guesses[right[0]].station]} poäng.`
         : right.length === teams.length ? 'Alla hade rätt!' : `Rätt svar hade ${names(teams, right)}.`;
     const bonus = first && right.length > 1 ? ` ${names(teams, [first])} drog i nödbromsen först och får en poäng extra.` : '';
-    return { key: `${g.journey}:framme`, text: `Framme! Vi är i ${a.name}. Har någon här varit där?`, then: teams.length ? { text: `${verdict}${bonus}`, delay: revealEnd(a.guesses, teams) } : null };
+    // I kvällens program förklarar rösten ledtrådarna däremellan, en i taget, i takt med storbilden.
+    const whys = whyPlan(a.why).map((w) => ({ text: w.text, delay: w.at }));
+    const then = [...whys, ...(teams.length ? [{ text: `${verdict}${bonus}`, delay: revealEnd(a.guesses, teams, a.why) }] : [])];
+    return { key: `${g.journey}:framme`, text: `Framme! Vi är i ${a.name}.${whys.length ? '' : ' Har någon här varit där?'}`, then: then.length ? then : null };
   }
   if (g.step === 'plats') return { key: `${g.journey}:plats`, text: g.q.kind === 'melodi' ? 'På plats. Lyssna på melodin. Vart kommer den ifrån?' : `På plats. ${g.q.text}` };
   if (g.step === 'platssvar') return { key: `${g.journey}:platssvar`, text: platsAnswerText(g.q) };

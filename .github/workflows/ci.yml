@@ -62,7 +62,7 @@ jobs:
   robotar:
     needs: test
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -78,6 +78,11 @@ jobs:
       - run: python tools/robots/robots.py
         env:
           BILDER: robotbilder
+      # Slutstation en gång till med kvällens program, som det spelas på julafton.
+      - run: python tools/robots/robots.py slutstation
+        env:
+          BILDER: robotbilder/program
+          PROGRAM: jul2026
       - uses: actions/upload-artifact@v4
         if: always()
         with:
