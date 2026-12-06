@@ -3,7 +3,7 @@
 
 import http from 'node:http';
 import { mkdirSync, readFileSync, renameSync } from 'node:fs';
-import { readFile, writeFile, rename } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomBytes, randomInt } from 'node:crypto';
@@ -14,6 +14,7 @@ import { wifiPayload } from './wifi.js';
 import { createLog, summary } from './log.js';
 import { GAMES } from './games.js';
 import { voice } from './rost.js';
+import { saver } from './save.js';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const PUBLIC = path.join(ROOT, 'public');
@@ -71,6 +72,7 @@ export async function startServer({ port = 8080, dataDir = './data', adminPin, p
   let saveTimer = null;
   let castTimer = null;
   let lastChange = Date.now();
+  const store = saver(file); // en sparning i taget, också när servern stängs medan en pågår
 
   const online = () => new Set([...conns.values()].map((c) => c.token).filter(Boolean));
   const send = (ws, msg) => { if (ws.readyState === 1) ws.send(JSON.stringify(msg)); };
@@ -78,9 +80,10 @@ export async function startServer({ port = 8080, dataDir = './data', adminPin, p
   async function save() {
     saveTimer = null;
     try {
-      prune(room, online());
-      await writeFile(`${file}.tmp`, JSON.stringify(room));
-      await rename(`${file}.tmp`, file);
+      await store(() => {
+        prune(room, online());
+        return JSON.stringify(room);
+      });
     } catch (e) {
       console.error('Kunde inte spara läget:', e.message);
     }
