@@ -239,12 +239,12 @@ function rideStage(s, g) {
   const done = stationDone(g);
   const fresh = !g.paused && !g.stop && !g.resumed;
   const words = c.text.trim().split(/\s+/).length;
-  const hud = stopBanner(s, g) || `<div class="ss-hud"><span class="ss-tag"><span>${head(g)}</span><b>${kindName(t.kind)}</b></span>${g.double ? '<em>Dubbla poäng</em>' : ''}${g.paused ? '<em>Tåget står still</em>' : ''}<span class="ss-skytag">${skyText(t.sky)}</span></div>`;
+  const hud = stopBanner(s, g) || `<div class="ss-hud" data-solo><span class="ss-tag"><span>${head(g)}</span><b>${kindName(t.kind)}</b></span>${g.double ? '<em>Dubbla poäng</em>' : ''}${g.paused ? '<em>Tåget står still</em>' : ''}<span class="ss-skytag">${skyText(t.sky)}</span></div>`;
   // Ledtråden kommer in när tunneln har passerat. Efter ett stopp står den kvar.
-  const clue = `<div class="ss-cluebox${words > 22 ? ' long' : words > 12 ? ' mid' : ''}${fresh ? ' in' : ''}" style="--d:${Math.round((g.station ? 1100 : 500) - done)}ms"><p class="ss-kicker">Ledtråd ${g.station + 1} · ${g.points[g.station]} poäng</p><p class="ss-text">${esc(c.text)}</p></div>`;
+  const clue = `<div class="ss-cluebox${words > 22 ? ' long' : words > 12 ? ' mid' : ''}${fresh ? ' in' : ''}" data-solo style="--d:${Math.round((g.station ? 1100 : 500) - done)}ms"><p class="ss-kicker">Ledtråd ${g.station + 1} · ${g.points[g.station]} poäng</p><p class="ss-text">${esc(c.text)}</p></div>`;
   const aside = kids
-    ? `<div class="ss-aside"><div class="ss-tixbox"><p class="ss-kicker">Vart åker vi? Barnen svarar.</p>${tickets(t, null, false)}</div></div>`
-    : t.circle ? `<div class="ss-aside"><div class="ss-frame map">${mapSvg({ points: [HOME], circle: t.circle, ring: t.ring, aspect: 1.25, minKm: 900 })}${photo(g, `card ${awayFrom([HOME, t.circle], t.circle)}`)}</div><p class="ss-cap">${t.ring ? `${milText(t.ring.km)} från Säffle` : 'Någonstans i ringen'}</p></div>` : '';
+    ? `<div class="ss-aside"><div class="ss-tixbox" data-solo><p class="ss-kicker">Vart åker vi? Barnen svarar.</p>${tickets(t, null, false)}</div></div>`
+    : t.circle ? `<div class="ss-aside"><div class="ss-frame map" data-solo>${mapSvg({ points: [HOME], circle: t.circle, ring: t.ring, aspect: 1.25, minKm: 900 })}${photo(g, `card ${awayFrom([HOME, t.circle], t.circle)}`)}</div><p class="ss-cap">${t.ring ? `${milText(t.ring.km)} från Säffle` : 'Någonstans i ringen'}</p></div>` : '';
   const flash = brakeFlash(s, g);
   return `<div class="ss ss-dark ss-resa${kids ? ' ss-kidsride' : ''}${g.stop ? ' stopped' : ''}${flash.html ? ' shake' : ''}" style="--sp:${flash.at - g.now}ms">${rideScene(g)}${hud}${kids ? photo(g, 'post') : ''}${clue}${aside}<div class="ss-band">${line(s, g)}</div>${flash.html}</div>`;
 }
@@ -270,7 +270,7 @@ function stopBanner(s, g) {
   const open = !st.final && st.teams.length && s.teams.some((t) => g.braked[t.id] == null);
   const more = open ? `<span class="ss-more">Fler som bromsar för ${pts} poäng?</span>` : st.final && st.teams.length ? '<span class="ss-more">Svara på mobilen innan tiden är ute.</span>' : '';
   const clock = !st.teams.length ? '' : g.paused ? '<span class="ss-secs">–</span>' : `<span class="ss-secs" data-ends="${st.until}">${Math.max(0, Math.ceil((st.until - g.now) / 1000))}</span>`;
-  return `<div class="ss-hud ss-stop${st.final ? ' final' : ''}" style="--p:${st.at - g.now}ms"><b class="ss-stitle">${st.final ? `Sista chansen · ${pts} poäng` : 'Nödbroms'}</b>${who}${more}${clock}</div>`;
+  return `<div class="ss-hud ss-stop${st.final ? ' final' : ''}" data-solo style="--p:${st.at - g.now}ms"><b class="ss-stitle">${st.final ? `Sista chansen · ${pts} poäng` : 'Nödbroms'}</b>${who}${more}${clock}</div>`;
 }
 
 // Flipptavlan: varje ruta visar några andra bokstäver innan den stannar på sin egen. De andra

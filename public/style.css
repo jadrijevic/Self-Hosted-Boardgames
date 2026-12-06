@@ -348,6 +348,10 @@ input{font:inherit;padding:10px 12px;border-radius:12px;border:2px solid var(--l
 .ss-aside .ss-frame.map{align-self:flex-end;width:auto;height:38vh;max-width:100%;border-color:#fff;background:#fff;box-shadow:0 1.6vh 4vh rgba(0,0,0,.35)}
 .ss-aside .ss-cap{color:#fff;text-shadow:0 .3vh 1vh rgba(0,0,0,.7)}
 .ss-kidsride{grid-template-columns:minmax(0,1fr) 44vw}
+/* Biljetterna ska rymmas under skylten för nödbroms, som är högre än den vanliga raden överst. Rutan
+   står på samma ställe i båda lägena, så att biljetterna inte hoppar när tåget stannar. */
+.ss-kidsride .ss-tix1 .pic{aspect-ratio:auto;height:9vh;font-size:7.6vh}
+.ss-kidsride .ss-tixbox .ss-kicker{letter-spacing:.02em;white-space:nowrap}
 .ss-tixbox{padding:1.6vh 1.2vw 2vh;border-radius:3vh;background:#FBF6EE;color:var(--ink);box-shadow:0 1.6vh 4vh rgba(0,0,0,.35)}
 .ss-tixbox .ss-kicker{margin-bottom:1vh;color:#B9760F}
 .ss-photo.post{position:absolute;z-index:1;left:5vw;top:15vh;width:21vw;aspect-ratio:4/3;object-fit:cover;border:.9vh solid #fff;border-radius:.8vh;transform:rotate(-3deg);box-shadow:0 1.2vh 3vh rgba(0,0,0,.45)}

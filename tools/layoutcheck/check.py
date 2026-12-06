@@ -4,6 +4,7 @@
 Ritar varje läge från states.js på storbilden, mobilen och värdsidan och mäter:
 - storbilden: inget hamnar utanför bilden, inget innehåll är bredare än sin ruta och
   ingen text är mindre än 3,5 % av bildhöjden (i 16:9 och 16:10)
+- skyltar och paneler märkta data-solo ligger inte över varandra
 - lobbyn på storbilden: samma mått med wifi-kod och utan, med sex lag och med fyra, och hur breda koderna blir
 - mobilen, värdsidan och startsidan: ingenting sticker ut i sidled
 - länkarna mellan sidorna: storbilden och startsidan öppnar värdsidan i ett eget fönster
@@ -59,6 +60,17 @@ MEASURE = """
     const text = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
     // Värdens egna knappar på storbilden får vara mindre.
     if (text && !el.classList.contains('ctl') && parseFloat(getComputedStyle(el).fontSize) < min) bad.add(name + ': text under 3,5 % av bildhöjden');
+  }
+  // Rutor märkta data-solo är skyltar och paneler som ska kunna läsas hela. De får inte ligga över varandra.
+  const solo = [...root.querySelectorAll('[data-solo]')].map((el) => [el, el.getBoundingClientRect()]).filter(([, r]) => r.width && r.height);
+  const label = (el) => '.' + String(el.getAttribute('class') || el.tagName).trim().split(' ')[0];
+  for (let i = 0; i < solo.length; i++) {
+    for (let j = i + 1; j < solo.length; j++) {
+      const [a, ra] = solo[i], [b, rb] = solo[j];
+      const wide = Math.min(ra.right, rb.right) - Math.max(ra.left, rb.left);
+      const high = Math.min(ra.bottom, rb.bottom) - Math.max(ra.top, rb.top);
+      if (wide > 1 && high > 1) bad.add(`${label(a)} och ${label(b)} ligger över varandra`);
+    }
   }
   // Måtten gäller bara om sidan ritas med typsnittet som följer med appen, inte med ett som råkar finnas här.
   const own = [...document.fonts].some((f) => f.family.replace(/"/g, '') === 'Syna' && f.status === 'loaded');
