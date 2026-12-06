@@ -569,13 +569,15 @@ export function player(s, now) {
 // Knappen syns i introt och när ankomsten och svaren på plats har hunnit visas en stund (servern avgör).
 const LOK_AFTER = { platssvar: 6000 }; // vid ankomsten: när alla lags svar har visats (lokAt)
 function lokButton(g) {
-  const from = g.step === 'intro' ? 0 : g.step === 'arrive' ? (g.arrived?.at ?? g.now) + (g.arrived?.lokAt ?? 7000) : g.step === 'platssvar' ? (g.q?.result?.at ?? g.now) + LOK_AFTER.platssvar : null;
+  const lastQ = g.q ? g.q.n + 1 >= g.q.of : true; // mellan två frågor på plats kör ingen lokförare
+  const from = g.step === 'intro' ? 0 : g.step === 'arrive' ? (g.arrived?.at ?? g.now) + (g.arrived?.lokAt ?? 7000) : g.step === 'platssvar' && lastQ ? (g.q?.result?.at ?? g.now) + LOK_AFTER.platssvar : null;
   if (from == null) return '';
   return `<button class="ss-lok" data-stage="lok" style="--p:${from - g.now}ms">🚂 Lokföraren: tryck här eller på mellanslag</button>`;
 }
 export function stageKey(key, s) {
   const g = s.slutstation;
   if (!g || ![' ', 'Enter', 'lok'].includes(key) || !['intro', 'arrive', 'platssvar'].includes(g.step)) return null;
+  if (g.step === 'platssvar' && g.q && g.q.n + 1 < g.q.of) return null; // en fråga till väntar: ingen lokförare än
   SFX.whistle();
   return { t: 'lok' };
 }
@@ -590,6 +592,8 @@ export function after(app, state, link) {
       if (b.dataset.ui === 'letter') letter = b.dataset.l;
       if (b.dataset.ui === 'byt') { letter = ''; link.send({ t: 'pick', id: '' }); return; }
       if (b.dataset.ui === 'year') { link.send({ t: 'svar', year: Number(b.dataset.y) }); return; }
+      if (b.dataset.ui === 'tal') { link.send({ t: 'svar', n: Number(b.dataset.n) }); return; }
+      if (b.dataset.ui === 'bild') { link.send({ t: 'svar', pick: Number(b.dataset.i) }); return; }
       if (b.dataset.ui === 'play') { const q = lastState?.slutstation?.q; if (q?.notes) playMelody(q.notes, q.tempo); return; }
       const box = app.querySelector('#ss-picker');
       if (box && lastState) box.innerHTML = picker(lastState);
@@ -823,11 +827,24 @@ function proxyCard(s, g) {
 
 // ---- På plats ----
 
-const PLATS_NAME = { karta: 'Peka på kartan', ar: 'Gissa året', melodi: 'Melodin', musik: 'Låten' };
+const PLATS_NAME = { karta: 'Peka på kartan', ar: 'Gissa året', melodi: 'Melodin', musik: 'Låten', bild: 'Välj bilden', tal: 'Gissa talet' };
 const PLATS_POINTS = 2;
 const YEAR_START = 1950;
 
-const offText = (q, off) => (q.input === 'year' ? (off === 0 ? 'exakt' : `${off} år fel`) : off < 10 ? 'mitt i prick' : `${milText(off)} bort`);
+// Ett tal som det skrivs på svenska: minustecken och decimalkomma. Med enheten efter om frågan har en.
+const num = (n) => String(n).replace('-', '−').replace('.', ',');
+const withUnit = (q, n) => `${num(n)}${q.unit ? ` ${q.unit}` : ''}`;
+const offText = (q, off) => (q.input === 'year' ? (off === 0 ? 'exakt' : `${off} år fel`)
+  : q.input === 'number' ? (off === 0 ? 'exakt' : `${num(off)} ifrån`)
+    : q.input === 'pick' ? ''
+      : off < 10 ? 'mitt i prick' : `${milText(off)} bort`);
+// Det laget svarade, som det står i raden med svaren.
+const answerText = (q, a, off) => (q.input === 'year' ? a.year : q.input === 'number' ? withUnit(q, a.n) : q.input === 'pick' ? `${q.options[a.pick].pic} ${esc(q.options[a.pick].name)}` : offText(q, off));
+// Rubriken över frågan: vilken fråga det är av resans frågor, och vad som ger poäng.
+function platsHead(q, open) {
+  const rule = q.input === 'pick' ? `rätt bild ger ${q.points} poäng` : `närmast får ${q.points ?? PLATS_POINTS} poäng`;
+  return q.of > 1 ? `På plats · fråga ${q.n + 1} av ${q.of}${open ? '' : ` · ${rule}`}` : `På plats · ${PLATS_NAME[q.kind]}${open ? '' : ` · ${rule}`}`;
+}
 
 // Nålarna på kartan: lagens svar, och det rätta svaret när det visas.
 function platsMap(s, g, opts = {}) {
@@ -845,7 +862,7 @@ function platsResults(s, g) {
   return `<div class="ss-prows${rows.length > 3 ? ' many' : ''}">${rows.map((t) => {
     const a = g.svar[t.id];
     const won = r.won.includes(t.id);
-    return `<div class="ss-prow" style="--c:${col(s, t.id)}"><span class="ss-pn">${lag(s, t.id)}</span><b>${q.input === 'year' ? a.year : offText(q, r.off[t.id])}</b>${won ? `<span class="ss-pts">+${PLATS_POINTS}</span>` : `<small>${q.input === 'year' ? offText(q, r.off[t.id]) : ''}</small>`}</div>`;
+    return `<div class="ss-prow" style="--c:${col(s, t.id)}"><span class="ss-pn">${lag(s, t.id)}</span><b>${answerText(q, a, r.off[t.id])}</b>${won ? `<span class="ss-pts">+${r.points ?? PLATS_POINTS}</span>` : `<small>${['year', 'number'].includes(q.input) ? offText(q, r.off[t.id]) : ''}</small>`}</div>`;
   }).join('')}${none.length ? `<p class="ss-sub">Svarade inte: ${none.map((t) => lag(s, t.id)).join(', ')}</p>` : ''}</div>`;
 }
 
@@ -853,41 +870,70 @@ function chips(s, g) {
   return `<div class="ss-chips">${s.teams.map((t) => `<span class="ss-chip${g.done[t.id] ? ' done' : g.answered[t.id] ? ' half' : ''}" style="--c:${col(s, t.id)}">${esc(t.name)}${g.done[t.id] ? ' ✓' : ''}</span>`).join('')}</div>`;
 }
 
+// Bildfrågans fyra bilder. När svaren visas lyser den rätta och de andra tonas ner.
+function options(g, open) {
+  const q = g.q;
+  return `<div class="ss-opts">${q.options.map((o, i) => `<div class="ss-opt${!open ? '' : q.answer.i === i ? ' right' : ' dim'}"><span class="pic">${o.pic}</span><b>${esc(o.name)}</b></div>`).join('')}</div>`;
+}
+
 function platsStage(s, g) {
   const q = g.q;
   const open = g.step === 'platssvar';
-  const head = `<p class="ss-kicker">På plats · ${PLATS_NAME[q.kind]}${open ? '' : ' · närmast får 2 poäng'}</p>`;
+  const last = q.n + 1 >= q.of;
+  const head = `<p class="ss-kicker">${platsHead(q, open)}</p>`;
+  // Tågracet och lokförarens knapp kommer efter resans sista fråga. Däremellan går spelet vidare av sig självt.
+  const after = open && last ? race(s, g, (q.result?.at ?? g.now) + 4500) + lokButton(g) : '';
   const song = q.kind === 'musik' ? (open ? `<p class="ss-q small">${esc(q.answer.artist)}: ${esc(q.answer.title)}</p>` : '<p class="ss-notes" aria-hidden="true">♪ ♫ ♪</p>') : '';
-  if (q.input === 'year') {
-    return `<div class="ss ss-dark ss-plats ar"><div class="ss-ptext2">${head}<p class="ss-q">${esc(q.text)}</p>${song}
-      ${open ? `<div class="ss-year">${q.answer.year}</div>` : `<div class="ss-year dim">?</div>${clock(g.endsAt, g.now)}`}</div>
-      <div class="ss-pside">${open ? platsResults(s, g) : chips(s, g)}</div>${open ? race(s, g, (q.result?.at ?? g.now) + 4500) + lokButton(g) : ''}</div>`;
+  if (q.input === 'pick') {
+    return `<div class="ss ss-dark ss-plats bild"><div class="ss-ptext2">${head}<p class="ss-q${open ? ' small' : ''}">${esc(q.text)}</p>${open ? platsResults(s, g) : `${chips(s, g)}${clock(g.endsAt, g.now)}`}</div>${options(g, open)}${after}</div>`;
+  }
+  if (q.input === 'year' || q.input === 'number') {
+    const big = q.input === 'year' ? q.answer?.year : esc(q.answer?.text ?? '');
+    const fact = open && q.answer.fact ? `<p class="ss-sub">${esc(q.answer.fact)}</p>` : '';
+    return `<div class="ss ss-dark ss-plats ar${q.input === 'number' ? ' tal' : ''}"><div class="ss-ptext2">${head}<p class="ss-q${q.text.length > 60 ? ' small' : ''}">${esc(q.text)}</p>${song}
+      ${open ? `<div class="ss-year${String(big).length > 5 ? ' long' : ''}">${big}</div>${fact}` : `<div class="ss-year dim">?</div>${clock(g.endsAt, g.now)}`}</div>
+      <div class="ss-pside">${open ? platsResults(s, g) : chips(s, g)}</div>${after}</div>`;
   }
   const big = q.kind === 'musik' ? `<p class="ss-q${open ? ' small' : ''}">${esc(open ? `${q.answer.name}` : q.text)}</p>${song}` : q.kind === 'melodi' ? (open ? `<p class="ss-q small">${esc(q.answer.title)}, ${esc(q.answer.name)}</p>` : '<p class="ss-q">Vart kommer melodin ifrån?</p><p class="ss-notes" aria-hidden="true">♪ ♫ ♪</p>') : `<p class="ss-q${open ? ' small' : ''}">${esc(q.text)}</p>`;
   return `<div class="ss ss-dark ss-plats"><div class="ss-ptext2">${head}${big}${open ? platsResults(s, g) : `${chips(s, g)}${clock(g.endsAt, g.now)}`}</div>
-    <div class="ss-pmap2">${platsMap(s, g, { aspect: 1.2 })}</div>${open ? race(s, g, (q.result?.at ?? g.now) + 4500) + lokButton(g) : ''}</div>`;
+    <div class="ss-pmap2">${platsMap(s, g, { aspect: 1.2 })}</div>${after}</div>`;
 }
 
 function platsPlayer(s, g, mine, role) {
   const q = g.q;
   const open = g.step === 'platssvar';
   const own = mine ? g.svar?.[mine] : null;
-  const head = `<section class="card2 ss-pclue"><p class="ss-kicker">På plats · ${PLATS_NAME[q.kind]}</p><p class="ss-ptext">${esc(q.kind === 'melodi' && !open ? 'Vart kommer melodin ifrån? Peka på kartan.' : q.text)}</p>
+  const map = q.input === 'map' || q.input == null;
+  const last = q.n + 1 >= q.of;
+  const head = `<section class="card2 ss-pclue"><p class="ss-kicker">${platsHead(q, true)}</p><p class="ss-ptext">${esc(q.kind === 'melodi' && !open ? 'Vart kommer melodin ifrån? Peka på kartan.' : q.text)}</p>
     ${q.kind === 'melodi' ? '<button class="btn ghost ss-say" data-ui="play">Spela melodin</button>' : ''}</section>`;
   if (open) {
     const won = mine && q.result?.won.includes(mine);
     const mineOff = mine ? q.result?.off[mine] : null;
-    const you = !mine ? '' : won ? `<p class="ss-good">Närmast! +${PLATS_POINTS} poäng</p>` : mineOff != null ? `<p class="txt">Ni var ${offText(q, mineOff)}.</p>` : '<p class="txt">Ni svarade inte.</p>';
+    const pts = q.result?.points ?? PLATS_POINTS;
+    const you = !mine ? '' : won ? `<p class="ss-good">${q.input === 'pick' ? 'Rätt!' : 'Närmast!'} +${pts} poäng</p>`
+      : mineOff == null ? '<p class="txt">Ni svarade inte.</p>' : q.input === 'pick' ? '<p class="txt">Det var inte rätt bild.</p>' : `<p class="txt">Ni var ${offText(q, mineOff)}.</p>`;
     return `${head}<section class="card2"><p class="lbl">${esc(platsAnswerText(q))}</p>${you}</section>
-      ${q.input !== 'year' ? `<div class="ss-pmap">${platsMap(s, g, { aspect: 1.3 })}</div>` : ''}${platsResults(s, g)}${race(s, g, 0, true)}`;
+      ${map ? `<div class="ss-pmap">${platsMap(s, g, { aspect: 1.3 })}</div>` : ''}${platsResults(s, g)}${last ? race(s, g, 0, true) : '<p class="ss-note">Strax kommer nästa fråga.</p>'}`;
   }
-  if (!mine) return `${head}${q.input !== 'year' ? `<div class="ss-pmap">${platsMap(s, g, { aspect: 1.3 })}</div>` : ''}${role === 'judge' ? '<p class="ss-note">Läs frågan högt för alla.</p>' : ''}`;
+  const tiles = (pick, canPick) => `<div class="ss-tix two">${q.options.map((o, i) => `<button class="ss-tix1${pick === i ? ' on' : ''}" ${canPick ? `data-ui="bild" data-i="${i}"` : 'disabled'} style="--bg:#F1E9DA"><span class="pic">${o.pic}</span><b>${esc(o.name)}</b></button>`).join('')}</div>`;
+  if (!mine) return `${head}${map ? `<div class="ss-pmap">${platsMap(s, g, { aspect: 1.3 })}</div>` : q.input === 'pick' ? `<section class="card2">${tiles(null, false)}</section>` : ''}${role === 'judge' ? '<p class="ss-note">Läs frågan högt för alla.</p>' : ''}`;
   const done = g.done[mine];
   const klar = own && !done ? '<button class="go" data-do="klar">Klart, vi svarar så</button>' : done ? '<p class="txt">Ni har svarat. Svaren visas när tiden är slut.</p>' : '';
   if (q.input === 'year') {
     const y = own?.year ?? (q.kind === 'musik' ? 1985 : YEAR_START);
     const steps = done ? '' : `<div class="ss-ysteps">${[-10, -1, 1, 10].map((d) => `<button data-ui="year" data-y="${y + d}">${d > 0 ? '+' : '−'}${Math.abs(d)}</button>`).join('')}</div>`;
     return `${head}<section class="card2"><div class="ss-pyear${own ? '' : ' dim'}">${y}</div>${steps}${own ? '' : '<p class="txt">Ändra året med knapparna.</p>'}${klar}</section>`;
+  }
+  if (q.input === 'pick') {
+    return `${head}<section class="card2">${tiles(own?.pick ?? null, !done)}${own ? '' : '<p class="txt">Tryck på bilden ni tror på. Ni kan byta tills ni är klara.</p>'}${klar}</section>`;
+  }
+  if (q.input === 'number') {
+    // Talet ändras med knapparna och håller sig inom frågans gränser.
+    const n = own?.n ?? q.start;
+    const to = (d) => Math.min(q.max, Math.max(q.min, n + d));
+    const steps = done ? '' : `<div class="ss-ysteps">${[-10, -1, 1, 10].map((d) => `<button data-ui="tal" data-n="${to(d)}">${d > 0 ? '+' : '−'}${Math.abs(d)}</button>`).join('')}</div>`;
+    return `${head}<section class="card2"><div class="ss-pyear${own ? '' : ' dim'}">${withUnit(q, n)}</div>${steps}${own ? '' : '<p class="txt">Ändra talet med knapparna.</p>'}${klar}</section>`;
   }
   return `${head}<div class="ss-pmap tap">${platsMap(s, g, { aspect: 1.1, tap: !done })}</div>
     <section class="card2">${own ? '' : '<p class="txt">Tryck på kartan där ni tror. Ni kan flytta nålen tills ni är klara.</p>'}${klar}</section>`;
@@ -977,6 +1023,10 @@ function sounds(s, g, now) {
     }, 5000);
     if (s.settings.plats === false) once(`race:${j}`, a.at + revealEnd(a.guesses, s.teams, a.why) + 1500, now, (t) => SFX.toot(t(700)));
   }
-  if (g.step === 'platssvar' && g.q?.result?.at) once(`race:${j}`, g.q.result.at + 4500, now, (t) => SFX.toot(t(700)));
+  if (g.step === 'platssvar' && g.q?.result?.at) {
+    // Svaret klingar, och efter resans sista fråga tutar tåget in till tågracet.
+    once(`svar:${j}:${g.q.n}`, g.q.result.at, now, (t) => (g.q.result.won.length ? SFX.chime(t(300)) : SFX.clack(t(300))));
+    if (g.q.n + 1 >= g.q.of) once(`race:${j}`, g.q.result.at + 4500, now, (t) => SFX.toot(t(700)));
+  }
   if (g.step === 'end') once('end', null, now, (t) => SFX.fanfare(t()));
 }

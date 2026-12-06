@@ -57,7 +57,11 @@ export const DRIVERS = {
       if (g.step === 'plats' && g.q.kind === 'musik' && chance(0.08)) return admin({ t: 'ljud', ok: false });
       if (g.step === 'plats' && chance(0.75)) {
         const id = pick(Object.keys(g.scores));
-        const msg = g.answers[id] && chance(0.4) ? { t: 'klar' } : g.q.input === 'year' ? { t: 'svar', year: 1900 + Math.floor(ctx.rnd() * 126) } : { t: 'svar', lat: -50 + ctx.rnd() * 120, lon: -170 + ctx.rnd() * 340 };
+        const msg = g.answers[id] && chance(0.4) ? { t: 'klar' }
+          : g.q.input === 'year' ? { t: 'svar', year: 1900 + Math.floor(ctx.rnd() * 126) }
+            : g.q.input === 'pick' ? { t: 'svar', pick: Math.floor(ctx.rnd() * 5) } // ibland en bild som inte finns
+              : g.q.input === 'number' ? { t: 'svar', n: g.q.min - 3 + Math.floor(ctx.rnd() * (g.q.max - g.q.min + 6)) } // ibland utanför gränserna
+                : { t: 'svar', lat: -50 + ctx.rnd() * 120, lon: -170 + ctx.rnd() * 340 };
         const dev = teamDev(id);
         return dev && chance(0.8) ? send(dev.token, msg) : admin({ ...msg, team: id });
       }
@@ -135,14 +139,34 @@ export const DRIVERS = {
         for (const [team, v] of Object.entries(views)) if (v.slutstation.hem.mine && JSON.stringify(v.slutstation.hem.mine) !== JSON.stringify(g.hemPins[team] ?? null)) out.push(`fel nål visas för ${team}`);
       }
       if (before && JSON.stringify(before.scores) !== JSON.stringify(g.scores) && ['hem', 'hemma'].includes(g.step)) out.push('hemresan ändrade poängen');
+      // Frågorna på plats: i kvällens program tre per resa, i ordning, annars en. Poängen för en fråga
+      // är en per rätt bild, och två till den eller dem som är närmast.
+      if ((g.step === 'plats' || g.step === 'platssvar') && g.program) {
+        const want = ['bild', 'tal', 'karta'];
+        if (g.qTotal !== 3 || g.q.kind !== want[g.qn]) out.push(`fel fråga på plats i programmet: ${g.q.kind} som nummer ${g.qn + 1} av ${g.qTotal}`);
+      }
+      if (g.step === 'platssvar' && before && before.step === 'plats') {
+        const r = g.q.result;
+        for (const id of Object.keys(g.scores)) {
+          const got = g.scores[id] - before.scores[id];
+          const should = r.won.includes(id) ? (g.q.input === 'pick' ? 1 : 2) : 0;
+          if (got !== should) out.push(`${id} fick ${got} poäng på plats men skulle ha fått ${should}`);
+        }
+        if (g.q.input === 'pick' && r.won.some((id) => g.answers[id]?.pick !== g.q.answer.i)) out.push('fel bild gav poäng');
+        for (const [id, a] of Object.entries(g.answers)) {
+          if (g.q.input === 'pick' && !(a.pick >= 0 && a.pick < g.q.options.length)) out.push(`en bild som inte finns sparades för ${id}`);
+          if (g.q.input === 'number' && !(a.n >= g.q.min && a.n <= g.q.max)) out.push(`ett tal utanför gränserna sparades för ${id}`);
+        }
+      }
       if (g.step === 'plats') {
         if (st.q.answer) out.push('svaret på plats syns före tiden');
+        if (st.q.options && JSON.stringify(st.q.options).includes('"i"')) out.push('bildfrågans rätta bild syns före tiden');
         if (Object.keys(st.svar).length) out.push('lagens svar på plats syns på storbilden');
         for (const [team, v] of Object.entries(views)) if (Object.keys(v.slutstation.svar).some((id) => id !== team)) out.push(`ett annat lags svar på plats syns för ${team}`);
       }
       return out;
     },
-    snap: (room) => ({ scores: { ...room.slutstation.scores } }),
+    snap: (room) => ({ scores: { ...room.slutstation.scores }, step: room.slutstation.step }),
   },
   grottan: {
     play(ctx) {

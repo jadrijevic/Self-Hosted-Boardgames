@@ -61,6 +61,21 @@ Efter varje resa kommer en fråga som alla lag svarar på samtidigt. Tre sorter 
 
 Närmast får 2 poäng, och lag som är lika nära delar. Svaren syns för alla först när tiden är slut (30 sekunder, 45 för låten och melodin), eller när alla lag har tryckt Klart. Samma fråga kommer inte två gånger samma kväll.
 
+### Tre frågor i kvällens program
+
+I kvällens program har varje resa tre egna frågor på plats, som kommer efter varandra:
+
+1. **Välj bilden:** en fråga och fyra bilder. Laget trycker på en bild och kan byta tills det är klart. Varje lag som väljer rätt får 1 poäng. Har ingen rätt får ingen poäng. Tid: 20 sekunder.
+2. **Gissa talet:** laget ställer in ett tal med knapparna −10, −1, +1 och +10. Närmast får 2 poäng, och lag som är lika nära delar. Är svaret ett spann räknas allt i spannet som rätt. Tid: 25 sekunder.
+3. **Peka på kartan:** en ort nära resmålet, som ovan. Närmast får 2 poäng. Tid: 30 sekunder.
+
+- På en resa kan ett lag alltså få högst 5 poäng på plats.
+- Svaren på en fråga visas i 9 sekunder, och sedan kommer nästa fråga av sig själv. Efter den tredje visas tågracet, och lokföraren kör vidare.
+- Bildernas ordning blandas varje gång.
+- Stämpeln Närmast på plats räknar talfrågan och kartfrågan, inte bildfrågan.
+- Är frågan på plats avslagen i lobbyn kommer ingen av de tre.
+- Lottade resor har en fråga på plats, som förut.
+
 ## Foton
 
 Finns Kiwix (Wikipedia offline) på servern visas ett foto ur resmålets artikel: från 4 poäng i vuxenresorna, som ett vykort över kartan, och från 6 poäng i barnresorna, som ett vykort över landskapet på storbilden och i fönstret på mobilen. Fotot visas också när tåget är framme. Artikeln står vid varje resmål (`wiki`). Fotot är artikelns första bild som är ett foto, inte en flagga, karta eller vapensköld. Finns inget foto syns landskapet eller kartan som vanligt.

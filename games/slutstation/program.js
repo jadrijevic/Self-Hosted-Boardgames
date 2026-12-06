@@ -12,6 +12,13 @@
 //
 // En barnresa i ett program använder de vanliga ledtrådarna med biljetter som stryks. efter är det
 // rösten berättar om platsen vid ankomsten.
+//
+// plats är resans tre frågor på plats, i den ordning de kommer:
+//   bild   fyra bilder (val), en är rätt (ratt). Varje lag som väljer rätt får en poäng.
+//   tal    ett tal att gissa med knappar (min, max, start, enhet). Närmast svar får två poäng. svar är
+//          talet, eller ett spann [från, till] där allt räknas som rätt. visa är svaret som det står på
+//          storbilden, sag som rösten läser det och fakta en rad till om svaret.
+//   karta  en ort ur ortlistan att peka ut (ort), på en karta som är km bred. Närmast får två poäng.
 
 export const PROGRAM = {
   jul2026: {
@@ -21,6 +28,12 @@ export const PROGRAM = {
         kind: 'barn', id: 'lappland',
         efter: 'I Lappland vallar samerna sina renar. Längst i norr går solen inte upp alls på julafton.',
         kalla: ['Renskötsel', 'Kiruna'],
+        plats: [
+          { kind: 'bild', text: 'Vilket djur drar tomtens släde?', val: [['🦌', 'Ren'], ['🐎', 'Häst'], ['🐕', 'Hund'], ['🐻', 'Björn']], ratt: 0 },
+          { kind: 'tal', text: 'Hur kallt var det när Sverige slog sitt köldrekord? Svara i grader.', svar: -52.6, min: -90, max: 0, start: -30, enhet: '°C',
+            visa: '−52,6 °C', sag: 'minus 52,6 grader', fakta: 'I Vuoggatjålme i Lappland den 2 februari 1966.', kalla: ['Vuoggatjålme'] },
+          { kind: 'karta', ort: 'kiruna', km: 2400 },
+        ],
       },
       {
         kind: 'vuxen', id: 'venedig',
@@ -35,11 +48,22 @@ export const PROGRAM = {
             why: 'Kanalerna, karnevalen och Suckarnas bro i Venedig.', kalla: ['Venedig', 'Karnevalen i Venedig', 'Suckarnas bro'] },
         ],
         sista: 'i gondolernas stad i nordöstra Italien',
+        plats: [
+          { kind: 'bild', text: 'Vad bär man under karnevalen i Venedig?', val: [['🎭', 'Mask'], ['👑', 'Krona'], ['🎩', 'Hög hatt'], ['🧣', 'Halsduk']], ratt: 0 },
+          { kind: 'tal', text: 'Hur många öar är Venedig byggt på?', svar: 118, min: 0, max: 500, start: 50, enhet: 'öar', visa: '118 öar', kalla: ['Venedig'] },
+          { kind: 'karta', ort: 'rom', km: 2400 },
+        ],
       },
       {
         kind: 'barn', id: 'kenya',
         efter: 'I Kenya ligger savannen där lejon och giraffer bor. Ekvatorn går rakt genom landet.',
         kalla: ['Masai Mara', 'Ekvatorn'],
+        plats: [
+          { kind: 'bild', text: 'Vilket av djuren bor på savannen i Kenya?', val: [['🦁', 'Lejon'], ['🐧', 'Pingvin'], ['🐼', 'Panda'], ['🦘', 'Känguru']], ratt: 0 },
+          // Artikeln säger över fem meter. Både 5 och 6 meter räknas som rätt.
+          { kind: 'tal', text: 'Hur många meter hög kan en giraff bli?', svar: [5, 6], min: 0, max: 30, start: 2, enhet: 'm', visa: 'Över 5 m', sag: 'över fem meter', kalla: ['Giraff'] },
+          { kind: 'karta', ort: 'nairobi', km: 3600 },
+        ],
       },
       {
         kind: 'vuxen', id: 'rio',
@@ -54,6 +78,11 @@ export const PROGRAM = {
             why: 'Kristusstatyn på berget Corcovado, stränderna och Sockertoppen.', kalla: ['Cristo Redentor', 'Rio de Janeiro', 'Sockertoppen'] },
         ],
         sista: 'i Brasiliens näst största stad',
+        plats: [
+          { kind: 'bild', text: 'Vilken årstid är det i Rio på julafton?', val: [['☀️', 'Sommar'], ['❄️', 'Vinter'], ['🍂', 'Höst'], ['🌷', 'Vår']], ratt: 0 },
+          { kind: 'tal', text: 'Hur hög är Kristusstatyn, utan sockeln? Svara i meter.', svar: 30, min: 0, max: 200, start: 60, enhet: 'm', visa: '30 m', sag: '30 meter', kalla: ['Cristo Redentor'] },
+          { kind: 'karta', ort: 'buenos-aires', km: 3600 },
+        ],
       },
     ],
   },

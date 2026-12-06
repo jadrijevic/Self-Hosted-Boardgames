@@ -307,6 +307,7 @@ def main():
                 if game == "slutstation" and os.environ.get("PROGRAM"):
                     host.click(f"button[data-do=setProgram][data-id='{os.environ['PROGRAM']}']")
                     host.wait_for_selector(f"button.on[data-do=setProgram][data-id='{os.environ['PROGRAM']}']")
+                    LIMIT_S[game] = 720  # programmet har tre frågor på plats per resa och förklaringar vid ankomsten
                 host.click("button[data-do=start]")
                 started = time.time()
                 last_v, last_change = -1, time.time()

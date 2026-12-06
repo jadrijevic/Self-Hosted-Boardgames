@@ -568,6 +568,18 @@ input{font:inherit;padding:10px 12px;border-radius:12px;border:2px solid var(--l
 .ss-pside{grid-area:side;align-self:center;min-width:0}
 .ss-year{font-size:22vh;font-weight:900;line-height:1;color:#E9B63A;letter-spacing:-.02em}
 .ss-year.dim{color:#55647D}
+.ss-year.long{font-size:13vh;letter-spacing:0}
+/* Talfrågan: raderna med svaren har ett tal med enhet och ett avstånd, och behöver mer bredd än årtalen. */
+.ss-plats.ar.tal{grid-template-columns:minmax(0,1fr) 47vw}
+/* Bildfrågan på plats: fyra bilder i två rader. Den rätta lyser när svaren visas. */
+.ss-opts{grid-area:map;align-self:center;display:grid;grid-template-columns:1fr 1fr;gap:2vh 1.4vw;min-width:0}
+.ss-opt{display:flex;flex-direction:column;align-items:center;gap:.4vh;padding:1.6vh 1vw 2vh;border-radius:3vh;border:.7vh solid transparent;background:rgba(255,255,255,.09)}
+.ss-opt .pic{font-size:17vh;line-height:1.15}
+.ss-opt b{font-size:5vh;font-weight:900}
+.ss-opt.right{border-color:#3FA773;background:rgba(63,167,115,.26)}
+.ss-opt.dim{opacity:.4}
+.player .ss-tix.two{grid-template-columns:1fr 1fr}
+.player .ss-tix.two .ss-tix1 .pic{font-size:3.6rem}
 .ss-chips{display:flex;flex-wrap:wrap;gap:1vh 1vw}
 .ss-chip{padding:.6vh 1.4vw;border-radius:2vh;border:.5vh solid var(--c);font-size:var(--min);font-weight:800;color:#A9B4C6}
 .ss-chip.half{color:#F4EFE6}

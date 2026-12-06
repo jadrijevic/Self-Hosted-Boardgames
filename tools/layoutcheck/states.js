@@ -365,13 +365,33 @@ for (const id of ['viskningen', 'alfabetet', 'tystnaden']) {
     // Alla förklaringar är lästa och svaren visas.
     g.clock.add(kind === 'barn' ? 12_000 : 26_000);
     snap(g, `${label}-framme-svar`);
-    if (n > 1) continue;
-    // Samma ankomst med det längsta namnet i banken, som ska rymmas bredvid kartan. Namnen har också
-    // de bredaste bokstäverna, M och W, som ska rymmas i tavlans rutor.
-    const long = JSON.parse(JSON.stringify(cases.at(-1)));
-    long.name = `slutstation-${label}-framme-langst`;
-    for (const v of [long.stage, long.admin, ...Object.values(long.phones)]) v.slutstation.arrived.name = kind === 'barn' ? 'Wallabyland' : 'Köpenhamn Mw';
-    cases.push(long);
+    if (n < 2) {
+      // Samma ankomst med det längsta namnet i banken, som ska rymmas bredvid kartan. Namnen har också
+      // de bredaste bokstäverna, M och W, som ska rymmas i tavlans rutor.
+      const long = JSON.parse(JSON.stringify(cases.at(-1)));
+      long.name = `slutstation-${label}-framme-langst`;
+      for (const v of [long.stage, long.admin, ...Object.values(long.phones)]) v.slutstation.arrived.name = kind === 'barn' ? 'Wallabyland' : 'Köpenhamn Mw';
+      cases.push(long);
+    }
+    // Resans tre frågor på plats: bilden, talet och kartan. Först medan lagen svarar (två är klara,
+    // tre har valt, bland dem laget vars mobil ritas, och ett har inte svarat), sedan med svaren.
+    g.admin({ t: 'next' });
+    for (let k = 0; k < 3; k++) {
+      const q = s.q;
+      const target = Array.isArray(q.answer?.n) ? q.answer.n[0] : q.answer?.n; // svaret kan vara ett spann
+      ids.slice(0, 5).forEach((id, i) => {
+        if (q.input === 'pick') g.as(id, { t: 'svar', pick: i < 3 ? q.answer.i : (q.answer.i + i) % 4 });
+        else if (q.input === 'number') g.as(id, { t: 'svar', n: Math.round(Math.min(q.max, Math.max(q.min, target + (i - 2) * 7))) });
+        else g.as(id, { t: 'svar', lat: q.answer.lat + (i - 2) * 3, lon: q.answer.lon + (i - 1) * 4 });
+        if (i === 1 || i === 2) g.as(id, { t: 'klar' });
+      });
+      g.clock.add(5000);
+      snap(g, `${label}-plats${k + 1}`);
+      g.admin({ t: 'next' });
+      g.clock.add(7000);
+      snap(g, `${label}-platssvar${k + 1}`);
+      g.admin({ t: 'next' });
+    }
   }
 }
 
