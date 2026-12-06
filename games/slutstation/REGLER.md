@@ -19,6 +19,7 @@ I lobbyn väljer värden mellan lottade resmål och ett program. Programmet Jula
 - En barnresa i programmet har de vanliga ledtrådarna med biljetter som stryks. Vid ankomsten berättar rösten något om platsen.
 - Varje uppgift i programmet är kontrollerad mot Wikipedia på svenska i Kiwix på servern. Artikeln står vid varje ledtråd.
 - Med ett program gäller inte valen av sort och antal resor. Sista resan ger dubbla poäng, som alltid.
+- Programmets resmål lottas aldrig. En kväll med lottade resor går till de andra resmålen, så att den som provspelar före programmet inte får se dem i förväg.
 
 ## En resa
 

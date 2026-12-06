@@ -1924,3 +1924,50 @@ test('ankomstkartan: resmålet, namnet och lagens nålar ligger inom den del av 
     inside(from + len, ly + size * 0.25, 'namnets slut');
   }
 });
+
+test('programmets resmål lottas aldrig, så att ingen ser dem före kvällen', async () => {
+  const { drawable } = await import('../games/slutstation/game.js');
+  const { BARNMAL: KIDS } = await import('../games/slutstation/barn.js');
+  const reserved = new Set(Object.values(PROGRAM).flatMap((p) => p.resor.map((r) => r.id)));
+  assert.ok(reserved.size >= 4);
+  assert.equal(drawable(RESMAL).length + drawable(KIDS).length, RESMAL.length + KIDS.length - reserved.size);
+  // Det finns resmål kvar till den längsta kvällen av varje sort.
+  assert.ok(drawable(RESMAL).length >= 6 && drawable(KIDS).length >= 6);
+  // Många kvällar i alla lägen: varken planen eller någon resa går till ett av programmets resmål.
+  for (let seed = 1; seed <= 120; seed++) {
+    const g = setup(4, seed);
+    g.admin({ t: 'setGame', game: 'slutstation' });
+    g.admin({ t: 'setLage', lage: ['blandat', 'vuxen', 'barn'][seed % 3] });
+    assert.equal(g.admin({ t: 'setResor', n: seed % 2 ? 4 : 6 }), null);
+    assert.equal(g.admin({ t: 'start' }), null);
+    const s = g.room.slutstation;
+    assert.ok(![...s.plan.vuxen, ...s.plan.barn].some((id) => reserved.has(id)), `planen i kväll ${seed}`);
+    let guard = 0;
+    while (s.step !== 'end' && guard++ < 400) {
+      if (s.step === 'ride' && s.station === 0) assert.ok(!reserved.has(s.trip.id), `resan i kväll ${seed}`);
+      g.admin({ t: 'next' });
+    }
+    assert.equal(s.step, 'end');
+    assert.ok(!g.room.travelled.some((t) => reserved.has(t.id)));
+  }
+  // En kväll som lottades av en äldre version har ett av programmets resmål i sin plan. Det byts ut när
+  // resan börjar, mot ett resmål som inte redan står i planen.
+  const g = game(4, 7);
+  const s = g.room.slutstation;
+  const kind = s.kinds[0];
+  const secret = PROGRAM.jul2026.resor.find((r) => r.kind === kind).id;
+  s.plan[kind][0] = secret;
+  const before = [...s.plan[kind]];
+  g.admin({ t: 'next' });
+  assert.equal(s.step, 'ride');
+  assert.ok(!reserved.has(s.trip.id));
+  assert.ok(!before.includes(s.trip.id), 'det nya resmålet stod inte redan i planen');
+  assert.equal(s.plan[kind][0], s.trip.id);
+  // Programmet självt går till sina resmål.
+  const p = setup(4, 3);
+  p.admin({ t: 'setGame', game: 'slutstation' });
+  p.admin({ t: 'setProgram', id: 'jul2026' });
+  assert.equal(p.admin({ t: 'start' }), null);
+  p.admin({ t: 'next' });
+  assert.equal(p.room.slutstation.trip.id, PROGRAM.jul2026.resor[0].id);
+});

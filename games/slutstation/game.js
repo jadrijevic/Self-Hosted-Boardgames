@@ -81,6 +81,10 @@ const shuffle = (list, rng) => {
 };
 const pick = (list, rng) => list[Math.floor(rng() * list.length)];
 
+// Resmålen i kvällens program lottas aldrig. Den som provspelar före kvällen ska inte få se dem i förväg.
+const RESERVED = new Set(Object.values(PROGRAM).flatMap((p) => p.resor.map((r) => r.id)));
+export const drawable = (pool) => pool.filter((d) => !RESERVED.has(d.id));
+
 // Resmål som inte har besökts kommer först, sedan de som besöktes för längst sedan.
 export function choose(pool, travelled, n, rng) {
   const last = new Map(travelled.map((t, i) => [t.id, i]));
@@ -205,8 +209,8 @@ export function start(room, now = Date.now(), rng = Math.random) {
     kinds,
     program, // kvällens program, eller tomt när resmålen lottas
     plan: {
-      vuxen: choose(RESMAL, travelled, journeys, rng),
-      barn: choose(BARNMAL, travelled, journeys, rng),
+      vuxen: choose(drawable(RESMAL), travelled, journeys, rng),
+      barn: choose(drawable(BARNMAL), travelled, journeys, rng),
     },
     station: 0,
     endsAt: now + INTRO_MS,
@@ -250,7 +254,14 @@ function depart(room, now, rng) {
   const n = g.kinds.slice(0, g.journey).filter((k) => k === kind).length;
   // I kvällens program är resan bestämd. Annars tas nästa resmål ur den lottade planen.
   const resa = g.program ? PROGRAM[g.program]?.resor[g.journey] : null;
-  const id = resa ? resa.id : g.plan[kind][n % g.plan[kind].length];
+  let id = resa ? resa.id : g.plan[kind][n % g.plan[kind].length];
+  // En kväll som lottades av en äldre version kan ha ett av programmets resmål i sin plan. Det byts ut.
+  if (!resa && RESERVED.has(id)) {
+    const pool = drawable(kind === 'vuxen' ? RESMAL : BARNMAL);
+    const fresh = pool.filter((d) => !g.plan[kind].includes(d.id));
+    id = pick(fresh.length ? fresh : pool, rng).id;
+    g.plan[kind][n % g.plan[kind].length] = id;
+  }
   if (kind === 'vuxen') {
     const d = RESMAL.find((x) => x.id === id);
     const place = PLACE[id];
