@@ -5,8 +5,9 @@
 import { viewFor } from '../../server/room.js';
 import { beginRound } from '../../games/syna/game.js';
 import { TASKS, taskById } from '../../games/syna/tasks.js';
-import { setup, playRound } from '../../test/helpers.js';
-import { platsQuestion } from '../../games/slutstation/game.js';
+import { setup, playRound, seeded } from '../../test/helpers.js';
+import { platsQuestion, adultLadder, drawable } from '../../games/slutstation/game.js';
+import { RESMAL } from '../../games/slutstation/resmal.js';
 import { LATAR } from '../../games/latlinjen/latar.js';
 import { PROGRAM } from '../../games/slutstation/program.js';
 import { STEG } from '../../public/foto.js';
@@ -252,8 +253,21 @@ for (const id of ['viskningen', 'alfabetet', 'tystnaden']) {
   const s = g.room.slutstation;
   const ids = g.room.teams.map((t) => t.id);
   g.admin({ t: 'next' });
+  // De längsta ledtrådarna som en lottad vuxenresa kan få, station för station, räknat i tecken. Med
+  // dem prövas storbilden och mobilerna med det värsta fallet och inte bara med det som slumpen gav här.
+  const longest = [0, 1, 2, 3].map((i) => {
+    let best = '';
+    for (const d of drawable(RESMAL)) {
+      for (let k = 0; k < 30; k++) {
+        const t = adultLadder(d, Date.UTC(2026, k % 12, 15, 9 + (k % 3) * 5), seeded(k + 1)).clues[i].text;
+        if (t.length > best.length) best = t;
+      }
+    }
+    return best;
+  });
   for (let k = 0; k < 2; k++) {
     const kind = s.trip.kind;
+    if (kind === 'vuxen') s.trip.clues.slice(0, 4).forEach((c, i) => { c.text = longest[i]; });
     const pickOf = (i) => (kind === 'barn' ? s.trip.tickets[i % 6] : ['rom', 'sankt-petersburg', 'buenos-aires', 'los-angeles', 'vatikanstaten', 'kopenhamn'][i]);
     snap(g, `${kind}-station1`);
     // Hälften av lagen drar i nödbromsen vid första stationen: först blinkar storbilden, sedan står

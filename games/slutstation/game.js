@@ -93,25 +93,55 @@ export function choose(pool, travelled, n, rng) {
   return [...fresh, ...old].slice(0, n).map((p) => p.id);
 }
 
-// Stegen för en vuxenresa. 6-poängsledtråden räknas ut, 2-poängsledtråden är avståndet från Säffle.
+// En ledtråd i en vuxenresa har upp till tre trådar, en mening var, som tillsammans är högst så här
+// många ord. Fler ryms inte läsbart på storbilden under en station.
+export const THREADS = 3;
+export const THREAD_WORDS = 30;
+const wordCount = (t) => t.trim().split(/\s+/).length;
+
+// Alla sätt att välja n saker ur en lista.
+function combos(list, n) {
+  if (n === 0) return [[]];
+  if (list.length < n) return [];
+  const [first, ...rest] = list;
+  return [...combos(rest, n - 1).map((c) => [first, ...c]), ...combos(rest, n)];
+}
+
+// Så många fakta som ryms, högst max och helst så många som möjligt, i slumpad ordning.
+function someFacts(list, max, budget, rng) {
+  for (let n = Math.min(max, list.length); n > 0; n--) {
+    const fits = combos(list, n).filter((c) => c.reduce((sum, t) => sum + wordCount(t), 0) <= budget);
+    if (fits.length) return shuffle(pick(fits, rng), rng);
+  }
+  return [];
+}
+
+// Stegen för en vuxenresa. Ledtrådarna för 10, 8 och 4 poäng har upp till tre fakta var ur resmålets
+// lista för den nivån. 6-poängsledtråden räknas ut (sol, klocka eller Säffle-måttet) och får sällskap av
+// fakta ur nivå 3. 2-poängsledtråden är avståndet från Säffle.
 export function adultLadder(d, now, rng) {
   const place = { ...PLACE[d.id], tz: d.tz, pop: d.pop };
   const used = new Set();
-  const fact = (...levels) => {
-    for (const lv of levels) {
-      const left = (d[lv] ?? []).filter((t) => !used.has(t));
-      if (left.length) { const t = pick(left, rng); used.add(t); return t; }
+  // Fakta ur den första nivån som har några kvar. Reservnivåerna ger en enda, som förr.
+  const facts = (max, budget, ...levels) => {
+    for (const [i, lv] of levels.entries()) {
+      const got = someFacts((d[lv] ?? []).filter((t) => !used.has(t)), i ? 1 : max, budget, rng);
+      if (got.length) { got.forEach((t) => used.add(t)); return got; }
     }
-    return null;
+    return [];
   };
+  const text = (list) => list.join(' ') || null;
   const computed = [R.sunClue(place, now), R.clockClue(place, now), R.saffleClue(place)].filter(Boolean);
+  const six = computed.length ? pick(computed, rng) : null;
   const km = R.distanceKm(R.HOME, place);
   return {
     clues: [
-      { kind: 'fakta', text: fact(1, 2) },
-      { kind: 'fakta', text: fact(2, 1) },
-      computed.length ? { kind: 'uträknat', text: pick(computed, rng) } : { kind: 'fakta', text: fact(1, 2, 4) },
-      { kind: 'karta', text: fact(4, 2, 1) },
+      { kind: 'fakta', text: text(facts(THREADS, THREAD_WORDS, 1, 2)) },
+      { kind: 'fakta', text: text(facts(THREADS, THREAD_WORDS, 2, 1)) },
+      six
+        ? { kind: 'uträknat', text: text([six, ...facts(THREADS - 1, THREAD_WORDS - wordCount(six), 3)]) }
+        : { kind: 'fakta', text: text(facts(THREADS, THREAD_WORDS, 3, 1, 2, 4)) },
+      { kind: 'karta', text: text(facts(THREADS, THREAD_WORDS, 4, 2, 1)) },
       { kind: 'avstånd', text: R.distanceClue(place, d.sista) },
     ],
     ...onMap(place, km, rng),
