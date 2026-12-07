@@ -34,8 +34,8 @@ test('varje resmål finns i ortlistan, har en giltig tidszon och fakta på alla 
 
 test('ingen ledtråd avslöjar resmålets namn, och ingen är längre än 16 ord', () => {
   for (const d of RESMAL) {
-    for (const lv of [1, 2, 4]) {
-      for (const text of d[lv]) {
+    for (const lv of [1, 2, 3, 4]) {
+      for (const text of d[lv] ?? []) {
         assert.deepEqual(leaks(text, d), [], `${d.id}: "${text}"`);
         assert.ok(words(text) <= 16, `${d.id}: för lång: "${text}"`);
       }
@@ -1970,4 +1970,32 @@ test('programmets resmål lottas aldrig, så att ingen ser dem före kvällen', 
   assert.equal(p.admin({ t: 'start' }), null);
   p.admin({ t: 'next' });
   assert.equal(p.room.slutstation.trip.id, PROGRAM.jul2026.resor[0].id);
+});
+
+test('en lottad vuxenresa har tre trådar per ledtråd vid 10, 8 och 4 poäng, och minst två vid 6', async () => {
+  const { drawable, THREADS, THREAD_WORDS } = await import('../games/slutstation/game.js');
+  const { threads } = await import('../public/slutstation-tider.js');
+  assert.equal(THREADS, 3);
+  const pool = drawable(RESMAL);
+  assert.equal(pool.length, 20);
+  for (const d of pool) {
+    // Varje nivå har fakta nog, och tre av dem ryms tillsammans.
+    for (const lv of [1, 2, 4]) assert.ok(d[lv].length >= 3, `${d.id} har ${d[lv].length} fakta på nivå ${lv}`);
+    assert.ok((d[3] ?? []).length >= 2, `${d.id} har ${(d[3] ?? []).length} fakta på nivå 3`);
+    const all = [...d[1], ...d[2], ...d[3], ...d[4]];
+    assert.equal(new Set(all).size, all.length, `${d.id}: samma faktum står två gånger`);
+    for (const t of all) assert.equal(threads(t).length, 1, `${d.id}: ett faktum är en mening: "${t}"`);
+    // Olika datum och slump: solen och klockan ger olika långa ledtrådar vid 6 poäng.
+    for (let k = 0; k < 24; k++) {
+      const l = adultLadder(d, Date.UTC(2026, k % 12, 15, 9 + (k % 3) * 5, 0), seeded(k + 1));
+      for (const i of [0, 1, 3]) assert.equal(threads(l.clues[i].text).length, 3, `${d.id}, ${POINTS[i]} poäng, omgång ${k}: ${l.clues[i].text}`);
+      assert.ok(threads(l.clues[2].text).length >= 2, `${d.id}, 6 poäng, omgång ${k}: ${l.clues[2].text}`);
+      for (const i of [0, 1, 2, 3]) {
+        assert.ok(words(l.clues[i].text) <= THREAD_WORDS, `${d.id}, ${POINTS[i]} poäng: ${words(l.clues[i].text)} ord`);
+        assert.deepEqual(leaks(l.clues[i].text, d), [], `${d.id}: ${l.clues[i].text}`);
+      }
+      const shown = l.clues.slice(0, 4).flatMap((c) => threads(c.text));
+      assert.equal(new Set(shown).size, shown.length, `${d.id}: en tråd visas två gånger under resan`);
+    }
+  }
 });

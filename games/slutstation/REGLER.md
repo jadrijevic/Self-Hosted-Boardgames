@@ -45,10 +45,13 @@ I lobbyn väljer värden mellan lottade resmål och ett program. Programmet Jula
 ## Vuxenresan
 
 - Laget svarar med en ort ur en lista: först bokstaven, sedan orten. Ingen behöver stava. Listan kommer fram när laget har dragit i nödbromsen.
-- Ledtrådarna vid 10 och 8 poäng är fakta om platsen.
-- Ledtråden vid 6 poäng räknas ut för dagen man spelar: hur länge solen är uppe där jämfört med Säffle, vad klockan är där, eller hur många Säffle det ryms i platsens folkmängd.
-- Vid 4 poäng kommer en känd uppgift och en ring på kartan som resmålet ligger någonstans i.
+- Ledtrådarna vid 10, 8 och 4 poäng har tre trådar var: tre fakta om platsen, en mening var, som kommer en i taget i takt med rösten. Var för sig pekar de ofta åt olika håll. Tillsammans pekar de åt ett, så att laget har något att resonera om.
+- Vid 10 och 8 poäng är fakta svåra. Vid 4 poäng är de kända, och då kommer också en ring på kartan som resmålet ligger någonstans i.
+- Ledtråden vid 6 poäng börjar med en uppgift som räknas ut för dagen man spelar: hur länge solen är uppe där jämfört med Säffle, vad klockan är där, eller hur många Säffle det ryms i platsens folkmängd. Sedan kommer en eller två fakta om platsen, så många som ryms.
 - Vid 2 poäng: avstånd och riktning från Säffle, och vad platsen är.
+- Varje resmål har fler fakta än en resa visar, och vilka som kommer med lottas. Samma resmål blir alltså inte samma resa nästa gång.
+- En ledtråd är högst 30 ord, för att rymmas läsbart på storbilden under en station.
+- Fakta är kontrollerade mot resmålets artikel i Wikipedia på svenska i Kiwix på servern. De flesta skrevs först av den lokala språkmodellen, med den mening i artikeln som uppgiften bygger på, och lästes sedan mot den meningen. Ingen modell används under spelet.
 
 ## På plats
 
