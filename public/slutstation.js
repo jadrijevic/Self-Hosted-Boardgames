@@ -320,11 +320,14 @@ function rideStage(s, g) {
   const kids = t.kind === 'barn';
   const done = stationDone(g);
   const fresh = !g.paused && !g.stop && !g.resumed;
+  // Textstorleken väljs efter både ord och tecken: få men långa ord tar lika många rader som många korta.
   const words = c.text.trim().split(/\s+/).length;
+  const chars = c.text.trim().length;
+  const size = words > 24 || chars > 140 ? ' xl' : words > 22 || chars > 115 ? ' long' : words > 12 || chars > 60 ? ' mid' : '';
   const hud = stopBanner(s, g) || `<div class="ss-hud" data-solo><span class="ss-tag"><span>${head(g)}</span><b>${kindName(t.kind)}</b></span>${g.double ? '<em>Dubbla poäng</em>' : ''}${g.paused ? '<em>Tåget står still</em>' : ''}<span class="ss-skytag">${skyText(t.sky)}</span></div>`;
   // Ledtråden kommer in när tunneln har passerat. Efter ett stopp står den kvar.
   const text = clueText(g, c.text);
-  const clue = `<div class="ss-cluebox${words > 24 ? ' xl' : words > 22 ? ' long' : words > 12 ? ' mid' : ''}${fresh ? ' in' : ''}" data-solo style="--d:${Math.round((g.station ? 1100 : 500) - done)}ms"><p class="ss-kicker">Ledtråd ${g.station + 1} · ${g.points[g.station]} poäng</p><p class="ss-text${text.includes('class="ss-tr') ? ' tr' : ''}">${text}</p></div>`;
+  const clue = `<div class="ss-cluebox${size}${fresh ? ' in' : ''}" data-solo style="--d:${Math.round((g.station ? 1100 : 500) - done)}ms"><p class="ss-kicker">Ledtråd ${g.station + 1} · ${g.points[g.station]} poäng</p><p class="ss-text${text.includes('class="ss-tr') ? ' tr' : ''}">${text}</p></div>`;
   // Värdens foto av resmålet klarnar för varje station. I vuxenresan står det i en ram bredvid ledtråden,
   // lika stort hela resan: när kartan kommer ligger den som en liten ruta i fotots hörn, så att fotot
   // inte krymper just när det börjar gå att tyda. I barnresan, där biljetterna står till höger, fyller

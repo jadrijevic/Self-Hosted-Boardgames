@@ -1977,7 +1977,7 @@ test('en lottad vuxenresa har tre trådar per ledtråd vid 10, 8 och 4 poäng, o
   const { threads } = await import('../public/slutstation-tider.js');
   assert.equal(THREADS, 3);
   const pool = drawable(RESMAL);
-  assert.equal(pool.length, 20);
+  assert.equal(pool.length, 21);
   for (const d of pool) {
     // Varje nivå har fakta nog, och tre av dem ryms tillsammans.
     for (const lv of [1, 2, 4]) assert.ok(d[lv].length >= 3, `${d.id} har ${d[lv].length} fakta på nivå ${lv}`);
