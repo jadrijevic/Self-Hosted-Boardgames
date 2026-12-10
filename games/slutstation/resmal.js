@@ -596,9 +596,33 @@ export const RESMAL = [
   },
   {
     id: 'rio', wiki: 'Rio de Janeiro', tz: 'America/Sao_Paulo', pop: 6_700_000, landskap: 'hav', former: ['janeiro'],
-    1: ['Staden har fått sitt namn efter en månad.'],
-    2: ['Här hölls olympiska sommarspelen år 2016.', 'Fotbollsarenan Maracanã ligger här.'],
-    4: ['En stor Kristusstaty står på ett berg över staden.', 'Här ligger stranden Copacabana.'],
+    1: [
+      'Staden har fått sitt namn efter en månad.',
+      'Upptäcktsresande tog 1502 viken här för en flod.',
+      'Hit flydde ett europeiskt kungahus undan Napoleon.',
+    ],
+    2: [
+      'Här hölls olympiska sommarspelen år 2016.',
+      'Staden var landets huvudstad fram till 1960.',
+      'Stadens invånare kallas cariocas.',
+    ],
+    3: [
+      'Sambaskolor tävlar här i en parad genom en egen arena.',
+      'Fotbollsarenan Maracanã var länge världens största.',
+    ],
+    4: [
+      'En stor Kristusstaty står på ett berg över staden.',
+      'Här ligger stränderna Copacabana och Ipanema.',
+      'En linbana går upp på klippan Sockertoppen.',
+    ],
     sista: 'i Brasilien',
+  },
+  {
+    // Bara i kvällens program, och lottas därför inte.
+    id: 'istanbul', wiki: 'Istanbul', tz: 'Europe/Istanbul', pop: 13_800_000, landskap: 'stad', former: ['konstantinopel', 'miklagård', 'byzantion'],
+    1: ['Staden grundades av greker på 600-talet före Kristus.', 'Nordiska krigare tjänade här som kejsarens livgarde.', 'Staden var huvudstad från år 330 ända till 1923.'],
+    2: ['Staden föll efter en belägring år 1453.', 'En järnvägstunnel under sundet här invigdes 2013.', 'Här finns en stor kryddbasar.'],
+    4: ['Kyrkan Hagia Sofia byggdes här på 500-talet.', 'Blå moskén invigdes här år 1616.', 'Staden ligger på gränsen mellan Europa och Asien.'],
+    sista: 'i Turkiet',
   },
 ];

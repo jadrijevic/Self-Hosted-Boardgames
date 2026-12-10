@@ -7,8 +7,8 @@
 // har något att resonera om. Trådarna visas en i taget, i den takt rösten läser. why är förklaringen
 // som visas och läses vid ankomsten. Ledtråden för 2 poäng räknas ut som vanligt: avståndet från Säffle
 // och vad platsen är (sista). kalla är artiklarna i svenska Wikipedia där uppgifterna står. Varje
-// uppgift är kontrollerad mot artikeln i Kiwix på servern (wikipedia_sv_all_maxi_2026-07) den 5 och
-// 6 december 2026. Skriv utan förkortningar: en punkt följd av mellanslag avslutar en tråd.
+// uppgift är kontrollerad mot artikeln i Kiwix på servern (wikipedia_sv_all_maxi_2026-07) den 5, 6 och
+// 7 december 2026. Skriv utan förkortningar: en punkt följd av mellanslag avslutar en tråd.
 //
 // En barnresa i ett program använder de vanliga ledtrådarna med biljetter som stryks. efter är det
 // rösten berättar om platsen vid ankomsten.
@@ -50,17 +50,17 @@ export const PROGRAM = {
         steg: [
           { text: 'Vi åker söderut, över Alperna. Staden var en egen stat i elvahundra år och blev rik på handel österut. Ordet karantän kommer härifrån: skepp fick vänta fyrtio dagar utanför hamnen.',
             why: 'Republiken Venedig fanns från 697 till 1797. Karantän betyder fyrtio dagar.', kalla: ['Republiken Venedig', 'Karantän'] },
-          { text: 'Stadens ledare kallades doge och valdes på livstid. En köpman härifrån reste till Kina på 1200-talet, och hans berättelse om resan lästes i hela Europa. Äventyraren Casanova föddes här.',
-            why: 'Dogen styrde Venedig. Köpmannen var Marco Polo, och Casanova föddes här 1725.', kalla: ['Doge', 'Marco Polo', 'Giacomo Casanova'] },
-          { text: 'Staden står på miljontals träpålar i en lagun. Glasblåsarna flyttades för brandriskens skull till en egen ö år 1291. Kompositören till De fyra årstiderna föddes här.',
-            why: 'Pålarna bär Venedig, glaset blåses på Murano, och kompositören var Vivaldi.', kalla: ['Venedig', 'Murano', 'Antonio Vivaldi'] },
+          { text: 'Stadens ledare kallades doge och valdes på livstid. Ett lejon, symbol för stadens skyddshelgon, fanns i republikens flagga. Äventyraren Casanova föddes här.',
+            why: 'Dogen styrde Venedig. Markuslejonet är Sankt Markus symbol, och Casanova föddes här 1725.', kalla: ['Doge', 'Markuslejonet', 'Giacomo Casanova'] },
+          { text: 'Ordet getto sägs komma härifrån, från stadens judiska kvarter. Mot högvattnet började man 2003 bygga en översvämningsbarriär. Kompositören till De fyra årstiderna föddes här.',
+            why: 'Gettot i Cannaregio gav ordet, barriären heter MOSE, och kompositören var Vivaldi.', kalla: ['Getto', 'Venedig', 'Antonio Vivaldi'] },
           { text: 'Här går inga bilar. Man åker båt på kanalerna, och under karnevalen bär man mask. Fångar fördes förr över Suckarnas bro till fängelset.',
             why: 'Kanalerna, karnevalen och Suckarnas bro i Venedig.', kalla: ['Venedig', 'Karnevalen i Venedig', 'Suckarnas bro'] },
         ],
         sista: 'i gondolernas stad i nordöstra Italien',
         foto: { titel: 'Panorama of Canal Grande and Ponte di Rialto, Venice - September 2017.jpg', av: 'Martin Falbisoner', licens: 'CC BY-SA 4.0' },
         plats: [
-          { kind: 'bild', text: 'Vad bär man under karnevalen i Venedig?', val: [['🎭', 'Mask'], ['👑', 'Krona'], ['🎩', 'Hög hatt'], ['🧣', 'Halsduk']], ratt: 0 },
+          { kind: 'bild', text: 'Vad bär man under karnevalen i Venedig?', val: [['🎭', 'Mask'], ['👑', 'Krona'], ['🎩', 'Hög hatt'], ['🧣', 'Halsduk']], ratt: 0, kalla: ['Karnevalen i Venedig'] },
           { kind: 'tal', text: 'Hur många öar är Venedig byggt på?', svar: 118, min: 0, max: 500, start: 50, enhet: 'öar', visa: '118 öar', kalla: ['Venedig'] },
           { kind: 'karta', ort: 'rom', km: 2400 },
         ],
@@ -78,23 +78,23 @@ export const PROGRAM = {
         ],
       },
       {
-        kind: 'vuxen', id: 'rio',
+        kind: 'vuxen', id: 'istanbul',
         steg: [
-          { text: 'Vi korsar ekvatorn. I januari 1502 seglade upptäcktsresande in i en vik här, tog den för en flod och gav staden dess namn. Hit flydde ett europeiskt kungahus undan Napoleon.',
-            why: 'Rio de Janeiro betyder januarifloden. Portugals kungafamilj flydde hit 1808.', kalla: ['Rio de Janeiro'] },
-          { text: 'Det här var landets huvudstad ända till 1960, då en helt ny huvudstad invigdes. I landet talar man portugisiska. Stadens invånare kallas cariocas.',
-            why: 'Brasília blev Brasiliens huvudstad 1960. Den som bor i Rio är carioca.', kalla: ['Rio de Janeiro', 'Brasília', 'Brasilien'] },
-          { text: 'Varje år tävlar sambaskolor mot varandra i en parad genom en egen arena. Här hölls sommar-OS 2016, de första på den här kontinenten. Stadens fotbollsarena var länge världens största.',
-            why: 'Karnevalens sambaskolor, OS 2016 som var de första i Sydamerika, och arenan Maracanã.', kalla: ['Karnevalen i Rio de Janeiro', 'Olympiska sommarspelen 2016', 'Estádio do Maracanã'] },
-          { text: 'På berget ovanför staden står en jättelik staty med utbredda armar. Nedanför ligger stränderna Copacabana och Ipanema. En linbana går upp på klippan Sockertoppen.',
-            why: 'Kristusstatyn på berget Corcovado, stränderna och Sockertoppen.', kalla: ['Cristo Redentor', 'Rio de Janeiro', 'Sockertoppen'] },
+          { text: 'Vi reser sydost, långt bortom Alperna. Staden grundades av greker på 600-talet före Kristus. Nordiska krigare, mest svear, tog värvning här som livgarde åt kejsaren.',
+            why: 'Istanbul grundades som Byzantion. Väringagardet var den bysantinske kejsarens livgarde i Konstantinopel.', kalla: ['Istanbul', 'Väringagardet'] },
+          { text: 'Den var huvudstad från år 330 ända till 1923, först för kejsare och sedan för sultaner. Ändå är den inte landets huvudstad i dag. Hit gick Orientexpressen från Paris.',
+            why: 'Konstantinopel var Östroms och osmanernas huvudstad. Sedan 1923 är Ankara huvudstad.', kalla: ['Istanbul', 'Orientexpressen'] },
+          { text: 'Staden ligger på gränsen mellan två världsdelar, vid ett sund mellan två hav. Den föll efter en belägring år 1453. En järnvägstunnel under sundet invigdes 2013.',
+            why: 'Bosporen skiljer Europa och Asien. Konstantinopel föll för osmanerna 1453. Tunneln heter Marmaray.', kalla: ['Istanbul', 'Bosporen', 'Konstantinopels fall', 'Marmaray'] },
+          { text: 'Kyrkan Hagia Sofia byggdes här på 500-talet och blev sedan moské. Blå moskén invigdes 1616. Sultanerna bodde i Topkapıpalatset.',
+            why: 'Hagia Sofia, Blå moskén och Topkapıpalatset ligger i Istanbul.', kalla: ['Hagia Sofia', 'Blå moskén, Istanbul', 'Topkapıpalatset'] },
         ],
-        sista: 'i Brasiliens näst största stad',
-        foto: { titel: 'Rio de Janeiro - Cristo Redentor 01.jpg', av: 'Arturdiasr', licens: 'CC BY-SA 4.0', steg: [3, 5, 8, 14, 64] },
+        sista: 'i Turkiets största stad',
+        foto: { titel: 'Hagia Sophia Mars 2013.jpg', av: 'Arild Vågen', licens: 'CC BY-SA 3.0', steg: [3, 5, 8, 14, 64] },
         plats: [
-          { kind: 'bild', text: 'Vilken årstid är det i Rio på julafton?', val: [['☀️', 'Sommar'], ['❄️', 'Vinter'], ['🍂', 'Höst'], ['🌷', 'Vår']], ratt: 0 },
-          { kind: 'tal', text: 'Hur hög är Kristusstatyn, utan sockeln? Svara i meter.', svar: 30, min: 0, max: 200, start: 60, enhet: 'm', visa: '30 m', sag: '30 meter', kalla: ['Cristo Redentor'] },
-          { kind: 'karta', ort: 'buenos-aires', km: 3600 },
+          { kind: 'bild', text: 'Istanbul ligger i två världsdelar. Europa och vilken mer?', val: [['🌏', 'Asien'], ['🌍', 'Afrika'], ['🌎', 'Amerika'], ['🐨', 'Oceanien']], ratt: 0, kalla: ['Istanbul', 'Bosporen'] },
+          { kind: 'tal', text: 'Hur långt är sundet Bosporen? Svara i kilometer.', svar: [31, 32], min: 0, max: 200, start: 80, enhet: 'km', visa: '31,7 km', sag: 'knappt 32 kilometer', kalla: ['Bosporen'] },
+          { kind: 'karta', ort: 'ankara', km: 2400 },
         ],
       },
     ],
