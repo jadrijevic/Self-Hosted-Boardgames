@@ -1097,4 +1097,465 @@ export const RESMAL = [
     ],
     sista: 'i Marocko',
   },
+  {
+    id: 'kapstaden', wiki: 'Kapstaden', tz: 'Africa/Johannesburg', pop: 4_700_000, landskap: 'hav', former: [],
+    1: [
+      'Här finns en koloni av glasögonpingviner.',
+      'Staden har nästan 2500 arter av inhemska växter.',
+      'Här finns en station för den lyxiga Blue Train.',
+    ],
+    2: [
+      'Nederländaren Jan van Riebeeck etablerade en spaningsstation här.',
+      'Staden har hög täthet av kapnederländsk byggnadsstil.',
+      'Staden är vänort med Nice i Frankrike.',
+      'Staden är den lagstiftande huvudstaden i landet.',
+    ],
+    3: [
+      'Här revs District Six år 1965.',
+      'Staden kallas även för moderstaden.',
+    ],
+    4: [
+      'Här finns University of Cape Town.',
+      'Staden är huvudort för Västra Kapprovinsen.',
+      'Staden ligger på Atlantkusten.',
+    ],
+    sista: 'i Sydafrika, vid foten av Taffelberget',
+  },
+  {
+    id: 'dubai', wiki: 'Dubai', tz: 'Asia/Dubai', pop: 3_600_000, landskap: 'oken', former: [],
+    1: [
+      'Här finns en vattenpark med tema från arabisk mytologi.',
+      'En tunnelbana här byggdes mest på pelare ovan mark.',
+      'Här är urdu, hindi och farsi vanliga språk.',
+    ],
+    2: [
+      'Här har ätten Al Maktoum regerat sedan år 1833.',
+      'En motorväg här är på vissa sträckor 14-filig.',
+      'Här byggdes världens största byggda hamn på 1970-talet.',
+    ],
+    3: [
+      'Här hölls en världsutställning för första gången i Mellanöstern.',
+      'Här finns flera golfbanor av hög internationell standard.',
+    ],
+    4: [
+      'Här står världens högsta byggnad, 828 meter hög.',
+      'Här ligger konstgjorda öar formade som palmer.',
+      'Det här är det folkrikaste emiratet.',
+    ],
+    sista: 'i Förenade Arabemiraten, vid Persiska viken',
+  },
+  {
+    id: 'mumbai', wiki: 'Mumbai', tz: 'Asia/Kolkata', pop: 12_500_000, landskap: 'hav', former: ['bombay'],
+    1: [
+      'Staden bestod ursprungligen av sju mindre öar.',
+      'Staden annekterades av kungadömet Gujarat år 1343.',
+      'Här finns en judisk grupp kallad Bene Israel.',
+    ],
+    2: [
+      'Området gavs i hemgift till kung Karl II av England 1661.',
+      'Här betalas 35 % av all bolagsskatt i landet.',
+      'Kungen hyrde ut området till Ostindiska kompaniet 1668.',
+    ],
+    3: [
+      'Staden är delstatshuvudstad i Maharashtra.',
+      'Staden var huvudstad i ett presidentskap under britterna.',
+    ],
+    4: [
+      'Här är den indiska filmindustrin Bollywood koncentrerad.',
+      'Här finns en stor slum som heter Dharavi.',
+      'Staden har Indiens mest trafikerade internationella flygplats.',
+    ],
+    sista: 'i Indiens största stad',
+  },
+  {
+    id: 'bangkok', wiki: 'Bangkok', tz: 'Asia/Bangkok', pop: 10_500_000, landskap: 'stad', former: [],
+    1: [
+      'Staden ligger i genomsnitt 5 meter över havet.',
+      'Stadens vapen visar guden Indra på en vit elefant.',
+      'Stadens officiella träd är benjaminfikus.',
+    ],
+    2: [
+      'Staden fungerade förr som en tullstation med befästningar.',
+      'Ett buddhistiskt universitet här ligger i templet Wat Mahathat.',
+      'Här finns landets kungs officiella residens.',
+    ],
+    3: [
+      'Här finns kanaler som kallas klong.',
+      'Här finns ett stort torg som heter Sanam Luang.',
+    ],
+    4: [
+      'Staden ligger vid floden Chao Phraya.',
+      'Staden är en av Sydostasiens ekonomiskt viktigaste städer.',
+      'Staden är ett av världens populäraste turistmål.',
+    ],
+    sista: 'i Thailands huvudstad',
+  },
+  {
+    id: 'hanoi', wiki: 'Hanoi', tz: 'Asia/Ho_Chi_Minh', pop: 8_000_000, landskap: 'stad', former: [],
+    1: [
+      'Platsen har arton landsbygdsdistrikt.',
+      'Staden består av tio urbana distrikt.',
+      'Varje skrå hade förr sin egen gata för sina varor.',
+    ],
+    2: [
+      'Staden slogs samman med provinsen Ha Tay.',
+      'Här finns landets äldsta medicinska universitet, grundat 1902.',
+      'Ett tekniskt universitet här byggdes 1956 med stöd från Sovjet.',
+    ],
+    3: [
+      'Staden var huvudstad i det franska protektoratet Tonkin från 1883.',
+      'Staden är landets näst största stad.',
+    ],
+    4: [
+      'Här ligger Ho Chi Minhs mausoleum.',
+      'Sjön Hoan Kiem ligger mitt i staden.',
+      'Staden ligger vid Röda floden.',
+    ],
+    sista: 'i Vietnams huvudstad',
+  },
+  {
+    id: 'singapore', wiki: 'Singapore', tz: 'Asia/Singapore', pop: 5_900_000, landskap: 'hav', former: ['singaporian'],
+    1: [
+      'Här finns 55 stadsplaneringsområden.',
+      'Här sjungs nationalsången på malajiska.',
+      'Mer än 40 % av invånarna är buddhister.',
+    ],
+    2: [
+      'Här bor 84 procent av invånarna i offentligägda bostäder.',
+      'Här finns en ö som heter Sentosa.',
+      'Tan Howe Liang vann silver i tyngdlyftning i Rom 1960.',
+    ],
+    3: [
+      'Landet arrangerade de olympiska sommarspelen för ungdomar 2010.',
+      'Här finns dödsstraff för mord och narkotikahandel.',
+    ],
+    4: [
+      'Platsen kallas Lejonstaden.',
+      'Här finns shoppinggatan Orchard Road.',
+      'Platsen ligger vid Malackahalvöns sydspets.',
+    ],
+    sista: 'i en stadsstat i Sydostasien',
+  },
+  {
+    id: 'hongkong', wiki: 'Hongkong', tz: 'Asia/Hong_Kong', pop: 7_500_000, landskap: 'hav', former: ['hong kong'],
+    1: [
+      'Platsen har en yta något mindre än Ölands.',
+      'Filippiner utgör omkring 2,5 procent av befolkningen här.',
+      'Tunnelbanan här har 174 kilometer spår.',
+    ],
+    2: [
+      'Högsta berget här är Tai Mo Shan med 958 meter.',
+      'Stadens biskop Joseph Zen blev kardinal 2006.',
+      'Namnet på platsen betyder den doftande hamnen.',
+    ],
+    3: [
+      'Här infördes en hårt kritiserad säkerhetslag i juni 2020.',
+      'Officiella språk är kantonesiska och engelska.',
+    ],
+    4: [
+      'En bergbana går härifrån upp till Victoria Peak.',
+      'Staden ligger vid Pärlflodens mynning.',
+      'Staden är en av Kinas två särskilda administrativa regioner.',
+    ],
+    sista: 'i en före detta brittisk koloni i södra Kina',
+  },
+  {
+    id: 'peking', wiki: 'Peking', tz: 'Asia/Shanghai', pop: 21_000_000, landskap: 'stad', former: ['beijing'],
+    1: [
+      'Staden bar namnet Zhongdu under Jindynastin.',
+      'Staden hette Jicheng under Västra Zhoudynastin.',
+      'Staden har en marknad för glasögon.',
+    ],
+    2: [
+      'Här finns en antikmarknad vid Panjiayuan.',
+      'Här finns ett klocktorn med en över 50 ton tung klocka.',
+      'Stadens gamla gränder kallas hutong.',
+    ],
+    3: [
+      'Staden var värdstad för de olympiska sommarspelen 2008.',
+      'Staden kallades Beiping från 1928 till 1949.',
+    ],
+    4: [
+      'Här finns Himmelska fridens torg.',
+      'Här ligger Förbjudna staden, ett kejsarpalats från Mingdynastin.',
+      'Stadens tunnelbana är ett av världens största system.',
+    ],
+    sista: 'i Kinas huvudstad',
+  },
+  {
+    id: 'seoul', wiki: 'Seoul', tz: 'Asia/Seoul', pop: 9_400_000, landskap: 'stad', former: [],
+    1: [
+      'Det finns inga kinesiska tecken bakom stadens namn.',
+      'Tunnelbanan har 19 olika linjer.',
+      'Staden är indelad i 25 stadsdistrikt.',
+    ],
+    2: [
+      'Staden har ett gemensamt betalmedel kallat T-money.',
+      'Staden blev den första i Östasien med elektricitet.',
+      'Staden var en spelplats för fotbolls-VM 2002.',
+    ],
+    3: [
+      'Här hölls olympiska sommarspelen 1988.',
+      'Här har World Taekwondo Federation sitt säte.',
+    ],
+    4: [
+      'Staden ligger i en sänka vid Hanfloden.',
+      'Staden är den näst dyraste i Asien.',
+      'Staden ligger nära gränsen mot Nordkorea.',
+    ],
+    sista: 'i Sydkoreas huvudstad',
+  },
+  {
+    id: 'kyoto', wiki: 'Kyoto', tz: 'Asia/Tokyo', pop: 1_450_000, landskap: 'stad', former: ['kioto'],
+    1: [
+      'Här finns 37 institutioner med högre utbildning.',
+      'Staden har en tunnelbana med två linjer.',
+      'Ett universitet här har utbytesavtal med Lunds universitet.',
+    ],
+    2: [
+      'Staden skonades i stort från bombräder under andra världskriget.',
+      'Staden är en av landets stora vallfartsorter.',
+      'Ett klimatavtal från 1997 har fått namn efter staden.',
+    ],
+    3: [
+      'Här finns mer än 1 600 buddhisttempel och shintohelgedomar.',
+      'Staden var huvudstad före Tokyo från 794 till 1868.',
+    ],
+    4: [
+      'Staden ingår i storstadsområdet Keihanshin.',
+      'Här ligger templet Guldpaviljongen.',
+      'I stadsdelen Gion kan man se geishor.',
+    ],
+    sista: 'i Japans gamla kejsarstad',
+  },
+  {
+    id: 'melbourne', wiki: 'Melbourne', tz: 'Australia/Melbourne', pop: 5_000_000, landskap: 'hav', former: [],
+    1: [
+      'Gatorna i centrum är raka och jämnt fördelade.',
+      'En hästkapplöpning här får landet att stanna varje november.',
+      'Grundaren köpte mark av aboriginer genom ett omstritt fördrag.',
+    ],
+    2: [
+      'Guldrushen gjorde staden viktig under andra halvan av 1800-talet.',
+      'Staden var landets huvudstad från 1901 till 1927.',
+      'Här finns en byggnad som heter Eureka Tower.',
+    ],
+    3: [
+      'Staden är huvudstad i delstaten Victoria.',
+      'Här finns världens största spårvägsnät.',
+    ],
+    4: [
+      'Staden ligger vid Port Phillip Bay.',
+      'Tennisturneringen Australian Open spelas här varje januari.',
+      'Staden ligger vid floden Yarra.',
+    ],
+    sista: 'i Australiens näst största stad',
+  },
+  {
+    id: 'auckland', wiki: 'Auckland', tz: 'Pacific/Auckland', pop: 1_700_000, landskap: 'hav', former: [],
+    1: [
+      'Här finns en vik som heter Manukau Harbour.',
+      'Staden ligger 37 grader syd om ekvatorn.',
+      'Staden var tidigare fyra fristående städer.',
+    ],
+    2: [
+      'Staden ligger mellan Haurakigolfen och bergen Hunua Ranges.',
+      'Staden grundades 1840 och fick sitt namn efter George Eden.',
+      'Staden var huvudstad i den brittiska kolonin.',
+    ],
+    3: [
+      'Bergen Waitakere Ranges ligger väster om staden.',
+      'Maorierna kom hit runt år 1350.',
+    ],
+    4: [
+      'Staden ligger på en smal landtunga mellan två hav.',
+      'Staden ligger på den nordvästra delen av Nordön.',
+      'Staden kallas seglens stad.',
+    ],
+    sista: 'i Nya Zeelands största stad',
+  },
+  {
+    id: 'honolulu', wiki: 'Honolulu', tz: 'Pacific/Honolulu', pop: 350_000, landskap: 'hav', former: [],
+    1: [
+      'Ett svenskt konsulat upprättades här sommaren 1852.',
+      'Här öppnade Nordamerikas första roterande restaurang.',
+      'Stadsbussarna här heter helt enkelt TheBus.',
+    ],
+    2: [
+      'Det kungliga palatset finns fortfarande kvar här.',
+      'Staden blev huvudstad i kungariket år 1845.',
+      'Här finns en viktig container- och oljehamn.',
+    ],
+    3: [
+      'Staden är huvudstad och största stad i sin delstat.',
+      'Barack Obama föddes här.',
+    ],
+    4: [
+      'Flottbasen Pearl Harbor ligger strax väster om staden.',
+      'Här ligger stranden Waikiki.',
+      'Vulkankratern Diamond Head reser sig vid stranden.',
+    ],
+    sista: 'på Hawaii, mitt i Stilla havet',
+  },
+  {
+    id: 'san-francisco', wiki: 'San Francisco', tz: 'America/Los_Angeles', pop: 810_000, landskap: 'hav', former: [],
+    1: [
+      'Firman som började sälja jeans grundades här.',
+      'Stadens kinesiska kvarter är ett av Nordamerikas äldsta.',
+      'Lyckokakan sägs ha serverats först i en japansk trädgård här.',
+    ],
+    2: [
+      'En jordbävning och bränder förstörde stora delar av staden 1906.',
+      'Staden växte snabbt under guldrushen 1849.',
+      'FN-stadgan undertecknades här 1945.',
+    ],
+    3: [
+      'Här ligger fängelseön Alcatraz.',
+      'Här går kabelspårvagnar uppför branta backar.',
+    ],
+    4: [
+      'Staden är byggd på ett fyrtiotal kullar.',
+      'Silicon Valley ligger söder om staden.',
+      'Gatan Lombard Street är känd för sina tvära kurvor.',
+    ],
+    sista: 'i Kalifornien, vid Golden Gate',
+  },
+  {
+    id: 'chicago', wiki: 'Chicago', tz: 'America/Chicago', pop: 2_700_000, landskap: 'stad', former: [],
+    1: [
+      'Stadens flagga har fyra röda stjärnor.',
+      'En gammal tjeckisk stadsdel här bebos numera mest av mexikaner.',
+      'Här finns en stadsdel med flera svenska butiker.',
+    ],
+    2: [
+      'Här möts 41 järnvägslinjer med omkring 1500 tåg per dygn.',
+      'En stor brand förstörde en stor del av staden.',
+      'Härifrån kommer alternativbandet The Smashing Pumpkins.',
+    ],
+    3: [
+      'Här uppstod musikstilen house.',
+      'Här arrangerades en världsutställning år 1893.',
+    ],
+    4: [
+      'Stadens centrum kallas the Loop.',
+      'Staden ligger vid Lake Michigan.',
+      'Staden är ett av USA:s främsta centrum för blues.',
+    ],
+    sista: 'i USA:s tredje största stad',
+  },
+  {
+    id: 'new-orleans', wiki: 'New Orleans', tz: 'America/Chicago', pop: 380_000, landskap: 'hav', former: [],
+    1: [
+      'Staden skyddas av stora vallar och kraftiga pumpar.',
+      'Staden återgick till Frankrike genom fördraget i San Ildefonso.',
+      'Kanalen Industrial Canal leder båtar mellan floden och en sjö.',
+    ],
+    2: [
+      'Staden ingick i det så kallade Louisianaköpet år 1803.',
+      'Staden blev huvudstad för franska Louisiana år 1722.',
+      'Staden ligger delvis under havsytans nivå.',
+    ],
+    3: [
+      'Staden är känd som jazzens och Louis Armstrongs födelseort.',
+      'Staden anlades 1718 mellan Mississippifloden och Lake Pontchartrain.',
+    ],
+    4: [
+      'Här finns den historiska stadsdelen French Quarter.',
+      'Här firas den stora karnevalen Mardi Gras.',
+      'Orkanen Katrina översvämmade staden år 2005.',
+    ],
+    sista: 'i Louisiana, nära Mississippiflodens mynning',
+  },
+  {
+    id: 'mexico-city', wiki: 'Mexico City', tz: 'America/Mexico_City', pop: 9_200_000, landskap: 'berg', former: [],
+    1: [
+      'Tunnelbanans stationer har symboler för att hjälpa analfabeter.',
+      'Staden har omkring 160 museer.',
+      'Staden har kallats Ciudad de los palacios.',
+    ],
+    2: [
+      'Här finns huset där Lev Trotskij mördades år 1940.',
+      'Universitetet här grundades 1551 och är bland Amerikas äldsta.',
+      'Markytan sjunker här när grundvattnet pumpas upp.',
+    ],
+    3: [
+      'Staden var värdort för olympiska sommarspelen 1968.',
+      'Staden grundlades 1326 med namnet Tenochtitlán.',
+    ],
+    4: [
+      'Enligt legenden såg aztekerna en örn äta en orm här.',
+      'Här finns basilikan Vår fru av Guadalupe.',
+      'Staden ligger på en platå omkring 2 300 meter över havet.',
+    ],
+    sista: 'i Mexikos huvudstad',
+  },
+  {
+    id: 'havanna', wiki: 'Havanna', tz: 'America/Havana', pop: 2_100_000, landskap: 'hav', former: ['habana'],
+    1: [
+      'Här finns bussar som kallas kameler.',
+      'Här finns en gata med beläggning av trä.',
+      'Staden brändes av sjörövare 1538 och plundrades 1553.',
+    ],
+    2: [
+      'Britterna tog staden 1762 och öppnade en hamn för frihandel.',
+      'Santo Traficante kom att styra insatserna i hotell Sevilla.',
+      'Staden blev känd som Latinamerikas Las Vegas.',
+    ],
+    3: [
+      'Här tillverkas de berömda Habanos-cigarrerna.',
+      'Många barer och spelhus stängdes efter revolutionen.',
+    ],
+    4: [
+      'Strandpromenaden Malecón löper längs havet här.',
+      'Gamla amerikanska bilar från 1950-talet är vanliga på gatorna.',
+      'Staden är landets största stad.',
+    ],
+    sista: 'i Kubas huvudstad',
+  },
+  {
+    id: 'buenos-aires', wiki: 'Buenos Aires', tz: 'America/Argentina/Buenos_Aires', pop: 3_100_000, landskap: 'stad', former: [],
+    1: [
+      'Här finns gatstenar som segelfartyg använde som barlast.',
+      'Här finns en könsneutral lag för sambor.',
+      'Evert Taube skrev om Fritiof Anderssons äventyr på avenyn Paseo Colón.',
+    ],
+    2: [
+      'Stadens mest berömda fotbollslag spelar i svenska färger.',
+      'Staden ockuperades 1806 av brittiska trupper.',
+      'Staden blev huvudstad i vicekungadömet Río de la Plata 1776.',
+    ],
+    3: [
+      'Staden anlades 1536 av spanjoren Pedro de Mendoza.',
+      'Här finns en av världens viktigaste operascener.',
+    ],
+    4: [
+      'Här hålls en stor tangofestival varje år i februari.',
+      'Staden är en av Sydamerikas främsta kulturstäder.',
+      'Presidentpalatset här heter Casa Rosada och är rosa.',
+    ],
+    sista: 'i Argentinas huvudstad',
+  },
+  {
+    id: 'vancouver', wiki: 'Vancouver', tz: 'America/Vancouver', pop: 660_000, landskap: 'hav', former: [],
+    1: [
+      'En spansk utforskare nådde kustremsan här år 1791.',
+      'Staden fick sitt namn år 1885.',
+      'Ett bibliotek här efterliknar Colosseum i Rom.',
+    ],
+    2: [
+      'Här finns en byggnad inspirerad av New Yorks Chrysler Building.',
+      'Den transkanadensiska järnvägen fick sin ändstation här.',
+      'Här finns Nordamerikas tredje största centrum för filmproduktion.',
+    ],
+    3: [
+      'Här hölls olympiska vinterspelen 2010.',
+      'Hamnen här är den största i Kanada.',
+    ],
+    4: [
+      'Staden har smeknamnet Hollywood North.',
+      'Staden ligger i Kanadas sydvästra hörn.',
+      'Här ligger den stora stadsparken Stanley Park.',
+    ],
+    sista: 'i Kanada, vid Stilla havet',
+  },
 ];
