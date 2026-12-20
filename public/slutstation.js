@@ -230,6 +230,7 @@ function mapSvg({ points = [], pins = [], circle = null, ring = null, lines = []
   const [hx, hy] = P(HOME);
   extra += `<circle cx="${hx}" cy="${hy}" r="${u * 0.9 * thick}" class="ss-home" style="stroke-width:${u * 0.35 * thick}"/>`;
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  const placed = [];
   for (const l of labels) {
     const [x, y] = P(l);
     const size = u * (l.big ? 5 : 4);
@@ -252,6 +253,16 @@ function mapSvg({ points = [], pins = [], circle = null, ring = null, lines = []
       ty = under + size * 0.3 <= safe.y1 ? under : y - u * 2.8;
     }
     ty = clamp(ty, safe.y0 + size * 0.8, safe.y1 - size * 0.3);
+    // Två resmål nära varandra: namnet flyttas under eller över det namn som redan står där.
+    const x0 = anchor === 'start' ? tx : anchor === 'end' ? tx - len : tx - len / 2;
+    const box = (yy) => ({ x0, x1: x0 + len, y0: yy - size * 0.85, y1: yy + size * 0.3 });
+    const hit = (b) => placed.find((o) => b.x0 < o.x1 && o.x0 < b.x1 && b.y0 < o.y1 && o.y0 < b.y1);
+    for (let k = 0, o = hit(box(ty)); o && k < placed.length; k++, o = hit(box(ty))) {
+      const down = o.y1 + size * 0.85 + u * 0.5;
+      const up = o.y0 - size * 0.3 - u * 0.5;
+      ty = down <= safe.y1 - size * 0.3 && (ty >= (o.y0 + o.y1) / 2 || up < safe.y0 + size * 0.8) ? down : up;
+    }
+    placed.push(box(ty));
     extra += `<text x="${tx}" y="${ty}" text-anchor="${anchor}" style="font-size:${size}px" class="ss-mlabel${l.big ? ' big' : ''}">${esc(l.text)}</text>`;
   }
   return `<svg class="ss-map${tap ? ' ss-tap' : ''}" ${tap ? 'data-tap="1"' : ''} viewBox="${vb.map((n) => n.toFixed(2)).join(' ')}" preserveAspectRatio="xMidYMid ${box ? 'meet' : 'slice'}" aria-hidden="true">
@@ -291,7 +302,7 @@ export function stage(s, now) {
   }
   if (g.step === 'end') {
     const lines = g.history.map((h) => ({ from: HOME, to: h, dotted: h.kind === 'barn' }));
-    return `<div class="ss ss-dark ss-end"><div class="ss-endmap">${mapSvg({ points: [HOME, ...g.history], lines, labels: g.history.map((h) => ({ ...h, text: h.name })), aspect: 1.1, minKm: 2500 })}</div>
+    return `<div class="ss ss-dark ss-end"><div class="ss-endmap">${mapSvg({ points: [HOME, ...g.history], lines, labels: g.history.map((h) => ({ ...h, text: h.name })), aspect: 1.85, frame: [1.6, 2.1], minKm: 2500 })}</div>
       <div class="ss-endtext"><p class="ss-kicker">Slutstation</p><div class="ss-winner">${winners(s, g.standings)}</div></div>${stamps(s, g)}</div>`;
   }
   if (g.step === 'hem') return hemStage(s, g);

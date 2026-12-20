@@ -1268,13 +1268,15 @@ test('ankomsten: svaren visas ett i taget, det djärvaste sist, och lika på mob
   const { s, ids } = g;
   g.admin({ t: 'next' });
   const [a, b, c, d] = ids;
-  const wrong = s.trip.tickets.find((id) => id !== s.trip.id);
   // a bromsar först vid 10 poäng och b strax efter. c bromsar vid 8 och har fel. d svarar aldrig.
   answer(g, a, s.trip.id);
   g.clock.add(700);
   answer(g, b, s.trip.id);
   roll(g);
   g.admin({ t: 'next' });
+  // En fel biljett som ingen ledtråd har strukit än, vilket resmål som än lottas.
+  const struck = new Set(s.trip.clues.slice(0, s.station).flatMap((cl) => cl.rules ?? []));
+  const wrong = s.trip.tickets.find((id) => id !== s.trip.id && !struck.has(id));
   answer(g, c, wrong);
   while (s.step === 'ride') g.admin({ t: 'next' });
   const r = s.results.at(-1);
@@ -1977,7 +1979,7 @@ test('en lottad vuxenresa har tre trådar per ledtråd vid 10, 8 och 4 poäng, o
   const { threads } = await import('../public/slutstation-tider.js');
   assert.equal(THREADS, 3);
   const pool = drawable(RESMAL);
-  assert.equal(pool.length, 21);
+  assert.equal(pool.length, 61);
   for (const d of pool) {
     // Varje nivå har fakta nog, och tre av dem ryms tillsammans.
     for (const lv of [1, 2, 4]) assert.ok(d[lv].length >= 3, `${d.id} har ${d[lv].length} fakta på nivå ${lv}`);
