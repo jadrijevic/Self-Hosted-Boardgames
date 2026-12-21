@@ -1,7 +1,7 @@
 // Prov med riktiga WebSocket-klienter mot en riktig server på en ledig port.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import WebSocket from 'ws';
@@ -832,5 +832,40 @@ test('servern stängs medan en sparning pågår, och läget går att läsa efter
     const saved = JSON.parse(readFileSync(path.join(dataDir, 'room.json'), 'utf8'));
     assert.equal(saved.teams[0].name, `Lag ${wait}`, `det senaste läget är sparat efter ${wait} ms`);
     assert.deepEqual(readdirSync(dataDir).filter((f) => f.includes('olasbar') || f.endsWith('.tmp')), [], `inget ligger kvar efter ${wait} ms`);
+  }
+});
+
+test('Låtlinjen med foton: servern läser fotolistan och lämnar bara ut fotot som spelas', async () => {
+  const dataDir = mkdtempSync(path.join(tmpdir(), 'boardgames-'));
+  const dir = path.join(dataDir, 'fotolinjen');
+  mkdirSync(dir);
+  const list = Array.from({ length: 14 }, (_, k) => ({ f: `bild${String(k).padStart(4, '0')}`, y: 2016 + (k % 10), plats: ['Arnö', 'Åmål', 'Rovinj', 'Säffle'][k % 4] }));
+  for (const c of list) writeFileSync(path.join(dir, `${c.f}.jpg`), `jpeg ${c.f}`);
+  // Ett foto i listan utan fil räknas inte.
+  writeFileSync(path.join(dir, 'kort.json'), JSON.stringify([...list, { f: 'saknas0000', y: 2020 }]));
+  const app = await startServer({ port: 0, dataDir, adminPin: '4321' });
+  try {
+    const admin = client(app.port, { kind: 'admin', pin: '4321' });
+    const first = await admin.next((m) => m.t === 'state');
+    assert.equal(first.state.fotokort, 14);
+    admin.send({ t: 'setGame', game: 'latlinjen' });
+    admin.send({ t: 'setKort', kort: 'foton' });
+    admin.send({ t: 'start' });
+    await admin.next((m) => m.t === 'state' && m.state.latlinjen?.step === 'intro');
+    admin.send({ t: 'next' });
+    const listen = await admin.next((m) => m.t === 'state' && m.state.latlinjen?.step === 'listen');
+    const nu = listen.state.latlinjen.photo;
+    const get = (f) => fetch(`http://127.0.0.1:${app.port}/fotolinjen/${f}.jpg`);
+    const ok = await get(nu);
+    assert.equal(ok.status, 200);
+    assert.equal(await ok.text(), `jpeg ${nu}`);
+    const inLine = new Set([nu, ...Object.values(listen.state.latlinjen.lines).flat().map((c) => c.file)]);
+    const later = list.map((c) => c.f).filter((f) => !inLine.has(f));
+    assert.ok(later.length > 0);
+    for (const f of later) assert.equal((await get(f)).status, 404, f);
+    assert.equal((await fetch(`http://127.0.0.1:${app.port}/fotolinjen/..%2Froom.json`)).status, 404);
+    admin.ws.close();
+  } finally {
+    await app.close();
   }
 });

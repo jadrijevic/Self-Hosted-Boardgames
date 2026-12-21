@@ -66,6 +66,18 @@ Samma år som en granne räknas som rätt på båda sidor, i båda sätten att s
 - Vidare till stölden, Visa svaret nu och Nästa låt. Storbilden har en egen knapp och mellanslag för att starta och gå vidare, tidigast sex sekunder efter svaret.
 - Värden kan placera, låsa, utmana och stå över åt ett lag utan mobil.
 
+## Familjens foton
+
+Värden kan välja familjens foton i stället för låtar i lobbyn. Då är spelet en tidslinje av foton: lagen lägger varje foto där de tror att det hör hemma bland åren.
+
+- Fotot visas på storbilden och i mobilerna, utan datum. Inget ljud spelas.
+- Allt annat går som med låtar: båda sätten att spela, stöld, polletter och mål. Samma år som en granne räknas som rätt.
+- I stället för artisten gissar laget var fotot togs, bland fyra platser. Rätt plats ger en pollett. Saknar fotot plats blir det ingen gissning för det fotot.
+- Startfotot är från den mittersta tredjedelen av åren bland fotona.
+- Det behövs minst 12 foton. Lobbyn säger hur många som finns på servern.
+
+Fotona läggs på servern med `deploy/fotolinjen-exportera-v1.sh`, som läser ett urval ur Immich. Varje foto sparas om utan EXIF och får ett slumpat namn, så att varken filen eller namnet säger året. Året och platsen står bara i `fotolinjen/kort.json` bredvid läget. Servern lämnar bara ut fotot som spelas och foton som redan ligger i en linje, och aldrig året förrän svaret visas.
+
 ## Utan musik
 
 - Utan högtalare vald i lobbyn står titel och artist på skärmen, och lagen gissar året.
@@ -96,3 +108,4 @@ Med fem eller sex lag och målet 10 tar de 40 låtarna slut före målet på 22 
 - Hur ofta riktiga lag lägger rätt. Simuleringens 79 % bygger på antaganden om hur bra folk är på årtal.
 - Att inspelningarna låter som originalen. Ingen är avlyssnad: valet bygger på titel, artist och albumets namn. Samlingsskivor kan innehålla nyinspelningar.
 - Att en låt faktiskt spelas i högtalaren. Uppslagningen söker bara.
+- Fotoläget är bara provat med påhittade bilder i testerna och layoutkontrollen. Urvalet ur Immich är inte granskat, och året kommer från bildens EXIF utan kontroll.

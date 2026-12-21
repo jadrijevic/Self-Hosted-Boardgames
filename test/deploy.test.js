@@ -549,3 +549,77 @@ test('kontrollen godkänner en fungerande server och underkänner en som inte sv
   assert.match(dead.out, /FEL     servern svarar: \/halsa svarar inte/);
   assert.match(dead.out, /FEL     WebSocket: ECONNREFUSED/);
 });
+
+// Fotolinjen: urvalet ur en låtsas-Immich blir filer med slumpade namn och en kort.json som servern läser.
+test('fotolinjen-exportera: torrkörning, export, kopia före och tillbaka', async (t) => {
+  const u = await unraid();
+  t.after(u.cleanup);
+  const EXPORT = path.join(REPO, 'deploy/fotolinjen-exportera-v1.sh');
+  const data = `${u.POOL_APPDATA}/boardgames/data`;
+  await mkdir(data, { recursive: true });
+  const ids = Array.from({ length: 14 }, (_, k) => `${String(k).padStart(8, '0')}-1111-2222-3333-444444444444`);
+  const orter = ['Arnö', 'Gothenburg', 'Paris 16 Passy', '', 'Rovinj', 'Åmål', 'Säffle'];
+  await writeFile(`${u.STUB}/immich.txt`, [
+    ...ids.map((id, k) => `${id}|${2016 + (k % 10)}|${orter[k % orter.length]}|/photos/thumbs/${id}_preview.jpeg`),
+    'aaaaaaaa-1111-2222-3333-444444444444||Arnö|/photos/x.jpeg', // utan år
+    'bbbbbbbb-1111-2222-3333-444444444444|2020|Arnö|/trasig.jpeg', // ffmpeg misslyckas
+  ].join('\n'));
+  const urval = `${u.root}/urval.txt`;
+  await writeFile(urval, ['# familjens foton', ...ids.map((id, k) => (k === 0 ? `${id}|Mormors "hus"` : id)), 'inte-ett-id', 'aaaaaaaa-1111-2222-3333-444444444444', 'bbbbbbbb-1111-2222-3333-444444444444\r', ''].join('\n'));
+  const env = { URVAL: urval };
+
+  // Torrkörning: listar och skriver ingenting.
+  const dry = await u.sh(EXPORT, env);
+  assert.equal(dry.code, 0, dry.out);
+  assert.match(dry.out, /Foton som exporteras: 15/);
+  assert.match(dry.out, /Göteborg/);
+  assert.match(dry.out, /2018 {2}Paris /);
+  assert.match(dry.out, /hoppar över, inget Immich-id: inte-ett-id/);
+  assert.match(dry.out, /hoppar över, saknar år/);
+  assert.match(dry.out, /Torrkörning/);
+  assert.equal(existsSync(`${data}/fotolinjen`), false);
+
+  // Export: 14 foton (det trasiga hoppas över), filnamn utan id eller år, plats med citattecken.
+  const first = await u.sh(EXPORT, { ...env, KOR: 'ja' });
+  assert.equal(first.code, 0, first.out);
+  assert.match(first.out, /Klart: 14 foton/);
+  const kort = JSON.parse(await read(`${data}/fotolinjen/kort.json`));
+  assert.equal(kort.length, 14);
+  for (const c of kort) {
+    assert.match(c.f, /^[0-9a-f]{16}$/);
+    assert.equal(existsSync(`${data}/fotolinjen/${c.f}.jpg`), true);
+    assert.match(await read(`${data}/fotolinjen/${c.f}.jpg`), /^jpeg:\/photos\/thumbs\//);
+  }
+  assert.equal(kort[0].plats, 'Mormors "hus"');
+  assert.equal(kort.filter((c) => c.plats === undefined).length, 2, 'ort saknas: ingen plats');
+  assert.ok(kort.some((c) => c.plats === 'Göteborg'));
+  assert.match(await u.calls(), /chown -R 99:100 .*\/fotolinjen/);
+
+  // Servern läser exporten.
+  const app = await startServer({ port: 0, dataDir: data });
+  try {
+    const ws = new WebSocket(`ws://127.0.0.1:${app.port}/ws`);
+    // Hälsokollen räcker: att servern startar med exporten på plats. Listan provas i server.test.js.
+    await new Promise((resolve) => ws.on('open', resolve));
+    ws.close();
+  } finally {
+    await app.close();
+  }
+
+  // En ny export flyttar den gamla till en kopia, och tillbaka lägger den på plats igen.
+  const second = await u.sh(EXPORT, { ...env, KOR: 'ja' });
+  assert.equal(second.code, 0, second.out);
+  const bak = (await run('ls', [data])).stdout.split('\n').filter((n) => n.startsWith('fotolinjen.bak-'));
+  assert.equal(bak.length, 1);
+  const andra = await read(`${data}/fotolinjen/kort.json`);
+  assert.notEqual(andra, JSON.stringify(kort));
+  const back = await u.sh(EXPORT, { ...env, LAGE: 'tillbaka', KOR: 'ja' });
+  assert.equal(back.code, 0, back.out);
+  assert.deepEqual(JSON.parse(await read(`${data}/fotolinjen/kort.json`)), kort);
+
+  // Utan Immich avbryts exporten innan något ändras.
+  await rm(`${u.STUB}/immich.txt`);
+  const none = await u.sh(EXPORT, { ...env, KOR: 'ja' });
+  assert.notEqual(none.code, 0);
+  assert.match(none.out, /immich-postgres svarar inte/);
+});
