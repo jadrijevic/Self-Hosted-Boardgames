@@ -657,7 +657,7 @@ input{font:inherit;padding:10px 12px;border-radius:12px;border:2px solid var(--l
 .stage .vrow{gap:1.2vw;padding:1.2vh 1.4vw;border-radius:2.4vh}
 .stage .vrow .vi{font-size:5vh;line-height:1}
 .stage .vrow .vn{font-size:var(--min)}
-.stage .vrow .vd{gap:.5vh;max-width:12vw}
+.stage .vrow .vd{gap:.5vh;max-width:12vw;padding:.5vh}
 .stage .vrow .vd i{width:2.2vh;height:2.2vh}
 .stage .vrow .vc{font-size:4.4vh;min-width:3vw}
 
@@ -674,7 +674,7 @@ input{font:inherit;padding:10px 12px;border-radius:12px;border:2px solid var(--l
 .vote.phone .vn{font-size:1.05rem}
 .vote.phone .vn small{display:block;font-size:.85rem;font-weight:600;color:var(--muted)}
 .vote.phone .vrow.win .vn small{color:#C9D2DC}
-.vote.phone .vd{gap:3px;max-width:64px}
+.vote.phone .vd{gap:3px;max-width:64px;padding:3px}
 .vote.phone .vd i{width:10px;height:10px}
 .vote.phone .vc{font-size:1.3rem;min-width:22px}
 
