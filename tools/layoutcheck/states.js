@@ -462,6 +462,48 @@ for (const id of ['viskningen', 'alfabetet', 'tystnaden']) {
   snap(g, 'barn-reveal');
 }
 
+// 12. Låtlinjen med familjens foton: sex lag med långa namn, nio foton i linjen, den längsta platsen,
+// ett stående foto (filnamn med "hog") och ett liggande, alla samtidigt och en i taget.
+{
+  const PLATSER = ['Mormor och morfars sommarstuga', 'Arnö', 'Åmål', 'Rovinj', 'Göteborg'];
+  const foton = Array.from({ length: 24 }, (_, k) => ({ f: `${k % 2 ? 'hog' : 'bred'}foto${String(k).padStart(3, '0')}`, y: 2016 + (k % 11), plats: PLATSER[k % PLATSER.length] }));
+  for (const steal of [false, true]) {
+    const g = setup(6, 6);
+    longNames(g);
+    g.admin({ t: 'setGame', game: 'latlinjen' });
+    g.room.fotokort = foton;
+    g.admin({ t: 'setKort', kort: 'foton' });
+    g.admin({ t: 'setMal', n: 10 });
+    g.admin({ t: 'setSteal', on: steal });
+    g.admin({ t: 'start' });
+    const name = steal ? 'foto-tur' : 'foto';
+    snap(g, `${name}-intro`);
+    const s = g.room.latlinjen;
+    const ids = g.room.teams.map((t) => t.id);
+    s.offset = 0;
+    const nine = s.cards.map((c, i) => i).filter((i) => s.cards[i].year !== 2021).slice(0, 9).sort((a, b) => s.cards[a].year - s.cards[b].year);
+    for (const id of ids) { s.lines[id] = [...nine]; s.tokens[id] = 2; }
+    s.deck.unshift(s.cards.findIndex((c) => c.year === 2021)); // 2021 hör hemma mitt i linjen
+    g.admin({ t: 'next' });
+    if (!steal) {
+      ids.slice(0, 3).forEach((id) => { g.as(id, { t: 'place', slot: 4 }); g.as(id, { t: 'lock' }); });
+      g.as(ids[3], { t: 'artist', name: s.options[0] });
+      snap(g, `${name}-listen`);
+      g.admin({ t: 'next' });
+      snap(g, `${name}-reveal`);
+    } else {
+      g.as(ids[0], { t: 'artist', name: s.options[0] });
+      g.as(ids[0], { t: 'place', slot: 2 });
+      snap(g, `${name}-listen`);
+      g.as(ids[0], { t: 'lock' });
+      g.as(ids[1], { t: 'steal', slot: 5 });
+      snap(g, `${name}-steal`);
+      g.admin({ t: 'next' });
+      snap(g, `${name}-reveal`);
+    }
+  }
+}
+
 // 11. Låtlinjen en i taget, med stöld. Sex lag med långa namn och nio låtar i linjen hos laget i tur:
 // laget lägger, köper, blir utmanat av alla som kan, får rätt, blir bestulet och ingen får låten.
 {

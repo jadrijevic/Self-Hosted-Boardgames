@@ -11,6 +11,8 @@ import { WebSocketServer } from 'ws';
 import QRCode from 'qrcode';
 import { newRoom, addDevice, apply, viewFor, prune, isValidRoom, normalize, tick, FOTO_KEY } from './room.js';
 import { wifiPayload } from './wifi.js';
+
+const FOTO_FIL = /^[a-z0-9]{8,40}$/; // filnamnen i fotolinjen: slumpade, så att de inte säger något om bilden
 import { createLog, summary } from './log.js';
 import { GAMES } from './games.js';
 import { voice } from './rost.js';
@@ -89,6 +91,15 @@ export async function startServer({ port = 8080, dataDir = './data', adminPin, p
     delete room.foton[key];
     console.error(`Fotot ${key} saknar filer i ${path.join(dataDir, 'foton')}. Det hämtas igen från lobbyn.`);
   }
+  // Låtlinjen med familjens foton: listan som deploy/fotolinjen-exportera-v1.sh skriver. Den läses vid
+  // start och varje gång värden väljer foton eller startar ett spel, så att en ny export syns utan omstart.
+  const fotoDir = path.join(dataDir, 'fotolinjen');
+  const loadFotokort = () => {
+    let list = [];
+    try { list = JSON.parse(readFileSync(path.join(fotoDir, 'kort.json'), 'utf8')); } catch { /* inga foton exporterade */ }
+    room.fotokort = Array.isArray(list) ? list.filter((c) => c && typeof c.f === 'string' && FOTO_FIL.test(c.f) && existsSync(path.join(fotoDir, `${c.f}.jpg`))) : [];
+  };
+  loadFotokort();
   const log = createLog(dataDir);
   await log.boot(room);
   const conns = new Map(); // ws -> { token, kind, isAdmin }
@@ -336,6 +347,15 @@ export async function startServer({ port = 8080, dataDir = './data', adminPin, p
         res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, max-age=3600', 'X-Content-Type-Options': 'nosniff' });
         return res.end(img);
       }
+      // Låtlinjen med foton: bara fotot som spelas och foton som redan ligger i en linje (spelet avgör).
+      const fl = /^\/fotolinjen\/([a-z0-9]{8,40})\.jpg$/.exec(pathname);
+      if (fl) {
+        if (!GAMES.latlinjen.fotoAllowed(room, fl[1])) return reply(res, 404, 'text/plain; charset=utf-8', 'Ingen bild');
+        const img = await readFile(path.join(fotoDir, `${fl[1]}.jpg`)).catch(() => null);
+        if (!img) return reply(res, 404, 'text/plain; charset=utf-8', 'Ingen bild');
+        res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, max-age=3600', 'X-Content-Type-Options': 'nosniff' });
+        return res.end(img);
+      }
       // Släktens galleri: gubbarna från Gubben, de senaste först. Sidan /galleri.html ritar dem.
       if (pathname === '/galleri.json') return reply(res, 200, 'application/json; charset=utf-8', JSON.stringify(room.gallery ?? []));
       if (pathname === '/adress') return reply(res, 200, 'text/plain; charset=utf-8', joinUrl(req));
@@ -423,7 +443,10 @@ export async function startServer({ port = 8080, dataDir = './data', adminPin, p
         // Lokföraren trycker på storbilden. Storbilden får bara skicka det här meddelandet, och spelet
         // släpper bara fram det när en paus ändå är på väg att ta slut.
         if (m.t === 'lok') err = c.kind === 'stage' || c.isAdmin ? logic.apply(room, null, { t: 'lok' }, true, Date.now()) : 'bara storbilden har lokförarens knapp';
-        else err = logic.apply(room, c.token, m, c.isAdmin, Date.now());
+        else {
+          if (c.isAdmin && (m.t === 'start' || m.t === 'setKort') && room.phase === 'lobby') loadFotokort();
+          err = logic.apply(room, c.token, m, c.isAdmin, Date.now());
+        }
       } catch (e) {
         console.error(`Fel i spellogiken (${String(m.t).slice(0, 30)}):`, e);
         return send(ws, { t: 'error', error: 'serverfel, försök igen' });

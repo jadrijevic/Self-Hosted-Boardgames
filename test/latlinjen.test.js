@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { viewFor, tick, normalize } from '../server/room.js';
-import { buildDeck, artistOptions, rightSlot, insertAt, LISTEN_MS, NEXT_AFTER_MS, BUY, TOKEN_MAX, MAX_SONGS, STEAL_MS, START_TOKENS, effect } from '../games/latlinjen/game.js';
+import { buildDeck, artistOptions, rightSlot, insertAt, fotoAllowed, LISTEN_MS, NEXT_AFTER_MS, BUY, TOKEN_MAX, MAX_SONGS, STEAL_MS, START_TOKENS, effect } from '../games/latlinjen/game.js';
 import { LATAR } from '../games/latlinjen/latar.js';
 import * as V from '../public/latlinjen.js';
 import { setup, seeded } from './helpers.js';
@@ -547,4 +547,139 @@ test('ett spel som sparades före stölden fanns går att spela klart', () => {
   assert.equal(g.admin({ t: 'next' }), null);
   assert.equal(g.room.latlinjen.step, 'listen');
   assert.equal(g.room.latlinjen.spot, null);
+});
+
+// ---- familjens foton ----
+
+const PLATSER = ['Arnö', 'Åmål', 'Säffle', 'Rovinj', 'Göteborg'];
+const fotokort = (n = 20) => Array.from({ length: n }, (_, k) => ({ f: `foto${String(k).padStart(4, '0')}`, y: 2016 + (k % 11), plats: k % 7 === 6 ? null : PLATSER[k % PLATSER.length] }));
+function fotolinjen(teams = 3, settings = [], n = 20) {
+  const g = setup(teams, 8);
+  g.admin({ t: 'setGame', game: 'latlinjen' });
+  g.room.fotokort = fotokort(n);
+  assert.equal(g.admin({ t: 'setKort', kort: 'foton' }), null);
+  for (const m of settings) assert.equal(g.admin(m), null);
+  assert.equal(g.admin({ t: 'start' }), null);
+  return g;
+}
+
+test('foton: utan tillräckligt många foton på servern går spelet inte att starta', () => {
+  const g = setup(3, 8);
+  g.admin({ t: 'setGame', game: 'latlinjen' });
+  assert.equal(g.admin({ t: 'setKort', kort: 'foton' }), null);
+  assert.match(g.admin({ t: 'start' }), /0 foton.*minst 12/);
+  g.room.fotokort = fotokort(11);
+  assert.match(g.admin({ t: 'start' }), /11 foton/);
+  assert.equal(g.admin({ t: 'setKort', kort: 'bilder' }), 'välj låtar eller foton');
+  assert.equal(g.as('rod', { t: 'setKort', kort: 'latar' }), 'bara värden får göra det');
+  // Foton med fel filnamn eller år räknas inte.
+  g.room.fotokort = [...fotokort(11), { f: '../hemlig', y: 2020 }, { f: 'giltig0000', y: 'i fjol' }];
+  assert.match(g.admin({ t: 'start' }), /11 foton/);
+});
+
+test('foton: bilden visas utan år tills svaret, och frågan gäller var den togs', () => {
+  const g = fotolinjen();
+  const s = g.room.latlinjen;
+  assert.equal(s.music, false);
+  g.admin({ t: 'next' });
+  assert.equal(s.step, 'listen');
+  const kort = s.cards[s.song];
+  for (const who of ['tok-rod', 'tok-aud', null]) {
+    const v = viewFor(g.room, who, who ? 'player' : 'stage').latlinjen;
+    assert.equal(v.photo, kort.file);
+    assert.equal(v.song, null, 'året är hemligt medan lagen placerar');
+    assert.equal(v.right, null);
+    assert.doesNotMatch(JSON.stringify(v), new RegExp(`"year":${kort.year}[^0-9][^}]*"file":"${kort.file}"`));
+  }
+  // Frågan: fyra platser med den rätta, eller ingen fråga om fotot saknar plats.
+  if (kort.artist) {
+    assert.equal(s.options.length, 4);
+    assert.ok(s.options.includes(kort.artist));
+    assert.equal(new Set(s.options).size, 4);
+  } else assert.deepEqual(s.options, []);
+  assert.equal(g.as('rod', { t: 'artist', name: 'Atlantis' }), 'okänd plats');
+  // Rätt år ger fotot i linjen, och svaret visar året och platsen.
+  for (const t of g.room.teams) {
+    assert.equal(g.as(t.id, { t: 'place', slot: insertAt(s.lines[t.id], s.song, s.cards) }), null);
+    if (kort.artist) g.as(t.id, { t: 'artist', name: kort.artist });
+    assert.equal(g.as(t.id, { t: 'lock' }), null);
+  }
+  assert.equal(s.step, 'reveal');
+  const open = viewFor(g.room, 'tok-rod', 'player').latlinjen;
+  assert.equal(open.song.year, kort.year);
+  assert.equal(open.right, kort.artist);
+  assert.equal(s.result.rod.right, true);
+  if (kort.artist) assert.equal(s.result.rod.token, true);
+  g.admin({ t: 'next' });
+  assert.equal(s.lines.rod.length, 2);
+  // Linjen är sorterad efter året.
+  const years = s.lines.rod.map((i) => s.cards[i].year);
+  assert.deepEqual(years, [...years].sort((a, b) => a - b));
+});
+
+test('foton: servern lämnar bara ut fotot som spelas och foton som ligger i en linje', () => {
+  const g = fotolinjen();
+  const s = g.room.latlinjen;
+  const files = s.cards.map((c) => c.file);
+  const first = s.cards[s.lines.rod[0]].file;
+  assert.equal(fotoAllowed(g.room, first), true, 'startfotot ligger i alla linjer');
+  g.admin({ t: 'next' });
+  const nu = s.cards[s.song].file;
+  assert.equal(fotoAllowed(g.room, nu), true);
+  const kommande = s.deck.map((i) => s.cards[i].file);
+  for (const f of kommande) assert.equal(fotoAllowed(g.room, f), false, f);
+  assert.equal(fotoAllowed(g.room, 'finnsinte00'), false);
+  assert.ok(files.includes(nu));
+  g.admin({ t: 'endGame' });
+  assert.equal(fotoAllowed(g.room, first), false, 'efter spelet lämnas inget ut');
+});
+
+test('foton: spelet går från början till slutet med stöld, och utmärkelserna talar om foton', () => {
+  const g = fotolinjen(3, [{ t: 'setSteal', on: true }, { t: 'setMal', n: 6 }], 40);
+  const s = g.room.latlinjen;
+  for (let k = 0; k < 200 && s.step !== 'end'; k++) {
+    if (s.step === 'listen') { g.as(s.spot, { t: 'place', slot: k % 2 ? insertAt(s.lines[s.spot], s.song, s.cards) : 0 }); g.as(s.spot, { t: 'lock' }); }
+    else if (s.step === 'steal') { for (const t of g.room.teams) if (s.step === 'steal' && t.id !== s.spot && !s.picks[t.id].locked) g.as(t.id, { t: 'steal', slot: insertAt(s.lines[s.spot], s.song, s.cards) }); if (s.step === 'steal') g.admin({ t: 'next' }); }
+    else g.admin({ t: 'next' });
+  }
+  assert.equal(s.step, 'end');
+  const v = viewFor(g.room, null, 'stage').latlinjen;
+  assert.ok(Object.values(v.awards).every((a) => !/låt|artist|lyssnar/i.test(a.text)), JSON.stringify(v.awards));
+});
+
+test('foton: sidorna talar om bilder i stället för låtar, och visar fotot', () => {
+  const g = fotolinjen();
+  g.admin({ t: 'next' });
+  const s = g.room.latlinjen;
+  const file = s.cards[s.song].file;
+  const stage = V.stage(viewFor(g.room, null, 'stage'), g.clock.now);
+  const phone = V.player(viewFor(g.room, 'tok-rod', 'player'), g.clock.now);
+  const host = V.admin(viewFor(g.room, null, 'admin'), g.clock.now, false);
+  // data-do="artist" är meddelandets namn i protokollet och syns inte.
+  for (const html of [stage, phone, host].map((h) => h.replaceAll('data-do="artist"', ''))) assert.doesNotMatch(html, /(?<![A-Za-zåäö])[Ll]åt(en|ar|arna)?(?![A-Za-zåäö])|artist/i, html.slice(0, 300));
+  assert.match(stage, new RegExp(`/fotolinjen/${file}\\.jpg`));
+  assert.match(phone, new RegExp(`/fotolinjen/${file}\\.jpg`));
+  assert.match(stage, /Vilket år togs den\?/);
+  // Ett lagnamn som råkar innehålla ordet i ett längre ord får vara i fred.
+  assert.equal(V.ord('Låtsaslaget fick låten', true), 'Låtsaslaget fick bilden');
+  assert.equal(V.ord('Låten', false), 'Låten');
+});
+
+test('foton: lobbyn visar valet och hur många foton servern har, inte vilka', () => {
+  const g = setup(3, 8);
+  g.admin({ t: 'setGame', game: 'latlinjen' });
+  g.room.fotokort = fotokort(20);
+  const host = viewFor(g.room, null, 'admin');
+  assert.equal(host.fotokort, 20);
+  assert.equal(viewFor(g.room, 'tok-rod', 'player').fotokort, undefined);
+  assert.doesNotMatch(JSON.stringify(viewFor(g.room, 'tok-rod', 'player')), /foto0000/);
+  assert.match(V.lobby(host), /Familjens foton/);
+  g.admin({ t: 'setKort', kort: 'foton' });
+  const html = V.lobby(viewFor(g.room, null, 'admin'));
+  assert.match(html, /20 foton ur familjens album/);
+  assert.doesNotMatch(html, /Högtalare/);
+  // Ett sparat läge utan inställningen, eller med ett okänt värde, blir låtar.
+  g.room.settings.kort = 'okänt';
+  normalize(g.room);
+  assert.equal(g.room.settings.kort, 'latar');
 });

@@ -31,7 +31,7 @@ export function newRoom(teamCount = 4) {
     phase: 'lobby',
     teams: TEAM_PRESETS.slice(0, n).map((t) => ({ ...t })),
     devices: {}, // hemlig token -> { id, role, team, name }
-    settings: { material: false, long: false, practice: true, resor: 6, plats: true, hogtalare: '', lage: 'blandat', konduktor: true, ljus: false, hemresa: true, mal: 8, steal: false },
+    settings: { material: false, long: false, practice: true, resor: 6, plats: true, hogtalare: '', lage: 'blandat', konduktor: true, ljus: false, hemresa: true, mal: 8, steal: false, kort: 'latar' },
     records: {}, // rekordboken: uppdrag -> { value, team, date }. Följer med mellan kvällarna.
     gallery: [], // släktens galleri: gubbarna från Gubben. Följer med mellan kvällarna.
     travelled: [], // resedagboken: resmålen i Slutstation, så att samma resmål inte kommer för ofta
@@ -58,6 +58,7 @@ export function normalize(room) {
   room.settings.hemresa ??= true; // Slutstation: hemresan efter slutställningen
   room.settings.mal ??= 8; // Låtlinjen: så många låtar i linjen vinner
   room.settings.steal ??= false; // Låtlinjen: en i taget, med stöld
+  if (!['latar', 'foton'].includes(room.settings.kort)) room.settings.kort = 'latar'; // Låtlinjen: låtar eller familjens foton
   room.hemresor ??= []; // familjens egna resmål
   room.foton ??= {}; // foton som värden har lagt upp på servern
   room.speakers ??= []; // högtalarna som Home Assistant har, hämtade av servern
@@ -191,6 +192,13 @@ export function apply(room, token, msg, isAdmin = false, now = Date.now(), rng =
       room.settings.steal = msg.on;
       return null;
     }
+    case 'setKort': {
+      if (!isAdmin) return 'bara värden får göra det';
+      if (room.phase !== 'lobby') return 'inställningen kan bara ändras i lobbyn';
+      if (!['latar', 'foton'].includes(msg.kort)) return 'välj låtar eller foton';
+      room.settings.kort = msg.kort;
+      return null;
+    }
     case 'setMal': {
       if (!isAdmin) return 'bara värden får göra det';
       if (room.phase !== 'lobby') return 'inställningen kan bara ändras i lobbyn';
@@ -321,6 +329,7 @@ export function viewFor(room, token, kind, online = new Set()) {
     view.unseated = entries.filter(([tok, d]) => !d.role && online.has(tok)).length;
     view.speakers = room.speakers ?? [];
     view.hemresor = room.hemresor ?? []; // bara värden ser familjens resmål i förväg
+    view.fotokort = Array.isArray(room.fotokort) ? room.fotokort.length : 0; // Låtlinjen: hur många foton servern har, inte vilka
     // Vilka foton som finns på servern, och vilka kvällens program vill ha. Värdens webbläsare hämtar dem
     // och gör versionerna. Titlarna säger vart resorna går, och ritas därför aldrig på sidan.
     view.foton = Object.keys(room.foton ?? {});

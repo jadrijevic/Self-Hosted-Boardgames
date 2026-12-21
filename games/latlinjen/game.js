@@ -7,6 +7,10 @@
 // där de tror att låten hör hemma. Har laget i tur fel går låten till den som lade polletten rätt.
 // Med stöld är polletterna få: bara laget i tur gissar artisten, och lag som står helt utan pollett.
 // Annars fylls polletterna på fortare än de går åt, och då kostar en utmaning ingenting.
+//
+// Med familjens foton är korten bilder i stället för låtar: bilden visas utan datum, lagen lägger den
+// efter året den togs, och frågan om artisten blir frågan om var bilden togs. Fotona och deras år ligger
+// på servern (DATA_DIR/fotolinjen, se deploy/fotolinjen-exportera-v1.sh) och kopieras in i spelet vid start.
 import { LATAR } from './latar.js';
 
 export const meta = {
@@ -26,6 +30,7 @@ export const TOKEN_MAX = 5;
 export const BUY = 3; // polletter för att köpa låten
 export const MAX_SONGS = 40;
 export const START_YEARS = { vuxen: [1975, 1995], blandat: [1975, 1995], barn: [1975, 2000] };
+export const MIN_FOTON = 12; // så många foton behövs för att spela med familjens bilder
 
 const shuffle = (list, rng) => {
   const a = [...list];
@@ -36,7 +41,9 @@ const shuffle = (list, rng) => {
   return a;
 };
 const decade = (y) => Math.floor(y / 10);
-const song = (i) => LATAR[i];
+// Korten är nummer i en lista: låtlistan, eller spelets egna foton.
+const listOf = (g) => g?.cards ?? LATAR;
+const yearIn = (list, i) => list[i].year;
 const yearOf = (i) => LATAR[i].year;
 
 // Kortleken. Blandat: var tredje låt är en som barnen känner. Bara barn: bara sådana.
@@ -62,6 +69,31 @@ export function buildDeck(lage, rng) {
   return { start, deck: deck.slice(0, MAX_SONGS) };
 }
 
+// Familjens foton: startbilden är från mitten av åren, så att det finns plats både före och efter.
+export function buildPhotoDeck(cards, rng) {
+  const order = cards.map((c, i) => i).sort((a, b) => cards[a].year - cards[b].year);
+  const mid = order.slice(Math.floor(order.length / 3), Math.ceil((order.length * 2) / 3));
+  const start = mid[Math.floor(rng() * mid.length)];
+  return { start, deck: shuffle(order.filter((i) => i !== start), rng).slice(0, MAX_SONGS) };
+}
+
+// Fyra platser att välja bland, den rätta och tre andra ur fotona. Ett foto utan plats, eller för få
+// platser, ger ingen fråga.
+export function placeOptions(cards, i, rng) {
+  const right = cards[i].artist;
+  if (!right) return [];
+  const others = shuffle([...new Set(cards.map((c) => c.artist).filter((p) => p && p !== right))], rng).slice(0, 3);
+  return others.length < 3 ? [] : shuffle([right, ...others], rng);
+}
+
+// Fotona som servern har (room.fotokort) blir spelets kort. Ett foto har fil, år och kanske en plats.
+// "artist" är svaret på frågan, så att resten av spelet inte behöver skilja på låtar och foton.
+export function photoCards(list) {
+  return (Array.isArray(list) ? list : [])
+    .filter((c) => c && typeof c.f === 'string' && /^[a-z0-9]{8,40}$/.test(c.f) && Number.isInteger(c.y) && c.y > 1850 && c.y < 2100)
+    .map((c) => ({ file: c.f, year: c.y, artist: typeof c.plats === 'string' && c.plats.trim() ? c.plats.trim().slice(0, 40) : null, title: 'Foto' }));
+}
+
 // Fyra artister att välja bland: den rätta, en till från samma årtionde och två från andra årtionden.
 // Så säger alternativen inget om när låten kom.
 export function artistOptions(i, rng) {
@@ -75,16 +107,16 @@ export function artistOptions(i, rng) {
 
 // Platsen är luckan före kort nummer slot i linjen (0 = först, linjens längd = sist).
 // Samma år som grannen räknas som rätt på båda sidor.
-export function rightSlot(line, i, slot) {
-  const y = yearOf(i);
-  const before = slot > 0 ? yearOf(line[slot - 1]) : -Infinity;
-  const after = slot < line.length ? yearOf(line[slot]) : Infinity;
+export function rightSlot(line, i, slot, list = LATAR) {
+  const y = yearIn(list, i);
+  const before = slot > 0 ? yearIn(list, line[slot - 1]) : -Infinity;
+  const after = slot < line.length ? yearIn(list, line[slot]) : Infinity;
   return before <= y && y <= after;
 }
-export function insertAt(line, i) {
-  const y = yearOf(i);
+export function insertAt(line, i, list = LATAR) {
+  const y = yearIn(list, i);
   let k = 0;
-  while (k < line.length && yearOf(line[k]) <= y) k++;
+  while (k < line.length && yearIn(list, line[k]) <= y) k++;
   return k;
 }
 
@@ -93,12 +125,18 @@ export function start(room, now = Date.now(), rng = Math.random) {
   const [min, max] = meta.teams;
   if (ids.length < min || ids.length > max) return `Låtlinjen spelas med ${min}–${max} lag`;
   const lage = room.settings?.lage ?? 'blandat';
-  const { start: first, deck } = buildDeck(lage, rng);
+  const foto = room.settings?.kort === 'foton';
+  const cards = foto ? photoCards(room.fotokort) : null;
+  if (foto && cards.length < MIN_FOTON) return `Det finns ${cards.length} foton på servern. Det behövs minst ${MIN_FOTON}.`;
+  const { start: first, deck } = foto ? buildPhotoDeck(cards, rng) : buildDeck(lage, rng);
   room.latlinjen = {
     step: 'intro',
     lage,
+    foto, // familjens foton i stället för låtar
+    cards, // fotona, kopierade vid start så att en ny export inte ändrar ett pågående spel
+
     target: TARGETS.includes(room.settings?.mal) ? room.settings.mal : 8,
-    music: Boolean(room.settings?.hogtalare), // utan högtalare visas låten som text
+    music: !foto && Boolean(room.settings?.hogtalare), // utan högtalare visas låten som text
     steal: Boolean(room.settings?.steal), // en i taget, med stöld
     spot: null, // laget som står i tur
     offset: room.settings?.steal ? Math.floor(rng() * ids.length) : 0, // vilket lag som börjar lottas
@@ -137,8 +175,8 @@ function beginSong(room, now, rng) {
   const g = room.latlinjen;
   g.song = g.deck.shift();
   g.round += 1;
-  g.options = g.music ? artistOptions(g.song, rng) : [];
-  g.textOnly = !g.music;
+  g.options = g.foto ? placeOptions(g.cards, g.song, rng) : g.music ? artistOptions(g.song, rng) : [];
+  g.textOnly = !g.music && !g.foto;
   g.replay = 0;
   g.picks = Object.fromEntries(room.teams.map((t) => [t.id, { slot: null, artist: null, buy: false, locked: false }]));
   g.spot = g.steal ? spotFor(room, g.round, g.offset ?? 0) : null;
@@ -194,15 +232,16 @@ function openSteal(room, now) {
 // som lade sin pollett rätt, och till det som var först om två platser båda är rätt.
 function revealTurn(room, now) {
   const g = room.latlinjen;
-  const s = song(g.song);
+  const list = listOf(g);
+  const s = list[g.song];
   const line = g.lines[g.spot] ?? [];
   const sp = g.picks[g.spot] ?? { slot: null, buy: false };
   const bought = Boolean(sp.buy && (g.tokens[g.spot] ?? 0) >= BUY);
   const placed = Number.isInteger(sp.slot);
-  const spotRight = bought || (placed && rightSlot(line, g.song, sp.slot));
+  const spotRight = bought || (placed && rightSlot(line, g.song, sp.slot, list));
   let winner = spotRight ? g.spot : null;
   if (!winner) {
-    const hits = room.teams.map((t) => t.id).filter((id) => id !== g.spot && Number.isInteger(g.picks[id]?.slot) && rightSlot(line, g.song, g.picks[id].slot));
+    const hits = room.teams.map((t) => t.id).filter((id) => id !== g.spot && Number.isInteger(g.picks[id]?.slot) && rightSlot(line, g.song, g.picks[id].slot, list));
     hits.sort((a, b) => (g.picks[a].at ?? 0) - (g.picks[b].at ?? 0));
     winner = hits[0] ?? null;
   }
@@ -214,7 +253,7 @@ function revealTurn(room, now) {
     const artist = !g.textOnly && p.artist != null && p.artist === s.artist;
     const token = settleTokens(g, id, spot && bought, artist);
     const challenged = !spot && Number.isInteger(p.slot);
-    g.result[id] = { right: id === winner, bought: spot && bought, placed: spot ? placed : challenged, slot: Number.isInteger(p.slot) ? p.slot : null, at: insertAt(g.lines[id] ?? [], g.song), artist, token, quiz: Boolean(p.quiz), spot, challenged, stole: !spot && id === winner };
+    g.result[id] = { right: id === winner, bought: spot && bought, placed: spot ? placed : challenged, slot: Number.isInteger(p.slot) ? p.slot : null, at: insertAt(g.lines[id] ?? [], g.song, list), artist, token, quiz: Boolean(p.quiz), spot, challenged, stole: !spot && id === winner };
   }
   showAnswer(room, now);
 }
@@ -224,17 +263,18 @@ function revealTurn(room, now) {
 function reveal(room, now) {
   const g = room.latlinjen;
   if (g.steal) return g.step === 'listen' ? openSteal(room, now) : revealTurn(room, now);
-  const s = song(g.song);
+  const list = listOf(g);
+  const s = list[g.song];
   g.result = {};
   for (const t of room.teams) {
     const p = g.picks[t.id] ?? { slot: null, artist: null, buy: false };
     const line = g.lines[t.id] ?? [];
     const bought = p.buy && (g.tokens[t.id] ?? 0) >= BUY;
     const placed = Number.isInteger(p.slot);
-    const right = bought || (placed && rightSlot(line, g.song, p.slot));
+    const right = bought || (placed && rightSlot(line, g.song, p.slot, list));
     const artist = !g.textOnly && p.artist != null && p.artist === s.artist;
     const token = settleTokens(g, t.id, bought, artist);
-    g.result[t.id] = { right, bought, placed, slot: placed ? p.slot : null, at: insertAt(line, g.song), artist, token };
+    g.result[t.id] = { right, bought, placed, slot: placed ? p.slot : null, at: insertAt(line, g.song, list), artist, token };
   }
   showAnswer(room, now);
 }
@@ -244,7 +284,7 @@ function commit(room) {
   for (const [id, r] of Object.entries(g.result ?? {})) {
     if (!r.right) continue;
     const line = g.lines[id] ?? (g.lines[id] = []);
-    line.splice(insertAt(line, g.song), 0, g.song);
+    line.splice(insertAt(line, g.song, listOf(g)), 0, g.song);
   }
 }
 
@@ -270,7 +310,7 @@ function turnAction(room, team, p, msg, now) {
     if (!['listen', 'steal'].includes(g.step)) return 'det är inte dags att gissa';
     if (g.textOnly) return 'låten står redan på skärmen';
     if (!p.quiz) return 'artisten gissar laget i tur och lag utan pollett';
-    if (!g.options.includes(msg.name)) return 'okänd artist';
+    if (typeof msg.name !== 'string' || !g.options.includes(msg.name)) return g.foto ? 'okänd plats' : 'okänd artist';
     p.artist = msg.name;
     return null;
   }
@@ -324,7 +364,7 @@ export function apply(room, ctx, msg, now = Date.now(), rng = Math.random) {
         p.buy = false;
       } else if (msg.t === 'artist') {
         if (g.textOnly) return 'låten står redan på skärmen';
-        if (!g.options.includes(msg.name)) return 'okänd artist';
+        if (typeof msg.name !== 'string' || !g.options.includes(msg.name)) return g.foto ? 'okänd plats' : 'okänd artist';
         p.artist = msg.name;
       } else if (msg.t === 'buy') {
         if (msg.on && (g.tokens[team] ?? 0) < BUY) return `det kostar ${BUY} polletter`;
@@ -377,7 +417,7 @@ export function apply(room, ctx, msg, now = Date.now(), rng = Math.random) {
     case 'skip': {
       if (!host) return 'bara värden byter låt';
       if (g.step !== 'listen') return 'låten byts medan lagen lyssnar';
-      if (!g.deck.length) return 'inga fler låtar';
+      if (!g.deck.length) return g.foto ? 'inga fler foton' : 'inga fler låtar';
       g.round -= 1;
       beginSong(room, now, rng);
       return null;
@@ -412,6 +452,7 @@ export function standings(room) {
 // äldsta låten som hamnade rätt. Ett lag utan någon av dem är bästa lyssnarna.
 export function awards(room) {
   const g = room.latlinjen;
+  const yearOf = (i) => yearIn(listOf(g), i);
   const ids = room.teams.map((t) => t.id);
   const stat = Object.fromEntries(ids.map((id) => [id, { streak: 0, run: 0, artists: 0, oldest: null, steals: 0 }]));
   for (const h of g.history) {
@@ -433,15 +474,17 @@ export function awards(room) {
     const best = Math.max(...free.map(score));
     for (const id of free.filter((x) => score(x) === best)) out[id] = { kind, text: text(id) };
   };
-  give('tjuv', (id) => stat[id].steals, (id) => `Snodde flest: ${stat[id].steals} ${stat[id].steals === 1 ? 'låt' : 'låtar'}`);
+  const ord = (n) => (g.foto ? (n === 1 ? 'foto' : 'foton') : n === 1 ? 'låt' : 'låtar');
+  give('tjuv', (id) => stat[id].steals, (id) => `Snodde flest: ${stat[id].steals} ${ord(stat[id].steals)}`);
   give('svit', (id) => (stat[id].streak >= 2 ? stat[id].streak : 0), (id) => `Längsta sviten: ${stat[id].streak} rätt i rad`);
-  give('artist', (id) => stat[id].artists, (id) => `Artistkännarna: ${stat[id].artists} rätt artister`);
+  give('artist', (id) => stat[id].artists, (id) => (g.foto ? `Kartkännarna: ${stat[id].artists} rätt platser` : `Artistkännarna: ${stat[id].artists} rätt artister`));
   give('aldst', (id) => (stat[id].oldest == null ? 0 : 3000 - yearOf(stat[id].oldest)), (id) => `Tidsresenärerna: ${yearOf(stat[id].oldest)} hamnade rätt`);
-  for (const id of ids) out[id] ??= { kind: 'lyssnare', text: 'Bästa lyssnarna' };
+  for (const id of ids) out[id] ??= { kind: 'lyssnare', text: g.foto ? 'Bästa minnet' : 'Bästa lyssnarna' };
   return out;
 }
 
-const card = (i) => ({ i, artist: LATAR[i].artist, title: LATAR[i].title, year: LATAR[i].year });
+// Ett kort som det visas. Ett foto har sin fil med, så att bilden kan ritas i linjen.
+const cardIn = (list, i) => ({ i, artist: list[i].artist, title: list[i].title, year: list[i].year, ...(list[i].file ? { file: list[i].file } : {}) });
 
 // Låten är hemlig tills svaret visas. Lagen ser sin egen placering, värden ser alla och kan se låten bakom ett tryck.
 export function view(room, ctx) {
@@ -454,6 +497,8 @@ export function view(room, ctx) {
     // En i taget: platserna ligger öppet, som korten på ett bord. Bara artisten är hemlig.
     picks[id] = open || ctx.isAdmin || own === id ? { ...p } : g.steal ? { slot: p.slot, buy: p.buy, locked: p.locked, pass: p.pass, at: p.at } : { locked: p.locked, at: p.at };
   }
+  const list = listOf(g);
+  const card = (i) => cardIn(list, i);
   const now = g.song == null ? null : open || g.textOnly ? card(g.song) : null;
   const out = {
     step: g.step,
@@ -465,6 +510,9 @@ export function view(room, ctx) {
     nextSpot: g.steal && !g.over && g.step !== 'end' ? spotFor(room, g.round + 1, g.offset ?? 0) : null, // före första låten: laget som börjar
     stealAt: g.stealAt ?? null,
     lage: g.lage,
+    foto: Boolean(g.foto),
+    // Fotot som lagen ska placera: bara filen, aldrig året. Filnamnet säger inget om när bilden togs.
+    photo: g.foto && g.song != null && ['listen', 'steal', 'reveal'].includes(g.step) ? list[g.song].file : null,
     music: g.music,
     buy: BUY,
     tokenMax: TOKEN_MAX,
@@ -472,7 +520,7 @@ export function view(room, ctx) {
     tokens: { ...g.tokens },
     song: now, // låten, när den får visas
     options: g.step === 'listen' || g.step === 'steal' || open ? [...g.options] : [],
-    right: open ? song(g.song).artist : null,
+    right: open ? list[g.song].artist : null,
     textOnly: g.textOnly,
     replay: g.replay,
     picks,
@@ -494,8 +542,18 @@ export function effect(room) {
   const g = room.latlinjen;
   const player = room.settings?.hogtalare;
   if (!g || !g.music || !player || g.song == null || !['listen', 'steal', 'reveal'].includes(g.step)) return null;
-  const s = song(g.song);
+  const s = LATAR[g.song];
   return { play: { player, artist: s.artist, title: s.title, uri: s.uri, n: `${g.round}:${g.replay}` } };
+}
+
+// Får det här fotot lämnas ut? Bara fotot som spelas nu och foton som ligger i någon linje. Kommande foton
+// stannar på servern, så att ingen kan bläddra i förväg.
+export function fotoAllowed(room, file) {
+  const g = room.latlinjen;
+  if (room.game !== 'latlinjen' || room.phase !== 'game' || !g?.foto || !g.cards) return false;
+  const shown = new Set(Object.values(g.lines).flat());
+  if (g.song != null && ['listen', 'steal', 'reveal'].includes(g.step)) shown.add(g.song);
+  return [...shown].some((i) => g.cards[i]?.file === file);
 }
 
 export const logKey = (room) => (room.latlinjen ? `${room.latlinjen.round}|${room.latlinjen.step}` : '');

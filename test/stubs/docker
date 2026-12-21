@@ -63,6 +63,23 @@ case "${1:-}" in
     fil="${!#}"
     cat "$REPO/${fil#/app/}" ;;
   exec)
+    # Immich för fotolinjen-exportera: databasen svarar ur $STUB/immich.txt (id|år|ort|förhandsvisning),
+    # och ffmpeg "sparar om" en bild genom att skriva ut dess sökväg. Utan filen immich.txt finns ingen Immich.
+    for a in "$@"; do
+      case "$a" in
+        immich-postgres)
+          [ -f "$STUB/immich.txt" ] || exit 1
+          id="$(grep -oE "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}" <<< "$*" | head -1)"
+          [ -n "$id" ] && grep -m1 "^$id|" "$STUB/immich.txt" | cut -d'|' -f2-
+          exit 0 ;;
+        immich)
+          [ -f "$STUB/immich.txt" ] || exit 1
+          prev=""
+          for b in "$@"; do [ "$prev" = "-i" ] && { [ "$b" = "/trasig.jpeg" ] && exit 1; printf 'jpeg:%s' "$b"; }; prev="$b"; done
+          exit 0 ;;
+        boardgames) break ;;
+      esac
+    done
     # docker exec boardgames node deploy/kontroll.js
     cd "$REPO" && PORT="$(envv BOARDGAMES_PORT)" DATA_DIR="$POOL_APPDATA/boardgames/data" \
       ADMIN_PIN="$(envv ADMIN_PIN)" WIFI_SSID="$(envv WIFI_SSID)" \

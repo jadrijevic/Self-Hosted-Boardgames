@@ -144,6 +144,10 @@ PHOTO = ('<svg xmlns="http://www.w3.org/2000/svg" width="640" height="427" viewB
          '<rect width="640" height="427" fill="#4A7A9C"/><circle cx="480" cy="110" r="60" fill="#F3D27A"/>'
          '<path d="M0 330 L160 210 L300 300 L450 180 L640 320 V427 H0Z" fill="#2E4E3A"/></svg>')
 
+# Ett stående foto ur familjens album (Låtlinjen med foton).
+PORTRAIT = ('<svg xmlns="http://www.w3.org/2000/svg" width="480" height="640" viewBox="0 0 480 640">'
+            '<rect width="480" height="640" fill="#7A5C9C"/><circle cx="240" cy="230" r="110" fill="#F3D2B0"/></svg>')
+
 # Ett foto som det kommer från Wikimedia Commons, som PNG: en toning i färg, bredare än 16:10 så att det beskärs.
 def png(w, h):
     rows = b"".join(b"\x00" + b"".join(bytes((x * 255 // w, y * 255 // h, 140)) for x in range(w)) for y in range(h))
@@ -200,6 +204,7 @@ def main():
                     page.route("**/wifi", lambda route: route.fulfill(json={"ssid": None}))
                 page.route("**/bild/nu*", lambda route: route.fulfill(content_type="image/svg+xml", body=PHOTO))
                 page.route("**/foto/nu/*", lambda route: route.fulfill(content_type="image/svg+xml", body=PHOTO))
+                page.route("**/fotolinjen/*", lambda route: route.fulfill(content_type="image/svg+xml", body=PORTRAIT if "/hog" in route.request.url else PHOTO))
                 page.goto(URL + path)
                 page.wait_for_selector(wait)
                 page.wait_for_function("[...document.images].filter((i) => i.getAttribute('src')).every((i) => i.complete && i.naturalWidth)")

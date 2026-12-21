@@ -839,6 +839,15 @@ input{font:inherit;padding:10px 12px;border-radius:12px;border:2px solid var(--l
 /* Svaret: året vänds fram efter trumvirveln, sedan rör sig korten lag för lag. */
 .ll-reveal .ll-top{padding-right:25vw}
 .ll-reveal .ll-vinyl{width:14vh;height:14vh}
+.ll-photo{--ph:34vh;flex:none;border-radius:1.6vh;overflow:hidden;background:rgba(0,0,0,.35);box-shadow:0 2vh 5vh rgba(0,0,0,.6)}
+.ll-photo img{display:block;height:var(--ph);width:auto;max-width:44vw;object-fit:contain}
+.ll-reveal .ll-photo,.ll-ans .ll-photo,.ll-tur .ll-photo{--ph:24vh}
+.ll-photo.empty{width:24vh;height:24vh;display:grid;place-items:center;font-size:10vh}
+.ll-hero .ll-photo.empty{width:24vh;height:24vh}
+.card2 .ll-photo{height:auto;max-width:100%;width:100%;border-radius:12px;box-shadow:none}
+.card2 .ll-photo img{width:100%;height:auto;max-width:100%;max-height:46vh}
+.card2 .ll-photo.empty{width:100%}
+.card2 .ll-photo.empty{height:20vh;font-size:12vh}
 .ll-yearbox{flex:none;display:grid;place-items:center;min-width:24vh;height:14vh;padding:0 2vh;border-radius:2.4vh;background:#F5C342;color:#1B1030;font-size:10vh;font-weight:900;font-variant-numeric:tabular-nums;box-shadow:0 1.5vh 4vh rgba(0,0,0,.45)}
 .ll-qm,.ll-y{grid-area:1/1}
 .ll-qm{animation:ll-out .15s linear var(--d) both}

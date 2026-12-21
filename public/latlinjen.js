@@ -13,16 +13,21 @@ const STAGGER_MS = 300; // lag för lag
 const NEXT_AFTER_MS = 6000; // samma som spelets NEXT_AFTER_MS
 
 // Färgen följer året, från 1950-talets rött till 2020-talets lila.
-const hue = (y) => Math.round(Math.max(0, Math.min(1, (y - 1950) / 76)) * 290);
+const hue = (y) => (CUR?.foto ? Math.round(Math.max(0, Math.min(1, (y - 2010) / 17)) * 290) : Math.round(Math.max(0, Math.min(1, (y - 1950) / 76)) * 290));
 const ms = (at, now, plus = 0) => `${(at ?? now) + plus - now}ms`;
 const head = (g) => `Låt ${g.round + 1}`;
 const count = (g, id) => g.lines[id]?.length ?? 0;
 
-const RULES = (g) => (g.steal ? [
+const RULES = (g) => (g.foto ? PHOTO_RULES(g) : g.steal ? [
   `${g.music ? 'En låt spelas.' : 'En låt står på skärmen.'} Laget i tur lägger den i sin tidslinje, och alla ser var.`,
   'Tror ni att de har fel? Lägg en pollett där låten hör hemma. Har ni rätt är låten er.',
   `${g.music ? 'Rätt artist ger laget i tur en pollett.' : 'Varje lag har två polletter.'} Först till ${g.target} låtar vinner.`,
 ] : RULES_ALL(g));
+const PHOTO_RULES = (g) => [
+  g.steal ? 'Ett foto ur familjens album visas. Laget i tur lägger det efter året det togs, och alla ser var.' : 'Ett foto ur familjens album visas. Lägg det efter året det togs, i er tidslinje på mobilen.',
+  g.steal ? 'Tror ni att de har fel? Lägg en pollett där fotot hör hemma. Har ni rätt är fotot ert.' : `Hamnar det rätt stannar det kvar. Först till ${g.target} foton vinner.`,
+  g.steal ? `Rätt plats ger laget i tur en pollett. Först till ${g.target} foton vinner.` : 'Gissa var fotot togs också. Rätt ger en pollett, och tre polletter köper ett foto.',
+];
 const RULES_ALL = (g) => [
   'En låt spelas i högtalaren. Lägg den där den hör hemma i er tidslinje på mobilen.',
   `Hamnar den rätt stannar den kvar. Först till ${g.target} låtar vinner.`,
@@ -41,6 +46,7 @@ export function action(d) {
     case 'next': case 'replay': case 'skip': case 'endGame': return { t: d.do };
     case 'setLage': return { t: 'setLage', lage: d.lage };
     case 'setMal': return { t: 'setMal', n: Number(d.n) };
+    case 'setKort': return { t: 'setKort', kort: d.kort };
     case 'setHogtalare': return { t: 'setHogtalare', id: d.id ?? '' };
     default: return null;
   }
@@ -59,7 +65,11 @@ export function speech() {
 // Med fler än åtta kort i en linje står året kort (’87), så att det får plats i full storlek.
 const card = (c, cls = '', extra = '', short = false) => `<div class="ll-card${cls}" style="--h:${hue(c.year)}${extra}"><b>${short ? `’${String(c.year).slice(2)}` : c.year}</b></div>`;
 const tokens = (n) => (n ? `<span class="ll-tok" title="polletter">${n}</span>` : '');
-const vinyl = (spin, label = '?') => `<div class="ll-vinyl${spin ? ' spin' : ''}" aria-hidden="true"><div class="ll-label">${esc(label)}</div></div>`;
+// Spelet som ritas just nu. Med familjens foton är skivan fotot och orden handlar om bilder (se ord nedan).
+let CUR = null;
+const vinyl = (spin, label = '?') => (CUR?.foto
+  ? `<div class="ll-photo${CUR.photo ? '' : ' empty'}" aria-hidden="true">${CUR.photo ? `<img src="/fotolinjen/${esc(CUR.photo)}.jpg" alt="">` : '<span>📷</span>'}</div>`
+  : `<div class="ll-vinyl${spin ? ' spin' : ''}" aria-hidden="true"><div class="ll-label">${esc(label)}</div></div>`);
 const eq = () => `<div class="ll-eq" aria-hidden="true">${Array.from({ length: 7 }, (_, k) => `<i style="--k:${k}"></i>`).join('')}</div>`;
 const between = (line, k) => {
   if (!line.length) return 'Var som helst';
@@ -67,7 +77,7 @@ const between = (line, k) => {
   if (k === line.length) return `Efter ${line.at(-1).year}`;
   return `Mellan ${line[k - 1].year} och ${line[k].year}`;
 };
-const songLine = (c) => `${esc(c.title)} · ${esc(c.artist)}`;
+const songLine = (c) => (CUR?.foto ? esc(c.artist ?? 'Okänd plats') : `${esc(c.title)} · ${esc(c.artist)}`);
 
 // Lagens linjer under svaret: den nya låten med där laget lade den, och om det var rätt.
 function revealLine(g, id) {
@@ -118,7 +128,7 @@ const reached = (s, g) => s.teams.filter((t) => count(g, t.id) + (g.result?.[t.i
 
 // ---- storbild ----
 
-export function stage(s, now) {
+function stage0(s, now) {
   const g = s.latlinjen;
   if (g.steal && ['listen', 'steal', 'reveal'].includes(g.step)) return turStage(s, g, now);
   if (g.step === 'intro') {
@@ -212,11 +222,11 @@ function result(g, mine) {
     ? `<p class="ll-good">${r.bought ? 'Köpt!' : 'Rätt!'}</p><p class="txt">${esc(c.title)} kom ${c.year}${r.bought ? '. Det kostade tre polletter.' : ' och stannar i er linje.'}</p>`
     : r.placed ? `<p class="ll-bad">Fel plats</p><p class="txt">${esc(c.title)} kom ${c.year}. Ni lade den ${between(g.lines[mine] ?? [], r.slot).toLowerCase()}.</p>`
       : `<p class="ll-bad">Ingen plats vald</p><p class="txt">${esc(c.title)} kom ${c.year}.</p>`;
-  const art = g.music && !g.textOnly ? (r.artist ? `<p class="txt">Rätt artist${r.token ? ': en pollett till' : ', men ni har redan fem polletter'}.</p>` : `<p class="txt">Det var ${esc(g.right)}.</p>`) : '';
+  const art = (g.music || g.foto) && !g.textOnly ? (r.artist ? `<p class="txt">Rätt artist${r.token ? ': en pollett till' : ', men ni har redan fem polletter'}.</p>` : `<p class="txt">Det var ${esc(g.right)}.</p>`) : '';
   return `${what}${art}`;
 }
 
-export function player(s, now) {
+function player0(s, now) {
   const g = s.latlinjen;
   const mine = s.me.role === 'team' ? s.me.team : null;
   const sub = g.step === 'intro' ? 'snart börjar det' : g.step === 'end' ? 'slut' : `${head(g)}${mine ? ` · ${count(g, mine)} av ${g.target} låtar` : ''}`;
@@ -266,12 +276,12 @@ const board = (s, g) => `<div class="board">${s.teams.map((t) => `<div class="br
 
 // ---- värd ----
 
-export function admin(s, now, armed) {
+function admin0(s, now, armed) {
   const g = s.latlinjen;
   const speaker = (s.speakers ?? []).find((h) => h.id === s.settings?.hogtalare)?.name;
   let main = '';
   if (g.step === 'intro') {
-    main = `<p class="muted">${g.music ? `Låtarna spelas i ${esc(speaker ?? 'högtalaren')}.` : 'Ingen högtalare är vald. Låtarna visas som text, och lagen gissar året.'} Storbilden har en egen knapp för att starta och gå vidare.</p>
+    main = `<p class="muted">${g.foto ? 'Fotona visas på storbilden och i mobilerna, utan datum.' : g.music ? `Låtarna spelas i ${esc(speaker ?? 'högtalaren')}.` : 'Ingen högtalare är vald. Låtarna visas som text, och lagen gissar året.'} Storbilden har en egen knapp för att starta och gå vidare.</p>
       <button class="btn big2" data-do="next">Första låten</button>`;
   } else if (g.step === 'steal') {
     const sec = g.secret ? `<details class="ll-secret"><summary>Visa låten (bara för dig)</summary><p>${songLine(g.secret)}, ${g.secret.year}</p></details>` : '';
@@ -304,7 +314,7 @@ export function admin(s, now, armed) {
 }
 
 // Lobbyn: vilka låtar, hur långt och vilken högtalare.
-export function lobby(s) {
+function lobby0(s) {
   const lage = s.settings.lage ?? 'blandat';
   const mal = s.settings.mal ?? 8;
   const LAGE = { blandat: 'Blandat', vuxen: 'Bara vuxna', barn: 'Bara barn' };
@@ -344,7 +354,7 @@ const stolenBy = (s, g) => s.teams.find((t) => g.result?.[t.id]?.stole);
 // har valt, och de andra lagens polletter står ovanför sina platser. Korten är stora när linjen är
 // kort och krymper när den växer, och har låtens titel så länge den får plats.
 function bigCard(c, wide, cls = '', extra = '') {
-  return `<div class="ll-card${cls}" style="--h:${hue(c.year)}${extra}"><b>${wide ? c.year : `’${String(c.year).slice(2)}`}</b>${wide ? `<span class="ll-ct">${esc(c.title)}</span>` : ''}</div>`;
+  return `<div class="ll-card${cls}" style="--h:${hue(c.year)}${extra}"><b>${wide ? c.year : `’${String(c.year).slice(2)}`}</b>${wide ? `<span class="ll-ct">${esc(CUR?.foto ? c.artist ?? '' : c.title)}</span>` : ''}</div>`;
 }
 function bigLine(s, g, now) {
   const line = g.lines[g.spot] ?? [];
@@ -473,11 +483,39 @@ function turPlayer(s, g, now, mine, top) {
   else if (isSpot) what = `<p class="ll-bad">Fel plats</p><p class="txt">${esc(g.song.title)} kom ${g.song.year}.${thief ? ` Låten gick till ${lag(s, thief.id)}, som lade sin pollett rätt.` : ''}</p>`;
   else if (r?.challenged) what = `<p class="ll-bad">Polletten låg fel</p><p class="txt">${esc(g.song.title)} kom ${g.song.year}.</p>`;
   else what = `<p class="lbl">${g.result?.[g.spot]?.right ? `${spot} hade rätt` : thief ? `${lag(s, thief.id)} snodde låten` : 'Ingen fick den'}</p><p class="txt">${esc(g.song.title)} kom ${g.song.year}.</p>`;
-  const art = g.music && !g.textOnly && r?.quiz ? (r.artist ? `<p class="txt">Rätt artist${r.token ? ': en pollett till' : ', men ni har redan fem polletter'}.</p>` : `<p class="txt">Det var ${esc(g.right)}.</p>`) : '';
+  const art = (g.music || g.foto) && !g.textOnly && r?.quiz ? (r.artist ? `<p class="txt">Rätt artist${r.token ? ': en pollett till' : ', men ni har redan fem polletter'}.</p>` : `<p class="txt">Det var ${esc(g.right)}.</p>`) : '';
   const own = (g.lines[mine] ?? []).map((c) => pcard(c));
   if (r?.right) own.splice(r.at, 0, pcard(g.song, ' ok'));
   const win = g.over ? reached(s, g) : [];
   const over = win.length ? `<p class="lbl">${lag(s, win[0].id)} når ${g.target}!</p>` : '';
   return `${top}<section class="card2 ll-pnow ll-ans" style="--d:${d}"><p class="ll-pyear"><span class="ll-qm">?</span><span class="ll-y">${g.song.year}</span></p><p class="ll-ptitle">${songLine(g.song)}</p></section>
     <div class="ll-later" style="--d:${ms(g.revealAt, now, CARDS_MS)}"><section class="card2">${what}${art}${over}</section>${mine ? `<section class="card2 ll-pline"><p class="lbl">Er linje</p>${own.join('')}</section>` : board(s, g)}</div>`;
+}
+
+// Med familjens foton är korten bilder: samma spel, andra ord. Bara hela ord byts, så att ett lagnamn
+// som innehåller ordet låt i ett längre ord får vara i fred. "Bild" är en-ord som "låt", så böjningen håller.
+const L = '[A-Za-zÅÄÖåäöÉé]';
+const ORD = [
+  ['Låtlinjen', 'Fotolinjen'], ['Vilket år kom låten\\?', 'Vilket år togs bilden?'], ['Vilket år kom den\\?', 'Vilket år togs den?'],
+  ['Vem är det\\?', 'Var togs den?'], ['Rätt artist', 'Rätt plats'], ['rätt artist', 'rätt plats'], ['artisten', 'platsen'], ['Artist:', 'Plats:'],
+  ['Låtarna', 'Bilderna'], ['låtarna', 'bilderna'], ['Låten', 'Bilden'], ['låten', 'bilden'], ['låtens', 'bildens'], ['låtar', 'bilder'], ['Låt', 'Bild'], ['låt', 'bild'], ['kom', 'togs'],
+].map(([a, b]) => [new RegExp(`(?<!${L})${a}(?!${L})`, 'g'), b]);
+export function ord(html, foto) {
+  return foto ? ORD.reduce((t, [re, b]) => t.replace(re, b), html) : html;
+}
+export function stage(s, now) { CUR = s.latlinjen; return ord(stage0(s, now), CUR?.foto); }
+export function player(s, now) { CUR = s.latlinjen; return ord(player0(s, now), CUR?.foto); }
+export function admin(s, now, armed) { CUR = s.latlinjen; return ord(admin0(s, now, armed), CUR?.foto); }
+export function lobby(s) {
+  const foto = s.settings.kort === 'foton';
+  CUR = { foto };
+  const n = s.fotokort ?? 0;
+  const pick = `<p class="lbl">Korten</p><div class="gtwo"><button class="btn ghost${foto ? '' : ' on'}" data-do="setKort" data-kort="latar">Låtar</button><button class="btn ghost${foto ? ' on' : ''}" data-do="setKort" data-kort="foton">Familjens foton</button></div>`;
+  if (!foto) return pick + lobby0(s);
+  const info = n ? `${n} foton ur familjens album finns på servern. Lagen gissar året de togs, och var.` : 'Inga foton finns på servern än. De läggs dit med deploy/fotolinjen-exportera-v1.sh.';
+  const steal = s.settings.steal === true;
+  const mal = s.settings.mal ?? 8;
+  return ord(`${pick}<div class="gtwo"><button class="btn ghost${steal ? '' : ' on'}" data-do="setSteal" data-on="0">Alla samtidigt</button><button class="btn ghost${steal ? ' on' : ''}" data-do="setSteal" data-on="1">En i taget, med stöld</button></div>
+    <div class="gthree">${[6, 8, 10].map((k) => `<button class="btn ghost${mal === k ? ' on' : ''}" data-do="setMal" data-n="${k}">Först till ${k}</button>`).join('')}</div>
+    <p class="muted">${info}</p>`, true);
 }
