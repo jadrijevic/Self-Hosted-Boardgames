@@ -85,7 +85,7 @@ while IFS= read -r rad || [ -n "$rad" ]; do
   plats=""
   [ "$id" != "$rad" ] && plats="${rad#*|}"
   [[ "$id" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]] || { say "hoppar över, inget Immich-id: $rad"; continue; }
-  svar="$(docker exec -i "$DB" psql -U immich -d immich -At -F '|' -c "select extract(year from e.\"dateTimeOriginal\")::int, coalesce(e.city, ''), f.path from asset a join asset_exif e on e.\"assetId\" = a.id join asset_file f on f.\"assetId\" = a.id and f.type = 'preview' where a.id = '$id' and a.\"deletedAt\" is null limit 1" 2>/dev/null)"
+  svar="$(docker exec "$DB" psql -U immich -d immich -At -F '|' -c "select extract(year from e.\"dateTimeOriginal\")::int, coalesce(e.city, ''), f.path from asset a join asset_exif e on e.\"assetId\" = a.id join asset_file f on f.\"assetId\" = a.id and f.type = 'preview' where a.id = '$id' and a.\"deletedAt\" is null limit 1" 2>/dev/null)"
   ar="${svar%%|*}"
   rest="${svar#*|}"
   ort="${rest%%|*}"

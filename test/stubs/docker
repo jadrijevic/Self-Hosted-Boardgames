@@ -69,6 +69,8 @@ case "${1:-}" in
       case "$a" in
         immich-postgres)
           [ -f "$STUB/immich.txt" ] || exit 1
+          # Som riktiga docker: med -i läses skriptets standardinmatning, och en läsloop tappar resten av raderna.
+          case " $* " in *" -i "*) cat > /dev/null ;; esac
           id="$(grep -oE "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}" <<< "$*" | head -1)"
           [ -n "$id" ] && grep -m1 "^$id|" "$STUB/immich.txt" | cut -d'|' -f2-
           exit 0 ;;
