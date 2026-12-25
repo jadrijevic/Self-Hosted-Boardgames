@@ -237,3 +237,17 @@ test('går loggen inte att skriva går spelet vidare ändå', async () => {
     console.error = original;
   }
 });
+
+test('låtboken fylls ur loggen första gången servern startar med den, och bara då', async () => {
+  const dataDir = mkdtempSync(path.join(tmpdir(), 'boardgames-'));
+  const row = (artist, title, n) => JSON.stringify({ at: `2026-12-25T17:0${n}:00.000Z`, game: 'latlinjen', phase: 'game', song: { artist, title, year: 1980 } });
+  writeFileSync(path.join(dataDir, 'events.jsonl'), `${[row('A', 'ett', 1), row('B', 'två', 2), row('A', 'ett', 3)].join('\n')}\ntrasig rad\n`);
+  const heard = () => JSON.parse(readFileSync(path.join(dataDir, 'room.json'), 'utf8')).heard;
+  await (await startServer({ port: 0, dataDir })).close();
+  assert.deepEqual(heard(), ['B|två', 'A|ett']);
+  // Nästa gång gäller det sparade läget, inte loggen.
+  const room = JSON.parse(readFileSync(path.join(dataDir, 'room.json'), 'utf8'));
+  writeFileSync(path.join(dataDir, 'room.json'), JSON.stringify({ ...room, heard: ['C|tre'] }));
+  await (await startServer({ port: 0, dataDir })).close();
+  assert.deepEqual(heard(), ['C|tre']);
+});

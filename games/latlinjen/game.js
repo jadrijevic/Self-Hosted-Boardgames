@@ -46,44 +46,60 @@ const listOf = (g) => g?.cards ?? LATAR;
 const yearIn = (list, i) => list[i].year;
 const yearOf = (i) => LATAR[i].year;
 
+// Låtboken: det som har spelats, i den ordning det spelades (room.heard). Den följer med mellan spelen, så
+// att en låt inte kommer tillbaka förrän alla andra har spelats. Titeln och artisten är nyckeln, inte numret
+// i listan, så att boken håller när listan växer. Boken bär låten som spelas nu och skickas aldrig till någon.
+const keyOf = (list, i) => (list[i].file ? `foto|${list[i].file}` : `${list[i].artist}|${list[i].title}`);
+const HEARD_MAX = 2000;
+function remember(room, list, i) {
+  const key = keyOf(list, i);
+  room.heard = [...(Array.isArray(room.heard) ? room.heard : []).filter((k) => k !== key), key].slice(-HEARD_MAX);
+}
+// Det som inte har spelats först, blandat. Sedan det som har spelats, med det äldsta först.
+function freshFirst(pool, list, heard, rng) {
+  const at = new Map((Array.isArray(heard) ? heard : []).map((k, n) => [k, n]));
+  const when = (i) => at.get(keyOf(list, i)) ?? -1;
+  return shuffle(pool, rng).sort((a, b) => when(a) - when(b));
+}
+
 // Kortleken. Blandat: var tredje låt är en som barnen känner. Bara barn: bara sådana.
 // Varje lag får en egen startlåt, från mitten av listan så att det finns plats både före och efter.
 // Inga två startlåtar är från samma år, och ingen av dem ligger i högen.
-const drawStarts = (pool, year, teams, rng) => {
+const drawStarts = (pool, year, teams) => {
   const out = [];
-  for (const i of shuffle(pool, rng)) if (out.length < teams && !out.some((x) => year(x) === year(i))) out.push(i);
+  for (const i of pool) if (out.length < teams && !out.some((x) => year(x) === year(i))) out.push(i);
   // Fler lag än årtal: då får två startkort vara från samma år, men aldrig vara samma kort.
   for (const i of pool) if (out.length < teams && !out.includes(i)) out.push(i);
   return out;
 };
-export function buildDeck(lage, rng, teams = 1) {
+export function buildDeck(lage, rng, teams = 1, heard = []) {
   const all = LATAR.map((s, i) => i);
   const pool = lage === 'barn' ? all.filter((i) => LATAR[i].barn) : all;
   const [lo, hi] = START_YEARS[lage] ?? START_YEARS.blandat;
-  const starts = drawStarts(pool.filter((i) => yearOf(i) >= lo && yearOf(i) <= hi), yearOf, teams, rng);
+  const starts = drawStarts(freshFirst(pool.filter((i) => yearOf(i) >= lo && yearOf(i) <= hi), LATAR, heard, rng), yearOf, teams);
   const rest = pool.filter((i) => !starts.includes(i));
   let deck;
   if (lage === 'blandat') {
-    const kids = shuffle(rest.filter((i) => LATAR[i].barn), rng);
-    const grown = shuffle(rest.filter((i) => !LATAR[i].barn), rng);
+    const kids = freshFirst(rest.filter((i) => LATAR[i].barn), LATAR, heard, rng);
+    const grown = freshFirst(rest.filter((i) => !LATAR[i].barn), LATAR, heard, rng);
     deck = [];
     while (kids.length || grown.length) {
       for (let k = 0; k < 2 && grown.length; k++) deck.push(grown.shift());
       if (kids.length) deck.push(kids.shift());
       else if (!grown.length) break;
     }
-  } else deck = shuffle(rest, rng);
+  } else deck = freshFirst(rest, LATAR, heard, rng);
   return { starts, deck: deck.slice(0, MAX_SONGS) };
 }
 
 // Familjens foton: startbilderna är från mitten av åren, så att det finns plats både före och efter.
-export function buildPhotoDeck(cards, rng, teams = 1) {
+export function buildPhotoDeck(cards, rng, teams = 1, heard = []) {
   const order = cards.map((c, i) => i).sort((a, b) => cards[a].year - cards[b].year);
   // Den mittersta tredjedelen, eller så många som lagen behöver.
   const n = Math.max(teams, Math.ceil(order.length / 3));
   const from = Math.floor((order.length - n) / 2);
-  const starts = drawStarts(order.slice(from, from + n), (i) => cards[i].year, teams, rng);
-  return { starts, deck: shuffle(order.filter((i) => !starts.includes(i)), rng).slice(0, MAX_SONGS) };
+  const starts = drawStarts(freshFirst(order.slice(from, from + n), cards, heard, rng), (i) => cards[i].year, teams);
+  return { starts, deck: freshFirst(order.filter((i) => !starts.includes(i)), cards, heard, rng).slice(0, MAX_SONGS) };
 }
 
 // Fyra platser att välja bland, den rätta och tre andra ur fotona. Ett foto utan plats, eller för få
@@ -108,7 +124,10 @@ export function photoCards(list) {
 export function artistOptions(i, rng) {
   const right = LATAR[i].artist;
   const names = new Set([right]);
-  const others = (same) => shuffle(LATAR.filter((s) => s.artist !== right && (decade(s.year) === decade(LATAR[i].year)) === same), rng);
+  // En artist som sjunger på låten får inte vara ett felaktigt val: Elton John står inte bredvid Elton John & Dua Lipa.
+  const parts = (a) => a.split(' & ');
+  const shares = (a) => parts(a).some((p) => parts(right).includes(p));
+  const others = (same) => shuffle(LATAR.filter((s) => !shares(s.artist) && (decade(s.year) === decade(LATAR[i].year)) === same), rng);
   for (const s of others(true)) { if (names.size >= 2) break; names.add(s.artist); }
   for (const s of others(false)) { if (names.size >= 4) break; names.add(s.artist); }
   return shuffle([...names], rng);
@@ -138,7 +157,8 @@ export function start(room, now = Date.now(), rng = Math.random) {
   const cards = foto ? photoCards(room.fotokort) : null;
   if (foto && cards.length < MIN_FOTON) return `Det finns ${cards.length} foton på servern. Det behövs minst ${MIN_FOTON}.`;
   const offset = room.settings?.steal ? Math.floor(rng() * ids.length) : 0; // vilket lag som börjar lottas
-  const { starts, deck } = foto ? buildPhotoDeck(cards, rng, ids.length) : buildDeck(lage, rng, ids.length);
+  const { starts, deck } = foto ? buildPhotoDeck(cards, rng, ids.length, room.heard) : buildDeck(lage, rng, ids.length, room.heard);
+  for (const i of starts) remember(room, cards ?? LATAR, i); // startkorten har alla sett
   room.latlinjen = {
     step: 'intro',
     lage,
@@ -186,6 +206,7 @@ export function spotFor(room, turn, offset = 0) {
 function beginSong(room, now, rng) {
   const g = room.latlinjen;
   g.song = g.deck.shift();
+  remember(room, listOf(g), g.song);
   g.round += 1;
   g.options = g.foto ? placeOptions(g.cards, g.song, rng) : g.music ? artistOptions(g.song, rng) : [];
   g.textOnly = !g.music && !g.foto;

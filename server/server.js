@@ -13,7 +13,7 @@ import { newRoom, addDevice, apply, viewFor, prune, isValidRoom, normalize, tick
 import { wifiPayload } from './wifi.js';
 
 const FOTO_FIL = /^[a-z0-9]{8,40}$/; // filnamnen i fotolinjen: slumpade, så att de inte säger något om bilden
-import { createLog, summary } from './log.js';
+import { createLog, summary, parse, heardSongs } from './log.js';
 import { GAMES } from './games.js';
 import { voice } from './rost.js';
 import { saver, writeWhole } from './save.js';
@@ -105,6 +105,7 @@ export async function startServer({ port = 8080, dataDir = './data', adminPin, p
   };
   loadFotokort();
   const log = createLog(dataDir);
+  if (!Array.isArray(room.heard)) room.heard = heardSongs(parse(await log.raw())); // Låtlinjens låtbok, första gången ur loggen
   await log.boot(room);
   const conns = new Map(); // ws -> { token, kind, isAdmin }
   let saveTimer = null;

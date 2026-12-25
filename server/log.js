@@ -64,6 +64,13 @@ export function parse(text) {
   return out;
 }
 
+// Låtarna som Låtlinjen har spelat enligt loggen, i den ordning de spelades. Låtboken (room.heard) fylls
+// härifrån första gången, så att kvällarna före den räknas med.
+export function heardSongs(lines) {
+  const keys = lines.filter((l) => l.game === 'latlinjen' && l.song?.artist && l.song?.title).map((l) => `${l.song.artist}|${l.song.title}`);
+  return [...new Set(keys.reverse())].reverse();
+}
+
 // Delar loggen i kvällar: från att ett spel startar till att det avslutas. Raden som avslutar följer med, för sluttiden.
 export function evenings(lines) {
   const out = [];
