@@ -87,7 +87,9 @@ export function loadGame(id) {
 export function runClocks(now) {
   setInterval(() => {
     for (const el of document.querySelectorAll('[data-ends]')) {
-      el.textContent = Math.max(0, Math.ceil((Number(el.dataset.ends) - now()) / 1000));
+      const left = Math.max(0, Math.ceil((Number(el.dataset.ends) - now()) / 1000));
+      el.textContent = left;
+      el.classList.toggle('last', left <= 5);
     }
   }, 200);
 }

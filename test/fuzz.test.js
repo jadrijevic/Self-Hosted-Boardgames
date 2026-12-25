@@ -91,9 +91,9 @@ test('spelen utöver Syna kastar aldrig, vilka meddelanden som än kommer', asyn
   const rnd = seeded(77);
   const pick = (list) => list[Math.floor(rnd() * list.length)];
   // Alla spels meddelandetyper och några till. Varje spel får också de andras.
-  const types = ['next', 'endGame', 'start', 'reset', 'stay', 'home', 'guess', 'lockGuess', 'answer', 'stroke', 'undoStroke', 'clearPart', 'donePart', 'pick', 'brake', 'pause', 'setResor', 'svar', 'klar', 'setPlats', 'ljud', 'setHogtalare', 'foto', 'fotoBort', 'vote', 'voteClose', 'voteReset', 'setLage', 'setKonduktor', 'setLjus', 'hemsvar', 'hemresaAdd', 'hemresaDel', 'setHemresa', 'lok', 'setPeople', 'choose', 'leave', 'setGame', 'hello', 'place', 'artist', 'buy', 'lock', 'replay', 'skip', 'setMal', 'steal', 'pass', 'setSteal', 'setProgram', 'setKort', 'more', 'bank'];
-  const keys = ['kort', 'team', 'value', 'points', 'part', 'word', 'option', 'count', 'game', 'role', 'on', 'id', 'n', 'lat', 'lon', 'year', 'slot', 'name', 'pick', 'key', 'by'];
-  const odd = [undefined, null, 0, -1, 1, 3, 1e9, NaN, '', 'x', 'rod', 'bla', '__proto__', 'constructor', [], {}, [[1, 2, 3]], [[0, 0, 1000, 1000]], true, 'foton'];
+  const types = ['next', 'endGame', 'start', 'reset', 'stay', 'home', 'guess', 'lockGuess', 'answer', 'stroke', 'undoStroke', 'clearPart', 'donePart', 'pick', 'brake', 'pause', 'setResor', 'svar', 'klar', 'setPlats', 'ljud', 'setHogtalare', 'foto', 'fotoBort', 'vote', 'voteClose', 'voteReset', 'setLage', 'setKonduktor', 'setLjus', 'hemsvar', 'hemresaAdd', 'hemresaDel', 'setHemresa', 'lok', 'setPeople', 'choose', 'leave', 'setGame', 'hello', 'place', 'artist', 'buy', 'lock', 'replay', 'skip', 'setMal', 'steal', 'pass', 'setSteal', 'setProgram', 'setKort', 'setTempo', 'more', 'bank'];
+  const keys = ['kort', 'tempo', 'team', 'value', 'points', 'part', 'word', 'option', 'count', 'game', 'role', 'on', 'id', 'n', 'lat', 'lon', 'year', 'slot', 'name', 'pick', 'key', 'by'];
+  const odd = [undefined, null, 0, -1, 1, 3, 1e9, NaN, '', 'x', 'rod', 'bla', '__proto__', 'constructor', [], {}, [[1, 2, 3]], [[0, 0, 1000, 1000]], true, 'foton', 'hets'];
   for (const id of Object.keys(GAMES).filter((g) => g !== 'syna')) {
     for (let game = 0; game < 30; game++) {
       const room = newRoom(2 + Math.floor(rnd() * 5));
@@ -110,6 +110,8 @@ test('spelen utöver Syna kastar aldrig, vilka meddelanden som än kommer', asyn
         room.speakers = [{ id: 'media_player.koket', name: 'Köket' }];
         apply(room, null, { t: 'setHogtalare', id: 'media_player.koket' }, true);
       }
+      // Låtlinjen i alla tre tempon.
+      if (id === 'latlinjen') apply(room, null, { t: 'setTempo', tempo: ['lugn', 'snabb', 'hets'][Math.floor(game / 2) % 3] }, true);
       // Var tredje kväll i Låtlinjen med familjens foton, några utan plats.
       if (id === 'latlinjen' && game % 3 === 0) {
         room.fotokort = Array.from({ length: 16 }, (_, k) => ({ f: `fuzzfoto${k}`, y: 2010 + k, plats: k % 4 ? ['Arnö', 'Åmål', 'Rovinj', 'Säffle'][k % 4] : undefined }));

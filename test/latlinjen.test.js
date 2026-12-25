@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { viewFor, tick, normalize } from '../server/room.js';
-import { buildDeck, buildPhotoDeck, artistOptions, rightSlot, insertAt, fotoAllowed, LISTEN_MS, NEXT_AFTER_MS, BUY, TOKEN_MAX, MAX_SONGS, STEAL_MS, START_TOKENS, effect } from '../games/latlinjen/game.js';
+import { TEMPO, CARDS_MS, buildDeck, buildPhotoDeck, artistOptions, rightSlot, insertAt, fotoAllowed, LISTEN_MS, NEXT_AFTER_MS, BUY, TOKEN_MAX, MAX_SONGS, STEAL_MS, START_TOKENS, effect } from '../games/latlinjen/game.js';
 import { LATAR } from '../games/latlinjen/latar.js';
 import * as V from '../public/latlinjen.js';
 import { setup, seeded } from './helpers.js';
@@ -899,4 +899,109 @@ test('fel alternativ till artisten är aldrig någon som är med på låten', ()
     assert.equal(o.length, 4);
     assert.ok(!o.includes('Elton John') && !o.includes('Dua Lipa'), o.join(', '));
   }
+});
+
+// ---- tempo ----
+
+function medTempo(tempo, steal = true) {
+  const g = setup(2, 8);
+  g.admin({ t: 'setGame', game: 'latlinjen' });
+  g.admin({ t: 'setSteal', on: steal });
+  assert.equal(g.admin({ t: 'setTempo', tempo }), null);
+  assert.equal(g.admin({ t: 'start' }), null);
+  const s = g.room.latlinjen;
+  s.offset = 0;
+  g.admin({ t: 'next' });
+  const left = () => (s.endsAt == null ? null : s.endsAt - g.clock.now);
+  const right = () => {
+    g.as(s.spot, { t: 'place', slot: insertAt(s.lines[s.spot], s.song) });
+    g.as(s.spot, { t: 'lock' });
+    if (s.step === 'steal') g.as(s.spot === 'rod' ? 'bla' : 'rod', { t: 'pass' });
+  };
+  return { g, s, left, right };
+}
+
+test('tempo: i Hets krymper tiden för varje låt i rad och börjar om när turen går vidare', () => {
+  const { g, s, left, right } = medTempo('hets');
+  for (const want of [30_000, 25_000, 20_000, 15_000, 15_000]) {
+    assert.equal(left(), want);
+    right();
+    assert.equal(s.choice, 'pick');
+    assert.equal(left(), CARDS_MS + TEMPO.hets.choose);
+    if (want === 30_000) {
+      const mobil = V.player(viewFor(g.room, 'tok-rod', 'player'), g.clock.now);
+      assert.match(mobil, /Fortsätt, nu på 25\u00a0s/);
+      assert.match(mobil, /Väljer ni inte i tid låses låten/);
+      assert.match(V.stage(viewFor(g.room, null, 'stage'), g.clock.now), /ll-fast.*data-ends/s);
+    }
+    g.as('rod', { t: 'more' });
+  }
+  right();
+  g.as('rod', { t: 'bank' });
+  assert.deepEqual([s.spot, left()], ['bla', 30_000]);
+});
+
+test('tempo: väljer laget inte i tid låses låtarna och turen går vidare', () => {
+  for (const tempo of ['snabb', 'hets']) {
+    const { g, s, right } = medTempo(tempo);
+    right();
+    g.clock.add(CARDS_MS + TEMPO[tempo].choose - 1);
+    assert.equal(tick(g.room, g.clock.now), false);
+    g.clock.add(1);
+    assert.equal(tick(g.room, g.clock.now), true);
+    assert.deepEqual([s.spot, s.step, s.lines.rod.length, s.loose.length], ['bla', 'listen', 2, 0]);
+  }
+});
+
+test('tempo: Lugnt är som förut, utan klocka på valet, också för ett spel som sparades utan tempo', () => {
+  const { g, s, left, right } = medTempo('lugn');
+  assert.equal(left(), LISTEN_MS);
+  delete s.tempo;
+  right();
+  assert.equal(left(), null);
+  g.clock.add(3_600_000);
+  assert.equal(tick(g.room, g.clock.now), false);
+  assert.equal(s.choice, 'pick');
+  assert.doesNotMatch(V.player(viewFor(g.room, 'tok-rod', 'player'), g.clock.now), /ll-fast|Väljer ni inte i tid/);
+  g.as('rod', { t: 'more' });
+  assert.equal(left(), LISTEN_MS);
+  const old = JSON.parse(JSON.stringify(g.room));
+  delete old.settings.tempo;
+  assert.equal(normalize(old).settings.tempo, 'lugn');
+});
+
+test('tempo: tar tiden slut utan placering är det fel, och det olåsta försvinner', () => {
+  const { g, s, right } = medTempo('hets');
+  right();
+  g.as('rod', { t: 'more' });
+  g.clock.add(25_000);
+  tick(g.room, g.clock.now);
+  if (s.step === 'steal') g.as('bla', { t: 'pass' });
+  assert.equal(s.result.rod.lost, 1);
+  assert.equal(s.endsAt, null);
+});
+
+test('tempo: hörs låten inte får laget hela tiden från början, men bara en gång', () => {
+  const { g, s, left } = medTempo('hets');
+  s.music = true;
+  s.textOnly = false;
+  g.clock.add(12_000);
+  g.admin({ t: 'ljud', ok: false });
+  assert.equal(left(), 30_000);
+  g.clock.add(5_000);
+  g.admin({ t: 'ljud', ok: false });
+  assert.equal(left(), 25_000);
+});
+
+test('tempo: alla samtidigt får 60, 30 eller 20 sekunder, och bara värden väljer i lobbyn', () => {
+  for (const [tempo, want] of [['lugn', 60_000], ['snabb', 30_000], ['hets', 20_000]]) assert.equal(medTempo(tempo, false).left(), want);
+  const g = setup(2, 8);
+  g.admin({ t: 'setGame', game: 'latlinjen' });
+  assert.equal(g.as('rod', { t: 'setTempo', tempo: 'hets' }), 'bara värden får göra det');
+  assert.equal(g.admin({ t: 'setTempo', tempo: '__proto__' }), 'välj lugnt, snabbt eller hets');
+  g.admin({ t: 'setTempo', tempo: 'hets' });
+  assert.match(V.lobby(viewFor(g.room, null, 'admin')), /class="btn ghost on" data-do="setTempo" data-tempo="hets"/);
+  assert.deepEqual(V.action({ do: 'setTempo', tempo: 'snabb' }), { t: 'setTempo', tempo: 'snabb' });
+  g.admin({ t: 'start' });
+  assert.equal(g.admin({ t: 'setTempo', tempo: 'lugn' }), 'inställningen kan bara ändras i lobbyn');
 });

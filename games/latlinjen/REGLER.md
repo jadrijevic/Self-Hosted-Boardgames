@@ -15,18 +15,36 @@ Värden väljer i lobbyn.
 - Målet är 6, 8 eller 10 låtar i linjen, startlåten inräknad. Hitster spelas till 10.
 - En i taget: varje lag börjar med två polletter, och vilket lag som börjar lottas. Storbilden och mobilerna säger vilket.
 
+## Tempo
+
+Värden väljer hur bråttom lagen har.
+
+| | Lugnt | Snabbt | Hets |
+|---|---|---|---|
+| En i taget: placera låten | 60 s | 30 s | 30 s, sedan 25, 20 och 15 s för varje låt i rad |
+| En i taget: fortsätta eller låsa | ingen klocka | 10 s | 8 s |
+| Alla samtidigt: placera låten | 60 s | 30 s | 20 s |
+
+- Väljer laget inte i tid mellan att fortsätta och låsa låses låtarna. Ingen förlorar något på att tveka.
+- I Hets börjar tiden om på 30 sekunder när turen går till nästa lag.
+- Stölden har alltid 20 sekunder.
+- I Snabbt och Hets tickar storbilden de sista fem sekunderna och klockan blir röd.
+- Hörs låten inte står den som text, och laget får då hela tiden från början i Snabbt och Hets.
+
+Tempot kom till efter juldagen 2026, då familjen bad om att hetsa laget i tur. I kvällens sista spel tog laget mellan 9 och 58 sekunder på sig att låsa, och 12 av 30 låtar tog mer än 30 sekunder. Snabbt hade alltså märkts på ungefär två av fem låtar. Hets stöder sig på P16 i forskningsunderlaget: laget väljer själv hur svårt det blir, eftersom varje låt till ger kortare tid.
+
 ## En låt när alla lägger samtidigt
 
 1. Låten spelas i högtalaren från början. Storbilden visar en snurrande skiva, inte låten.
 2. Varje lag trycker på mobilen där låten ska ligga: före den första, mellan två låtar eller efter den sista. Laget kan ändra sig tills det låser.
 3. Samtidigt kan laget gissa artisten bland fyra. En av de fyra är från samma årtionde som låten och två från andra, så alternativen säger inget om året.
-4. Lagen har 60 sekunder. Svaret visas när alla har låst eller tiden är ute. Ett lag som har valt plats men inte låst behåller sin plats. Ett lag utan plats får ingen låt.
+4. Lagen har 60 sekunder, eller kortare enligt tempot. Svaret visas när alla har låst eller tiden är ute. Ett lag som har valt plats men inte låst behåller sin plats. Ett lag utan plats får ingen låt.
 5. Svaret: trumvirvel, året vänds fram, och sedan lag för lag. Rätt plats ger låten i linjen. Fel plats ger ingenting, och låten faller ur linjen där laget lade den.
 
 ## En låt när lagen spelar en i taget
 
 1. Låten spelas. Storbilden visar linjen hos laget i tur, stor, och de andra lagen under.
-2. Laget i tur trycker där låten ska ligga. Platsen syns direkt som ett frågetecken i linjen, på storbilden och i de andra lagens mobiler. Laget kan ändra sig tills det låser, och har 60 sekunder. Går tiden ut gäller platsen laget har valt.
+2. Laget i tur trycker där låten ska ligga. Platsen syns direkt som ett frågetecken i linjen, på storbilden och i de andra lagens mobiler. Laget kan ändra sig tills det låser, och har 60 sekunder eller kortare enligt tempot. Går tiden ut gäller platsen laget har valt.
 3. Stölden: de andra lagen har 20 sekunder på sig att lägga en pollett på en annan plats i samma linje, eller stå över. Det kostar en pollett. Bara en pollett får ligga på varje plats, så den som trycker först får platsen. Ett lag utan pollett står över av sig självt. Steget tar slut när alla har valt.
 4. Svaret: trumvirvel och året. Har laget i tur rätt får det låten, och polletterna som lades är förbrukade. Har laget i tur fel går låten till det lag vars pollett ligger rätt, in i det lagets egen linje. Ligger ingen pollett rätt får ingen låten.
 5. Har laget i tur rätt är låten olåst, och laget väljer. *Fortsätt:* en låt till, i samma linje. *Lås:* de olåsta låtarna låses och nästa lag står i tur. Har laget fel försvinner alla olåsta låtar och turen går vidare. Det som är låst kan aldrig försvinna. Exempel: startlåten och två rätt är tre låtar. Låser laget har det alltid minst tre.
@@ -118,6 +136,7 @@ Fler lag gör spelet långt: med fyra lag till 8 tar det en halvtimme, och med s
 
 - Inget av de två sätten är spelat med människor. Vad som är roligast går inte att simulera.
 - Om 20 sekunder räcker för stölden, och om 60 sekunder är lagom för laget i tur. Båda tiderna är tak: steget tar slut när alla har valt.
+- Tiderna i Snabbt och Hets. Klockan går från att låten begärs, så högtalarens starttid räknas in. Hur mycket oftare lag lägger fel under tidspress är inte uppskattat, och simuleringen räknar inte med det.
 - Hur ofta riktiga lag lägger rätt. Simuleringens 79 % bygger på antaganden om hur bra folk är på årtal.
 - Att inspelningarna låter som originalen. Ingen är avlyssnad: valet bygger på titel, artist och albumets namn. Samlingsskivor kan innehålla nyinspelningar.
 - Att en låt faktiskt spelas i högtalaren. Uppslagningen söker bara.
