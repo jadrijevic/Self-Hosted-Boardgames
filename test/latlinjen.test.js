@@ -930,7 +930,7 @@ test('tempo: i Hets krymper tiden för varje låt i rad och börjar om när ture
     assert.equal(left(), CARDS_MS + TEMPO.hets.choose);
     if (want === 30_000) {
       const mobil = V.player(viewFor(g.room, 'tok-rod', 'player'), g.clock.now);
-      assert.match(mobil, /Fortsätt med en låt till \(25 s\)/);
+      assert.match(mobil, /Fortsätt, nu på 25\u00a0s/);
       assert.match(mobil, /Väljer ni inte i tid låses låten/);
       assert.match(V.stage(viewFor(g.room, null, 'stage'), g.clock.now), /ll-fast.*data-ends/s);
     }

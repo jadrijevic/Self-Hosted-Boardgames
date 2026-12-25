@@ -543,7 +543,7 @@ function turPlayer(s, g, now, mine, top) {
   if (r?.right) own.splice(r.at, 0, pcard(g.song, ' ok'));
   const n = g.loose.length + 1;
   const pick = g.choice !== 'pick' ? '' : isSpot ? `<section class="card2"><p class="lbl">Fortsätta eller låsa?</p><p class="txt">Ni har ${n} ${n === 1 ? 'olåst låt' : 'olåsta låtar'}. Fortsätter ni och gissar fel ${n === 1 ? 'försvinner den' : 'försvinner de'}. Det som är låst har ni kvar.</p>${g.endsAt ? `${ur(g, now)}<p class="txt">Väljer ni inte i tid låses ${n === 1 ? 'låten' : 'låtarna'}.</p>` : ''}
-      <button class="go" data-do="more">Fortsätt med en låt till${fast(g) ? ` (${g.moreMs / 1000} s)` : ''}</button><button class="btn big2" data-do="bank">Lås ${n === 1 ? 'låten' : `${n} låtar`} och lämna över</button></section>`
+      <button class="go" data-do="more">${fast(g) ? `Fortsätt, nu på ${g.moreMs / 1000}\u00a0s` : 'Fortsätt med en låt till'}</button><button class="btn big2" data-do="bank">Lås ${n === 1 ? 'låten' : `${n} låtar`} och lämna över</button></section>`
     : `<section class="card2"><p class="lbl">${spot} väljer: fortsätta eller låsa ${n} ${n === 1 ? 'låt' : 'låtar'}</p>${g.endsAt ? ur(g, now) : ''}</section>`;
   const gone = r?.lost ? `<p class="ll-bad">${r.lost === 1 ? 'Den olåsta låten försvann.' : `${r.lost} olåsta låtar försvann.`}</p>` : '';
   const win = g.over ? reached(s, g) : [];
