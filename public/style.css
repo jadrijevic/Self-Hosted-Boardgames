@@ -890,6 +890,12 @@ input{font:inherit;padding:10px 12px;border-radius:12px;border:2px solid var(--l
 /* En plats med pollett är lika bred som polletten och ligger över kortens kanter, så att polletten ryms i den. */
 .ll-gap.has{--tw:min(8vh,calc(var(--w)*.6));width:var(--tw);margin:0 calc((var(--tw) - .6vw)/-2);background:none;z-index:1}
 .ll-gap.has::before{content:'';position:absolute;top:0;bottom:0;left:50%;width:.6vw;margin-left:-.3vw;border-radius:.6vh;background:var(--c)}
+.ll-loose{outline:.5vh dashed #F5C342;outline-offset:-.5vh}
+/* Fel svar: de olåsta korten faller ur linjen. */
+.ll-lost{animation:ll-lost 1.2s ease-in var(--d) both}
+@keyframes ll-lost{0%{opacity:1;transform:none}30%{transform:rotate(-6deg)}100%{opacity:.25;transform:translateY(2vh) rotate(-10deg)}}
+.ll-wait{animation:ll-fade .5s ease-out var(--d) both}
+.ll-pc.loose{outline:2px dashed #F5C342;outline-offset:-2px}
 .ll-qcard{background:#F5C342;color:#1B1030;animation:ll-wob .7s ease-in-out infinite alternate}
 .ll-qcard b{text-shadow:none}
 @keyframes ll-wob{from{transform:rotate(-2.5deg)}to{transform:rotate(2.5deg)}}
@@ -931,8 +937,12 @@ input{font:inherit;padding:10px 12px;border-radius:12px;border:2px solid var(--l
 .ll-sub{font-size:5vh;font-weight:800;color:#D8CCF7}
 .ll-rules{margin:0;padding-left:1.2em;display:grid;gap:1.2vh;line-height:1.3}
 .ll-first{display:flex;align-items:center;gap:1.5vw;font-weight:800}
-.ll-first .ll-card{flex:0 0 13vh}
-.ll-first span{color:#D8CCF7}
+.ll-fteam{display:flex;align-items:center;gap:1.2vw;flex:1 1 0;min-width:0}
+.ll-fteam .ll-card{flex:0 0 13vh;height:10vh}
+.ll-fteam span{min-width:0;color:#D8CCF7;overflow-wrap:anywhere}
+.ll-fteam b{color:#fff}
+.ll-first.many{display:grid;grid-template-columns:repeat(3,1fr);gap:1vh 1.5vw}
+.ll-first.many .ll-card{flex-basis:9vh;height:6vh}
 .ll-starts{font-size:5vh;font-weight:900;color:#F5C342}
 .ll-end{justify-content:center}
 .ll-winner{font-size:7vh;font-weight:900;line-height:1.1;text-align:center}

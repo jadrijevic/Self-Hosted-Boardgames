@@ -31,7 +31,7 @@ export function newRoom(teamCount = 4) {
     phase: 'lobby',
     teams: TEAM_PRESETS.slice(0, n).map((t) => ({ ...t })),
     devices: {}, // hemlig token -> { id, role, team, name }
-    settings: { material: false, long: false, practice: true, resor: 6, plats: true, hogtalare: '', lage: 'blandat', konduktor: true, ljus: false, hemresa: true, mal: 8, steal: false, kort: 'latar' },
+    settings: { material: false, long: false, practice: true, resor: 6, plats: true, hogtalare: '', lage: 'blandat', konduktor: true, ljus: false, hemresa: true, mal: 8, steal: true, kort: 'latar' },
     records: {}, // rekordboken: uppdrag -> { value, team, date }. Följer med mellan kvällarna.
     gallery: [], // släktens galleri: gubbarna från Gubben. Följer med mellan kvällarna.
     travelled: [], // resedagboken: resmålen i Slutstation, så att samma resmål inte kommer för ofta

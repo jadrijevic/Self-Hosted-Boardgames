@@ -20,12 +20,14 @@ const count = (g, id) => g.lines[id]?.length ?? 0;
 
 const RULES = (g) => (g.foto ? PHOTO_RULES(g) : g.steal ? [
   `${g.music ? 'En låt spelas.' : 'En låt står på skärmen.'} Laget i tur lägger den i sin tidslinje, och alla ser var.`,
-  'Tror ni att de har fel? Lägg en pollett där låten hör hemma. Har ni rätt är låten er.',
+  'Rätt? Fortsätt med en låt till, eller lås. Fel? Då försvinner allt ni inte har låst.',
+  'Tror ni att det andra laget har fel? Lägg en pollett där låten hör hemma och sno den.',
   `${g.music ? 'Rätt artist ger laget i tur en pollett.' : 'Varje lag har två polletter.'} Först till ${g.target} låtar vinner.`,
 ] : RULES_ALL(g));
 const PHOTO_RULES = (g) => [
   g.steal ? 'Ett foto ur familjens album visas. Laget i tur lägger det efter året det togs, och alla ser var.' : 'Ett foto ur familjens album visas. Lägg det efter året det togs, i er tidslinje på mobilen.',
-  g.steal ? 'Tror ni att de har fel? Lägg en pollett där fotot hör hemma. Har ni rätt är fotot ert.' : `Hamnar det rätt stannar det kvar. Först till ${g.target} foton vinner.`,
+  ...(g.steal ? ['Rätt? Fortsätt med ett foto till, eller lås. Fel? Då försvinner allt ni inte har låst.'] : []),
+  g.steal ? 'Tror ni att det andra laget har fel? Lägg en pollett där fotot hör hemma och sno det.' : `Hamnar det rätt stannar det kvar. Först till ${g.target} foton vinner.`,
   g.steal ? `Rätt plats ger laget i tur en pollett. Först till ${g.target} foton vinner.` : 'Gissa var fotot togs också. Rätt ger en pollett, och tre polletter köper ett foto.',
 ];
 const RULES_ALL = (g) => [
@@ -42,6 +44,7 @@ export function action(d) {
     case 'lock': return { t: 'lock', team: d.team };
     case 'steal': return { t: 'steal', slot: Number(d.slot), team: d.team };
     case 'pass': return { t: 'pass', team: d.team };
+    case 'more': case 'bank': return { t: d.do, team: d.team };
     case 'setSteal': return { t: 'setSteal', on: d.on === '1' };
     case 'next': case 'replay': case 'skip': case 'endGame': return { t: d.do };
     case 'setLage': return { t: 'setLage', lage: d.lage };
@@ -120,11 +123,20 @@ function rows(s, g, now) {
 
 function stageButton(g, now) {
   if (g.step === 'intro') return '<button class="ss-lok ll-lok" data-stage="lok" style="--p:0ms">Starta: tryck här eller på mellanslag</button>';
-  if (g.step !== 'reveal') return '';
+  if (g.step !== 'reveal' || g.choice === 'pick') return ''; // laget väljer på mobilen
   return `<button class="ss-lok ll-lok" data-stage="lok" style="--p:${ms(g.revealAt, now, NEXT_AFTER_MS)}">${g.over ? 'Till slutet' : 'Nästa låt'} (mellanslag)</button>`;
 }
 
-const reached = (s, g) => s.teams.filter((t) => count(g, t.id) + (g.result?.[t.id]?.right ? 1 : 0) >= g.target);
+const after = (g, id) => count(g, id) + (g.result?.[id]?.right ? 1 : 0) - (g.result?.[id]?.lost ?? 0); // låtarna i linjen när svaret är inräknat
+// Lagen som vinner när spelet är slut: de som har nått målet och har flest.
+const reached = (s, g) => {
+  const top = Math.max(...s.teams.map((t) => after(g, t.id)));
+  return top < g.target ? [] : s.teams.filter((t) => after(g, t.id) === top);
+};
+// En i taget: ett lag har nått målet, men ett annat kan komma ikapp eller står lika.
+const finalText = (s, g) => (!g.final ? '' : g.final.lika ? `Lika! Nu gäller det att nå ${g.target}.` : `${lag(s, g.final.chans)} har en sista chans att komma ikapp.`);
+// Startkorten: varje lag har sitt eget.
+const firsts = (s, g) => s.teams.map((t) => ({ id: t.id, c: g.lines[t.id]?.[0] })).filter((x) => x.c);
 
 // ---- storbild ----
 
@@ -132,10 +144,10 @@ function stage0(s, now) {
   const g = s.latlinjen;
   if (g.steal && ['listen', 'steal', 'reveal'].includes(g.step)) return turStage(s, g, now);
   if (g.step === 'intro') {
-    const first = Object.values(g.lines)[0]?.[0];
+    const start = firsts(s, g);
     return `<div class="ll ll-intro"><div class="ll-hero">${vinyl(true, '♪')}<div><div class="ll-big">Låtlinjen</div><p class="ll-sub">Vilket år kom låten?</p></div></div>
       <ol class="ll-rules">${RULES(g).map((r) => `<li>${esc(r)}</li>`).join('')}</ol>
-      ${first ? `<div class="ll-first">Alla börjar med ${card(first)}<span>${songLine(first)}</span></div>` : ''}${g.nextSpot ? `<p class="ll-starts">${lag(s, g.nextSpot)} börjar.</p>` : ''}${stageButton(g, now)}</div>`;
+      <div class="ll-first${start.length > 3 ? ' many' : ''}">${start.map(({ id, c }) => `<div class="ll-fteam" style="--c:${col(s, id)}">${card(c)}<span><b>${lag(s, id)}</b>${start.length > 3 ? '' : `<br>${songLine(c)}`}</span></div>`).join('')}</div>${g.nextSpot ? `<p class="ll-starts">${lag(s, g.nextSpot)} börjar.</p>` : ''}${stageButton(g, now)}</div>`;
   }
   if (g.step === 'end') {
     return `<div class="ll ll-end"><div class="ll-winner">${winners(s, g.standings)}</div>${rows(s, g, now)}${confetti()}</div>`;
@@ -233,8 +245,10 @@ function player0(s, now) {
   const top = `<div class="phead ll-phead" style="--c:${mine ? col(s, mine) : '#1B2430'}"><b>${mine ? lag(s, mine) : 'Publik'}</b><span>Låtlinjen · ${sub}</span>${mine && g.tokens[mine] ? `<span class="ll-ptok">${tokens(g.tokens[mine])} ${g.tokens[mine] === 1 ? 'pollett' : 'polletter'}</span>` : ''}</div>`;
   if (g.steal && ['listen', 'steal', 'reveal'].includes(g.step)) return turPlayer(s, g, now, mine, top);
   if (g.step === 'intro') {
-    const first = Object.values(g.lines)[0]?.[0];
-    return `${top}<section class="card2"><p class="lbl">Vilket år kom låten?</p>${RULES(g).map((r) => `<p class="txt">${esc(r)}</p>`).join('')}${first ? `<p class="txt">Alla börjar med:</p>${pcard(first)}` : ''}${g.nextSpot ? `<p class="lbl">${g.nextSpot === mine ? 'Ni börjar.' : `${lag(s, g.nextSpot)} börjar.`}</p>` : ''}</section>`;
+    const start = firsts(s, g);
+    const own = start.find((x) => x.id === mine);
+    const others = start.filter((x) => x.id !== mine);
+    return `${top}<section class="card2"><p class="lbl">Vilket år kom låten?</p>${RULES(g).map((r) => `<p class="txt">${esc(r)}</p>`).join('')}${own ? `<p class="txt">Er startlåt:</p>${pcard(own.c)}` : ''}${others.map((x) => `<p class="txt">${lag(s, x.id)} börjar med ${songLine(x.c)}, ${x.c.year}.</p>`).join('')}${g.nextSpot ? `<p class="lbl">${g.nextSpot === mine ? 'Ni börjar.' : `${lag(s, g.nextSpot)} börjar.`}</p>` : ''}</section>`;
   }
   if (g.step === 'end') {
     const aw = mine ? g.awards?.[mine]?.text : '';
@@ -272,7 +286,7 @@ function player0(s, now) {
     <section class="card2 ll-pline">${line.join('')}</section></div>`;
 }
 
-const board = (s, g) => `<div class="board">${s.teams.map((t) => `<div class="brow" style="--c:${col(s, t.id)}">${lag(s, t.id)} <b>${fmt(count(g, t.id) + (g.step === 'reveal' && g.result?.[t.id]?.right ? 1 : 0))} av ${g.target}</b></div>`).join('')}</div>`;
+const board = (s, g) => `<div class="board">${s.teams.map((t) => `<div class="brow" style="--c:${col(s, t.id)}">${lag(s, t.id)} <b>${fmt(after(g, t.id))} av ${g.target}</b></div>`).join('')}</div>`;
 
 // ---- värd ----
 
@@ -296,7 +310,10 @@ function admin0(s, now, armed) {
       <button class="btn ghost" data-do="skip"${g.left ? '' : ' disabled'}>Byt låt</button>
       <p class="muted">Byt låt om högtalaren spelar fel version eller om låten inte passar. ${g.steal ? 'De andra lagen får utmana när laget i tur har låst eller tiden är ute.' : 'Svaret visas av sig självt när alla har låst eller tiden är ute.'}</p>`;
   } else if (g.step === 'reveal') {
-    main = `<p class="muted">${songLine(g.song)}, ${g.song.year}.</p><button class="btn big2" data-do="next">${g.over ? 'Till slutet' : 'Nästa låt'}</button>
+    const go = g.choice === 'pick'
+      ? `<p class="muted">${lag(s, g.spot)} väljer på mobilen. Du kan välja åt laget här.</p><button class="btn big2" data-do="more">Fortsätt</button><button class="btn big2" data-do="bank">Lås ${g.loose.length + 1} och lämna över</button>`
+      : `<button class="btn big2" data-do="next">${g.over ? 'Till slutet' : 'Nästa låt'}</button>`;
+    main = `<p class="muted">${songLine(g.song)}, ${g.song.year}.</p>${go}
       ${g.music ? '<button class="btn ghost" data-do="replay">Spela låten igen</button>' : ''}`;
   } else main = `<p class="muted">${winners(s, g.standings)}</p>`;
   const stealProxy = g.step === 'steal' ? `<section class="card"><h2>Utmana åt ett lag</h2>${s.teams.filter((t) => t.id !== g.spot && !g.picks[t.id]?.locked).map((t) => `<div class="gproxy"><div class="rowx" style="--c:${col(s, t.id)}"><div class="dot"></div><div class="grow">${lag(s, t.id)} · ${g.tokens[t.id] ?? 0} polletter</div></div>
@@ -326,10 +343,10 @@ function lobby0(s) {
   const steal = s.settings.steal === true;
   // En i taget tar längre tid ju fler lag som spelar: ungefär tre av fyra låtar ger ett lag en låt (tools/storm/latlinjen.js),
   // och en låt tar drygt en minut. Tiden är en uppskattning, inte uppmätt med folk i rummet.
-  const turns = Math.min(45, Math.max(10, Math.round((s.teams.length * (mal - 1) * 0.9) / 5) * 5));
+  const turns = Math.min(45, Math.max(10, Math.round((s.teams.length * (mal - 1) * 1.25) / 5) * 5));
   const min = steal ? `ungefär ${turns}` : { 6: '10–15', 8: '15–20', 10: '20–25' }[mal];
   return `<div class="gtwo"><button class="btn ghost${steal ? '' : ' on'}" data-do="setSteal" data-on="0">Alla samtidigt</button><button class="btn ghost${steal ? ' on' : ''}" data-do="setSteal" data-on="1">En i taget, med stöld</button></div>
-    <p class="muted">${steal ? 'Ett lag i taget lägger låten så att alla ser. De andra kan lägga en pollett på en annan plats och sno låten.' : 'Varje lag lägger låten i sin egen linje. Går fortast, men lagen möts inte.'}</p>
+    <p class="muted">${steal ? 'Lagen turas om att lägga en låt så att alla ser. Efter rätt svar fortsätter laget eller låser. Fel svar kostar allt som inte är låst. Tror ni att de har fel kan ni lägga en pollett på en annan plats och sno låten.' : 'Varje lag lägger låten i sin egen linje. Går fortast, men lagen möts inte.'}</p>
     <div class="gthree">${Object.entries(LAGE).map(([k, t]) => `<button class="btn ghost${lage === k ? ' on' : ''}" data-do="setLage" data-lage="${k}">${t}</button>`).join('')}</div>
     <div class="gthree">${[6, 8, 10].map((k) => `<button class="btn ghost${mal === k ? ' on' : ''}" data-do="setMal" data-n="${k}">Först till ${k}</button>`).join('')}</div>
     <p class="muted">${what[0].toUpperCase()}${what.slice(1)}. Räkna med ${min} minuter.</p>${ljud}
@@ -375,7 +392,7 @@ function bigLine(s, g, now) {
     else if (win) out.push(`<div class="ll-gap has" style="--c:${col(s, tok.id)}">${pin}</div>${bigCard(g.song, wide, ' ll-new ok stolen', `;--c:${col(s, tok.id)};--d:${ms(g.revealAt, now, CARDS_MS + 700)}`)}`);
     else if (open && res?.bought && res.at === k) out.push(bigCard(g.song, wide, ' ll-new ok bought', `;--d:${d}`));
     else out.push(`<div class="ll-gap${tok ? ' has' : ''}"${tok ? ` style="--c:${col(s, tok.id)}"` : ''}>${pin}</div>`);
-    if (k < line.length) out.push(bigCard(line[k], wide));
+    if (k < line.length) out.push(g.loose.includes(line[k].i) ? bigCard(line[k], wide, ` ll-loose${open && res?.lost ? ' ll-lost' : ''}`, `;--d:${ms(g.revealAt, now, CARDS_MS + 900)}`) : bigCard(line[k], wide));
   }
   return `<div class="ll-bigline${wide ? ' wide' : ''}" style="--n:${Math.max(3, n)}">${out.join('')}</div>`;
 }
@@ -398,7 +415,7 @@ function sideTeams(s, g, now) {
 function turStage(s, g, now) {
   const spot = lag(s, g.spot);
   const sp = g.picks[g.spot] ?? {};
-  const kicker = `${head(g)} · ${spot} står i tur${g.textOnly && g.music ? ' · musiken hörs inte' : ''}`;
+  const kicker = `${head(g)} · ${spot} står i tur${g.final && g.step !== 'reveal' ? (g.final.lika ? ' · lika i topp' : ' · sista chansen') : ''}${g.textOnly && g.music ? ' · musiken hörs inte' : ''}`;
   const text = g.textOnly && g.song && g.step !== 'reveal' ? `<p class="ll-song">${esc(g.song.title)} · ${esc(g.song.artist)}</p>` : '';
   let top;
   if (g.step === 'listen') {
@@ -411,13 +428,20 @@ function turStage(s, g, now) {
     const thief = stolenBy(s, g);
     const win = g.over ? reached(s, g) : [];
     const verdict = r?.right ? `${spot} tar låten${r.bought ? ' för tre polletter' : ''}` : thief ? `${lag(s, thief.id)} snor låten` : 'Ingen fick den';
-    const end = win.length ? ` och når ${g.target}!` : r?.right || thief ? '!' : '.';
+    const got = r?.right ? g.spot : thief?.id; // laget som fick låten
+    const end = win.length ? (win.some((t) => t.id === got) ? ' och vinner!' : `. ${lag(s, win[0].id)} vinner!`) : `${got ? '!' : '.'}${r?.lost ? ` ${r.lost} ${r.lost === 1 ? 'olåst låt' : 'olåsta låtar'} borta.` : ''}`;
     top = `<div class="ll-top ll-ans" style="--d:${ms(g.revealAt, now, DRUM_MS)}">${vinyl(true, '♪')}<div class="ll-yearbox"><span class="ll-qm">?</span><span class="ll-y">${g.song.year}</span></div>
       <div class="ll-now ll-info"><p class="ll-song">${esc(g.song.title)} · ${esc(g.song.artist)}</p><p class="ll-verdict${win.length ? ' won' : ''}" style="--d:${ms(g.revealAt, now, CARDS_MS + 500)}">${verdict}${end}</p></div></div>`;
   }
-  const again = g.step === 'reveal' && g.nextSpot === g.spot ? '<span class="ll-rmark">i tur igen</span>' : '';
+  // Ett lag har nått målet men det är inte avgjort: det står i raden hos laget i tur tills nästa svar.
+  // Antalet byts först när svaret har visats, så att det inte avslöjar något.
+  const n = g.step === 'reveal' && after(g, g.spot) !== count(g, g.spot) ? `<span class="was">${count(g, g.spot)}/${g.target}</span><span class="now">${after(g, g.spot)}/${g.target}</span>` : `${after(g, g.spot)}/${g.target}`;
+  // Annars står det hur många låtar som är olåsta, och att laget väljer.
+  const loose = g.loose.length + (g.step === 'reveal' && g.result?.[g.spot]?.right ? 1 : 0);
+  const note = g.step !== 'reveal' ? (loose ? `${loose} ${loose === 1 ? 'olåst' : 'olåsta'}` : '') : g.choice === 'pick' ? `${loose} ${loose === 1 ? 'olåst' : 'olåsta'}. Fortsätta eller låsa?` : finalText(s, g);
+  const last = note ? `<span class="ll-rmark${g.step === 'reveal' ? ' ll-wait' : ''}" style="--d:${ms(g.revealAt, now, CARDS_MS + 900)}">${note}</span>` : '';
   return `<div class="ll ll-tur ll-${g.step}">${top}
-    <div class="ll-spot" style="--c:${col(s, g.spot)}"><div class="ll-spothead"><span>${spot}</span><b class="ll-n">${count(g, g.spot) + (g.step === 'reveal' && g.result?.[g.spot]?.right ? 1 : 0)}/${g.target}</b>${tokens(g.tokens[g.spot])}${again}</div>${bigLine(s, g, now)}</div>
+    <div class="ll-spot" style="--c:${col(s, g.spot)}"><div class="ll-spothead"><span>${spot}</span><b class="ll-n" style="--dd:${ms(g.revealAt, now, CARDS_MS + 500)}">${n}</b>${tokens(g.tokens[g.spot])}${last}</div>${bigLine(s, g, now)}</div>
     ${sideTeams(s, g, now)}${stageButton(g, now)}</div>`;
 }
 
@@ -484,12 +508,18 @@ function turPlayer(s, g, now, mine, top) {
   else if (r?.challenged) what = `<p class="ll-bad">Polletten låg fel</p><p class="txt">${esc(g.song.title)} kom ${g.song.year}.</p>`;
   else what = `<p class="lbl">${g.result?.[g.spot]?.right ? `${spot} hade rätt` : thief ? `${lag(s, thief.id)} snodde låten` : 'Ingen fick den'}</p><p class="txt">${esc(g.song.title)} kom ${g.song.year}.</p>`;
   const art = (g.music || g.foto) && !g.textOnly && r?.quiz ? (r.artist ? `<p class="txt">Rätt artist${r.token ? ': en pollett till' : ', men ni har redan fem polletter'}.</p>` : `<p class="txt">Det var ${esc(g.right)}.</p>`) : '';
-  const own = (g.lines[mine] ?? []).map((c) => pcard(c));
+  const line = (g.lines[mine] ?? []).filter((c) => !(r?.lost && g.loose.includes(c.i)));
+  const own = line.map((c) => pcard(c, isSpot && g.loose.includes(c.i) ? ' loose' : ''));
   if (r?.right) own.splice(r.at, 0, pcard(g.song, ' ok'));
+  const n = g.loose.length + 1;
+  const pick = g.choice !== 'pick' ? '' : isSpot ? `<section class="card2"><p class="lbl">Fortsätta eller låsa?</p><p class="txt">Ni har ${n} ${n === 1 ? 'olåst låt' : 'olåsta låtar'}. Fortsätter ni och gissar fel ${n === 1 ? 'försvinner den' : 'försvinner de'}. Det som är låst har ni kvar.</p>
+      <button class="go" data-do="more">Fortsätt med en låt till</button><button class="btn big2" data-do="bank">Lås ${n === 1 ? 'låten' : `${n} låtar`} och lämna över</button></section>`
+    : `<section class="card2"><p class="lbl">${spot} väljer: fortsätta eller låsa ${n} ${n === 1 ? 'låt' : 'låtar'}</p></section>`;
+  const gone = r?.lost ? `<p class="ll-bad">${r.lost === 1 ? 'Den olåsta låten försvann.' : `${r.lost} olåsta låtar försvann.`}</p>` : '';
   const win = g.over ? reached(s, g) : [];
-  const over = win.length ? `<p class="lbl">${lag(s, win[0].id)} når ${g.target}!</p>` : '';
+  const over = win.length ? `<p class="lbl">${lag(s, win[0].id)} vinner!</p>` : g.final ? `<p class="lbl">${finalText(s, g)}</p>` : '';
   return `${top}<section class="card2 ll-pnow ll-ans" style="--d:${d}"><p class="ll-pyear"><span class="ll-qm">?</span><span class="ll-y">${g.song.year}</span></p><p class="ll-ptitle">${songLine(g.song)}</p></section>
-    <div class="ll-later" style="--d:${ms(g.revealAt, now, CARDS_MS)}"><section class="card2">${what}${art}${over}</section>${mine ? `<section class="card2 ll-pline"><p class="lbl">Er linje</p>${own.join('')}</section>` : board(s, g)}</div>`;
+    <div class="ll-later" style="--d:${ms(g.revealAt, now, CARDS_MS)}"><section class="card2">${what}${gone}${art}${over}</section>${pick}${mine ? `<section class="card2 ll-pline"><p class="lbl">Er linje</p>${own.join('')}</section>` : board(s, g)}</div>`;
 }
 
 // Med familjens foton är korten bilder: samma spel, andra ord. Bara hela ord byts, så att ett lagnamn
