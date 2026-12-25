@@ -131,6 +131,59 @@ test('låten spelas och stoppas via Home Assistant, och ett fel från Home Assis
   assert.deepEqual(JSON.parse(net.calls.at(-1).init.body), { entity_id: 'media_player.koket' });
 });
 
+// Ett Home Assistant där Spotify är upptaget tills musiken i holder stoppas.
+function busyHouse(states, holder) {
+  let taken = true;
+  const net = fakeNet([
+    ['play_media', () => (taken ? { status: 500 } : { body: '[]' })],
+    ['api/states', { body: JSON.stringify(states) }],
+    ['media_stop', (url, init) => { if (JSON.parse(init.body).entity_id.includes(holder)) taken = false; return { body: '[]' }; }],
+  ]);
+  const h = createHemma({ haUrl: 'http://ha:8123', haToken: 't', releaseMs: 0, fetchImpl: net.fetchImpl });
+  const to = (service) => net.calls.filter((c) => c.url.endsWith(service)).map((c) => JSON.parse(c.init.body));
+  return { h, to };
+}
+const mass = (id, state, extra = {}) => ({ entity_id: `media_player.${id}`, state, attributes: { app_id: 'music_assistant', media_content_id: 'spotify--abc://track/1', ...extra } });
+
+test('den valda högtalaren går före: husets egen musik ur Spotify stoppas och låten spelas', async () => {
+  const original = console.error;
+  console.error = () => {};
+  try {
+    // Som juldagen 2026: den valda högtalaren ingår i gruppen som spelar.
+    const states = [
+      mass('vardagsrum', 'playing', { active_queue: 'grupp1', mass_player_type: 'player' }),
+      mass('grupp', 'playing', { active_queue: 'grupp1', mass_player_type: 'group' }),
+      mass('hall', 'playing', { active_queue: 'grupp1', mass_player_type: 'player' }),
+      mass('kok', 'paused'),
+      mass('barnrum', 'playing', { media_content_id: 'library://radio/3' }),
+      { entity_id: 'media_player.tv', state: 'playing', attributes: {} },
+    ];
+    const song = { artist: 'Aretha Franklin', title: 'Respect', uri: 'spotify://track/abc' };
+    const { h, to } = busyHouse(states, 'media_player.grupp');
+    await h.play('media_player.vardagsrum', song);
+    assert.deepEqual(to('media_stop'), [{ entity_id: ['media_player.grupp'] }], 'gruppen en gång, och varken radion eller tv:n');
+    assert.equal(to('play_media').at(-1).media_id, 'spotify://track/abc');
+    assert.equal(to('play_media').at(-1).entity_id, 'media_player.vardagsrum');
+
+    // Är frågan redan över stoppas ingenting.
+    const late = busyHouse(states, 'media_player.grupp');
+    await assert.rejects(late.h.play('media_player.vardagsrum', song, () => false), /500/);
+    assert.deepEqual(late.to('media_stop'), []);
+
+    // Nekas låten av ett annat skäl får resten av huset spela vidare.
+    const other = busyHouse([mass('barnrum', 'playing', { media_content_id: 'library://radio/3' })], 'ingen');
+    await assert.rejects(other.h.play('media_player.vardagsrum', song), /500/);
+    assert.deepEqual(other.to('media_stop'), []);
+
+    // Hjälper det inte att stoppa är det ett fel, och spelet visar låten som text.
+    const stuck = busyHouse(states, 'media_player.nagonannan');
+    await assert.rejects(stuck.h.play('media_player.vardagsrum', song), /500/);
+    assert.equal(stuck.to('media_stop').length, 1, 'ett försök');
+  } finally {
+    console.error = original;
+  }
+});
+
 test('fotot hämtas ur Kiwix en gång, även när många mobiler frågar samtidigt', async () => {
   const feed = '<feed><entry><link type="text/html" href="/content/wikipedia_en_all_2026-01"/></entry>'
     + '<entry><link type="text/html" href="/content/wikipedia_sv_all_maxi_2026-07"/></entry></feed>';
