@@ -590,6 +590,7 @@ for (const long of [false, true]) {
   g.admin({ t: 'setGame', game: 'latlinjen' });
   g.admin({ t: 'setMal', n: 10 });
   g.admin({ t: 'setSteal', on: true });
+  g.admin({ t: 'setTempo', tempo: 'hets' }); // klockan också vid valet: mest på skärmen
   g.admin({ t: 'start' });
   const s = g.room.latlinjen;
   s.offset = 0;

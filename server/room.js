@@ -31,7 +31,7 @@ export function newRoom(teamCount = 4) {
     phase: 'lobby',
     teams: TEAM_PRESETS.slice(0, n).map((t) => ({ ...t })),
     devices: {}, // hemlig token -> { id, role, team, name }
-    settings: { material: false, long: false, practice: true, resor: 6, plats: true, hogtalare: '', lage: 'blandat', konduktor: true, ljus: false, hemresa: true, mal: 8, steal: true, kort: 'latar' },
+    settings: { material: false, long: false, practice: true, resor: 6, plats: true, hogtalare: '', lage: 'blandat', konduktor: true, ljus: false, hemresa: true, mal: 8, steal: true, tempo: 'lugn', kort: 'latar' },
     records: {}, // rekordboken: uppdrag -> { value, team, date }. Följer med mellan kvällarna.
     gallery: [], // släktens galleri: gubbarna från Gubben. Följer med mellan kvällarna.
     travelled: [], // resedagboken: resmålen i Slutstation, så att samma resmål inte kommer för ofta
@@ -58,6 +58,7 @@ export function normalize(room) {
   room.settings.ljus ??= false; // Slutstation: lamporna i högtalarens rum följer resan
   room.settings.hemresa ??= true; // Slutstation: hemresan efter slutställningen
   room.settings.mal ??= 8; // Låtlinjen: så många låtar i linjen vinner
+  room.settings.tempo ??= 'lugn'; // Låtlinjen: hur bråttom laget i tur har
   room.settings.steal ??= false; // Låtlinjen: en i taget, med stöld
   if (!['latar', 'foton'].includes(room.settings.kort)) room.settings.kort = 'latar'; // Låtlinjen: låtar eller familjens foton
   room.hemresor ??= []; // familjens egna resmål
@@ -191,6 +192,13 @@ export function apply(room, token, msg, isAdmin = false, now = Date.now(), rng =
       if (room.phase !== 'lobby') return 'inställningen kan bara ändras i lobbyn';
       if (typeof msg.on !== 'boolean') return 'välj på eller av';
       room.settings.steal = msg.on;
+      return null;
+    }
+    case 'setTempo': {
+      if (!isAdmin) return 'bara värden får göra det';
+      if (room.phase !== 'lobby') return 'inställningen kan bara ändras i lobbyn';
+      if (!['lugn', 'snabb', 'hets'].includes(msg.tempo)) return 'välj lugnt, snabbt eller hets';
+      room.settings.tempo = msg.tempo;
       return null;
     }
     case 'setKort': {

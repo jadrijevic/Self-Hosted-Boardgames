@@ -821,6 +821,9 @@ input{font:inherit;padding:10px 12px;border-radius:12px;border:2px solid var(--l
 .ll-now{flex:1;min-width:0;display:flex;flex-direction:column;gap:1vh}
 .ll .clockw small{color:#C9B8FF}
 .ll .clock{color:#F6F0FF}
+.ll-fast .clock.last{color:#FF6B5E;animation:ll-last 1s ease-out infinite}
+.player .ll-fast .clock.last{color:#C62828}
+@keyframes ll-last{0%{transform:scale(1.18)}60%{transform:none}}
 .ll-eq{display:flex;gap:.8vh;height:4.5vh;align-items:flex-end}
 .ll-eq i{width:1.5vh;height:100%;border-radius:.5vh;background:linear-gradient(#F5C342,#E4572E);transform-origin:bottom;animation:ll-eq .8s ease-in-out calc(var(--k) * -137ms) infinite alternate}
 @keyframes ll-eq{from{transform:scaleY(.2)}to{transform:scaleY(1)}}

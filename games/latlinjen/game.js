@@ -23,6 +23,14 @@ export const meta = {
 
 export const LISTEN_MS = 60_000; // tid att lyssna och placera
 export const STEAL_MS = 20_000; // tid för de andra lagen att lägga en pollett
+// Hur bråttom laget i tur har. place: tiden att placera, först för turens första låt och sedan för varje låt i rad.
+// alla: tiden när alla lag lägger samtidigt. choose: tiden att välja mellan att fortsätta och låsa, null är utan klocka.
+export const TEMPO = {
+  lugn: { place: [LISTEN_MS], alla: LISTEN_MS, choose: null },
+  snabb: { place: [30_000], alla: 30_000, choose: 10_000 },
+  hets: { place: [30_000, 25_000, 20_000, 15_000], alla: 20_000, choose: 8_000 },
+};
+export const CARDS_MS = 2_300; // svaret visas så länge innan laget kan välja (samma som i public/latlinjen.js)
 export const START_TOKENS = 2; // polletter från början när spelet har stöld
 export const NEXT_AFTER_MS = 6_000; // storbildens knapp går vidare tidigast så här länge efter svaret
 export const TARGETS = [6, 8, 10];
@@ -168,6 +176,7 @@ export function start(room, now = Date.now(), rng = Math.random) {
     target: TARGETS.includes(room.settings?.mal) ? room.settings.mal : 8,
     music: !foto && Boolean(room.settings?.hogtalare), // utan högtalare visas låten som text
     steal: Boolean(room.settings?.steal), // en i taget, med stöld
+    tempo: Object.hasOwn(TEMPO, room.settings?.tempo ?? '') ? room.settings.tempo : 'lugn',
     spot: null, // laget som står i tur
     offset,
     stealAt: null,
@@ -203,6 +212,12 @@ export function spotFor(room, turn, offset = 0) {
   return room.teams[(turn + offset) % n].id;
 }
 
+// Tiden att placera nästa låt, när laget i tur redan har så här många olåsta. Ett sparat spel utan tempo är lugnt.
+function placeMs(g, loose) {
+  const t = TEMPO[g.tempo] ?? TEMPO.lugn;
+  return g.steal ? t.place[Math.min(loose, t.place.length - 1)] : t.alla;
+}
+
 function beginSong(room, now, rng) {
   const g = room.latlinjen;
   g.song = g.deck.shift();
@@ -218,7 +233,7 @@ function beginSong(room, now, rng) {
   g.stealAt = null;
   g.result = null;
   g.revealAt = null;
-  g.endsAt = now + LISTEN_MS;
+  g.endsAt = now + placeMs(g, g.loose?.length ?? 0);
   g.step = 'listen';
 }
 
@@ -237,7 +252,8 @@ function showAnswer(room, now) {
   const counts = room.teams.map((t) => (g.lines[t.id]?.length ?? 0) + (g.result[t.id].right ? 1 : 0));
   if (g.steal) judgeTurn(room, counts);
   else g.over = counts.some((n) => n >= g.target) || !g.deck.length;
-  g.endsAt = null;
+  const choose = g.choice === 'pick' ? (TEMPO[g.tempo] ?? TEMPO.lugn).choose : null;
+  g.endsAt = choose ? now + CARDS_MS + choose : null; // klockan för valet går från att knapparna syns
   g.revealAt = now;
   g.step = 'reveal';
 }
@@ -536,7 +552,11 @@ export function apply(room, ctx, msg, now = Date.now(), rng = Math.random) {
     // Servern säger till när låten inte gick att spela. Då står titel och artist på skärmen i stället.
     case 'ljud':
       if (!host) return 'bara servern';
-      if (msg.ok === false && ['listen', 'steal', 'reveal'].includes(g.step)) g.textOnly = true;
+      if (msg.ok === false && ['listen', 'steal', 'reveal'].includes(g.step)) {
+        // Laget har väntat på en låt som aldrig hördes. Med kort tid får det hela tiden från början.
+        if (g.step === 'listen' && !g.textOnly && (g.tempo ?? 'lugn') !== 'lugn') g.endsAt = now + placeMs(g, g.loose?.length ?? 0);
+        g.textOnly = true;
+      }
       return null;
     default:
       return 'okänt meddelande';
@@ -544,9 +564,12 @@ export function apply(room, ctx, msg, now = Date.now(), rng = Math.random) {
 }
 
 // Tiden ute: ett lag som har valt plats men inte låst behåller sin plats. Utan plats är laget utan gissning.
-export function tick(room, now = Date.now()) {
+// Har laget i tur inte valt i tid låses låtarna, så att ingen förlorar något på att tveka.
+export function tick(room, now = Date.now(), rng = Math.random) {
   const g = room.latlinjen;
-  if (!g || !['listen', 'steal'].includes(g.step) || g.endsAt == null || now < g.endsAt) return false;
+  if (!g || g.endsAt == null || now < g.endsAt) return false;
+  if (g.step === 'reveal' && g.choice === 'pick') { choose(room, false, now, rng); return true; }
+  if (!['listen', 'steal'].includes(g.step)) return false;
   upgrade(g);
   reveal(room, now);
   return true;
@@ -644,6 +667,8 @@ export function view(room, ctx) {
     final: g.final ?? null,
     loose: [...(g.loose ?? [])],
     choice: g.choice ?? null,
+    tempo: g.tempo ?? 'lugn',
+    moreMs: g.choice === 'pick' ? placeMs(g, g.loose.length + 1) : null, // tiden för nästa låt om laget fortsätter
     secret: ctx.isAdmin && (g.step === 'listen' || g.step === 'steal') ? card(g.song) : undefined,
   };
   if (g.step === 'end') {

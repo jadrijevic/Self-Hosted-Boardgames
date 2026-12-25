@@ -294,6 +294,7 @@ export const DRIVERS = {
       admin({ t: 'setLage', lage: pick(['blandat', 'vuxen', 'barn']) });
       admin({ t: 'setMal', n: pick([6, 8, 10]) });
       admin({ t: 'setSteal', on: chance(0.5) });
+      admin({ t: 'setTempo', tempo: pick(['lugn', 'snabb', 'hets']) });
       // Var tredje kväll med familjens foton, några utan plats. Då spelar ingen högtalare.
       if (chance(0.33)) {
         room.fotokort = Array.from({ length: 30 }, (_, k) => ({ f: `stormfoto${k}`, y: 2016 + (k % 11), plats: k % 5 ? ['Arnö', 'Åmål', 'Rovinj', 'Säffle', 'Göteborg'][k % 5] : undefined }));
@@ -354,7 +355,7 @@ export const DRIVERS = {
       if (g.step === 'intro' && chance(0.3)) return admin({ t: 'lok' });
       return admin({ t: 'next' });
     },
-    junk: (pick) => pick([{ t: 'place', slot: 0 }, { t: 'place', slot: 99 }, { t: 'place', slot: 1.5 }, { t: 'place', slot: '1' }, { t: 'artist', name: 'ABBA' }, { t: 'artist', name: '__proto__' }, { t: 'buy', on: true }, { t: 'buy', on: false }, { t: 'lock' }, { t: 'lock', team: '__proto__' }, { t: 'replay' }, { t: 'skip' }, { t: 'lok' }, { t: 'ljud', ok: false }, { t: 'setMal', n: 7 }, { t: 'steal', slot: 0 }, { t: 'steal', slot: 99 }, { t: 'steal', slot: '1' }, { t: 'steal', slot: 0, team: '__proto__' }, { t: 'pass' }, { t: 'pass', team: 'constructor' }, { t: 'setSteal', on: true }, { t: 'setSteal', on: 'ja' }, { t: 'setKort', kort: 'foton' }, { t: 'setKort', kort: '__proto__' }]),
+    junk: (pick) => pick([{ t: 'place', slot: 0 }, { t: 'place', slot: 99 }, { t: 'place', slot: 1.5 }, { t: 'place', slot: '1' }, { t: 'artist', name: 'ABBA' }, { t: 'artist', name: '__proto__' }, { t: 'buy', on: true }, { t: 'buy', on: false }, { t: 'lock' }, { t: 'lock', team: '__proto__' }, { t: 'replay' }, { t: 'skip' }, { t: 'lok' }, { t: 'ljud', ok: false }, { t: 'setMal', n: 7 }, { t: 'steal', slot: 0 }, { t: 'steal', slot: 99 }, { t: 'steal', slot: '1' }, { t: 'steal', slot: 0, team: '__proto__' }, { t: 'pass' }, { t: 'pass', team: 'constructor' }, { t: 'setSteal', on: true }, { t: 'setSteal', on: 'ja' }, { t: 'setKort', kort: 'foton' }, { t: 'setKort', kort: '__proto__' }, { t: 'setTempo', tempo: 'hets' }, { t: 'setTempo', tempo: '__proto__' }]),
     check(room, before, views, stage) {
       const out = [];
       const g = room.latlinjen;
