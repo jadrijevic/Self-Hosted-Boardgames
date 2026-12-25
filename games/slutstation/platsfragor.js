@@ -81,7 +81,8 @@ export function parseNotes(s) {
 
 // Riktiga låtar, som Home Assistant spelar via Music Assistant (Spotify) när värden har valt en högtalare.
 // year: året låten först kom ut. ort: där artisten kommer ifrån (född eller bildad), för kartfrågan.
-// fragor: vilka frågor låten passar för. Bara årsfrågan när hemorten är otydlig eller inte säger något.
+// fragor: vilka frågor låten passar för. Bara årsfrågan när hemorten är otydlig, inte säger något
+// eller ligger utanför kartan, som visar Amerika, Europa och Afrika.
 // Åren och orterna är skrivna ur allmänt kända uppgifter och inte kontrollerade mot Wikipedia än.
 export const LATAR = [
   { artist: 'Lill-Babs', title: 'Är du kär i mej ännu Klas-Göran?', year: 1959, ort: 'Järvsö', lat: 61.71, lon: 16.17 },
@@ -104,7 +105,7 @@ export const LATAR = [
   { artist: 'Lena Philipsson', title: 'Det gör ont', year: 2004, ort: 'Vetlanda', lat: 57.43, lon: 15.08 },
   { artist: 'Shakira', title: "Hips Don't Lie", year: 2006, ort: 'Barranquilla, Colombia', lat: 10.96, lon: -74.8 },
   { artist: 'Adele', title: 'Rolling in the Deep', year: 2010, ort: 'London', lat: 51.6, lon: -0.07 },
-  { artist: 'PSY', title: 'Gangnam Style', year: 2012, ort: 'Seoul', lat: 37.57, lon: 126.98 },
+  { artist: 'PSY', title: 'Gangnam Style', year: 2012, ort: 'Seoul', lat: 37.57, lon: 126.98, fragor: ['ar'] },
   { artist: 'Avicii', title: 'Wake Me Up', year: 2013, ort: 'Stockholm', lat: 59.33, lon: 18.07 },
   { artist: 'Daft Punk', title: 'Get Lucky', year: 2013, ort: 'Paris', lat: 48.86, lon: 2.35 },
   { artist: 'Måns Zelmerlöw', title: 'Heroes', year: 2015, ort: 'Lund', lat: 55.7, lon: 13.19 },

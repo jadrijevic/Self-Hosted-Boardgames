@@ -2073,3 +2073,13 @@ test('värden svarar åt ett lag utan mobil också på plats, utan att se andra 
   assert.equal(g.admin({ t: 'klar', team: ids[3] }), null);
   assert.equal(s.done[ids[3]], true);
 });
+
+test('kartfrågan om musik: svaret ligger alltid inom kartan, så att det går att peka på', async () => {
+  const { LATAR: MUSIK, MELODIER: MEL } = await import('../games/slutstation/platsfragor.js');
+  const { boxAround, project } = await import('../public/slutstation-projektion.js');
+  const [x, y, w, h] = boxAround(40, -40, 20000, 1.6); // samma ruta som platsQuestion
+  for (const s of [...MUSIK.filter((l) => (l.fragor ?? ['ar', 'karta']).includes('karta')), ...MEL]) {
+    const [px, py] = project(s.lat, s.lon);
+    assert.ok(px > x + w * 0.03 && px < x + w * 0.97 && py > y + h * 0.03 && py < y + h * 0.97, `${s.title}: ${s.ort ?? s.land}`);
+  }
+});
