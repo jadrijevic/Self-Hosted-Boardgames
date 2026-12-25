@@ -36,6 +36,7 @@ export function newRoom(teamCount = 4) {
     gallery: [], // släktens galleri: gubbarna från Gubben. Följer med mellan kvällarna.
     travelled: [], // resedagboken: resmålen i Slutstation, så att samma resmål inte kommer för ofta
     speakers: [], // högtalarna som Home Assistant har, hämtade av servern
+    // heard: Låtlinjens låtbok, låtarna i den ordning de spelades. Servern fyller den ur loggen första gången.
     vote: freshVote(), // omröstningen om nästa spel
     hemresor: [], // familjens egna resmål till hemresan i Slutstation. Följer med mellan kvällarna.
     foton: {}, // foton som värden har lagt upp på servern: nyckel -> { v, by, licens }. Följer med mellan kvällarna.

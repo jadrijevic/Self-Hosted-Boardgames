@@ -843,3 +843,51 @@ test('foton: lobbyn visar valet och hur många foton servern har, inte vilka', (
   normalize(g.room);
   assert.equal(g.room.settings.kort, 'latar');
 });
+
+test('låtboken: ingen låt kommer tillbaka förrän alla andra har spelats, startlåtarna inräknade', () => {
+  const g = setup(2, 5);
+  g.admin({ t: 'setGame', game: 'latlinjen' });
+  g.admin({ t: 'setLage', lage: 'vuxen' });
+  const seen = [];
+  let games = 0;
+  while (seen.length < LATAR.length + 60) {
+    assert.equal(g.admin({ t: 'start' }), null);
+    games += 1;
+    const s = g.room.latlinjen;
+    seen.push(...Object.values(s.lines).flat());
+    g.admin({ t: 'next' });
+    seen.push(s.song);
+    for (let k = 0; k < 24; k++) { assert.equal(g.admin({ t: 'skip' }), null); seen.push(s.song); }
+    g.admin({ t: 'endGame' });
+  }
+  assert.ok(games > 5);
+  // Startlåtarna tas från 1975 till 1995, så de årens låtar tar slut lite före de andra.
+  const gaps = seen.map((i, n) => { const last = seen.lastIndexOf(i, n - 1); return n > 0 && last >= 0 ? n - last : Infinity; });
+  assert.ok(Math.min(...gaps) >= LATAR.length - 30, `kortaste avståndet var ${Math.min(...gaps)} låtar`);
+  assert.equal(new Set(seen.slice(0, LATAR.length - 30)).size, LATAR.length - 30);
+});
+
+test('låtboken finns bara på servern, och följer med när kvällen nollställs', () => {
+  const g = latlinjen(2);
+  g.admin({ t: 'next' });
+  const now = `${LATAR[g.room.latlinjen.song].artist}|${LATAR[g.room.latlinjen.song].title}`;
+  assert.equal(g.room.heard.at(-1), now);
+  for (const kind of ['stage', 'player', 'admin']) assert.equal('heard' in viewFor(g.room, null, kind), false);
+  g.admin({ t: 'reset' });
+  assert.equal(g.room.heard.at(-1), now);
+  // En trasig bok stoppar inte spelet.
+  for (const bad of [undefined, 'x', { a: 1 }, [1, null]]) {
+    g.room.heard = bad;
+    assert.equal(g.admin({ t: 'start' }), null);
+    g.admin({ t: 'endGame' });
+  }
+});
+
+test('fotona minns spelet på samma sätt', () => {
+  const cards = Array.from({ length: 30 }, (_, i) => ({ file: `foto${i}`, year: 1990 + i, artist: null, title: 'Foto' }));
+  const heard = cards.slice(0, 20).map((c) => `foto|${c.file}`);
+  const { starts, deck } = buildPhotoDeck(cards, seeded(4), 1, heard);
+  const order = deck.filter((i) => !starts.includes(i));
+  assert.ok(order.slice(0, 9).every((i) => i >= 20), 'de nya fotona först');
+  assert.deepEqual(order.filter((i) => i < 20), [...order.filter((i) => i < 20)].sort((a, b) => a - b), 'sedan de äldsta');
+});
