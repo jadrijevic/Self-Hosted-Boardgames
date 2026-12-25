@@ -124,7 +124,10 @@ export function photoCards(list) {
 export function artistOptions(i, rng) {
   const right = LATAR[i].artist;
   const names = new Set([right]);
-  const others = (same) => shuffle(LATAR.filter((s) => s.artist !== right && (decade(s.year) === decade(LATAR[i].year)) === same), rng);
+  // En artist som sjunger på låten får inte vara ett felaktigt val: Elton John står inte bredvid Elton John & Dua Lipa.
+  const parts = (a) => a.split(' & ');
+  const shares = (a) => parts(a).some((p) => parts(right).includes(p));
+  const others = (same) => shuffle(LATAR.filter((s) => !shares(s.artist) && (decade(s.year) === decade(LATAR[i].year)) === same), rng);
   for (const s of others(true)) { if (names.size >= 2) break; names.add(s.artist); }
   for (const s of others(false)) { if (names.size >= 4) break; names.add(s.artist); }
   return shuffle([...names], rng);

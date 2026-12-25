@@ -58,6 +58,7 @@ Samma år som en granne räknas som rätt på båda sidor, i båda sätten att s
 - En låt som har spelats kommer inte tillbaka förrän alla andra låtar har spelats. Spelet minns låtarna mellan omgångarna och mellan kvällarna, startlåtarna inräknade. När alla är spelade börjar det om med den som spelades för längst sedan. I Blandat gäller det barnlåtarna och de andra låtarna var för sig. Familjens foton minns spelet på samma sätt.
 - Blandat: var tredje låt är en som barnen känner igen. Bara vuxna: alla låtar. Bara barn: bara låtar som barnen känner igen.
 - Varje låt har en `uri` som pekar ut inspelningen hos Spotify i Music Assistant. De slogs upp på servern den 5 december 2026 med `tools/latlinjen/sla-upp.mjs`: 176 av 181 hittades direkt, 4 med en annan stavning av titeln och 1 inte alls. Nio är valda för hand, där första träffen var en nyinspelning, en remix eller en klubbversion, eller där artisten heter något annat hos Spotify.
+- Den 25 december 2026 utökades listan från 181 till 560 låtar, varav 83 som barnen känner igen. Inspelningarna slogs upp på servern med `tools/latlinjen/prova-nya.mjs`. Årtalen är jämförda med MusicBrainz för ungefär hälften, resten är inte kontrollerade mot någon källa.
 - Går en inspelning inte att spela söker Music Assistant på titel och artist i stället. Går inte det heller står låten som text.
 
 ## Värden

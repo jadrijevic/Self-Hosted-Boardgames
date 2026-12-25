@@ -891,3 +891,12 @@ test('fotona minns spelet på samma sätt', () => {
   assert.ok(order.slice(0, 9).every((i) => i >= 20), 'de nya fotona först');
   assert.deepEqual(order.filter((i) => i < 20), [...order.filter((i) => i < 20)].sort((a, b) => a - b), 'sedan de äldsta');
 });
+
+test('fel alternativ till artisten är aldrig någon som är med på låten', () => {
+  const i = LATAR.findIndex((s) => s.artist === 'Elton John & Dua Lipa');
+  for (let k = 0; k < 300; k++) {
+    const o = artistOptions(i, seeded(k + 1));
+    assert.equal(o.length, 4);
+    assert.ok(!o.includes('Elton John') && !o.includes('Dua Lipa'), o.join(', '));
+  }
+});
