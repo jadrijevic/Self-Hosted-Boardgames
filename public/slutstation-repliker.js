@@ -59,7 +59,7 @@ export function speechLine(g, teams = []) {
   // Resans första fråga börjar med att vi är på plats. I kvällens program följer två frågor till.
   const n = g.q?.n ?? 0;
   const lead = n === 0 ? 'På plats.' : n + 1 >= (g.q?.of ?? 1) ? 'Sista frågan.' : 'Nästa fråga.';
-  if (g.step === 'plats') return { key: `${g.journey}:plats:${n}`, text: g.q.kind === 'melodi' ? `${lead} Lyssna på melodin. Vart kommer den ifrån?` : `${lead} ${g.q.text}` };
+  if (g.step === 'plats') return { key: `${g.journey}:plats:${n}`, text: g.q.kind === 'melodi' ? `${lead} Lyssna på melodin. Varifrån kommer den?` : `${lead} ${g.q.text}` };
   if (g.step === 'platssvar') return { key: `${g.journey}:platssvar:${n}`, text: platsAnswerText(g.q, true) };
   if (g.step === 'hem') return { key: `hem:${g.hem.clues.length}`, text: `${g.hem.clues.length === 1 ? 'Hemresan. Utan poäng, bara för nöjes skull. ' : ''}${g.hem.clues.at(-1)}` };
   if (g.step === 'hemma') return { key: 'hemma', text: `Framme! Vi är i ${g.hemma.name}.` };

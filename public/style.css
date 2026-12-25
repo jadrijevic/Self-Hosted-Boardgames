@@ -595,6 +595,7 @@ input{font:inherit;padding:10px 12px;border-radius:12px;border:2px solid var(--l
 .ss-pyear{font-size:4.2rem;font-weight:900;line-height:1}
 .ss-pyear.dim{color:#B9AE9C}
 .ss-ysteps{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.ss-ysteps.wide{grid-template-columns:repeat(3,1fr)}
 .ss-ysteps button{height:60px;border-radius:16px;background:var(--ink);color:#fff;font-size:1.4rem;font-weight:800}
 .player .ss-prows{gap:6px}
 .player .ss-prow{padding:10px 12px;border-radius:14px;background:#fff;border-left-width:8px;font-size:1rem;box-shadow:0 4px 12px rgba(27,36,48,.08)}

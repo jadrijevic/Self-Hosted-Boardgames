@@ -451,7 +451,7 @@ export function platsQuestion(g, rng, { noMusic = false } = {}) {
       : { kind, input: 'map', key: s.title, text: 'Var kommer artisten ifrån? Peka på kartan.', track: { artist: s.artist, title: s.title }, answer, box: boxAround(40, -40, 20000, 1.6) };
   }
   const m = pick(fresh(MELODIER, 'id').length ? fresh(MELODIER, 'id') : MELODIER, rng);
-  return { kind: 'melodi', input: 'map', key: m.id, text: 'Vart kommer melodin ifrån? Peka på kartan.', notes: m.notes, tempo: m.tempo, answer: { name: m.land, title: m.title, lat: m.lat, lon: m.lon }, box: boxAround(40, -40, 20000, 1.6) };
+  return { kind: 'melodi', input: 'map', key: m.id, text: 'Varifrån kommer melodin? Peka på kartan.', notes: m.notes, tempo: m.tempo, answer: { name: m.land, title: m.title, lat: m.lat, lon: m.lon }, box: boxAround(40, -40, 20000, 1.6) };
 }
 
 // En fråga ur kvällens program. Bildfrågans fyra bilder blandas, så att den rätta inte står först.
@@ -637,16 +637,16 @@ export function apply(room, ctx, msg, now = Date.now(), rng = Math.random) {
       if (Object.keys(g.scores).every((id) => g.done[id]) && g.paused == null) g.endsAt = Math.min(g.endsAt ?? Infinity, now + RUSH_MS);
       return null;
     }
-    // Värden kan stoppa tåget en stund, till exempel när maten är klar.
     // Lokföraren: ett barn trycker på storbilden för att tåget ska gå. Det går före introt är slut,
     // och när ankomsten och svaren på plats har hunnit visas en stund.
     case 'lok': {
       if (!ctx.isAdmin) return 'bara storbilden har lokförarens knapp';
+      if (g.paused != null) return 'tåget är stoppat av värden'; // bara värden släpper tåget igen
       if (!lokReady(g, now)) return 'vänta lite';
-      unpause(g, now);
       step(room, now, rng);
       return null;
     }
+    // Värden kan stoppa tåget en stund, till exempel när maten är klar.
     case 'pause': {
       if (!ctx.isAdmin) return 'bara värden kan stoppa tåget';
       if (g.step === 'end') return 'resan är slut';

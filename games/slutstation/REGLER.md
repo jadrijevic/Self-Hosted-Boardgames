@@ -171,7 +171,7 @@ Mobilen visar förklaringarna och svaren i samma ordning och vid samma tid som s
 
 ## Lokföraren
 
-Ett barn kan vara lokförare. I introt, och när ankomsten eller svaren på plats har visats klart, syns en knapp på storbilden. Ett tryck på den, eller på mellanslag, får tåget att tuta och gå. Trycker ingen går tåget av sig självt som vanligt.
+Ett barn kan vara lokförare. I introt, och när ankomsten eller svaren på plats har visats klart, syns en knapp på storbilden. Ett tryck på den, eller på mellanslag, får tåget att tuta och gå. Trycker ingen går tåget av sig självt som vanligt. Har värden stoppat tåget syns inte knappen, och bara värden kan låta det gå vidare.
 
 ## Ljud, konduktör och lampor
 
@@ -183,7 +183,7 @@ Ett barn kan vara lokförare. I introt, och när ankomsten eller svaren på plat
 
 ## Roller
 
-- Varje lag behöver en mobil. Värden kan dra i nödbromsen och svara åt ett lag utan mobil, under Ett lag utan mobil på värdsidan.
+- Varje lag behöver en mobil. Värden kan dra i nödbromsen och svara åt ett lag utan mobil, både under resan, på plats och på hemresan, under Ett lag utan mobil på värdsidan.
 - Värdsidan visar att ett lag har svarat, men inte vad. Värden kan alltså spela med i ett lag.
 - Kontrollanten är konduktör: läser ledtrådarna högt och tävlar inte.
 - Storbilden läser upp ledtrådarna med husets röst, eller konduktören i högtalaren. Mobilen har en knapp som läser upp ledtråden.

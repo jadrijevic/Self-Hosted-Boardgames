@@ -43,6 +43,7 @@ test('lobbyn synkar mellan tv och mobil, och mobilen känns igen när den kommer
     const phone = client(app.port, { kind: 'player' });
     const welcome = await phone.next((m) => m.t === 'welcome');
     assert.match(welcome.token, /^[0-9a-f]{32}$/);
+    assert.match(welcome.build, /^[0-9a-f]{12}$/, 'sidornas version följer med');
     phone.send({ t: 'choose', role: 'team', team: 'rod' });
     const joined = await stage.next((m) => rod(m)?.length === 1 && rod(m)[0].online);
     const deviceId = joined.state.teams[0].devices[0].id;

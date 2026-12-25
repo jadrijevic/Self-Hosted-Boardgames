@@ -2,11 +2,11 @@
 // och får tillbaka en ögonblicksbild av läget, filtrerad efter sin roll.
 
 import http from 'node:http';
-import { existsSync, mkdirSync, readFileSync, renameSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync } from 'node:fs';
 import { readFile, mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { randomBytes, randomInt } from 'node:crypto';
+import { createHash, randomBytes, randomInt } from 'node:crypto';
 import { WebSocketServer } from 'ws';
 import QRCode from 'qrcode';
 import { newRoom, addDevice, apply, viewFor, prune, isValidRoom, normalize, tick, FOTO_KEY } from './room.js';
@@ -20,6 +20,10 @@ import { saver, writeWhole } from './save.js';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const PUBLIC = path.join(ROOT, 'public');
+// Vilken version av sidorna servern lämnar ut. En sida som var öppen när servern uppdaterades ser att
+// versionen är en annan och laddar om sig, i stället för att köra vidare utan de nya knapparna.
+const BUILD = readdirSync(PUBLIC, { withFileTypes: true }).filter((f) => f.isFile()).map((f) => f.name).sort()
+  .reduce((h, name) => h.update(name).update(readFileSync(path.join(PUBLIC, name))), createHash('sha256')).digest('hex').slice(0, 12);
 const PAGES = { '/': 'index.html', '/scen': 'scen.html', '/admin': 'admin.html', '/start': 'start.html', '/galleri': 'galleri.html' };
 // Sidor som en QR-kod får peka på, utöver mobilsidan.
 const QR_TARGETS = { admin: '/admin', scen: '/scen', start: '/start' };
@@ -418,7 +422,7 @@ export async function startServer({ port = 8080, dataDir = './data', adminPin, p
             const key = known ? m.key : randomBytes(16).toString('hex');
             adminKeys.add(key);
             conns.set(ws, { token: null, kind, isAdmin: true });
-            send(ws, { t: 'welcome', token: null, key, now: Date.now() });
+            send(ws, { t: 'welcome', token: null, key, build: BUILD, now: Date.now() });
             changed();
           }));
         }
@@ -431,7 +435,7 @@ export async function startServer({ port = 8080, dataDir = './data', adminPin, p
           addDevice(room, token, randomBytes(3).toString('hex'));
         }
         conns.set(ws, { token, kind, isAdmin: false });
-        send(ws, { t: 'welcome', token, now: Date.now() });
+        send(ws, { t: 'welcome', token, build: BUILD, now: Date.now() });
         return changed();
       }
 
