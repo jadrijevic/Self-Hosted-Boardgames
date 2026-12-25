@@ -343,7 +343,10 @@ async function main() {
 
   honest.ws.terminate();
   if (child.errors.trim()) row('serverns fellogg', `${child.errors.trim().split('\n').length} rader, första: ${child.errors.trim().split('\n')[0].slice(0, 90)}`);
+  // Servern sparar en sista gång när den stängs. Katalogen tas bort först när den har slutat.
+  const closed = new Promise((resolve) => child.once('exit', resolve));
   child.kill();
+  await closed;
   rmSync(dataDir, { recursive: true, force: true });
   console.log(`\nKlart på ${Math.round((Date.now() - started) / 1000)} s. ${findings.length ? `${findings.length} fynd:` : 'Inga fynd.'}`);
   for (const f of findings) console.log(`  - ${f}`);

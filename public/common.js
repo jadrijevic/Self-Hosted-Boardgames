@@ -16,6 +16,7 @@ export function connect(kind, handlers = {}) {
   let timer = null;
   let offset = 0; // serverns klocka minus mobilens, i millisekunder
   let token = store.get('token');
+  let build = null; // sidornas version när den här sidan öppnades
 
   function open() {
     clearTimeout(timer);
@@ -31,6 +32,9 @@ export function connect(kind, handlers = {}) {
       if (m.t === 'welcome') {
         if (m.token) { token = m.token; store.set('token', token); }
         if (m.key) store.set('adminKey', m.key);
+        // Servern har uppdaterats medan sidan var öppen: hämta den nya sidan. Laget finns kvar i token.
+        if (build && m.build && m.build !== build) { location.reload(); return; }
+        build ??= m.build ?? null;
         handlers.onStatus?.(true);
       } else if (m.t === 'pong') offset = m.s - (m.c + Date.now()) / 2;
       else if (m.t === 'state') {

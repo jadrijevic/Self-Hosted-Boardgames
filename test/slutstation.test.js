@@ -2001,3 +2001,75 @@ test('en lottad vuxenresa har tre trådar per ledtråd vid 10, 8 och 4 poäng, o
     }
   }
 });
+
+test('lokföraren kan inte häva värdens stopp', () => {
+  const g = game();
+  const { s } = g;
+  g.admin({ t: 'pause' });
+  const stage = () => viewFor(g.room, null, 'stage');
+  assert.equal(g.admin({ t: 'lok' }), 'tåget är stoppat av värden');
+  assert.equal(s.step, 'intro');
+  assert.doesNotMatch(V.stage(stage(), g.clock.now), /data-stage="lok"/, 'knappen syns inte medan tåget är stoppat');
+  assert.equal(V.stageKey(' ', stage()), null);
+  g.admin({ t: 'pause' });
+  assert.match(V.stage(stage(), g.clock.now), /data-stage="lok"/);
+  assert.equal(g.admin({ t: 'lok' }), null);
+  assert.equal(s.step, 'ride');
+});
+
+test('mobilen läser bara upp de meningar som har visats', () => {
+  const text = 'Första meningen kommer genast här. Den andra kommer lite senare. Den tredje kommer sist av alla.';
+  const [, b, c] = threadPlan(text, 1);
+  const g = { station: 1, stationMs: 40_000, endsAt: 40_000, now: 0 };
+  const r = V.readable(g, text, 1000);
+  assert.equal(V.shownText(r, 1000), 'Första meningen kommer genast här.');
+  assert.equal(V.shownText(r, 1000 + b.at), 'Första meningen kommer genast här. Den andra kommer lite senare.');
+  assert.equal(V.shownText(r, 1000 + c.at), text);
+  // Står tåget stilla kommer inga nya meningar, hur länge man än väntar.
+  assert.equal(V.shownText(V.readable({ ...g, paused: true, pauseLeft: 40_000 }, text, 1000), 900_000), 'Första meningen kommer genast här.');
+  const h = game();
+  h.admin({ t: 'next' });
+  const phone = V.player(viewFor(h.room, `tok-${h.ids[0]}`, 'player'), h.clock.now);
+  assert.match(phone, /data-do="say" data-clue="1"/, 'hela ledtråden ligger inte i knappen');
+});
+
+test('år och tal ställs in med hundrasteg när det kan vara långt, och håller sig inom gränserna', () => {
+  const g = game();
+  const { s, ids } = g;
+  while (s.step !== 'plats') g.admin({ t: 'next' });
+  const show = (q) => { s.q = q; s.answers = {}; return V.player(viewFor(g.room, `tok-${ids[0]}`, 'player'), g.clock.now); };
+  const has = (html, ui) => [...html.matchAll(new RegExp(`data-ui="${ui}" data-n="(-?\\d+)"`, 'g'))].map((m) => Number(m[1]));
+  assert.deepEqual(has(show({ kind: 'ar', input: 'year', key: 'x', text: 'När?', answer: { year: 1523 } }), 'year'), [1850, 1940, 1949, 2050, 1960, 1951]);
+  assert.deepEqual(has(show({ kind: 'musik', input: 'year', key: 'x', text: 'När?', track: {}, answer: { year: 1985 } }), 'year'), [1975, 1984, 1986, 1995]);
+  assert.deepEqual(has(show({ kind: 'tal', input: 'number', key: 'x', text: 'Hur många?', min: 0, max: 500, start: 60, answer: { n: 300 } }), 'tal'), [0, 50, 59, 160, 70, 61]);
+  assert.deepEqual(has(show({ kind: 'tal', input: 'number', key: 'x', text: 'Hur många?', min: 0, max: 30, start: 5, answer: { n: 3 } }), 'tal'), [0, 4, 6, 15]);
+});
+
+test('värden svarar åt ett lag utan mobil också på plats, utan att se andra lags svar', () => {
+  const g = game();
+  const { s, ids } = g;
+  while (s.step !== 'plats') g.admin({ t: 'next' });
+  s.q = { kind: 'ar', input: 'year', key: 'x', text: 'När var det?', answer: { year: 1523 } };
+  g.as(ids[0], { t: 'svar', year: 1777 });
+  const view = () => viewFor(g.room, null, 'admin');
+  // En låtsad sida: knapparna trycks genom de lyssnare som värdsidan lägger på.
+  const clicks = [];
+  const card = { set outerHTML(html) { this.html = html; }, html: '' };
+  const app = { addEventListener: (type, f) => { if (type === 'click') clicks.push(f); }, querySelector: (q) => (q === '#ss-proxy' ? card : null) };
+  const link = { send: (msg) => assert.equal(g.admin(msg), null) };
+  const press = (dataset) => { for (const f of clicks) f({ target: { closest: (q) => (q === '#ss-proxy [data-ui]' ? { dataset } : null) } }); };
+  V.adminAfter(app, view(), link);
+  assert.match(V.admin(view(), g.clock.now, ''), /Ett lag utan mobil/);
+  press({ ui: 'proxy', team: ids[3] });
+  assert.match(card.html, /data-ui="year"/);
+  assert.doesNotMatch(card.html, /data-do="klar"/, 'klart går att trycka först när laget har svarat');
+  press({ ui: 'year', n: '1850' });
+  assert.deepEqual(s.answers[ids[3]], { year: 1850 });
+  const html = V.admin(view(), g.clock.now, '');
+  assert.match(html, /class="ss-pyear">1850</);
+  assert.match(html, new RegExp(`data-do="klar" data-team="${ids[3]}"`));
+  press({ ui: 'proxy', team: ids[0] });
+  assert.doesNotMatch(card.html, /1777/, 'ett annat lags svar visas inte för värden');
+  assert.equal(g.admin({ t: 'klar', team: ids[3] }), null);
+  assert.equal(s.done[ids[3]], true);
+});

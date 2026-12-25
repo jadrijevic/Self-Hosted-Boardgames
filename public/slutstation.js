@@ -544,12 +544,26 @@ function answer(s, g, mine) {
     <button class="go ss-klar" data-do="klar"${l.id ? '' : ' disabled'}>${l.id ? 'Klart, vi svarar så' : g.trip.kind === 'barn' ? 'Välj en biljett' : 'Välj först'}</button></section>`;
 }
 
+// Uppläsningen på mobilen tar bara meningarna som har visats när någon trycker. Sidan ritas inte om för
+// varje mening, så tiden sedan den ritades räknas med, om tåget rullar.
+let reading = null;
+export function shownText({ parts, moving, at }, now) {
+  const since = moving ? now - at : 0;
+  return parts.filter((p) => p.left <= since).map((p) => p.text).join(' ');
+}
+export function readable(g, text, at = Date.now()) {
+  const done = stationDone(g);
+  const parts = threadPlan(text, g.station).map((p, i) => ({ text: p.text, left: i === 0 ? 0 : p.at - done }));
+  return { parts, moving: !g.paused && !g.stop, at };
+}
+
 function clueCards(g) {
   const cs = g.trip.clues;
   const now = cs.at(-1);
+  reading = readable(g, now.text);
   const older = cs.slice(0, -1).map((c, i) => `<li><b>${g.points[i]}</b>${esc(c.text)}</li>`).reverse().join('');
   return `<section class="card2 ss-pclue"><p class="ss-kicker">Ledtråd ${g.station + 1} · ${g.points[g.station]} poäng</p><p class="ss-ptext${now.text.trim().split(/\s+/).length > 22 ? ' long' : ''}">${clueText(g, now.text)}</p>
-    <button class="btn ghost ss-say" data-do="say" data-text="${esc(now.text)}">Läs upp</button></section>
+    <button class="btn ghost ss-say" data-do="say" data-clue="1">Läs upp</button></section>
     ${older ? `<ul class="ss-older">${older}</ul>` : ''}`;
 }
 
@@ -646,15 +660,24 @@ const LOK_AFTER = { platssvar: 6000 }; // vid ankomsten: när alla lags svar har
 function lokButton(g) {
   const lastQ = g.q ? g.q.n + 1 >= g.q.of : true; // mellan två frågor på plats kör ingen lokförare
   const from = g.step === 'intro' ? 0 : g.step === 'arrive' ? (g.arrived?.at ?? g.now) + (g.arrived?.lokAt ?? 7000) : g.step === 'platssvar' && lastQ ? (g.q?.result?.at ?? g.now) + LOK_AFTER.platssvar : null;
-  if (from == null) return '';
+  if (from == null || g.paused) return ''; // har värden stoppat tåget väntar lokföraren
   return `<button class="ss-lok" data-stage="lok" style="--p:${from - g.now}ms">🚂 Lokföraren: tryck här eller på mellanslag</button>`;
 }
 export function stageKey(key, s) {
   const g = s.slutstation;
-  if (!g || ![' ', 'Enter', 'lok'].includes(key) || !['intro', 'arrive', 'platssvar'].includes(g.step)) return null;
+  if (!g || ![' ', 'Enter', 'lok'].includes(key) || !['intro', 'arrive', 'platssvar'].includes(g.step) || g.paused) return null;
   if (g.step === 'platssvar' && g.q && g.q.n + 1 < g.q.of) return null; // en fråga till väntar: ingen lokförare än
   SFX.whistle();
   return { t: 'lok' };
+}
+
+// Platsen på kartan där någon tryckte.
+function tapped(svg, e) {
+  const pt = svg.createSVGPoint();
+  pt.x = e.clientX;
+  pt.y = e.clientY;
+  const u = pt.matrixTransform(svg.getScreenCTM().inverse());
+  return unproject(u.x, u.y);
 }
 
 // Det som bara händer på mobilen: bokstäverna i listan och spaken som hålls in.
@@ -666,7 +689,7 @@ export function after(app, state, link) {
       if (!b) return;
       if (b.dataset.ui === 'letter') letter = b.dataset.l;
       if (b.dataset.ui === 'byt') { letter = ''; link.send({ t: 'pick', id: '' }); return; }
-      if (b.dataset.ui === 'year') { link.send({ t: 'svar', year: Number(b.dataset.y) }); return; }
+      if (b.dataset.ui === 'year') { link.send({ t: 'svar', year: Number(b.dataset.n) }); return; }
       if (b.dataset.ui === 'tal') { link.send({ t: 'svar', n: Number(b.dataset.n) }); return; }
       if (b.dataset.ui === 'bild') { link.send({ t: 'svar', pick: Number(b.dataset.i) }); return; }
       if (b.dataset.ui === 'play') { const q = lastState?.slutstation?.q; if (q?.notes) playMelody(q.notes, q.tempo); return; }
@@ -677,11 +700,7 @@ export function after(app, state, link) {
     app.addEventListener('click', (e) => {
       const svg = e.target.closest('svg[data-tap]');
       if (!svg) return;
-      const pt = svg.createSVGPoint();
-      pt.x = e.clientX;
-      pt.y = e.clientY;
-      const u = pt.matrixTransform(svg.getScreenCTM().inverse());
-      const [lat, lon] = unproject(u.x, u.y);
+      const [lat, lon] = tapped(svg, e);
       link.send(lastState?.slutstation?.step === 'hem' ? { t: 'hemsvar', lat, lon } : { t: 'svar', lat, lon });
     });
     const stop = () => { if (hold) { clearTimeout(hold.timer); hold = null; app.querySelector('.ss-lever')?.classList.remove('holding'); } };
@@ -712,7 +731,7 @@ export function action(d) {
     case 'brake': return d.team ? { t: 'brake', team: d.team } : null;
     case 'say': {
       if ('speechSynthesis' in window) {
-        const u = new SpeechSynthesisUtterance(d.text);
+        const u = new SpeechSynthesisUtterance(d.clue && reading ? shownText(reading, Date.now()) : d.text);
         u.lang = 'sv-SE';
         u.rate = 0.95;
         speechSynthesis.cancel();
@@ -826,17 +845,29 @@ export function adminAfter(app, state, link) {
     if (b.dataset.ui === 'proxy') { proxy = b.dataset.team; letter = ''; }
     if (b.dataset.ui === 'letter') letter = b.dataset.l;
     if (b.dataset.ui === 'byt') { letter = ''; link.send({ t: 'pick', id: '', team: b.dataset.team }); return; }
+    if (b.dataset.ui === 'year') sendFor({ year: Number(b.dataset.n) });
+    if (b.dataset.ui === 'tal') sendFor({ n: Number(b.dataset.n) });
+    if (b.dataset.ui === 'bild') sendFor({ pick: Number(b.dataset.i) });
+    const card = app.querySelector('#ss-proxy');
+    if (card) card.outerHTML = proxyCard(lastAdmin, lastAdmin.slutstation);
+  });
+  // Svaret värden ger åt laget. Det sparas här, så att värden ser det utan att få se vad andra lag svarar.
+  const sendFor = (a) => {
+    proxyAnswer = { key: proxyKey(lastAdmin.slutstation, proxy), a };
+    link.send({ t: lastAdmin.slutstation.step === 'hem' ? 'hemsvar' : 'svar', ...a, team: proxy });
+  };
+  app.addEventListener('click', (e) => {
+    const svg = e.target.closest('#ss-proxy svg[data-tap]');
+    if (!svg || !lastAdmin || !proxy) return;
+    const [lat, lon] = tapped(svg, e);
+    sendFor({ lat, lon });
     const card = app.querySelector('#ss-proxy');
     if (card) card.outerHTML = proxyCard(lastAdmin, lastAdmin.slutstation);
   });
   app.addEventListener('click', (e) => {
     const svg = e.target.closest('#hem-karta svg[data-tap]');
     if (!svg) return;
-    const pt = svg.createSVGPoint();
-    pt.x = e.clientX;
-    pt.y = e.clientY;
-    const u = pt.matrixTransform(svg.getScreenCTM().inverse());
-    const [lat, lon] = unproject(u.x, u.y);
+    const [lat, lon] = tapped(svg, e);
     hemForm.pin = { lat, lon };
     document.getElementById('hem-karta').innerHTML = hemMap();
   });
@@ -877,7 +908,7 @@ export function lobby(s) {
 
 export function admin(s, now, armed) {
   const g = { ...s.slutstation, now };
-  const NEXT = { intro: 'Låt tåget gå nu', ride: g.stop ? 'Låt tåget rulla nu' : 'Nästa station', arrive: g.q || s.settings.plats !== false ? 'Fråga på plats' : 'Nästa resa', plats: 'Visa svaren', platssvar: 'Nästa resa', hem: 'Nästa ledtråd', end: g.hemNext ? 'Starta hemresan' : null };
+  const NEXT = { intro: 'Låt tåget gå nu', ride: g.stop ? 'Låt tåget rulla nu' : 'Nästa station', arrive: g.q || s.settings.plats !== false ? 'Fråga på plats' : 'Nästa resa', plats: 'Visa svaren', platssvar: g.q && g.q.n + 1 < g.q.of ? 'Nästa fråga' : 'Nästa resa', hem: 'Nästa ledtråd', end: g.hemNext ? 'Starta hemresan' : null };
   const main = NEXT[g.step] ? `<button class="btn big2" data-do="next">${NEXT[g.step]}</button>` : '';
   const pause = !['end', 'hemma'].includes(g.step) ? `<button class="btn ghost" data-do="pause">${g.paused ? 'Låt tåget gå vidare' : 'Stoppa tåget'}</button>` : '';
   let what = '';
@@ -902,19 +933,27 @@ export function admin(s, now, armed) {
     ${proxyCard(s, g)}${endButton(armed)}`;
 }
 
-// Värden kan dra i nödbromsen och svara åt ett lag som inte har någon mobil. Laget väljs först,
-// så att inget händer av ett tryck av misstag och så att värden inte ser andra lags svar.
+// Värden kan svara åt ett lag som inte har någon mobil: nödbromsen under resan, frågorna på plats och
+// nålen på hemresan. Laget väljs först, så att inget händer av ett tryck av misstag och så att värden inte
+// ser andra lags svar.
 let proxy = '';
+let proxyAnswer = null; // det värden senast svarade åt laget på plats eller på hemresan, och vilken fråga det gällde
+const proxyKey = (g, team) => `${g.journey}:${g.step}:${g.q?.n ?? ''}:${g.q?.text ?? ''}:${team}`;
 let lastAdmin = null;
 function proxyCard(s, g) {
   lastAdmin = s;
-  if (g.step !== 'ride') { proxy = ''; return ''; }
-  const open = s.teams.filter((t) => !g.answers?.[t.id]?.locked?.done);
+  if (!['ride', 'plats', 'hem'].includes(g.step)) return ''; // laget ligger kvar till nästa fråga
+  const open = s.teams.filter((t) => (g.step === 'ride' ? !g.answers?.[t.id]?.locked?.done : g.step === 'plats' ? !g.done[t.id] : true));
   if (!open.some((t) => t.id === proxy)) proxy = '';
   const l = proxy ? g.answers?.[proxy]?.locked : null;
   let body = '';
   if (!proxy) {
     body = open.length ? `<div class="ss-plist">${open.map((t) => `<button class="btn ghost" data-ui="proxy" data-team="${esc(t.id)}">${lag(s, t.id)}</button>`).join('')}</div>` : '<p class="muted">Alla lag har svarat.</p>';
+  } else if (g.step === 'plats' || g.step === 'hem') {
+    const a = proxyAnswer?.key === proxyKey(g, proxy) ? proxyAnswer.a : null;
+    const name = `<p class="lbl">${lag(s, proxy)}</p>`;
+    body = g.step === 'plats' ? `${name}${platsAnswer(s, { ...g, svar: a ? { [proxy]: a } : {} }, proxy, proxy)}`
+      : `${name}<div class="ss-pmap tap">${mapSvg({ box: g.hem.box, pins: a ? [{ ...a, color: col(s, proxy) }] : [], aspect: 1.1, tap: true })}</div><p class="muted">${a ? 'Nålen sitter. Tryck igen för att flytta den.' : 'Tryck på kartan där laget tror att resmålet ligger.'}</p>`;
   } else if (!l) {
     body = `<button class="btn big2" data-do="brake" data-team="${esc(proxy)}"${g.paused ? ' disabled' : ''}>Dra i nödbromsen åt ${lag(s, proxy)}</button>`;
   } else {
@@ -922,7 +961,7 @@ function proxyCard(s, g) {
       ${g.trip.kind === 'barn' ? tickets(g.trip, { locked: l }, true, proxy) : `<div id="ss-picker">${picker(s, proxy)}</div>`}
       <button class="btn big2" data-do="klar" data-team="${esc(proxy)}"${l.id ? '' : ' disabled'}>Klart</button>`;
   }
-  return `<section class="card" id="ss-proxy"><h2>Ett lag utan mobil</h2>${body}${proxy ? '<button class="btn ghost" data-ui="proxy" data-team="">Tillbaka</button>' : '<p class="muted">Välj laget, så drar du i nödbromsen och svarar åt det.</p>'}</section>`;
+  return `<section class="card" id="ss-proxy"><h2>Ett lag utan mobil</h2>${body}${proxy ? '<button class="btn ghost" data-ui="proxy" data-team="">Tillbaka</button>' : `<p class="muted">Välj laget, ${g.step === 'ride' ? 'så drar du i nödbromsen och svarar åt det' : 'så svarar du åt det'}.</p>`}</section>`;
 }
 
 // ---- På plats ----
@@ -995,7 +1034,7 @@ function platsStage(s, g) {
       ${open ? `<div class="ss-year${String(big).length > 5 ? ' long' : ''}">${big}</div>${fact}` : `<div class="ss-year dim">?</div>${clock(g.endsAt, g.now)}`}</div>
       <div class="ss-pside">${open ? platsResults(s, g) : chips(s, g)}</div>${after}</div>`;
   }
-  const big = q.kind === 'musik' ? `<p class="ss-q${open ? ' small' : ''}">${esc(open ? `${q.answer.name}` : q.text)}</p>${song}` : q.kind === 'melodi' ? (open ? `<p class="ss-q small">${esc(q.answer.title)}, ${esc(q.answer.name)}</p>` : '<p class="ss-q">Vart kommer melodin ifrån?</p><p class="ss-notes" aria-hidden="true">♪ ♫ ♪</p>') : `<p class="ss-q${open ? ' small' : ''}">${esc(q.text)}</p>`;
+  const big = q.kind === 'musik' ? `<p class="ss-q${open ? ' small' : ''}">${esc(open ? `${q.answer.name}` : q.text)}</p>${song}` : q.kind === 'melodi' ? (open ? `<p class="ss-q small">${esc(q.answer.title)}, ${esc(q.answer.name)}</p>` : '<p class="ss-q">Varifrån kommer melodin?</p><p class="ss-notes" aria-hidden="true">♪ ♫ ♪</p>') : `<p class="ss-q${open ? ' small' : ''}">${esc(q.text)}</p>`;
   return `<div class="ss ss-dark ss-plats"><div class="ss-ptext2">${head}${big}${open ? platsResults(s, g) : `${chips(s, g)}${clock(g.endsAt, g.now)}`}</div>
     <div class="ss-pmap2">${platsMap(s, g, { aspect: 1.2 })}</div>${after}</div>`;
 }
@@ -1006,7 +1045,7 @@ function platsPlayer(s, g, mine, role) {
   const own = mine ? g.svar?.[mine] : null;
   const map = q.input === 'map' || q.input == null;
   const last = q.n + 1 >= q.of;
-  const head = `<section class="card2 ss-pclue"><p class="ss-kicker">${platsHead(q, true)}</p><p class="ss-ptext">${esc(q.kind === 'melodi' && !open ? 'Vart kommer melodin ifrån? Peka på kartan.' : q.text)}</p>
+  const head = `<section class="card2 ss-pclue"><p class="ss-kicker">${platsHead(q, true)}</p><p class="ss-ptext">${esc(q.kind === 'melodi' && !open ? 'Varifrån kommer melodin? Peka på kartan.' : q.text)}</p>
     ${q.kind === 'melodi' ? '<button class="btn ghost ss-say" data-ui="play">Spela melodin</button>' : ''}</section>`;
   if (open) {
     const won = mine && q.result?.won.includes(mine);
@@ -1017,26 +1056,38 @@ function platsPlayer(s, g, mine, role) {
     return `${head}<section class="card2"><p class="lbl">${esc(platsAnswerText(q))}</p>${you}</section>
       ${map ? `<div class="ss-pmap">${platsMap(s, g, { aspect: 1.3 })}</div>` : ''}${platsResults(s, g)}${last ? race(s, g, 0, true) : '<p class="ss-note">Strax kommer nästa fråga.</p>'}`;
   }
-  const tiles = (pick, canPick) => `<div class="ss-tix two">${q.options.map((o, i) => `<button class="ss-tix1${pick === i ? ' on' : ''}" ${canPick ? `data-ui="bild" data-i="${i}"` : 'disabled'} style="--bg:#F1E9DA"><span class="pic">${o.pic}</span><b>${esc(o.name)}</b></button>`).join('')}</div>`;
-  if (!mine) return `${head}${map ? `<div class="ss-pmap">${platsMap(s, g, { aspect: 1.3 })}</div>` : q.input === 'pick' ? `<section class="card2">${tiles(null, false)}</section>` : ''}${role === 'judge' ? '<p class="ss-note">Läs frågan högt för alla.</p>' : ''}`;
+  if (!mine) return `${head}${map ? `<div class="ss-pmap">${platsMap(s, g, { aspect: 1.3 })}</div>` : q.input === 'pick' ? `<section class="card2">${tiles(q, null, false)}</section>` : ''}${role === 'judge' ? '<p class="ss-note">Läs frågan högt för alla.</p>' : ''}`;
+  return `${head}${platsAnswer(s, g, mine)}`;
+}
+
+// Knapparna som ändrar ett år eller ett tal: minus överst och plus under. Hundrasteg när det kan vara långt.
+function steps(ui, n, { min, max, wide }) {
+  const by = wide ? [-100, -10, -1, 100, 10, 1] : [-10, -1, 1, 10];
+  return `<div class="ss-ysteps${wide ? ' wide' : ''}">${by.map((d) => `<button data-ui="${ui}" data-n="${Math.min(max, Math.max(min, n + d))}">${d > 0 ? '+' : '−'}${Math.abs(d)}</button>`).join('')}</div>`;
+}
+const tiles = (q, pick, canPick) => `<div class="ss-tix two">${q.options.map((o, i) => `<button class="ss-tix1${pick === i ? ' on' : ''}" ${canPick ? `data-ui="bild" data-i="${i}"` : 'disabled'} style="--bg:#F1E9DA"><span class="pic">${o.pic}</span><b>${esc(o.name)}</b></button>`).join('')}</div>`;
+
+// Det laget svarar med: kartan, året, talet eller bilderna. Värden får samma knappar för ett lag utan mobil.
+function platsAnswer(s, g, mine, team = '') {
+  const q = g.q;
+  const own = g.svar?.[mine];
   const done = g.done[mine];
-  const klar = own && !done ? '<button class="go" data-do="klar">Klart, vi svarar så</button>' : done ? '<p class="txt">Ni har svarat. Svaren visas när tiden är slut.</p>' : '';
+  const klar = own && !done ? `<button class="go" data-do="klar"${team ? ` data-team="${esc(team)}"` : ''}>Klart, vi svarar så</button>` : done ? '<p class="txt">Ni har svarat. Svaren visas när tiden är slut.</p>' : '';
   if (q.input === 'year') {
     const y = own?.year ?? (q.kind === 'musik' ? 1985 : YEAR_START);
-    const steps = done ? '' : `<div class="ss-ysteps">${[-10, -1, 1, 10].map((d) => `<button data-ui="year" data-y="${y + d}">${d > 0 ? '+' : '−'}${Math.abs(d)}</button>`).join('')}</div>`;
-    return `${head}<section class="card2"><div class="ss-pyear${own ? '' : ' dim'}">${y}</div>${steps}${own ? '' : '<p class="txt">Ändra året med knapparna.</p>'}${klar}</section>`;
+    const row = done ? '' : steps('year', y, { min: 0, max: 2100, wide: q.kind !== 'musik' });
+    return `<section class="card2"><div class="ss-pyear${own ? '' : ' dim'}">${y}</div>${row}${own ? '' : '<p class="txt">Ändra året med knapparna.</p>'}${klar}</section>`;
   }
   if (q.input === 'pick') {
-    return `${head}<section class="card2">${tiles(own?.pick ?? null, !done)}${own ? '' : '<p class="txt">Tryck på bilden ni tror på. Ni kan byta tills ni är klara.</p>'}${klar}</section>`;
+    return `<section class="card2">${tiles(q, own?.pick ?? null, !done)}${own ? '' : '<p class="txt">Tryck på bilden ni tror på. Ni kan byta tills ni är klara.</p>'}${klar}</section>`;
   }
   if (q.input === 'number') {
     // Talet ändras med knapparna och håller sig inom frågans gränser.
     const n = own?.n ?? q.start;
-    const to = (d) => Math.min(q.max, Math.max(q.min, n + d));
-    const steps = done ? '' : `<div class="ss-ysteps">${[-10, -1, 1, 10].map((d) => `<button data-ui="tal" data-n="${to(d)}">${d > 0 ? '+' : '−'}${Math.abs(d)}</button>`).join('')}</div>`;
-    return `${head}<section class="card2"><div class="ss-pyear${own ? '' : ' dim'}">${withUnit(q, n)}</div>${steps}${own ? '' : '<p class="txt">Ändra talet med knapparna.</p>'}${klar}</section>`;
+    const row = done ? '' : steps('tal', n, { min: q.min, max: q.max, wide: q.max - q.min >= 200 });
+    return `<section class="card2"><div class="ss-pyear${own ? '' : ' dim'}">${withUnit(q, n)}</div>${row}${own ? '' : '<p class="txt">Ändra talet med knapparna.</p>'}${klar}</section>`;
   }
-  return `${head}<div class="ss-pmap tap">${platsMap(s, g, { aspect: 1.1, tap: !done })}</div>
+  return `<div class="ss-pmap tap">${platsMap(s, g, { aspect: 1.1, tap: !done })}</div>
     <section class="card2">${own ? '' : '<p class="txt">Tryck på kartan där ni tror. Ni kan flytta nålen tills ni är klara.</p>'}${klar}</section>`;
 }
 
