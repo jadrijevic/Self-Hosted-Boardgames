@@ -8,6 +8,7 @@ import { TASKS, taskById } from '../../games/syna/tasks.js';
 import { setup, playRound, seeded } from '../../test/helpers.js';
 import { platsQuestion, adultLadder, drawable } from '../../games/slutstation/game.js';
 import { RESMAL } from '../../games/slutstation/resmal.js';
+import { insertAt } from '../../games/latlinjen/game.js';
 import { LATAR } from '../../games/latlinjen/latar.js';
 import { PROGRAM } from '../../games/slutstation/program.js';
 import { STEG } from '../../public/foto.js';
@@ -21,7 +22,7 @@ function snap(g, name) {
     // De andra spelen: storbild, värd, ett lag och publiken.
     const phones = { publik: viewFor(room, 'tok-aud', 'player'), lag: viewFor(room, `tok-${room.teams[0].id}`, 'player') };
     // Låtlinjen en i taget: också ett lag som inte står i tur, och ett som står utan pollett.
-    if (room.latlinjen?.steal) { phones.rival = viewFor(room, `tok-${room.teams[1].id}`, 'player'); phones.pank = viewFor(room, `tok-${room.teams[2].id}`, 'player'); }
+    if (room.latlinjen?.steal) { phones.rival = viewFor(room, `tok-${room.teams[1].id}`, 'player'); if (room.teams[2]) phones.pank = viewFor(room, `tok-${room.teams[2].id}`, 'player'); }
     // Slutstation vid en nödbroms: också ett lag som svarar medan tåget står stilla.
     const answering = room.slutstation?.stop ? room.teams.map((t) => t.id).find((id) => room.slutstation.locked[id]?.done === false) : null;
     if (answering) phones.svarar = viewFor(room, `tok-${answering}`, 'player');
@@ -579,6 +580,59 @@ for (const id of ['viskningen', 'alfabetet', 'tystnaden']) {
     g.admin({ t: 'next' });
     snap(g, 'tur4-nasta');
   }
+}
+
+// 12. Två lag, som är det vanligaste: egna startlåtar, sista chansen, lika och en vinst efter förlängning.
+for (const long of [false, true]) {
+  const g = setup(2, 6);
+  if (long) longNames(g);
+  const name = long ? 'tva-langa' : 'tva';
+  g.admin({ t: 'setGame', game: 'latlinjen' });
+  g.admin({ t: 'setMal', n: 10 });
+  g.admin({ t: 'setSteal', on: true });
+  g.admin({ t: 'start' });
+  const s = g.room.latlinjen;
+  s.offset = 0;
+  const [a, b] = g.room.teams.map((t) => t.id);
+  const turn = (right) => {
+    const last = insertAt(s.lines[s.spot], s.song);
+    g.as(s.spot, { t: 'place', slot: right ? last : 0 });
+    g.as(s.spot, { t: 'lock' });
+    if (s.step === 'steal') g.as(s.spot === a ? b : a, { t: 'pass' });
+  };
+  snap(g, `${name}-intro`);
+  // Fortsätt eller lås, och ett fel som kostar allt olåst.
+  s.lines[a] = [...LATAR.keys()].sort((x, y) => LATAR[x].year - LATAR[y].year).slice(0, 5);
+  s.deck = s.deck.filter((i) => LATAR[i].year > 1990 && !s.lines[a].includes(i));
+  g.admin({ t: 'next' });
+  turn(true);
+  snap(g, `${name}-val`);
+  g.admin({ t: 'more' });
+  turn(true);
+  g.admin({ t: 'more' });
+  snap(g, `${name}-olast`);
+  turn(false);
+  snap(g, `${name}-forlorat`);
+  g.admin({ t: 'next' });
+  turn(false);
+  const years = [...LATAR.keys()].sort((x, y) => LATAR[x].year - LATAR[y].year);
+  s.lines[a] = years.slice(0, 9);
+  s.lines[b] = years.slice(0, 9);
+  s.deck = s.deck.filter((i) => LATAR[i].year > 1990 && !s.lines[a].includes(i));
+  g.admin({ t: 'next' });
+  turn(true);
+  snap(g, `${name}-sista`);
+  g.admin({ t: 'next' });
+  snap(g, `${name}-sista-tur`);
+  turn(true);
+  snap(g, `${name}-lika`);
+  for (let k = 0; k < 4; k++) { g.admin({ t: 'next' }); turn(true); }
+  g.admin({ t: 'next' });
+  snap(g, `${name}-lang-linje`);
+  turn(true);
+  g.admin({ t: 'next' });
+  turn(false);
+  snap(g, `${name}-vinst`);
 }
 
 const lobby = setup(6, 5);

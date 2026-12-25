@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { viewFor, tick, normalize } from '../server/room.js';
-import { buildDeck, artistOptions, rightSlot, insertAt, fotoAllowed, LISTEN_MS, NEXT_AFTER_MS, BUY, TOKEN_MAX, MAX_SONGS, STEAL_MS, START_TOKENS, effect } from '../games/latlinjen/game.js';
+import { buildDeck, buildPhotoDeck, artistOptions, rightSlot, insertAt, fotoAllowed, LISTEN_MS, NEXT_AFTER_MS, BUY, TOKEN_MAX, MAX_SONGS, STEAL_MS, START_TOKENS, effect } from '../games/latlinjen/game.js';
 import { LATAR } from '../games/latlinjen/latar.js';
 import * as V from '../public/latlinjen.js';
 import { setup, seeded } from './helpers.js';
@@ -15,6 +15,7 @@ const idx = (title) => {
 function latlinjen(teams = 3, settings = {}) {
   const g = setup(teams, 8);
   g.admin({ t: 'setGame', game: 'latlinjen' });
+  g.admin({ t: 'setSteal', on: false }); // testerna av en i taget slår på det själva
   for (const [t, v] of Object.entries(settings)) g.admin(v);
   assert.equal(g.admin({ t: 'start' }), null);
   return g;
@@ -43,22 +44,30 @@ test('låtlistan: varje låt har en uppslagen inspelning, och ingen inspelning s
   assert.equal(new Set(LATAR.map((s) => s.uri)).size, LATAR.length);
 });
 
-test('kortleken: samma startlåt för alla, barnläget har bara barnlåtar och blandat har var tredje', () => {
+test('kortleken: en egen startlåt per lag, barnläget har bara barnlåtar och blandat har var tredje', () => {
   const rng = seeded(3);
   for (let k = 0; k < 20; k++) {
-    const { start, deck } = buildDeck('blandat', rng);
-    assert.ok(LATAR[start].year >= 1975 && LATAR[start].year <= 1995);
-    assert.ok(!deck.includes(start));
+    const { starts, deck } = buildDeck('blandat', rng, 6);
+    assert.equal(starts.length, 6);
+    assert.ok(starts.every((i) => LATAR[i].year >= 1975 && LATAR[i].year <= 1995 && !deck.includes(i)));
+    assert.equal(new Set(starts.map((i) => LATAR[i].year)).size, 6, 'inga två lag börjar på samma år');
     assert.equal(new Set(deck).size, deck.length);
     assert.ok(deck.length <= MAX_SONGS);
     // De första tolv: var tredje är en barnlåt.
     assert.deepEqual(deck.slice(0, 12).map((i) => Boolean(LATAR[i].barn)), [false, false, true, false, false, true, false, false, true, false, false, true]);
-    const barn = buildDeck('barn', rng);
-    assert.ok([barn.start, ...barn.deck].every((i) => LATAR[i].barn));
+    const barn = buildDeck('barn', rng, 6);
+    assert.ok([...barn.starts, ...barn.deck].every((i) => LATAR[i].barn));
   }
   const g = latlinjen(4);
   const lines = Object.values(g.room.latlinjen.lines);
-  assert.ok(lines.every((l) => l.length === 1 && l[0] === lines[0][0]));
+  assert.ok(lines.every((l) => l.length === 1));
+  assert.equal(new Set(lines.flat()).size, 4);
+  // Även med få foton får varje lag ett eget startfoto.
+  const cards = Array.from({ length: 12 }, (_, k) => ({ year: 2015 + (k % 4) }));
+  const foto = buildPhotoDeck(cards, rng, 6);
+  assert.equal(new Set(foto.starts).size, 6);
+  assert.equal(foto.deck.length, 6);
+  assert.ok(foto.starts.every((i) => !foto.deck.includes(i)));
 });
 
 test('artisterna att välja bland: fyra olika, den rätta är med och en är från samma årtionde', () => {
@@ -454,6 +463,157 @@ test('en i taget: först till målet vinner, och den som snodde flest får en ut
   assert.deepEqual(Object.values(v.awards).map((a) => a.kind).sort(), ['tjuv', 'tjuv']);
 });
 
+// Två lag: röd börjar. Linjerna är så långa som testet säger, och varje tur slutar rätt eller fel.
+function duell(rod, bla) {
+  const g = tur(2, {});
+  const s = g.room.latlinjen;
+  const years = [...LATAR.keys()].sort((a, b) => LATAR[a].year - LATAR[b].year);
+  s.lines.rod = years.slice(0, rod);
+  s.lines.bla = years.slice(0, bla);
+  s.deck = s.deck.filter((i) => LATAR[i].year > 1990);
+  g.admin({ t: 'skip' });
+  const turn = (right) => {
+    const team = s.spot;
+    g.as(team, { t: 'place', slot: right ? insertAt(s.lines[team], s.song) : 0 });
+    g.as(team, { t: 'lock' });
+    g.as(team === 'rod' ? 'bla' : 'rod', { t: 'pass' });
+    assert.equal(s.step, 'reveal');
+  };
+  return { g, s, turn };
+}
+
+test('fortsätt eller lås: olåsta låtar försvinner vid fel svar, och det låsta är säkert', () => {
+  const { g, s, turn } = duell(1, 1);
+  const stage = () => V.stage(viewFor(g.room, null, 'stage'), g.clock.now);
+  const mobil = (id) => V.player(viewFor(g.room, `tok-${id}`, 'player'), g.clock.now);
+  turn(true);
+  assert.equal(s.choice, 'pick');
+  assert.match(stage(), /1 olåst\. Fortsätta eller låsa\?/);
+  assert.doesNotMatch(stage(), /data-stage="lok"/, 'storbilden kan inte välja åt laget');
+  g.clock.add(NEXT_AFTER_MS);
+  assert.equal(g.as('aud', { t: 'lok' }), 'laget väljer först');
+  assert.match(mobil('rod'), /data-do="more".*data-do="bank"/s);
+  assert.doesNotMatch(mobil('bla'), /data-do="more"/);
+  assert.equal(g.as('bla', { t: 'bank' }), 'bara laget i tur väljer');
+  assert.equal(g.as('aud', { t: 'more' }), 'bara laget i tur väljer');
+  // Två rätt till: laget står på tre, och låser.
+  assert.equal(g.as('rod', { t: 'more' }), null);
+  assert.equal(g.as('rod', { t: 'more' }), 'det finns inget att välja nu');
+  assert.equal(s.spot, 'rod');
+  assert.equal(s.loose.length, 1);
+  turn(true);
+  assert.match(mobil('rod'), /Lås 2 låtar/);
+  assert.equal(g.as('rod', { t: 'bank' }), null);
+  assert.deepEqual([s.spot, s.lines.rod.length, s.loose.length], ['bla', 3, 0]);
+  // Blå tar två och får sedan fel: båda försvinner, startlåten är kvar.
+  turn(true);
+  g.as('bla', { t: 'more' });
+  turn(true);
+  g.as('bla', { t: 'more' });
+  assert.equal(s.lines.bla.length, 3);
+  turn(false);
+  assert.equal(s.result.bla.lost, 2);
+  assert.match(stage(), /2 olåsta låtar borta/);
+  assert.match(mobil('bla'), /2 olåsta låtar försvann/);
+  g.admin({ t: 'next' });
+  assert.deepEqual([s.spot, s.lines.bla.length, s.lines.rod.length], ['rod', 1, 3]);
+  // Röd tar en och får fel: tillbaka till de tre låsta. Värden går vidare åt ett lag som inte väljer, och då låses det.
+  turn(true);
+  g.as('rod', { t: 'more' });
+  turn(false);
+  g.admin({ t: 'next' });
+  assert.equal(s.lines.rod.length, 3);
+  turn(true);
+  g.admin({ t: 'next' });
+  assert.deepEqual([s.spot, s.lines.bla.length], ['rod', 2]);
+});
+
+test('fortsätt eller lås: en snodd låt är låst direkt, och ett äldre sparat spel går att spela vidare', () => {
+  const { g, s, turn } = duell(2, 2);
+  turn(true);
+  g.as('rod', { t: 'more' });
+  g.as('rod', { t: 'place', slot: 0 });
+  g.as('rod', { t: 'lock' });
+  g.as('bla', { t: 'steal', slot: s.lines.rod.filter((i) => LATAR[i].year <= LATAR[s.song].year).length });
+  assert.equal(s.result.bla.stole, true);
+  g.admin({ t: 'next' });
+  assert.deepEqual([s.spot, s.lines.rod.length, s.lines.bla.length], ['bla', 2, 3]);
+  for (const k of ['loose', 'choice', 'final', 'turn', 'nextTurn']) delete s[k];
+  const room = normalize(JSON.parse(JSON.stringify(g.room)));
+  assert.match(V.stage(viewFor(room, null, 'stage'), g.clock.now), /står i tur/);
+  g.room.latlinjen = room.latlinjen;
+  g.as('bla', { t: 'place', slot: 3 });
+  assert.equal(g.as('bla', { t: 'lock' }), null);
+  assert.equal(g.room.latlinjen.step, 'steal');
+});
+
+test('två lag: når laget som började målet får det andra laget en sista tur, om det kan komma ikapp', () => {
+  const { g, s, turn } = duell(7, 7);
+  turn(true);
+  assert.deepEqual([s.over, s.final], [false, { chans: 'bla' }]);
+  for (const html of [V.stage(viewFor(g.room, null, 'stage'), g.clock.now), V.player(viewFor(g.room, 'tok-bla', 'player'), g.clock.now)]) assert.match(html, /har en sista chans att komma ikapp/);
+  g.admin({ t: 'next' });
+  assert.equal(s.spot, 'bla');
+  assert.match(V.stage(viewFor(g.room, null, 'stage'), g.clock.now), /sista chansen/);
+  turn(false);
+  assert.deepEqual([s.over, s.final], [true, null]);
+  // Blå fick inte låten. Skärmarna ska ändå säga att röd vann.
+  const rod = 'Lag ' + g.room.teams[0].name;
+  assert.match(V.stage(viewFor(g.room, null, 'stage'), g.clock.now), new RegExp(`Ingen fick den\\. ${rod} vinner!`));
+  assert.match(V.player(viewFor(g.room, 'tok-bla', 'player'), g.clock.now), new RegExp(`${rod} vinner!`));
+
+  // Är det långt efter spelar det tills det är ikapp eller får fel. Att låsa vore att ge upp, så det går inte.
+  const b = duell(7, 6);
+  b.turn(true);
+  b.g.admin({ t: 'next' });
+  b.turn(true);
+  assert.deepEqual([b.s.over, b.s.choice], [false, 'must']);
+  assert.equal(b.g.as('bla', { t: 'bank' }), 'det finns inget att välja nu');
+  b.g.admin({ t: 'next' });
+  assert.equal(b.s.spot, 'bla');
+  b.turn(false);
+  assert.equal(b.s.over, true);
+  b.g.admin({ t: 'next' });
+  assert.deepEqual([b.s.lines.rod.length, b.s.lines.bla.length], [8, 6]);
+
+  // Når laget som är tvåa i varvet målet är det slut direkt.
+  const c = duell(6, 7);
+  c.turn(true);
+  assert.equal(c.s.over, false);
+  c.g.admin({ t: 'next' });
+  c.turn(true);
+  assert.equal(c.s.over, true);
+});
+
+test('två lag: står det lika vid målet höjs det med ett, och de får lika många turer till', () => {
+  const { g, s, turn } = duell(7, 7);
+  turn(true);
+  g.admin({ t: 'next' });
+  turn(true);
+  assert.deepEqual([s.over, s.final], [false, { lika: true }]);
+  assert.match(V.stage(viewFor(g.room, null, 'stage'), g.clock.now), /Lika! Nu gäller det att nå 9/);
+  assert.equal(s.target, 9);
+  g.admin({ t: 'next' });
+  assert.equal(s.spot, 'rod');
+  turn(false);
+  assert.deepEqual([s.over, s.final], [false, null]);
+  g.admin({ t: 'next' });
+  turn(true);
+  assert.equal(s.over, true);
+  g.admin({ t: 'next' });
+  assert.equal(s.step, 'end');
+  assert.equal(viewFor(g.room, null, 'stage').latlinjen.standings[0].team, 'bla');
+
+  // Tar låtarna slut är det slut, även om det står lika.
+  const d = duell(8, 7);
+  d.turn(false);
+  assert.deepEqual([d.s.over, d.s.final], [false, { chans: 'bla' }]);
+  d.g.admin({ t: 'next' });
+  d.s.deck = [];
+  d.turn(true);
+  assert.deepEqual([d.s.over, d.s.final], [true, null]);
+});
+
 test('en i taget: bara laget i tur gissar artisten, och lag som står utan pollett', () => {
   const g = tur(3, { rod: ['Waterloo'], bla: ['Waterloo'], gron: ['Waterloo'] }, 'Dancing Queen');
   const s = g.room.latlinjen;
@@ -478,7 +638,7 @@ test('en i taget: bara laget i tur gissar artisten, och lag som står utan polle
   assert.doesNotMatch(V.player(viewFor(g.room, 'tok-bla', 'player'), g.clock.now), /Rätt artist|Det var /);
 });
 
-test('en i taget: vilket lag som börjar lottas, och sedan går turen fram och tillbaka', () => {
+test('en i taget: vilket lag som börjar lottas, och sedan turas lagen om i samma ordning', () => {
   const first = new Set();
   // Fröna ligger långt isär: testernas slump ger nästan samma tal för frön som ligger intill varandra.
   for (let k = 1; k <= 30; k++) {
@@ -494,8 +654,7 @@ test('en i taget: vilket lag som börjar lottas, och sedan går turen fram och t
     // Byt låt ändrar inte vems tur det är.
     g.admin({ t: 'skip' });
     assert.equal(s.spot, ids[start]);
-    // Fram och tillbaka: 0 1 2 3, 3 2 1 0, 0 1 … Laget sist i varvet står i tur två gånger i rad.
-    const order = [0, 1, 2, 3, 3, 2, 1, 0, 0, 1];
+    const order = [0, 1, 2, 3, 0, 1, 2, 3, 0, 1];
     for (let n = 1; n < order.length; n++) {
       assert.equal(viewFor(g.room, null, 'stage').latlinjen.nextSpot, ids[(start + order[n]) % 4]);
       g.admin({ t: 'next' });
@@ -556,6 +715,7 @@ const fotokort = (n = 20) => Array.from({ length: n }, (_, k) => ({ f: `foto${St
 function fotolinjen(teams = 3, settings = [], n = 20) {
   const g = setup(teams, 8);
   g.admin({ t: 'setGame', game: 'latlinjen' });
+  g.admin({ t: 'setSteal', on: false });
   g.room.fotokort = fotokort(n);
   assert.equal(g.admin({ t: 'setKort', kort: 'foton' }), null);
   for (const m of settings) assert.equal(g.admin(m), null);

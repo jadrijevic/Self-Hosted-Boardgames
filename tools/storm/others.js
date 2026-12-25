@@ -344,6 +344,12 @@ export const DRIVERS = {
         if (p.slot == null && !p.buy) return as({ t: 'place', slot: Math.floor(rnd() * ((g.lines[id]?.length ?? 0) + 1)) });
         return as({ t: 'lock' });
       }
+      // Rätt svar: laget i tur väljer. Andra lag försöker, värden väljer åt laget, eller går bara vidare.
+      if (g.step === 'reveal' && g.choice === 'pick' && chance(0.8)) {
+        const dev = teamDev(chance(0.85) ? g.spot : pick(Object.keys(g.picks)));
+        const m = { t: pick(['more', 'bank']) };
+        return dev && chance(0.8) ? send(dev.token, m) : admin(m);
+      }
       if (g.step === 'reveal' && chance(0.2)) return admin({ t: pick(['lok', 'replay']) });
       if (g.step === 'intro' && chance(0.3)) return admin({ t: 'lok' });
       return admin({ t: 'next' });
@@ -358,6 +364,9 @@ export const DRIVERS = {
       if (g.steal && g.step !== 'intro' && g.step !== 'end') {
         const ids = room.teams.map((t) => t.id);
         if (!ids.includes(g.spot)) out.push(`laget i tur finns inte: ${g.spot}`);
+        if (g.loose.some((i) => !g.lines[g.spot].includes(i))) out.push('en olåst låt ligger inte i linjen hos laget i tur');
+        // Det låsta kan aldrig försvinna.
+        for (const id of ids) if (before?.locked?.[id]?.some((i) => !g.lines[id].includes(i))) out.push(`${id} förlorade en låst låt`);
         // Högst en låt delas ut per låt som spelas.
         const total = Object.values(g.lines).reduce((a, l) => a + l.length, 0);
         if (before && total > before.total + 1) out.push(`fler än en låt delades ut: ${before.total} → ${total}`);
@@ -394,7 +403,7 @@ export const DRIVERS = {
           if (!spotOk && !won.length && ids.some((id) => id !== g.spot && g.result[id].challenged && fits(line, g.result[id].slot, y))) out.push('en rätt pollett gav ingen låt');
         }
         for (const [id, l] of Object.entries(g.lines)) {
-          if (before && l.length < (before.counts[id] ?? 0)) out.push(`linjen blev kortare för ${id}`);
+          if (before && l.length < (before.locked[id]?.length ?? 0)) out.push(`linjen blev kortare för ${id}`);
           for (let k = 1; k < l.length; k++) if (year(l[k - 1]) > year(l[k])) out.push(`linjen står i fel ordning för ${id}`);
           if (new Set(l).size !== l.length) out.push(`samma låt två gånger i linjen för ${id}`);
         }
@@ -402,7 +411,7 @@ export const DRIVERS = {
         return out;
       }
       for (const [id, line] of Object.entries(g.lines)) {
-        if (before && line.length < (before.counts[id] ?? 0)) out.push(`linjen blev kortare för ${id}`);
+        if (before && line.length < (before.locked[id]?.length ?? 0)) out.push(`linjen blev kortare för ${id}`);
         for (let k = 1; k < line.length; k++) if (year(line[k - 1]) > year(line[k])) out.push(`linjen står i fel ordning för ${id}`);
         if (new Set(line).size !== line.length) out.push(`samma låt två gånger i linjen för ${id}`);
       }
@@ -427,7 +436,7 @@ export const DRIVERS = {
       }
       return out;
     },
-    snap: (room) => ({ steal: room.latlinjen.steal, total: Object.values(room.latlinjen.lines).reduce((a, l) => a + l.length, 0), counts: Object.fromEntries(Object.entries(room.latlinjen.lines).map(([id, l]) => [id, l.length])) }),
+    snap: (room) => ({ steal: room.latlinjen.steal, locked: Object.fromEntries(Object.entries(room.latlinjen.lines).map(([id, l]) => [id, l.filter((i) => id !== room.latlinjen.spot || !room.latlinjen.loose.includes(i))])), total: Object.values(room.latlinjen.lines).reduce((a, l) => a + l.length, 0), counts: Object.fromEntries(Object.entries(room.latlinjen.lines).map(([id, l]) => [id, l.length])) }),
   },
 };
 const pick3 = (rnd, list) => list[Math.floor(rnd() * list.length)];

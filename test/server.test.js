@@ -573,6 +573,7 @@ test('Låtlinjen spelar låten i högtalaren, spelar om den på begäran och vis
     };
     const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
     await send({ t: 'setGame', game: 'latlinjen' });
+    await send({ t: 'setSteal', on: false });
     await send({ t: 'setHogtalare', id: 'media_player.koket' });
     await send({ t: 'start' });
     await settle();

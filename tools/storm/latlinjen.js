@@ -29,7 +29,9 @@ const gauss = (rnd) => Math.sqrt(-2 * Math.log(1 - rnd())) * Math.cos(2 * Math.P
 // Platsen i en linje där ett år hör hemma.
 const gap = (line, year) => { let k = 0; while (k < line.length && LATAR[line[k]].year <= year) k++; return k; };
 
-function evening({ teams, target, steal, levels }, rnd) {
+// Ett lag låser när det har så här många olåsta låtar.
+const LOCK_AT = 2;
+function evening({ teams, target, steal, levels, lockAt = Array(teams).fill(LOCK_AT) }, rnd) {
   const room = newRoom(teams);
   let now = 0;
   const admin = (m) => apply(room, null, m, true, now, rnd);
@@ -86,22 +88,26 @@ function evening({ teams, target, steal, levels }, rnd) {
         if (r[g.spot].bought) out.bought += 1; if (r[g.spot].right) out.spotRight += 1; else if (ids.some((id) => r[id].stole)) out.stolen += 1; else out.nobody += 1;
         for (const id of ids) if (id !== g.spot && !r[g.spot].bought) { out.chances += 1; if (out.had?.[id] === 0) out.broke += 1; }
       }
-      admin({ t: 'next' });
+      if (g.choice === 'pick') admin({ t: g.loose.length + 1 >= lockAt[ids.indexOf(g.spot)] ? 'bank' : 'more' });
+      else admin({ t: 'next' });
     }
   }
   const counts = ids.map((id) => g.lines[id].length);
   const top = Math.max(...counts);
+  out.longest = top;
   const winners = ids.filter((id, k) => counts[k] === top);
   return { ...out, ids, counts, winners, reached: top >= target, tokens: ids.map((id) => g.tokens[id]) };
 }
 
 function study(setup, label) {
   const rnd = rng32(label.length * 7919 + setup.teams * 31 + setup.target);
-  const r = { minutes: [], bought: 0, songs: 0, out: 0, ties: 0, wins: Array(setup.teams).fill(0), seat: Array(setup.teams).fill(0), spotRight: 0, stolen: 0, nobody: 0, chances: 0, broke: 0, challenges: 0, tokens: 0 };
+  const r = { minutes: [], bought: 0, songs: 0, out: 0, ties: 0, wins: Array(setup.teams).fill(0), seat: Array(setup.teams).fill(0), spotRight: 0, stolen: 0, nobody: 0, chances: 0, broke: 0, challenges: 0, tokens: 0, longest: 0, extra: 0 };
   for (let i = 0; i < N; i++) {
     const e = evening(setup, rnd);
     r.minutes.push(e.seconds / 60);
     r.songs += e.songs;
+    r.longest = Math.max(r.longest, e.longest);
+    if (e.longest > setup.target) r.extra += 1;
     if (!e.reached) r.out += 1;
     if (e.winners.length > 1) r.ties += 1;
     for (const id of e.winners) r.wins[e.ids.indexOf(id)] += 1 / e.winners.length;
@@ -122,7 +128,7 @@ console.log(`${N} kvällar per uppställning genom den riktiga spellogiken. Lage
 
 console.log('1. Alla samtidigt');
 console.log('   lag  mål  låtar  minuter (snitt, 90 % under)  slut på låtar  lika i topp');
-for (const teams of [3, 4, 5, 6]) for (const target of [6, 8, 10]) {
+for (const teams of [2, 3, 4, 5, 6]) for (const target of [6, 8, 10]) {
   const r = study({ teams, target, steal: false, levels: even(teams) }, 'samtidigt');
   console.log(`   ${teams}    ${String(target).padEnd(5)}${(r.songs / N).toFixed(1).padEnd(7)}${`${mean(r.minutes).toFixed(1)}, ${r.minutes[Math.floor(N * 0.9)].toFixed(1)}`.padEnd(29)}${pct(r.out / N).padEnd(15)}${pct(r.ties / N)}`);
 }
@@ -131,7 +137,7 @@ const stealLine = (r) => `${pct(r.spotRight / r.songs).padEnd(11)}${pct(r.bought
 const STEAL_HEAD = 'i tur rätt  köpt   snodd  ingen  utmaningar  utan pollett  polletter kvar';
 console.log('\n2. En i taget, med stöld. Per låt: laget i tur hade rätt (köp inräknat), låten köptes, snoddes eller gick till ingen');
 console.log(`   lag  mål  låtar  minuter (snitt, 90 % under)  slut på låtar  lika i topp  ${STEAL_HEAD}`);
-for (const teams of [3, 4, 5, 6]) for (const target of [6, 8, 10]) {
+for (const teams of [2, 3, 4, 5, 6]) for (const target of [6, 8, 10]) {
   const r = study({ teams, target, steal: true, levels: even(teams) }, 'stold');
   console.log(`   ${teams}    ${String(target).padEnd(5)}${(r.songs / N).toFixed(1).padEnd(7)}${`${mean(r.minutes).toFixed(1)}, ${r.minutes[Math.floor(N * 0.9)].toFixed(1)}`.padEnd(29)}${pct(r.out / N).padEnd(15)}${pct(r.ties / N).padEnd(13)}${stealLine(r)}`);
 }
@@ -143,14 +149,20 @@ for (const own of [5, 10, 15, 20]) {
   console.log(`   ${`${own} år`.padEnd(10)}${(r.songs / N).toFixed(1).padEnd(7)}${mean(r.minutes).toFixed(1).padEnd(9)}${stealLine(r)}`);
 }
 
-console.log('\n4. Fyra lag, mål 8: ett lag kan mer (fel 4 år) än de andra (fel 12 år). Andel vinster, 25 % är jämnt');
-for (const steal of [false, true]) {
-  const r = study({ teams: 4, target: 8, steal, levels: [4, 12, 12, 12] }, `bast${steal}`);
-  console.log(`   ${steal ? 'en i taget ' : 'samtidigt  '} det kunniga laget vinner ${pct(r.wins[0] / N)}`);
+console.log('\n4. Mål 8: ett lag kan mer (fel 4 år) än de andra (fel 12 år). Andel vinster');
+for (const teams of [2, 4]) for (const steal of [false, true]) {
+  const r = study({ teams, target: 8, steal, levels: [4, ...even(teams - 1, 12)] }, `bast${steal}`);
+  console.log(`   ${teams} lag, ${steal ? 'en i taget ' : 'samtidigt  '} det kunniga laget vinner ${pct(r.wins[0] / N)}`);
 }
 
 console.log('\n5. En i taget: spelar platsen i turordningen någon roll? Lika lag, andel vinster per plats räknat från laget som började');
-for (const [teams, target] of [[3, 6], [3, 8], [4, 6], [4, 8], [5, 6], [5, 8], [6, 6]]) {
+for (const [teams, target] of [[2, 6], [2, 8], [2, 10], [3, 6], [3, 8], [4, 6], [4, 8], [5, 6], [5, 8], [6, 6]]) {
   const r = study({ teams, target, steal: true, levels: even(teams) }, `plats${teams}${target}`);
-  console.log(`   ${teams} lag, mål ${target}: ${r.seat.map((x) => pct(x / N)).join('  ')}   (jämnt vore ${pct(1 / teams)})`);
+  console.log(`   ${teams} lag, mål ${target}: ${r.seat.map((x) => pct(x / N)).join('  ')}   (jämnt vore ${pct(1 / teams)})   förbi målet ${pct(r.extra / N)} av kvällarna, längsta linjen ${r.longest}`);
+}
+
+console.log('\n6. Två lag, mål 8: när lönar det sig att låsa? Lag 1 låser vid så många olåsta, lag 2 vid två. Andel vinster för lag 1');
+for (const at of [1, 2, 3, 4, 99]) {
+  const r = study({ teams: 2, target: 8, steal: true, levels: even(2), lockAt: [at, 2] }, `las${at}`);
+  console.log(`   ${at === 99 ? 'aldrig' : `vid ${at} `}  ${pct(r.wins[0] / N)}   ${(r.songs / N).toFixed(1)} låtar, ${mean(r.minutes).toFixed(1)} minuter i snitt, ${r.minutes[Math.floor(N * 0.9)].toFixed(1)} för 90 %`);
 }
