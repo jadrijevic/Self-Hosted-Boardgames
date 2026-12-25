@@ -82,6 +82,7 @@ Fotona läggs på servern med `deploy/fotolinjen-exportera-v1.sh`, som läser et
 
 - Utan högtalare vald i lobbyn står titel och artist på skärmen, och lagen gissar året.
 - Går låten inte att spela byts den till text för den låten, och storbilden säger att musiken inte hörs.
+- Spotify spelar bara på ett ställe i taget. Spelar huset redan egen musik ur Spotify stoppas den, och spelets låt spelas i den valda högtalaren. Den egna musiken startas inte igen av sig själv.
 
 ## Vad simuleringen visar
 

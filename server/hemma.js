@@ -41,7 +41,7 @@ export const MOODS = {
 };
 const SCENE = 'boardgames_fore'; // ögonblicksbilden av lamporna före spelet
 
-export function createHemma({ haUrl = '', haToken = '', kiwixUrl = '', tts = 'tts.piper', fetchImpl = globalThis.fetch } = {}) {
+export function createHemma({ haUrl = '', haToken = '', kiwixUrl = '', tts = 'tts.piper', releaseMs = 1000, fetchImpl = globalThis.fetch } = {}) {
   const ha = haUrl && haToken ? { url: haUrl.replace(/\/+$/, ''), token: haToken } : null;
   const kiwix = kiwixUrl ? kiwixUrl.replace(/\/+$/, '') : '';
 
@@ -80,19 +80,48 @@ export function createHemma({ haUrl = '', haToken = '', kiwixUrl = '', tts = 'tt
     return list.map((s) => ({ ...s, area: rooms[s.id]?.area ?? null, lights: (rooms[s.id]?.lights ?? []).map((l) => ({ id: String(l.id), color: Boolean(l.color) })) }));
   }
 
+  // Annan musik ur Spotify som Music Assistant spelar just nu. En grupp räknas en gång, som gruppen och
+  // inte som varje högtalare i den. Radio, ljudböcker och annat som inte tar Spotify i anspråk är inte med.
+  async function busy(player) {
+    const res = await call(`${ha.url}/api/states`, { headers: { Authorization: `Bearer ${ha.token}` } });
+    const queues = new Map();
+    for (const s of await res.json()) {
+      const a = s.attributes ?? {};
+      if (!s.entity_id.startsWith('media_player.') || a.app_id !== 'music_assistant' || s.state !== 'playing') continue;
+      if (!String(a.media_content_id ?? '').startsWith('spotify')) continue;
+      const key = a.active_queue ?? s.entity_id;
+      if (!queues.has(key) || a.mass_player_type === 'group') queues.set(key, s.entity_id);
+    }
+    return [...queues.values()].filter((id) => id !== player);
+  }
+
   // Spelar en låt från början på högtalaren. Med uri spelas exakt den inspelningen, annars söker
   // Music Assistant själv upp låten hos Spotify på titel och artist.
+  // Spotify spelar bara på ett ställe i taget. Nekas låten medan huset spelar egen musik därifrån stoppas
+  // den musiken, och låten spelas: högtalaren som värden har valt går före. still säger om låten fortfarande
+  // behövs, så att inget stoppas eller börjar spela när frågan redan är över.
   // Ett fel betyder att låten inte spelas. Tar svaret för lång tid vet vi inte, och då kastas ett fel med namnet TimeoutError.
-  async function play(player, { artist, title, uri }) {
+  async function play(player, { artist, title, uri }, still = () => true) {
     if (!ha) throw new Error('Home Assistant är inte inställt');
     const send = (what) => haPost('music_assistant/play_media', { entity_id: player, ...what, media_type: 'track', enqueue: 'replace' }, PLAY_TIMEOUT_MS);
-    if (!uri) return send({ media_id: title, artist });
     // Den uppslagna inspelningen först. Går den inte att spela (tjänsten är omlagd eller låten borttagen)
     // söker Music Assistant på titel och artist i stället, så att låten ändå hörs.
+    const attempt = async () => {
+      if (uri) {
+        try { return await send({ media_id: uri }); } catch { /* sök i stället */ }
+      }
+      return send({ media_id: title, artist });
+    };
     try {
-      await send({ media_id: uri });
-    } catch {
-      await send({ media_id: title, artist });
+      await attempt();
+    } catch (e) {
+      if (e.name === 'TimeoutError') throw e;
+      const others = await busy(player).catch(() => []);
+      if (!others.length || !still()) throw e;
+      console.error(`Spotify var upptaget. Stoppar musiken i ${others.join(', ')} för spelets låt.`);
+      await haPost('media_player/media_stop', { entity_id: others });
+      await new Promise((resolve) => setTimeout(resolve, releaseMs)); // Spotify släpper inte alltid genast
+      if (still()) await attempt();
     }
   }
   async function stop(player) {

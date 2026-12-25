@@ -173,7 +173,7 @@ export async function startServer({ port = 8080, dataDir = './data', adminPin, p
       const { player, artist, title, uri } = play;
       if (!hemma?.music) return queueMicrotask(() => silent(key, 'Home Assistant är inte inställt'));
       playing = player;
-      hemma.play(player, { artist, title, uri }).catch((e) => {
+      hemma.play(player, { artist, title, uri }, () => done.play === key).catch((e) => {
         // Svarar Home Assistant inte i tid kan låten ändå komma igång. Då byts inget; värden har en knapp för det.
         if (e.name === 'TimeoutError') return console.error(`Home Assistant svarade inte i tid om ${artist} – ${title}.`);
         silent(key, `${artist} – ${title}: ${e.message}`);
