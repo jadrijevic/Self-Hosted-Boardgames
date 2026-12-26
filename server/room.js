@@ -125,6 +125,7 @@ export function apply(room, token, msg, isAdmin = false, now = Date.now(), rng =
       if (locked) return locked;
       dev.role = msg.role;
       dev.team = msg.role === 'team' ? msg.team : null;
+      if (dev.team === dev.removedFrom) delete dev.removedFrom; // tillbaka i laget värden tog bort den ur
       if (msg.name !== undefined) dev.name = clean(msg.name, 20);
       return null;
     }
@@ -168,6 +169,7 @@ export function apply(room, token, msg, isAdmin = false, now = Date.now(), rng =
       if (!isAdmin) return 'bara värden får göra det';
       const target = Object.values(room.devices).find((d) => d.id === msg.device);
       if (!target) return 'okänd enhet';
+      if (target.team) target.removedFrom = target.team; // spelet kan behöva veta vad mobilen redan har sett
       unseat(target);
       return null;
     }
@@ -347,7 +349,10 @@ export function apply(room, token, msg, isAdmin = false, now = Date.now(), rng =
       const [min, max] = GAMES[room.game].meta.teams;
       if (room.teams.length < min || room.teams.length > max) return `${GAMES[room.game].meta.name} spelas med ${min}–${max} lag`;
       const err = GAMES[room.game].start(room, now, rng);
-      if (!err) room.vote = freshVote(); // nästa omröstning börjar från noll
+      if (!err) {
+        room.vote = freshVote(); // nästa omröstning börjar från noll
+        room.prov = null; // provet av ljud och lampor är slut när spelet tar över dem
+      }
       return err;
     }
     case 'endGame': {

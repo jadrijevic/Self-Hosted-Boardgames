@@ -533,6 +533,7 @@ export function apply(room, ctx, msg, now = Date.now(), rng = Math.random) {
       return next(room, now, rng);
     // Storbildens knapp (samma meddelande som lokföraren i Slutstation): startar och går vidare efter svaret.
     case 'lok':
+      if (!host) return 'bara storbilden har den knappen';
       if (g.step === 'intro') return next(room, now, rng);
       if (g.step === 'reveal' && g.choice === 'pick') return 'laget väljer först';
       if (g.step === 'reveal' && now - (g.revealAt ?? 0) >= NEXT_AFTER_MS) return next(room, now, rng);
