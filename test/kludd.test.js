@@ -532,3 +532,55 @@ test('skylten: vad tavlan föreställer och hur den är gjord', () => {
   assert.deepEqual(plaque({ who: 'ko', ride: 'vespa' }, null), { title: 'Ko på vespa', tech: 'Finger på glas' });
   assert.deepEqual(plaque({ who: 'ko', ride: 'vespa' }, 'nose', '2026').tech, 'Näsa på glas, 2026');
 });
+
+test('sällskapet: den som ritar trycker på sitt ansikte, står bredvid sin teckning och kan bli kvällens konstnär', () => {
+  const g = kludd(2);
+  for (const name of ['Signe', 'Farmor', 'Bo']) assert.equal(g.as('rod', { t: 'person', name }), null);
+  for (const name of ['Tage', 'Tyra']) assert.equal(g.as('bla', { t: 'person', name }), null);
+  const id = (name) => g.room.people.find((p) => p.name === name).id;
+  g.begin();
+  assert.equal(g.as('rod', { t: 'open', person: id('Tage') }), 'välj någon i laget');
+  assert.equal(g.as('rod', { t: 'open', person: 'finns-inte' }), 'välj någon i laget');
+  assert.match(V.player(viewFor(g.room, 'tok-rod', 'player'), g.clock.now), new RegExp(`data-do="open" data-person="${id('Signe')}"`));
+  const drawAs = (who, person) => {
+    assert.equal(g.as(who, { t: 'open', person }), null);
+    g.wait(LOOK_MS);
+    assert.equal(g.as(who, { t: 'stroke', points: stroke(), c: 0 }), null);
+    assert.equal(g.as(who, { t: 'done' }), null);
+  };
+  assert.equal(g.as('rod', { t: 'open', person: id('Signe') }), null);
+  assert.match(plain(V.stage(viewFor(g.room, null, 'stage'), g.clock.now)), /Signe tittar/);
+  g.wait(LOOK_MS);
+  g.as('rod', { t: 'stroke', points: stroke(), c: 0 });
+  g.as('rod', { t: 'done' });
+  drawAs('bla', id('Tage'));
+  while (g.s.step === 'draw' || ['blot', 'splat'].includes(g.s.step)) {
+    if (g.s.step === 'blot') { g.wait(BLOT_MS); continue; }
+    if (g.s.step === 'splat') { g.wait(SPLAT_MS + 2_000); continue; }
+    // Den som redan har sett bilden sägs i mobilen, så att någon annan tar den.
+    const free = g.phone('rod').free;
+    if (free) assert.ok(free.eyes.includes(id('Signe')), 'Signe har sett bilden');
+    drawAs('rod', id('Farmor'));
+    drawAs('bla', id('Tyra'));
+  }
+  assert.equal(g.s.turns[id('Farmor')], 2);
+  g.right('rod');
+  g.right('bla');
+  if (g.s.step === 'guess') g.wait(GUESS_MS);
+  // Namnet står under teckningen när kedjan visas, och hjärtan till den går till personen.
+  for (let i = 0; i < 40 && g.s.step === 'show'; i++) {
+    const x = g.stage().show;
+    if (x.kind === 'answer') {
+      assert.match(plain(V.stage(viewFor(g.room, null, 'stage'), g.clock.now)), x.team === 'rod' ? /Signe .*Farmor/ : /Tage .*Tyra/);
+      if (x.team === 'rod') g.as('bla', { t: 'heart', i: 0 });
+    }
+    g.tap();
+  }
+  for (let i = 0; i < 80 && g.s.step !== 'end'; i++) g.admin({ t: 'next' });
+  assert.deepEqual(g.stage().star, { id: id('Signe'), hearts: 1 });
+  assert.match(plain(V.stage(viewFor(g.room, null, 'stage'), g.clock.now)), /Kvällens konstnär Signe/);
+  // I galleriet står namnet, inte numret, så att det går att läsa när personen är borttagen.
+  assert.deepEqual(g.room.gallery.map((x) => x.drawings[x.best].by).sort(), ['Signe', 'Tyra']);
+  g.admin({ t: 'personDel', id: id('Signe') });
+  assert.doesNotThrow(() => V.stage(viewFor(g.room, null, 'stage'), g.clock.now));
+});

@@ -22,6 +22,7 @@ export const meta = {
   name: 'Slutstation',
   tagline: 'Vart är vi på väg?',
   about: 'Ledtrådar från svåra till lätta. Dra i nödbromsen när ni tror att ni vet vart tåget ska, och svara medan det står stilla. Barnresor med bilder och vuxenresor med fakta, varannan gång. 25–40 minuter.',
+  facts: ['Klura', '25–40 minuter', 'Från två personer'],
   teams: [2, 6],
 };
 

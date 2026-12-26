@@ -302,7 +302,7 @@ export function stage(s, now) {
   }
   if (g.step === 'end') {
     const lines = g.history.map((h) => ({ from: HOME, to: h, dotted: h.kind === 'barn' }));
-    return `<div class="ss ss-dark ss-end"><div class="ss-endmap">${mapSvg({ points: [HOME, ...g.history], lines, labels: g.history.map((h) => ({ ...h, text: h.name })), aspect: 1.85, frame: [1.6, 2.1], minKm: 2500 })}</div>
+    return `<div class="ss ss-dark ss-end"><div class="ss-endmap">${mapSvg({ points: [HOME, ...g.history], lines, labels: g.history.map((h) => ({ ...h, text: h.name })), aspect: 1.85, frame: [1.6, 2.9], minKm: 2500 })}</div>
       <div class="ss-endtext"><p class="ss-kicker">Slutstation</p><div class="ss-winner">${winners(s, g.standings)}</div></div>${stamps(s, g)}</div>`;
   }
   if (g.step === 'hem') return hemStage(s, g);

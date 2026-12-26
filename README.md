@@ -9,8 +9,10 @@ Spelen är installerade på Unraid och spelas av familjen. Slutstation och Låtl
 Det här fungerar:
 
 - Startsida som länkar till allt och visar hur kvällen startas (`/start`). Det är den enda adressen att minnas.
-- Värden väljer spel överst på värdsidan. Storbilden visar det valda spelets namn i lobbyn.
-- Omröstning om spelet: i lobbyn röstar varje mobil på ett spel, och storbilden visar en prick per röst i lagets färg. Värden stänger röstningen med tio sekunders nedräkning. Flest röster vinner; vid lika lottar servern och ett lyckohjul landar på det lottade spelet. Vem som röstade på vad syns inte.
+- Lobbyn är en biofoajé: varje spel har en affisch, och surfplattan visar koden, lagen och vilka som är med. Där väljer man affisch och antal lag och startar, med fingret. Värdsidan kan göra samma sak.
+- Sällskapet: de som sitter vid en mobil skriver in sina namn och tar en bild av sig, eller får en egen figur. Ansiktena följer med in i spelen. De ligger kvar till nästa kväll och går att ta bort på värdsidan.
+- Omröstning om spelet: i lobbyn röstar varje mobil på en affisch, och surfplattan visar en prick per röst i lagets färg. Någon trycker på Räkna röster. Flest röster vinner; vid lika lottar servern. Vem som röstade på vad syns inte.
+- Efter varje spel frågar mobilerna om man vill spela det igen: ja, kanske eller nej. Svaren syns på surfplattan, som har två knappar: En gång till och Välj spel. De sparas per spel, och `/logg` visar vilka spel som går hem.
 - Syna: en auktion på vad lagen klarar. Ett nummer ropas ut, lagen höjer varandra tills någon synar, och den som gapade störst får visa det på scenen. 31 nummer med kroppen, rösten och huvudet, varav flera för de yngsta. Två lag räcker. Reglerna står i `games/syna/REGLER.md`.
 - Grottan: alla lag samtidigt, gå djupare eller spring hem efter varje kort. Storbilden är en grotta i fackelsken med ljud, Hasse berättar vad som händer i stället för regeltext, och lagens val vänds samtidigt. Från andra expeditionen finns en guldstaty som bara går till ett lag som går hem ensamt. Hasse i husets högtalare och lamporna via Home Assistant. Reglerna står i `games/grottan/REGLER.md`.
 - Rummet svarar: en serietidning om dem som är i rummet. Lagen gissar hur många, sedan svarar alla på samma gång: händer upp, peka, prova eller blunda. Den yngsta räknar händerna på surfplattan. Reglerna står i `games/rummet/REGLER.md`.
@@ -18,8 +20,8 @@ Det här fungerar:
 - Slutstation: ett tåg mot ett hemligt resmål, ledtrådar för 10, 8, 6, 4 och 2 poäng, och lagen drar i nödbromsen när de tror att de vet: tåget stannar medan laget svarar. Barnresor med bildbiljetter och vuxenresor med ledtrådar i tre trådar att resonera om, fakta om platsen och en uppgift som räknas ut för dagen. Kvällens program (Julafton 2026) har fyra bestämda resor med egna ledtrådar. Trådarna kommer en i taget i takt med rösten, och förklaras när tåget är framme. Efter varje resa i programmet kommer tre frågor på plats: en bild, ett tal och kartan. Blandat, bara vuxna eller bara barn. På storbilden rullar landskapet förbi över hela bilden, tåget bromsar in vid en nödbroms, och framme visas lagens svar ett i taget på en perrong med flipptavla. Ljud, och ställningen som tågrace. Konduktören i husets högtalare och lamporna i rummet via Home Assistant. Hemresan till familjens egna resmål efter slutställningen, och ett pass med en utmärkelse till varje lag. Efter varje resa en fråga på plats: peka på kartan, gissa året eller en låt (riktig musik via Home Assistant, annars en inbyggd melodi). Kvällens program har ett foto per resa som klarnar station för station och fyller storbilden när tåget är framme. Övriga resor får foton ur Wikipedia via Kiwix. Reglerna står i `games/slutstation/REGLER.md`.
 - Låtlinjen: en låt spelas i husets högtalare och lagen lägger den på rätt plats i en tidslinje, som i Hitster. Två sätt att spela: alla lag samtidigt i var sin linje, eller ett lag i taget medan de andra kan lägga en pollett på en annan plats och sno låten. Rätt artist bland fyra ger en pollett, och tre polletter köper en låt. 560 låtar från 1950-talet till 2025. Blandat, bara vuxna eller bara barn, och först till 6, 8 eller 10. Tempot är lugnt, snabbt eller hets, där laget i tur får kortare tid för varje låt i rad. En låt som har spelats kommer inte tillbaka förrän de andra har spelats. Utan högtalare står låten som text och lagen gissar året. Med familjens foton i stället för låtar gissar lagen året fotot togs och var. Reglerna står i `games/latlinjen/REGLER.md`.
 - Storbild med QR-kod och lagens status (`/scen`), för en eller flera surfplattor, tv eller projektor. Med ett gästnät inställt visar den två koder: först wifi, sedan spelet.
-- Mobilvy där man väljer lag eller publik (`/`). I lobbyn väljer varje lag sitt eget namn.
-- Värdvy bakom pinkod: antal lag (2–6), rätta ett lagnamn, ta bort mobiler, nollställ (`/admin`).
+- Mobilvy där man väljer lag eller publik (`/`). I lobbyn väljer varje lag sitt eget namn. Två lag är det vanliga.
+- Värdvy bakom pinkod: antal lag (2–6), rätta ett namn, ta bort mobiler och personer, nollställ (`/admin`).
 - En mobil som tappar kontakten eller laddas om får tillbaka sin plats.
 - Läget sparas på disk och överlever en omstart.
 - Servern för en händelselogg: en rad per steg med tid, bud, syn och resultat. `/logg` visar den som text, med tid per steg för varje kväll.
@@ -41,7 +43,7 @@ Servern äger hela spelläget. Mobilerna skickar avsikter över en WebSocket ("v
 | `test/` | Tester som körs med `npm test`. `test/stubs/` är en låtsas-docker för skripten. |
 | `tools/` | Layoutkontroll i webbläsare. Används inte när spelet körs. |
 
-Nya spel får en egen mapp under `games/` och återanvänder servern och lobbyn. Ett spel läggs till i `server/games.js` och exporterar `meta` (ikon, namn, en rad, beskrivning, antal lag), `start`, `apply`, `view` och `tick`. Sidorna hämtar spelets vyer från `public/<id>.js`, som exporterar `stage`, `player`, `admin` och `action`, och kan exportera `lobby` (inställningar i lobbyn), `speech` (husets röst), `locked` (när mobilen inte får byta plats), `onStage` (storbildens ljud), `stageKey` (storbildens egna knappar) och `adminAfter` (värdsidans egna fält). Spelet kan exportera `effect` (musik, röst och lampor via Home Assistant), `picture` (fotot ur Kiwix som får visas) och `fotoNow` (värdens foto och hur skarp version som får visas). Att avsluta ett spel sköts av servern för alla spel.
+Nya spel får en egen mapp under `games/` och återanvänder servern och lobbyn. Ett spel läggs till i `server/games.js` och exporterar `meta` (ikon, namn, en rad, beskrivning, antal lag), `start`, `apply`, `view` och `tick`. Sidorna hämtar spelets vyer från `public/<id>.js`, som exporterar `stage`, `player`, `admin` och `action`, och kan exportera `lobby` (inställningar i lobbyn), `speech` (husets röst), `locked` (när mobilen inte får byta plats), `onStage` (storbildens ljud), `stageKey` (storbildens egna knappar) och `adminAfter` (värdsidans egna fält). Spelet kan exportera `effect` (musik, röst och lampor via Home Assistant), `picture` (fotot ur Kiwix som får visas), `fotoNow` (värdens foto och hur skarp version som får visas) och `told` (spelet har redan fått svar på om man vill spela igen). `meta.facts` är orden bredvid affischen, som ritas i `public/affischer.js`. Vilka som sitter i ett lag ger `seatedIn` i `games/kit.js`, och ansiktena ritas med `public/ansikten.js`. Att avsluta ett spel sköts av servern för alla spel.
 
 ## Köra lokalt
 
@@ -58,12 +60,12 @@ Startsidan `/start` är den enda adressen att minnas. På Unraid öppnas den ock
 
 1. Öppna `/scen` på surfplattan och tryck på skärmen. Då blir den helskärm, hålls tänd och får spela ljud. Fler plattor går bra: den första låter, de andra är tysta.
 2. Öppna värdpanelen från surfplattans meny (tryck på strecket längst upp), eller skanna startsidans kod och styr från en mobil. Med en dator öppnas värdsidan i ett eget fönster.
-3. Lagen skannar koden på storbilden och väljer lag. Den som inte vill spela väljer att titta på.
-4. Värden trycker Starta spelet.
+3. Skanna koden på storbilden och välj lag. Skriv in vilka som sitter vid mobilen, med namn och gärna en bild. Den som inte vill spela väljer att titta på.
+4. Välj affisch på surfplattan, eller rösta i mobilerna och räkna rösterna. Tryck på Starta.
 
 Efter kvällen, eller efter ett provspel, finns händelseloggen på `/logg`, med en länk från startsidan. Den visar hur lång tid varje steg tog, vad lagen budade och vad de klarade. Texten går att markera och klistra in där den ska läsas.
 
-Pinkoden skrivs in en gång per webbläsare och ligger sedan kvar där. Den står i projektets `.env` på servern, och startsidan visar kommandot som läser ut den. Storbilden har länkar till startsidan och värdsidan i lobbyn.
+Pinkoden skrivs in en gång per webbläsare och ligger sedan kvar där. Den står i projektets `.env` på servern, och startsidan visar kommandot som läser ut den. Storbilden länkar aldrig bort, för en surfplatta i helskärm har ingen knapp tillbaka. Värdsidan öppnas i plattans egen meny.
 
 ## Storbilden
 
@@ -78,7 +80,7 @@ Storbilden är en vanlig webbsida. Den visas på en surfplatta på bordet, på f
 - Layouten är provad i 16:9 och 16:10 och på surfplattor liggande och stående (ner till 600 x 960), med upp till sex lag och lagnamn på 14 tecken.
 - Typsnittet (Inter, `public/inter.woff2`) följer med appen. Sidorna ser därför likadana ut på alla skärmar, och layouten som provas är den som visas.
 - Saknas storbild räcker mobilerna. Husets röst finns bara på storbilden.
-- Spelets kod är 30 % av bildbredden. Med wifi-kod delar två koder på platsen: 22 % var med upp till fyra lag, 17 % med fem eller sex. Tumregeln att en QR-kod går att skanna på tio gånger sin bredd ger då ungefär 3,5 meter på en 80-tumsbild med fyra lag och 2,7 meter med sex. Det är inte provat med mobiler mot en projektor. Den som sitter längre bort går fram och skannar.
+- Spelets kod är en femtedel av bildens bredd på en liggande surfplatta och drygt en fjärdedel på en stående, något mindre när wifi-koden ligger bredvid. På en platta på tio tum är den 4–5 cm och skannas på ungefär en halvmeters håll (tumregeln är tio gånger kodens bredd). Det är inte provat med mobiler mot en riktig platta.
 
 ## Köra på Unraid
 
@@ -140,7 +142,7 @@ Token till Home Assistant ger samma åtkomst som kontot som skapade den. Ett ege
 
 `/halsa` svarar `ok` när servern är uppe. `/lage` visar fas, antal anslutna och tid sedan senaste ändring, utan hemligheter.
 
-`/logg` visar händelseloggen som text och `/logg.jsonl` raderna som de är. Loggen byggs ur storbildens vy: ett bud står där först när det har visats för alla, och mobilernas namn och token skrivs aldrig dit. Klockslagen visas i tidszonen `TZ`, annars svensk tid. Går filen inte att skriva sägs det en gång i containerns logg, och spelet går vidare.
+`/logg` visar händelseloggen som text och `/logg.jsonl` raderna som de är. Den börjar med en tabell över hur spelen har gått hem: hur ofta de startas, spelas till slut och får ja på frågan om att spela igen. Loggen byggs ur storbildens vy: ett bud står där först när det har visats för alla, och mobilernas token skrivs aldrig dit. Klockslagen visas i tidszonen `TZ`, annars svensk tid. Går filen inte att skriva sägs det en gång i containerns logg, och spelet går vidare.
 
 Wifi-koden (`/wifi.svg`) är gästnätets lösenord i klartext. Den som når servern direkt är redan på nätet hemma och får den. Ett anrop som kommer genom en omvänd proxy, och därför bär rubriker som `X-Forwarded-For`, får den inte. Görs spelet nåbart utifrån genom en sådan proxy följer lösenordet alltså inte med. En port som öppnas rakt mot internet i routern skyddas inte av detta.
 
@@ -175,11 +177,11 @@ Servern skyddar sig mot en klient som bråkar: en förbindelse kan bara säga he
 
 ### Robotspelare
 
-`python3 tools/robots/robots.py` spelar hela kvällar i alla spel genom sidorna, i riktiga webbläsare mot en riktig server. Varje mobil har en roll: den snabba, den långsamma, en sexåring som trycker på allt och byter plats, och en som laddar om och tappar nätet. Värden väntar in lagen och trycker ibland fel, och storbilden står på. Robotarna kontrollerar att inga skript fel uppstår, att alla skärmar kommer ikapp serverns läge inom tre sekunder, att kvällen aldrig står still, att en mobil får tillbaka sin plats och att mobilens sida ryms i bredd. De sparar en skärmbild per steg och roll. CI kör dem på varje pull request och sparar bilderna i en artefakt i 14 dagar. Robotarna säger inget om spelet går att förstå eller är roligt.
+`python3 tools/robots/robots.py` spelar hela kvällar i alla spel genom sidorna, i riktiga webbläsare mot en riktig server. Varje mobil har en roll: den snabba, den långsamma, en sexåring som trycker på allt och byter plats, och en som laddar om och tappar nätet. De skriver in sig med namn och bild, röstar och svarar på om de vill spela igen. Värden väntar in lagen och trycker ibland fel, och storbilden står på. Robotarna kontrollerar att inga skript fel uppstår, att alla skärmar kommer ikapp serverns läge inom tre sekunder, att kvällen aldrig står still, att en mobil får tillbaka sin plats och att mobilens sida ryms i bredd. De sparar en skärmbild per steg och roll. CI kör dem på varje pull request och sparar bilderna i en artefakt i 14 dagar. Robotarna säger inget om spelet går att förstå eller är roligt.
 
 ### Layout
 
-Layouten provas för sig i en riktig webbläsare, och av CI på varje pull request. Kontrollen ritar varje spel i varje steg, plus de trängsta fallen med sex lag, och mäter att inget hamnar utanför bilden, att ingen text på storbilden är för liten och att typsnittet som följer med appen är laddat. Lobbyn provas med fyra och sex lag, med wifi-kod och utan, och startsidan provas på mobil och dator. Lokalt kräver den Python med Playwright och Chrome eller Chromium:
+Layouten provas för sig i en riktig webbläsare, och av CI på varje pull request. Kontrollen ritar varje spel i varje steg, plus de trängsta fallen med sex lag, och mäter att inget hamnar utanför bilden, att ingen text på storbilden är för liten och att typsnittet som följer med appen är laddat. Foajén provas med två till sex lag, med wifi-kod och utan, och med fingret: välja affisch, sätta sig i laget, rösta, räkna och starta. Startsidan provas på mobil och dator. Lokalt kräver den Python med Playwright och Chrome eller Chromium:
 
 ```
 python3 tools/layoutcheck/check.py

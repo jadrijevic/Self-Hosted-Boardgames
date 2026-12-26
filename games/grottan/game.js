@@ -11,6 +11,7 @@ export const meta = {
   name: 'Grottan',
   tagline: 'Gå djupare, eller spring hem?',
   about: 'Alla lag samtidigt. Gå djupare efter ädelstenar, eller spring hem med det ni bär. Två knappar, och Hasse berättar vad som händer. 10–15 minuter.',
+  facts: ['Chansa', '10–15 minuter', 'Från två personer'],
   teams: [2, 6],
 };
 

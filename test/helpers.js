@@ -1,5 +1,6 @@
 // Hjälpfunktioner som testerna delar: ett rum med mobiler och en slump som går att upprepa.
 
+import WebSocket from 'ws';
 import { newRoom, addDevice, apply } from '../server/room.js';
 
 // Slump som går att upprepa, så att testerna ger samma kväll varje gång.
@@ -26,4 +27,23 @@ export function setup(teamCount = 4, seed = 1) {
   const as = (who, msg) => apply(room, `tok-${who}`, msg, false, now, rng);
   const clock = { get now() { return now; }, add(ms) { now += ms; } };
   return { room, rng, admin, as, clock };
+}
+
+// En skärm eller mobil mot en riktig server. next väntar på nästa meddelande som uppfyller villkoret.
+export function client(port, hello) {
+  const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`);
+  const seen = [];
+  const waiting = [];
+  ws.on('message', (raw) => {
+    const m = JSON.parse(raw.toString());
+    seen.push(m);
+    for (const w of [...waiting]) if (w.test(m)) { waiting.splice(waiting.indexOf(w), 1); w.resolve(m); }
+  });
+  const next = (pred) => new Promise((resolve, reject) => {
+    const w = { test: pred, resolve };
+    waiting.push(w);
+    setTimeout(() => reject(new Error('fick inget svar i tid')), 2000);
+  });
+  const ready = new Promise((resolve) => ws.on('open', () => { ws.send(JSON.stringify({ t: 'hello', ...hello })); resolve(); }));
+  return { ws, seen, next, ready, send: (m) => ws.send(JSON.stringify(m)) };
 }

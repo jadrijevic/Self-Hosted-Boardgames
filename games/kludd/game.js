@@ -11,12 +11,13 @@
 
 import { CATS, SAKER } from '../../public/kludd-bilder.js';
 import { BLOTS, QUIPS, blotById, line } from '../../public/kludd-repliker.js';
-import { draw as lottery, pick, ranking, remember, shuffle } from '../kit.js';
+import { draw as lottery, pick, ranking, remember, seatedIn, shuffle } from '../kit.js';
 import { ljus } from '../ljus.js';
 
 export const meta = {
   icon: '🎨', name: 'Kludd', tagline: 'Viskleken, fast med bilder.',
-  about: 'Titta på en tokig bild i fem sekunder, rita av den ur minnet och skicka mobilen vidare. Vad finns kvar när alla har ritat? 10–20 minuter.', teams: [2, 6],
+  about: 'Titta på en tokig bild i fem sekunder, rita av den ur minnet och skicka mobilen vidare. Vad finns kvar när alla har ritat? 10–20 minuter.', facts: ['Rita', '10–20 minuter', 'Från fyra personer'],
+  teams: [2, 6],
 };
 
 export const ROUNDS = 3;
@@ -48,6 +49,7 @@ const enter = (s, step, now, ms = null) => { s.step = step; s.at = now; s.endsAt
 const teamIds = (room) => room.teams.map((t) => t.id);
 const cats = (s) => CATS.slice(0, 3 + s.round);
 const ofTeam = (s, team) => s.papers.filter((p) => p.team === team);
+const nameOf = (room, id) => (id ? room.people?.find((x) => x.id === id)?.name ?? null : null); // tecknaren ur sällskapet
 const last = (p) => p.drawings.filter(Boolean).at(-1) ?? null; // teckningen som nästa får se
 const drawn = (s) => s.papers.filter((p) => last(p)); // bilderna som någon hann rita av
 // Lagets mobiler som är anslutna. Servern håller room.online aktuell; utan den räknas alla som sitter i laget.
@@ -57,7 +59,7 @@ export function start(room, now = Date.now()) {
   const ids = teamIds(room);
   if (ids.length < meta.teams[0] || ids.length > meta.teams[1]) return 'Kludd spelas med 2–6 lag';
   room.kludd = {
-    v: 1,
+    v: 2,
     round: 0,
     link: 0, // tecknaren i ordningen, från 0
     links: Math.min(DRAWERS.max, Math.max(DRAWERS.min, room.settings?.drawers ?? DRAWERS.start)),
@@ -70,6 +72,8 @@ export function start(room, now = Date.now()) {
     scores: Object.fromEntries(ids.map((id) => [id, 0])),
     stats: Object.fromEntries(ids.map((id) => [id, { right: 0, lost: 0, hearts: 0 }])),
     wall: [], // kedjorna till galleriet, en per lag och runda
+    love: {}, // hjärtana till var och en i sällskapet
+    turns: {}, // hur många gånger var och en i sällskapet har ritat, så att alla får prova
     date: new Date(now).toISOString().slice(0, 10),
   };
   enter(room.kludd, 'intro', now);
@@ -94,7 +98,7 @@ function begin(room, now, rng) {
       const wrong = shuffle(SAKER[c].map((o) => o.id).filter((o) => o !== picture[c]), rng).slice(0, OPTIONS - 1);
       return [c, shuffle([picture[c], ...wrong], rng)];
     }));
-    return { ...x, picture, options, answers: {}, drawings: [], drawing: null, blot: null, seen: [], first: null, holder: null, state: 'wait', ends: null };
+    return { ...x, picture, options, answers: {}, drawings: [], drawing: null, blot: null, seen: [], eyes: [], first: null, holder: null, state: 'wait', ends: null };
   });
   Object.assign(s, { link: 0, blots: {}, points: Object.fromEntries(ids.map((id) => [id, 0])), favs: [] });
   enter(s, 'card', now, CARD_MS);
@@ -110,16 +114,21 @@ function beginLink(room, link, now) {
   enter(s, 'draw', now);
 }
 
-// Någon i laget tar bilden. Finns det flera väljs den som mobilen inte redan har visat.
-function open(s, team, who, now) {
+// Någon i laget tar bilden. Finns det flera väljs den som mobilen, eller den som ritar, inte redan har sett.
+// artist är den i sällskapet som ritar, om laget har sagt vilka de är.
+function open(room, team, who, artist, now) {
+  const s = room.kludd;
   if (s.step !== 'draw') return 'det finns ingen bild att titta på nu';
   if (s.papers.some((p) => p.holder === who && ['look', 'draw'].includes(p.state))) return 'du har redan en bild';
+  const by = artist == null ? null : seatedIn(room, team).find((x) => x.id === artist)?.id;
+  if (by === undefined) return 'välj någon i laget';
   const free = ofTeam(s, team).filter((p) => p.state === 'wait');
-  const p = free.find((x) => !x.seen.includes(who)) ?? free[0];
+  const p = free.find((x) => (by ? !x.eyes.includes(by) : !x.seen.includes(who))) ?? free[0];
   if (!p) return 'någon annan i laget har redan tagit bilden';
-  Object.assign(p, { holder: who, state: 'look', ends: now + LOOK_MS, drawing: { strokes: [], blot: p.blot, hearts: [] } });
+  Object.assign(p, { holder: who, state: 'look', ends: now + LOOK_MS, drawing: { strokes: [], blot: p.blot, hearts: [], by } });
   if (!last(p)) p.first = who;
   if (!p.seen.includes(who)) p.seen.push(who);
+  if (by) { if (!p.eyes.includes(by)) p.eyes.push(by); s.turns[by] = (s.turns[by] ?? 0) + 1; }
   return null;
 }
 
@@ -235,7 +244,7 @@ function heart(room, dev, msg) {
   const seen = framesOf(p).slice(0, s.show.frame + 1);
   const d = Number.isInteger(msg.i) && seen.includes(msg.i) ? p.drawings[msg.i] : null;
   if (!d) return 'okänd teckning';
-  if (!d.hearts.includes(dev.id)) { d.hearts.push(dev.id); s.stats[p.team].hearts += 1; }
+  if (!d.hearts.includes(dev.id)) { d.hearts.push(dev.id); s.stats[p.team].hearts += 1; if (d.by) s.love[d.by] = (s.love[d.by] ?? 0) + 1; }
   return null;
 }
 
@@ -255,7 +264,7 @@ function score(room, now) {
     const p = drawn(s).filter((x) => x.team === id).sort((a, b) => love(b) - love(a))[0];
     if (!p) continue;
     const best = p.drawings.map((d, i) => ({ d, i })).filter((x) => x.d).sort((a, b) => b.d.hearts.length - a.d.hearts.length || b.i - a.i)[0].i;
-    s.wall.push({ team: id, round: s.round, picture: p.picture, answers: { ...p.answers }, drawings: p.drawings.filter(Boolean).map((d) => ({ strokes: d.strokes, blot: d.blot, hearts: d.hearts.length })), best: p.drawings.slice(0, best).filter(Boolean).length });
+    s.wall.push({ team: id, round: s.round, picture: p.picture, answers: { ...p.answers }, drawings: p.drawings.filter(Boolean).map((d) => ({ strokes: d.strokes, blot: d.blot, hearts: d.hearts.length, ...(nameOf(room, d.by) ? { by: nameOf(room, d.by) } : {}) })), best: p.drawings.slice(0, best).filter(Boolean).length });
   }
   enter(s, 'score', now, SCORE_MS);
 }
@@ -276,6 +285,8 @@ function finish(room, now) {
     if (best && best[0] > 0) { s.awards[best[1]] = title; left.delete(best[1]); }
   }
   for (const id of left) s.awards[id] = 'Modigast med pennan';
+  // Kvällens konstnär: den som fick flest hjärtan för sina teckningar.
+  s.star = Object.entries(s.love).filter(([id]) => nameOf(room, id)).map(([id, hearts]) => ({ id, hearts })).sort((a, b) => b.hearts - a.hearts)[0] ?? null;
   room.gallery ??= [];
   const saved = [...s.wall].reverse().map((x) => {
     const t = room.teams.find((o) => o.id === x.team);
@@ -339,7 +350,7 @@ export function apply(room, ctx, msg, now = Date.now(), rng = Math.random) {
       return ['intro', 'show', 'score'].includes(s.step) ? advance(room, now, rng) : 'det går inte nu';
     }
     case 'drawers': return host ? drawers(room, msg.value) : 'bara värden ställer in det';
-    case 'open': return team ? open(s, team, who, now) : 'bara ett lag kan rita';
+    case 'open': return team ? open(room, team, who, msg.person, now) : 'bara ett lag kan rita';
     case 'stroke': case 'undo': case 'clear': case 'done': return team || host ? pen(room, who, msg, now, rng) : 'bara ett lag kan rita';
     case 'blot': {
       if (s.step !== 'blot') return 'det är inte dags för en plump';
@@ -385,17 +396,17 @@ export function view(room, ctx) {
   const who = ctx.isAdmin ? HOST : ctx.device?.id ?? null;
   const out = { step: s.step, at: s.at, endsAt: s.endsAt, round: s.round, rounds: ROUNDS, link: s.link, links: s.links, scores: { ...s.scores } };
   if (s.step === 'intro') return out;
-  if (s.step === 'end') return { ...out, standings: s.standings, awards: s.awards, wall: s.wall };
+  if (s.step === 'end') return { ...out, standings: s.standings, awards: s.awards, wall: s.wall, star: s.star };
   out.cats = cats(s);
   if (s.step === 'draw') {
-    out.papers = s.papers.map((p) => ({ id: p.id, team: p.team, state: p.state, ends: p.ends, blot: p.blot, strokes: p.drawing?.strokes.length ?? 0, by: Object.values(room.devices).find((d) => d.id === p.holder)?.name || null }));
+    out.papers = s.papers.map((p) => ({ id: p.id, team: p.team, state: p.state, ends: p.ends, blot: p.blot, strokes: p.drawing?.strokes.length ?? 0, by: p.drawing?.by ?? null }));
     const mine = who ? s.papers.find((p) => p.holder === who && ['look', 'draw'].includes(p.state)) : null;
     if (mine) {
       out.mine = { id: mine.id, team: mine.team, state: mine.state, ends: mine.ends, blot: mine.blot, strokes: mine.drawing.strokes };
       if (mine.state === 'look') out.mine.look = sheet(last(mine)) ?? { picture: mine.picture };
     }
     const free = own ? ofTeam(s, own).filter((p) => p.state === 'wait') : [];
-    out.free = free.length ? { ends: Math.min(...free.map((p) => p.ends)), blot: free[0].blot, seen: free.every((p) => p.seen.includes(who)) } : null;
+    out.free = free.length ? { ends: Math.min(...free.map((p) => p.ends)), blot: free[0].blot, seen: free.every((p) => p.seen.includes(who)), eyes: seatedIn(room, own).filter((x) => free.every((p) => p.eyes.includes(x.id))).map((x) => x.id), turns: Object.fromEntries(seatedIn(room, own).map((x) => [x.id, s.turns[x.id] ?? 0])) } : null;
   }
   if (s.step === 'blot') out.blots = Object.fromEntries(Object.entries(s.blots).map(([id, b]) => [id, { to: b.to, done: Boolean(b.pick), ...(id === own || (ctx.isAdmin && !ctx.stage) ? { offer: b.offer, pick: b.pick } : {}) }]));
   if (s.step === 'splat') out.splat = Object.fromEntries(Object.entries(s.blots).map(([id, b]) => [b.to, { from: id, blot: b.pick }]));
@@ -413,13 +424,13 @@ export function view(room, ctx) {
     out.show = {
       paper: s.show.paper, papers: drawn(s).length, round: s.round, frame: s.show.frame, frames: frames.length, kind: kind === 'answer' || kind === 'start' ? kind : 'sheet',
       team: p.team, picture: p.picture, cats: cats(s),
-      sheets: seen.map((i) => ({ i, ...sheet(p.drawings[i]), quip: p.drawings[i].quip, hearts: p.drawings[i].hearts.length, mine: ctx.device ? p.drawings[i].hearts.includes(ctx.device.id) : false })),
+      sheets: seen.map((i) => ({ i, ...sheet(p.drawings[i]), quip: p.drawings[i].quip, by: p.drawings[i].by ?? null, hearts: p.drawings[i].hearts.length, mine: ctx.device ? p.drawings[i].hearts.includes(ctx.device.id) : false })),
       ...(kind === 'answer' ? { answers: p.answers, right: right(s, p) } : {}),
     };
   }
   if (s.step === 'score') {
     out.points = s.points;
-    out.favs = s.favs.map((f) => { const p = s.papers.find((x) => x.id === f.paper); const d = p.drawings[f.i]; return { ...f, picture: p.picture, sheet: sheet(d), hearts: d.hearts.length }; });
+    out.favs = s.favs.map((f) => { const p = s.papers.find((x) => x.id === f.paper); const d = p.drawings[f.i]; return { ...f, picture: p.picture, sheet: sheet(d), by: d.by ?? null, hearts: d.hearts.length }; });
   }
   return out;
 }

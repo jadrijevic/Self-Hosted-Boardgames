@@ -13,7 +13,8 @@ import { line } from '../../public/rummet-repliker.js';
 
 export const meta = {
   icon: '🙋', name: 'Rummet svarar', tagline: 'Hur många av oss …?',
-  about: 'Händer upp, peka och blunda. Alla i rummet svarar på samma gång, och lagen gissar hur det blir. 10–15 minuter.', teams: [2, 6],
+  about: 'Händer upp, peka och blunda. Alla i rummet svarar på samma gång, och lagen gissar hur det blir. 10–15 minuter.', facts: ['Skratta', '10–15 minuter', 'Från fyra personer'],
+  teams: [2, 6],
 };
 
 export const CARD_MS = 5_000; // så här svarar ni den här gången
@@ -44,6 +45,12 @@ function deck(room, kind, n, rng) {
   return drawn.filter((q) => q.who !== 'v' || grown.includes(q)).slice(0, n).map((q) => q.id);
 }
 
+// Så många som har satt sig i ett lag. Färre än två i snitt är knappast alla, och då gäller antalet från förra gången.
+function here(room) {
+  const n = (room.people ?? []).filter((p) => p.team).length;
+  return n >= 2 * room.teams.length ? n : 0;
+}
+
 export function start(room, now = Date.now(), rng = Math.random) {
   const ids = teamIds(room);
   if (ids.length < meta.teams[0] || ids.length > meta.teams[1]) return 'Rummet svarar spelas med 2–6 lag';
@@ -55,7 +62,7 @@ export function start(room, now = Date.now(), rng = Math.random) {
     round: 0,
     questions: PROGRAM.map((k, i) => (i === PROGRAM.length - 1 ? LAST.id : decks[k].shift())),
     spare: decks,
-    people: Math.min(PEOPLE.max, Math.max(PEOPLE.min, room.settings?.people ?? PEOPLE.start)),
+    people: Math.min(PEOPLE.max, Math.max(PEOPLE.min, here(room) || (room.settings?.people ?? PEOPLE.start))),
     guesses: {}, // lag -> { value, locked }. value är ett antal, eller ett lag i Peka
     proxied: [], // lag utan mobil som värden har gissat åt
     count: 0,
@@ -294,6 +301,12 @@ export function effect(room) {
     if (l?.text) out.say = { player: speaker, key: l.key, text: l.text };
   }
   return Object.keys(out).length ? out : null;
+}
+
+// Sista frågan är om de vill spela igen. Då har hela rummet redan svarat, och mobilerna behöver inte fråga en gång till.
+export function told(room) {
+  const h = room.rummet?.history.find((x) => x.id === LAST.id);
+  return h ? { yes: h.count, maybe: 0, no: Math.max(0, h.people - h.count) } : null;
 }
 
 export const logKey = (room) => (room.rummet ? [room.rummet.round, room.rummet.step, room.rummet.questions[room.rummet.round]].join('|') : '');

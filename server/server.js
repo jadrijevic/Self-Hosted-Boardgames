@@ -3,7 +3,7 @@
 
 import http from 'node:http';
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync } from 'node:fs';
-import { readFile, mkdir } from 'node:fs/promises';
+import { readFile, mkdir, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash, randomBytes, randomInt } from 'node:crypto';
@@ -39,6 +39,8 @@ const TYPES = {
   '.webmanifest': 'application/manifest+json; charset=utf-8',
 };
 const KINDS = ['stage', 'player', 'admin'];
+// Det surfplattan på bordet får göra utan pinkod.
+const STAGE_MAY = new Set(['endGame', 'setGame', 'setTeamCount', 'start', 'again', 'toLobby', 'voteClose', 'voteReset']);
 const MAX_DEVICES = 300;
 const CAST_MS = 20; // ändringar som kommer tätare än så går ut som en enda uppdatering
 const SLOW_BYTES = 1_000_000; // en mobil som inte läser får vänta på nästa uppdatering
@@ -67,6 +69,8 @@ function load(file) {
 const PROXY_HEADERS = ['forwarded', 'x-forwarded-for', 'x-forwarded-host', 'x-forwarded-proto', 'x-real-ip'];
 // Ett foto som värden lägger upp får vara högst så här stort, i byte. Den skarpa versionen är ungefär en tiondel.
 const FOTO_MAX = 4_000_000;
+// Ett ansikte i sällskapet är litet: mobilen krymper det till 256 × 256 punkter innan det skickas.
+const FACE_MAX = 200_000;
 // Läser kroppen i ett anrop, eller ger null om den är större än gränsen.
 function readBody(req, max) {
   return new Promise((resolve, reject) => {
@@ -107,6 +111,16 @@ export async function startServer({ port = 8080, dataDir = './data', adminPin, p
     room.fotokort = Array.isArray(list) ? list.filter((c) => c && typeof c.f === 'string' && FOTO_FIL.test(c.f) && existsSync(path.join(fotoDir, `${c.f}.jpg`))) : [];
   };
   loadFotokort();
+  // Den som har tagits bort ur sällskapet ska inte ha något foto kvar på disken.
+  const faceDir = path.join(dataDir, 'ansikten');
+  const cleanFaces = () => {
+    const known = new Set(room.people.map((p) => `${p.id}.jpg`));
+    let files = [];
+    try { files = readdirSync(faceDir); } catch { return; } // inga foton än
+    for (const f of files) if (/^p[a-z0-9]{3,20}\.jpg$/.test(f) && !known.has(f)) rm(path.join(faceDir, f), { force: true }).catch((e) => console.error('Ett ansikte gick inte att ta bort:', e.message));
+  };
+  cleanFaces();
+  for (const p of room.people) if (p.pic && !existsSync(path.join(faceDir, `${p.id}.jpg`))) p.pic = 0; // då visas figuren
   const log = createLog(dataDir);
   if (!Array.isArray(room.heard)) room.heard = heardSongs(parse(await log.raw())); // Låtlinjens låtbok, första gången ur loggen
   await log.boot(room);
@@ -371,6 +385,29 @@ export async function startServer({ port = 8080, dataDir = './data', adminPin, p
         res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, max-age=3600', 'X-Content-Type-Options': 'nosniff' });
         return res.end(img);
       }
+      // Ansiktena i sällskapet. Mobilen beskär och krymper fotot själv, och laget får bara lägga upp foton på sina egna.
+      const face = /^\/ansikte\/(p[a-z0-9]{3,20})(?:\.jpg)?$/.exec(pathname);
+      if (face && req.method === 'POST') {
+        const token = String(req.headers['x-token'] ?? '');
+        const dev = Object.hasOwn(room.devices, token) ? room.devices[token] : null;
+        const p = room.people.find((x) => x.id === face[1]);
+        if (!p || !dev || dev.role !== 'team' || p.team !== dev.team) return reply(res, 403, 'text/plain; charset=utf-8', 'Bara laget får lägga upp sina foton');
+        const body = await readBody(req, FACE_MAX);
+        if (!body) return reply(res, 413, 'text/plain; charset=utf-8', 'Fotot är för stort');
+        if (!(body[0] === 0xff && body[1] === 0xd8 && body[2] === 0xff)) return reply(res, 400, 'text/plain; charset=utf-8', 'Fotot ska vara en JPEG');
+        await mkdir(faceDir, { recursive: true });
+        await writeWhole(path.join(faceDir, `${p.id}.jpg`), body);
+        if (!logic.apply(room, null, { t: 'facePic', id: p.id }, true, Date.now())) changed('facePic');
+        return reply(res, 204, 'text/plain; charset=utf-8', '');
+      }
+      if (face) {
+        const p = room.people.find((x) => x.id === face[1]);
+        const img = p?.pic ? await readFile(path.join(faceDir, `${p.id}.jpg`)).catch(() => null) : null;
+        if (!img) return reply(res, 404, 'text/plain; charset=utf-8', 'Ingen bild');
+        // Adressen har en ny nyckel för varje nytt foto (?v=), så bilden får ligga kvar i mobilen.
+        res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, max-age=604800', 'X-Content-Type-Options': 'nosniff' });
+        return res.end(img);
+      }
       // Låtlinjen med foton: bara fotot som spelas och foton som redan ligger i en linje (spelet avgör).
       const fl = /^\/fotolinjen\/([a-z0-9]{8,40})\.jpg$/.exec(pathname);
       if (fl) {
@@ -407,7 +444,9 @@ export async function startServer({ port = 8080, dataDir = './data', adminPin, p
   });
 
   const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 4096 });
+  let closing = false;
   wss.on('connection', (ws) => {
+    if (closing) return ws.terminate();
     ws.isAlive = true;
     ws.on('pong', () => { ws.isAlive = true; });
     ws.on('error', () => {});
@@ -473,9 +512,9 @@ export async function startServer({ port = 8080, dataDir = './data', adminPin, p
       // Ett fel i spellogiken får inte fälla servern mitt i en kväll. Felet loggas och spelet går vidare.
       let err;
       try {
-        // Storbilden får bara skicka tre saker: vilken platta som ska låta, paus, och ett tryck på en av spelets
-        // egna knappar (lok). Spelet avgör vad trycket betyder, och släpper bara fram det som vem som helst i
-        // rummet får göra: gå vidare, eller välja det kort som ligger på bordet.
+        // Surfplattan på bordet får göra det som vem som helst i rummet får göra: välja spel och antal lag i foajén,
+        // starta, spela en gång till, pausa, och trycka på spelets egna knappar (lok), som spelet avgör vad de
+        // betyder. Allt annat, till exempel att ta bort någon eller nollställa, kräver värdens pinkod.
         if (m.t === 'ljudskarm' && c.kind === 'stage') {
           if (!c.skarm) err = 'okänd skärm';
           else if (m.on) room.ljudskarm = c.skarm;
@@ -483,14 +522,16 @@ export async function startServer({ port = 8080, dataDir = './data', adminPin, p
         } else if (m.t === 'paus' && c.kind === 'stage') err = logic.apply(room, null, { t: 'paus', on: m.on }, true, Date.now());
         else if (m.t === 'lok') err = c.kind === 'stage' || c.isAdmin ? logic.apply(room, null, { t: 'lok', ...(typeof m.id === 'string' ? { id: m.id.slice(0, 40) } : {}) }, true, Date.now()) : 'bara storbilden har den knappen';
         else {
-          if (c.isAdmin && (m.t === 'start' || m.t === 'setKort') && room.phase === 'lobby') loadFotokort();
-          err = logic.apply(room, c.token, m, c.isAdmin, Date.now());
+          const may = c.isAdmin || (c.kind === 'stage' && STAGE_MAY.has(m.t));
+          if (may && (['start', 'again', 'setKort'].includes(m.t))) loadFotokort();
+          err = logic.apply(room, c.token, m, may, Date.now());
         }
       } catch (e) {
         console.error(`Fel i spellogiken (${String(m.t).slice(0, 30)}):`, e);
         return send(ws, { t: 'error', error: 'serverfel, försök igen' });
       }
       if (err) return send(ws, { t: 'error', error: err });
+      if (m.t === 'personDel' || m.t === 'person') cleanFaces();
       changed(String(m.t).slice(0, 30));
     }
   });
@@ -527,11 +568,18 @@ export async function startServer({ port = 8080, dataDir = './data', adminPin, p
       clearInterval(speakerTimer);
       clearTimeout(saveTimer);
       clearTimeout(castTimer);
+      // Först tas inga nya emot. Annars hinner en mobil som är på väg in ansluta medan läget sparas, och då
+      // väntar servern på den tills någon dödar den.
+      closing = true;
+      const closed = new Promise((resolve) => server.close(resolve));
       for (const ws of wss.clients) ws.terminate();
       conns.clear();
       await save();
       await log.flush();
-      await new Promise((resolve) => wss.close(() => server.close(resolve)));
+      wss.close();
+      for (const ws of wss.clients) ws.terminate();
+      server.closeAllConnections();
+      await closed;
     },
   };
 }
