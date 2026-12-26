@@ -76,6 +76,11 @@ export const MOODS = {
   rumrosa: { brightness_pct: 80, rgb_color: [255, 70, 160], transition: 1 },
   rumlila: { brightness_pct: 45, rgb_color: [130, 60, 255], transition: 1 },
   blunda: { brightness_pct: 3, rgb_color: [70, 30, 160], mork: true, transition: 2 },
+  // Kludd: arbetsljus i ateljén, bläckblått när plumparna väljs, och visningen med ljus på tavlorna
+  atelje: { brightness_pct: 100, rgb_color: [255, 246, 232], transition: 1 },
+  plump: { brightness_pct: 40, rgb_color: [70, 80, 255], transition: 1 },
+  visning: { brightness_pct: 55, rgb_color: [255, 200, 130], transition: 2 },
+  tavla: { brightness_pct: 90, rgb_color: [255, 205, 80], transition: 1 },
 };
 
 // Ljus som händer i ett ögonblick: steg av [ljusstyrka, övergång i sekunder, väntan i millisekunder, färg].
@@ -96,6 +101,7 @@ export const CUES = {
   upp: [[100, 0, 500, [255, 255, 255]]], // Rummet svarar: händerna åker upp
   peka: [[100, 0, 250, [255, 60, 150]], [40, 0, 200], [100, 0, 400, [255, 60, 150]]], // och alla pekar
   oppna: [[100, 0.4, 1200, [255, 235, 200]]], // och ögonen öppnas
+  plask: [[100, 0, 350, [255, 60, 130]], [30, 0, 150], [100, 0, 350, [255, 215, 40]], [30, 0, 150], [100, 0, 500, [50, 130, 255]]], // Kludd: plumparna landar
 };
 const SCENE = 'boardgames_fore'; // ögonblicksbilden av lamporna före spelet
 

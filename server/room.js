@@ -32,9 +32,9 @@ export function newRoom(teamCount = 4) {
     phase: 'lobby',
     teams: TEAM_PRESETS.slice(0, n).map((t) => ({ ...t })),
     devices: {}, // hemlig token -> { id, role, team, name }
-    settings: { resor: 6, plats: true, hogtalare: '', lage: 'blandat', konduktor: true, ljus: false, ljusrum: [], hemresa: true, mal: 8, steal: true, tempo: 'lugn', kort: 'latar' },
+    settings: { resor: 6, plats: true, hogtalare: '', lage: 'blandat', konduktor: true, ljus: false, ljusrum: [], hemresa: true, mal: 8, steal: true, tempo: 'lugn', kort: 'latar', drawers: 3 },
     records: {}, // rekordboken: uppdrag -> { value, team, date }. Följer med mellan kvällarna.
-    gallery: [], // släktens galleri: gubbarna från Gubben. Följer med mellan kvällarna.
+    gallery: [], // galleriet: tavlorna från Kludd, och gubbarna från Gubben som fanns förut. Följer med mellan kvällarna.
     spelat: {}, // det som har varit framme i varje spel, så att inget upprepas i onödan (games/kit.js)
     travelled: [], // resedagboken: resmålen i Slutstation, så att samma resmål inte kommer för ofta
     speakers: [], // högtalarna som Home Assistant har, hämtade av servern
@@ -42,6 +42,7 @@ export function newRoom(teamCount = 4) {
     paus: null, // { at } medan spelet är pausat
     ljudskarm: null, // surfplattan som låter. De andra är tysta, så att inget hörs dubbelt
     prov: null, // när värden provade ljud och lampor i lobbyn
+    // online: enheterna som är anslutna just nu, på sina publika id. Servern håller den aktuell, och utan server saknas den.
     // heard: Låtlinjens låtbok, låtarna i den ordning de spelades. Servern fyller den ur loggen första gången.
     vote: freshVote(), // omröstningen om nästa spel
     hemresor: [], // familjens egna resmål till hemresan i Slutstation. Följer med mellan kvällarna.
@@ -56,7 +57,7 @@ export function normalize(room) {
   for (const d of Object.values(room.devices)) if (d.role === 'judge') d.role = 'audience';
   for (const k of ['material', 'long', 'practice']) delete room.settings[k];
   room.records ??= {};
-  room.gallery ??= []; // släktens galleri: gubbarna från Gubben
+  room.gallery ??= []; // galleriet: tavlorna från Kludd och gubbarna från Gubben
   room.settings.resor ??= 6; // antal resor i Slutstation
   room.settings.plats ??= true; // frågan på plats efter varje resa i Slutstation
   room.settings.hogtalare ??= ''; // högtalaren för musiken och husets röst, eller ingen
@@ -69,6 +70,7 @@ export function normalize(room) {
   room.settings.tempo ??= 'lugn'; // Låtlinjen: hur bråttom laget i tur har
   room.settings.steal ??= false; // Låtlinjen: en i taget, med stöld
   if (!['latar', 'foton'].includes(room.settings.kort)) room.settings.kort = 'latar'; // Låtlinjen: låtar eller familjens foton
+  room.settings.drawers ??= 3; // Kludd: så många ritar varje bild
   room.hemresor ??= []; // familjens egna resmål
   room.foton ??= {}; // foton som värden har lagt upp på servern
   room.speakers ??= []; // högtalarna som Home Assistant har, hämtade av servern
@@ -76,6 +78,8 @@ export function normalize(room) {
   room.paus ??= null; // { at } medan spelet är pausat
   room.ljudskarm = null; // surfplattan som låter anmäler sig på nytt när den ansluter
   room.prov = null;
+  delete room.online; // ingen är ansluten än
+  delete room.gubben; // Gubben är ersatt av Kludd
   room.travelled ??= []; // resedagboken i Slutstation
   room.spelat ??= {}; // det som har varit framme i Syna och de andra spelen, senast sist (games/kit.js)
   room.vote ??= freshVote(); // omröstningen om nästa spel

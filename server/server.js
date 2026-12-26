@@ -117,6 +117,8 @@ export async function startServer({ port = 8080, dataDir = './data', adminPin, p
   const store = saver(file); // en sparning i taget, också när servern stängs medan en pågår
 
   const online = () => new Set([...conns.values()].map((c) => c.token).filter(Boolean));
+  // Spelen får veta vilka enheter som är anslutna, på deras publika id.
+  const present = () => { room.online = [...online()].map((t) => room.devices[t]?.id).filter(Boolean); };
   const send = (ws, msg) => { if (ws.readyState === 1) ws.send(JSON.stringify(msg)); };
 
   async function save() {
@@ -146,6 +148,7 @@ export async function startServer({ port = 8080, dataDir = './data', adminPin, p
   function changed(by = '') {
     room.v += 1;
     lastChange = Date.now();
+    present();
     try {
       log.note(room, by, lastChange);
     } catch (e) {
@@ -377,7 +380,7 @@ export async function startServer({ port = 8080, dataDir = './data', adminPin, p
         res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, max-age=3600', 'X-Content-Type-Options': 'nosniff' });
         return res.end(img);
       }
-      // Släktens galleri: gubbarna från Gubben, de senaste först. Sidan /galleri.html ritar dem.
+      // Galleriet: tavlorna från Kludd, de senaste först, och gubbarna från Gubben som fanns förut. Sidan /galleri.html ritar dem.
       if (pathname === '/galleri.json') return reply(res, 200, 'application/json; charset=utf-8', JSON.stringify(room.gallery ?? []));
       if (pathname === '/adress') return reply(res, 200, 'text/plain; charset=utf-8', joinUrl(req));
       if (pathname === '/qr.svg') {
