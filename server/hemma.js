@@ -29,15 +29,47 @@ export function firstPhoto(html) {
 // Lampor som bara kan slås av och på, eller som inte svarar, tas inte med.
 export const LIGHTS_TEMPLATE = (ids) => `{% set ns = namespace(out={}) %}{% for p in ${JSON.stringify(ids)} %}{% set a = area_id(p) %}{% set l = namespace(v=[]) %}{% if a %}{% for e in area_entities(a) if e.startswith('light.') and states(e) not in ['unavailable','unknown'] %}{% set m = state_attr(e, 'supported_color_modes') or [] %}{% if m | reject('eq', 'onoff') | list | count > 0 %}{% set l.v = l.v + [{'id': e, 'color': m | select('in', ['hs','xy','rgb','rgbw','rgbww']) | list | count > 0}] %}{% endif %}{% endfor %}{% endif %}{% set ns.out = dict(ns.out, **{p: {'area': area_name(p), 'lights': l.v}}) %}{% endfor %}{{ ns.out | tojson }}`;
 
-// Hur lamporna lyser i resans olika delar: ljusstyrka för alla, och färg för de som kan byta färg.
+// Rummen som har lampor att styra, för värdens val i lobbyn. Grupper av lampor räknas inte: lamporna i dem är redan med.
+export const ROOMS_TEMPLATE = `{% set ns = namespace(out=[]) %}{% for a in areas() %}{% set l = namespace(v=[]) %}{% for e in area_entities(a) if e.startswith('light.') and states(e) not in ['unavailable','unknown'] and not state_attr(e, 'entity_id') %}{% set m = state_attr(e, 'supported_color_modes') or [] %}{% if m | reject('eq', 'onoff') | list | count > 0 %}{% set l.v = l.v + [{'id': e, 'color': m | select('in', ['hs','xy','rgb','rgbw','rgbww']) | list | count > 0}] %}{% endif %}{% endfor %}{% if l.v %}{% set ns.out = ns.out + [{'id': a, 'name': area_name(a), 'lights': l.v}] %}{% endif %}{% endfor %}{{ ns.out | tojson }}`;
+
+// Hur lamporna lyser: ljusstyrka för alla, och färg för de som kan byta färg. transition är övergången i sekunder.
+// Lampor med färg lyser aldrig svagare än 40 %, så att färgen syns, utom där det ska vara mörkt (mork).
 export const MOODS = {
+  paus: { brightness_pct: 80, rgb_color: [255, 214, 170], transition: 1 },
   intro: { brightness_pct: 70, rgb_color: [255, 190, 120] },
-  ride: { brightness_pct: 30, rgb_color: [255, 150, 70] },
+  // Slutstation: ljuset utanför tåget
+  dag: { brightness_pct: 60, rgb_color: [255, 236, 200] },
+  skymning: { brightness_pct: 32, rgb_color: [255, 130, 80] },
+  natt: { brightness_pct: 14, rgb_color: [70, 90, 210], mork: true },
   arrive: { brightness_pct: 100, rgb_color: [255, 205, 60] },
   plats: { brightness_pct: 70, rgb_color: [90, 140, 255] },
   end: { brightness_pct: 100, rgb_color: [255, 205, 60] },
-  grotta: { brightness_pct: 25, rgb_color: [255, 140, 60] }, // Grottan: facklans sken
-  djup: { brightness_pct: 10, rgb_color: [255, 110, 40] }, // och djupare in
+  // Låtlinjen: dansgolvet medan låten spelas, och när ett annat lag kan sno den
+  dansgolv: { brightness_pct: 30, rgb_color: [170, 70, 255], transition: 1 },
+  stold: { brightness_pct: 14, rgb_color: [255, 60, 40], mork: true, transition: 2 },
+  // Grottan: facklans sken, ett steg mörkare för varje kort
+  grotta: { brightness_pct: 40, rgb_color: [255, 140, 60], mork: true },
+  djup1: { brightness_pct: 26, rgb_color: [255, 130, 50], mork: true },
+  djup2: { brightness_pct: 16, rgb_color: [255, 120, 45], mork: true },
+  djup3: { brightness_pct: 9, rgb_color: [255, 110, 40], mork: true },
+  djup4: { brightness_pct: 5, rgb_color: [255, 100, 35], mork: true },
+  djup5: { brightness_pct: 2, rgb_color: [255, 90, 30], mork: true },
+  ras: { brightness_pct: 1, rgb_color: [120, 20, 10], mork: true, transition: 0 },
+};
+
+// Ljus som händer i ett ögonblick: steg av [ljusstyrka, övergång i sekunder, väntan i millisekunder, färg].
+// Efteråt går lamporna till stämningen som gäller.
+const RED = [255, 30, 15];
+const GOLD = [255, 200, 60];
+export const CUES = {
+  prov: [[100, 0, 900, GOLD], [5, 1, 1500], [100, 0, 800, GOLD]], // lobbyn: prova lamporna
+  tunnel: [[3, 0.3, 1000]], // Slutstation: tunneln före varje station
+  framme: [[4, 0.5, 1700], [100, 0, 2500, GOLD]], // Slutstation: mörkt medan skylten slår om, sedan ljust
+  virvel: [[4, 1.4, 1600], [100, 0, 2400, GOLD]], // Låtlinjen: mörkare under trumvirveln, ljust när året syns
+  miss: [[4, 1.4, 1600], [70, 0, 300, RED], [6, 1, 2200, RED]], // Låtlinjen: samma, och fel svar
+  vinst: [[100, 0, 500, GOLD], [15, 0, 400], [100, 0, 500, GOLD], [15, 0, 400], [100, 0, 1500, GOLD]],
+  ras: [[100, 0, 250, RED], [1, 0, 2800, RED]], // Grottan: en blixt och sedan svart
+  skatt: [[70, 0.3, 700, GOLD]], // Grottan: ädelstenar som glimmar
 };
 const SCENE = 'boardgames_fore'; // ögonblicksbilden av lamporna före spelet
 
@@ -78,6 +110,20 @@ export function createHemma({ haUrl = '', haToken = '', kiwixUrl = '', tts = 'tt
       console.error('Kunde inte hämta lamporna från Home Assistant:', e.message);
     }
     return list.map((s) => ({ ...s, area: rooms[s.id]?.area ?? null, lights: (rooms[s.id]?.lights ?? []).map((l) => ({ id: String(l.id), color: Boolean(l.color) })) }));
+  }
+
+  // Rummen som har lampor, i bokstavsordning. Går det inte blir listan tom, och då gäller högtalarens rum.
+  async function rooms() {
+    if (!ha) return [];
+    const res = await call(`${ha.url}/api/template`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${ha.token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ template: ROOMS_TEMPLATE }),
+    });
+    const list = JSON.parse(await res.text());
+    return (Array.isArray(list) ? list : [])
+      .map((r) => ({ id: String(r.id), name: String(r.name ?? r.id).slice(0, 40), lights: (r.lights ?? []).map((l) => ({ id: String(l.id), color: Boolean(l.color) })) }))
+      .sort((a, b) => a.name.localeCompare(b.name, 'sv'));
   }
 
   // Annan musik ur Spotify som Music Assistant spelar just nu. En grupp räknas en gång, som gruppen och
@@ -145,18 +191,29 @@ export function createHemma({ haUrl = '', haToken = '', kiwixUrl = '', tts = 'tt
     if (!ha) return;
     await haPost('scene/turn_on', { entity_id: `scene.${SCENE}`, transition: 2 });
   }
+  // Alla lampor på en gång: de som bara går att dimma för sig, och de som kan byta färg för sig.
+  async function shine(lights, pct, rgb, dimSec, colorSec, floor = 1) {
+    const dim = lights.filter((l) => !l.color).map((l) => l.id);
+    const color = lights.filter((l) => l.color).map((l) => l.id);
+    if (dim.length) await haPost('light/turn_on', { entity_id: dim, brightness_pct: pct, transition: dimSec });
+    if (color.length) await haPost('light/turn_on', { entity_id: color, brightness_pct: Math.max(floor, pct), rgb_color: rgb, transition: colorSec });
+  }
   async function mood(lights, mode) {
     if (!ha || !lights.length) return;
     const m = MOODS[mode] ?? MOODS.intro;
-    const dim = lights.filter((l) => !l.color).map((l) => l.id);
-    const color = lights.filter((l) => l.color).map((l) => l.id);
-    if (dim.length) await haPost('light/turn_on', { entity_id: dim, brightness_pct: m.brightness_pct, transition: 3 });
-    if (color.length) await haPost('light/turn_on', { entity_id: color, brightness_pct: Math.max(40, m.brightness_pct), rgb_color: m.rgb_color, transition: 1 });
+    await shine(lights, m.brightness_pct, m.rgb_color, m.transition ?? 3, m.transition ?? 1, m.mork ? 1 : 40);
+  }
+  async function cue(lights, name) {
+    if (!ha || !lights.length) return;
+    for (const [pct, seconds, hold, rgb = [255, 170, 90]] of CUES[name] ?? []) {
+      await shine(lights, pct, rgb, seconds, seconds);
+      await new Promise((resolve) => setTimeout(resolve, hold));
+    }
   }
   async function flash(lights, hex) {
     if (!ha || !lights.length) return;
-    const rgb = [1, 3, 5].map((i) => parseInt(String(hex).slice(i, i + 2), 16) || 255);
-    await haPost('light/turn_on', { entity_id: lights.map((l) => l.id), brightness_pct: 100, rgb_color: rgb, transition: 0 });
+    const rgb = [1, 3, 5].map((i) => parseInt(String(hex).slice(i, i + 2), 16) || 0);
+    await shine(lights, 100, rgb, 0, 0);
   }
 
   // Kiwix: vilket arkiv som är svenska Wikipedia letas upp en gång.
@@ -195,5 +252,5 @@ export function createHemma({ haUrl = '', haToken = '', kiwixUrl = '', tts = 'tt
     return cache.get(article);
   }
 
-  return { music: Boolean(ha), pictures: Boolean(kiwix), speakers, play, stop, say, snapshot, restore, mood, flash, photo };
+  return { music: Boolean(ha), pictures: Boolean(kiwix), speakers, rooms, play, stop, say, snapshot, restore, mood, cue, flash, photo };
 }

@@ -777,6 +777,22 @@ test('foton: bilden visas utan år tills svaret, och frågan gäller var den tog
   assert.deepEqual(years, [...years].sort((a, b) => a - b));
 });
 
+test('foton: en i taget visar fotot på varje mobil, också hos laget i tur och hos lagen som får utmana', () => {
+  const g = fotolinjen(3, [{ t: 'setSteal', on: true }]);
+  const s = g.room.latlinjen;
+  g.admin({ t: 'next' });
+  const bild = `/fotolinjen/${s.cards[s.song].file}.jpg`;
+  const alla = [...g.room.teams.map((t) => `tok-${t.id}`), 'tok-aud'];
+  const syns = (steg) => {
+    assert.equal(s.step, steg);
+    for (const who of alla) assert.equal(V.player(viewFor(g.room, who, 'player'), g.clock.now).split(bild).length, 2, `${who} ser fotot en gång i ${steg}`);
+  };
+  syns('listen');
+  g.as(s.spot, { t: 'place', slot: 0 });
+  g.as(s.spot, { t: 'lock' });
+  syns('steal');
+});
+
 test('foton: servern lämnar bara ut fotot som spelas och foton som ligger i en linje', () => {
   const g = fotolinjen();
   const s = g.room.latlinjen;

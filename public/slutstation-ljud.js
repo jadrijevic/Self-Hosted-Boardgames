@@ -1,10 +1,16 @@
 // Storbildens ljud i Slutstation, gjorda i webbläsaren med Web Audio. Inga ljudfiler.
-// Webbläsaren släpper fram ljud först efter ett tryck på sidan. Knappen "Slå på ljud och röst"
-// på storbilden räcker, liksom vilket tryck som helst.
+// Webbläsaren släpper fram ljud först efter ett tryck på sidan. Vilket tryck som helst räcker.
 
 let ctx = null;
 let out = null;
 let noiseBuf = null;
+let muted = false;
+
+// Finns det flera surfplattor låter en i taget. De andra är tysta (se platta.js).
+export function mute(on) {
+  muted = on;
+  if (out) out.gain.value = on ? 0 : 0.55;
+}
 
 export function audio() {
   if (typeof window === 'undefined') return null;
@@ -13,7 +19,7 @@ export function audio() {
     if (!AC) return null;
     ctx = new AC();
     out = ctx.createGain();
-    out.gain.value = 0.55;
+    out.gain.value = muted ? 0 : 0.55;
     out.connect(ctx.destination);
   }
   if (ctx.state === 'suspended') ctx.resume().catch(() => {});
@@ -29,7 +35,7 @@ if (typeof document !== 'undefined') {
   document.addEventListener('keydown', unlock, { capture: true });
 }
 
-export const running = () => audio()?.state === 'running';
+export const running = () => !muted && audio()?.state === 'running';
 
 function noise(c) {
   if (!noiseBuf) {

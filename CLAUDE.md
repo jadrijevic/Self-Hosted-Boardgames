@@ -12,7 +12,9 @@ Egna sällskapsspel för Boris familj, körda på hans Unraid-server och spelade
 - Inget byggsteg och så få beroenden som möjligt. Sidorna är ren HTML och JavaScript.
 - Spelet ska tåla att en mobil somnar, laddas om eller byts ut mitt i en rond.
 - Mobilen visar allt som storbilden visar. Spelet ska gå att spela utan storbild.
-- Minsta text på storbilden är 3,5 % av bildhöjden. Nya uppdrag och texter provas med `tools/layoutcheck/check.py`.
+- Storbilden (`/scen`) är i första hand en surfplatta på bordet, liggande eller stående, som sköts med fingret. Inget får kräva tangentbord eller mus.
+- Mått på storbilden räknas i enheten `--u` (`calc(4.5*var(--u))`), aldrig i `vh`. Minsta text är 3,5 enheter, och det som ska läsas över bordet är minst 4,5. Nya uppdrag och texter provas med `tools/layoutcheck/check.py`.
+- Varje spel har sin egen karaktär i bild, ljud och ljus. Lamporna styrs med `ljus()` i `games/ljus.js` och stämningarna i `server/hemma.js`. De ska fungera med lampor som bara går att dimma.
 - En merge är i drift inom en timme (`deploy/boardgames-uppdatera-v1.sh`), men aldrig mitt i ett spel. Nästa version måste därför kunna läsa det sparade läget (`room.json`), där rekordboken ligger.
 - Ett fel i spellogiken får inte fälla servern. Nya meddelandetyper läggs till i slumpprovet i `test/fuzz.test.js`.
 

@@ -17,6 +17,9 @@ export function connect(kind, handlers = {}) {
   let offset = 0; // serverns klocka minus mobilens, i millisekunder
   let token = store.get('token');
   let build = null; // sidornas version när den här sidan öppnades
+  let paused = null; // när spelet är pausat står klockan still på alla skärmar
+  // Storbilden har ett eget nummer, så att servern vet vilken surfplatta som ska låta.
+  if (kind === 'stage' && !store.get('skarm')) store.set('skarm', Math.random().toString(36).slice(2, 12).padEnd(6, '0'));
 
   function open() {
     clearTimeout(timer);
@@ -24,7 +27,7 @@ export function connect(kind, handlers = {}) {
     ws.onopen = () => {
       tries = 0;
       // Värden skickar nyckeln från förra inloggningen. Den släpper in utan att pinkoden prövas igen.
-      ws.send(JSON.stringify({ t: 'hello', kind, token, pin: store.get('pin'), key: kind === 'admin' ? store.get('adminKey') : undefined }));
+      ws.send(JSON.stringify({ t: 'hello', kind, token, pin: store.get('pin'), key: kind === 'admin' ? store.get('adminKey') : undefined, ...(kind === 'stage' ? { skarm: store.get('skarm'), ljud: store.get('ljud') === '1' } : {}) }));
       ws.send(JSON.stringify({ t: 'ping', c: Date.now() }));
     };
     ws.onmessage = (e) => {
@@ -40,6 +43,7 @@ export function connect(kind, handlers = {}) {
       else if (m.t === 'state') {
         // Läget i korthet på sidan, så att robotspelarna (tools/robots) kan se att alla skärmar är ikapp.
         const g = m.state[m.state.game];
+        paused = m.state.paus?.at ?? null;
         document.documentElement.dataset.v = m.state.v;
         document.documentElement.dataset.step = `${m.state.game}:${m.state.phase}:${g?.step ?? ''}`;
         handlers.onState?.(m.state);
@@ -61,7 +65,7 @@ export function connect(kind, handlers = {}) {
 
   return {
     send(msg) { if (ws?.readyState === 1) ws.send(JSON.stringify(msg)); },
-    now: () => Date.now() + offset,
+    now: () => paused ?? Date.now() + offset,
     reconnect() { tries = 0; try { ws?.close(); } catch { /* redan stängd */ } },
   };
 }
@@ -92,14 +96,4 @@ export function runClocks(now) {
       el.classList.toggle('last', left <= 5);
     }
   }, 200);
-}
-
-// Håller skärmen tänd på lagmobilen. Låset släpps när man byter app, så det begärs igen.
-let awake = false;
-export function keepAwake() {
-  if (awake || !('wakeLock' in navigator)) return;
-  awake = true;
-  const ask = () => navigator.wakeLock.request('screen').catch(() => {});
-  ask();
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) ask(); });
 }

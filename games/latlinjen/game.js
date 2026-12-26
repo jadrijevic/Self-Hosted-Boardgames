@@ -12,6 +12,7 @@
 // efter året den togs, och frågan om artisten blir frågan om var bilden togs. Fotona och deras år ligger
 // på servern (DATA_DIR/fotolinjen, se deploy/fotolinjen-exportera-v1.sh) och kopieras in i spelet vid start.
 import { LATAR } from './latar.js';
+import { ljus } from '../ljus.js';
 
 export const meta = {
   icon: '🎵',
@@ -678,13 +679,26 @@ export function view(room, ctx) {
   return out;
 }
 
-// Det spelet vill ha i huset: låten i högtalaren medan lagen lyssnar och när svaret visas.
+// Det spelet vill ha i huset: låten i högtalaren medan lagen lyssnar och när svaret visas, och lamporna.
+// Dansgolv under låten, mörkare när den kan stjälas, mörkt under trumvirveln och ljust när året syns.
 export function effect(room) {
   const g = room.latlinjen;
+  if (!g) return null;
+  const out = {};
   const player = room.settings?.hogtalare;
-  if (!g || !g.music || !player || g.song == null || !['listen', 'steal', 'reveal'].includes(g.step)) return null;
-  const s = LATAR[g.song];
-  return { play: { player, artist: s.artist, title: s.title, uri: s.uri, n: `${g.round}:${g.replay}` } };
+  if (g.music && player && g.song != null && ['listen', 'steal', 'reveal'].includes(g.step)) {
+    const s = LATAR[g.song];
+    out.play = { player, artist: s.artist, title: s.title, uri: s.uri, n: `${g.round}:${g.replay}` };
+  }
+  const lights = ljus(room, { listen: 'dansgolv', reveal: 'dansgolv', steal: 'stold', end: 'end' }[g.step] ?? 'intro');
+  if (lights) {
+    out.lights = lights;
+    const key = `${g.startedAt ?? ''}:${g.round}:${g.step}`;
+    const won = !g.steal || Object.values(g.result ?? {}).some((r) => r.right);
+    if (g.step === 'reveal') out.cue = { key, name: won ? 'virvel' : 'miss' };
+    if (g.step === 'end') out.cue = { key, name: 'vinst' };
+  }
+  return Object.keys(out).length ? out : null;
 }
 
 // Får det här fotot lämnas ut? Bara fotot som spelas nu och foton som ligger i någon linje. Kommande foton

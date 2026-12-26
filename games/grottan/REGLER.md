@@ -32,18 +32,18 @@ Alla lag går in i en grotta efter ädelstenar. Efter varje kort väljer varje l
 - De fem farorna står överst. En fara som har synts lyser. Mätaren Fara visar risken att nästa kort är en fara som redan har synts.
 - Varje lag visas med vad det har hemma och vad det bär.
 - Ljud: ett kort som vänds, ädelstenar, en fara som vaknar, hjärtslag som går fortare ju större risken är, klockans sista fem sekunder, trumvirvel innan valen vänds, steg när ett lag springer hem, och ras.
-- Ljudet kräver ett tryck eller en tangent på storbilden. Introskärmen säger till om ljudet är av.
+- Ljudet kräver ett tryck på skärmen. Introskärmen säger till om ljudet är av.
 
 ## Hasse och lamporna
 
 - Hasse berättar vad som händer i stället för att reglerna står på skärmen. Första gången något händer förklarar han det: första faran, guldstatyn.
 - Med en högtalare vald i lobbyn talar Hasse där, genom Home Assistant. Utan högtalare läser storbilden själv.
-- Med lamporna påslagna dimmas rummet när lagen går in och mer efter fem kort. En fara blinkar i sin färg första gången, och rött när den kommer igen. Efter spelet blir lamporna som förut.
+- Med lamporna påslagna blir rummet mörkare för varje kort: ju djupare lagen är, desto mindre ljus. En fara blinkar i sin färg första gången. Vid raset slocknar det. En skatt glimmar till. Efter spelet blir lamporna som förut.
 
 ## Roller
 
 - Lagen väljer på sin mobil: två stora knappar med bilder. Mobilen visar vad laget bär, vad det har hemma och vad som ligger på stigen.
-- Storbildens knapp och mellanslag går in i grottan och startar nästa expedition. Värden kan göra samma sak, visa valen i förtid och välja åt ett lag utan mobil.
+- Storbildens knapp går in i grottan och startar nästa expedition. Värden kan göra samma sak, visa valen i förtid och välja åt ett lag utan mobil.
 - Korten vänds av sig själva efter varje val.
 - Det finns ingen kontrollant.
 - Medan laget väljer går det inte att byta lag på mobilen.

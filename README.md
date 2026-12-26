@@ -16,7 +16,7 @@ Det här fungerar:
 - Gubben: varje lag ritar en gubbe i tre delar med hemliga ord, och de andra lagen gissar orden. Gubbarna sparas i galleriet på `/galleri`. Reglerna står i `games/gubben/REGLER.md`.
 - Slutstation: ett tåg mot ett hemligt resmål, ledtrådar för 10, 8, 6, 4 och 2 poäng, och lagen drar i nödbromsen när de tror att de vet: tåget stannar medan laget svarar. Barnresor med bildbiljetter och vuxenresor med ledtrådar i tre trådar att resonera om, fakta om platsen och en uppgift som räknas ut för dagen. Kvällens program (Julafton 2026) har fyra bestämda resor med egna ledtrådar. Trådarna kommer en i taget i takt med rösten, och förklaras när tåget är framme. Efter varje resa i programmet kommer tre frågor på plats: en bild, ett tal och kartan. Blandat, bara vuxna eller bara barn. På storbilden rullar landskapet förbi över hela bilden, tåget bromsar in vid en nödbroms, och framme visas lagens svar ett i taget på en perrong med flipptavla. Ljud, och ställningen som tågrace. Konduktören i husets högtalare och lamporna i rummet via Home Assistant. Hemresan till familjens egna resmål efter slutställningen, och ett pass med en utmärkelse till varje lag. Efter varje resa en fråga på plats: peka på kartan, gissa året eller en låt (riktig musik via Home Assistant, annars en inbyggd melodi). Kvällens program har ett foto per resa som klarnar station för station och fyller storbilden när tåget är framme. Övriga resor får foton ur Wikipedia via Kiwix. Reglerna står i `games/slutstation/REGLER.md`.
 - Låtlinjen: en låt spelas i husets högtalare och lagen lägger den på rätt plats i en tidslinje, som i Hitster. Två sätt att spela: alla lag samtidigt i var sin linje, eller ett lag i taget medan de andra kan lägga en pollett på en annan plats och sno låten. Rätt artist bland fyra ger en pollett, och tre polletter köper en låt. 560 låtar från 1950-talet till 2025. Blandat, bara vuxna eller bara barn, och först till 6, 8 eller 10. Tempot är lugnt, snabbt eller hets, där laget i tur får kortare tid för varje låt i rad. En låt som har spelats kommer inte tillbaka förrän de andra har spelats. Utan högtalare står låten som text och lagen gissar året. Med familjens foton i stället för låtar gissar lagen året fotot togs och var. Reglerna står i `games/latlinjen/REGLER.md`.
-- Storbild med QR-kod och lagens status (`/scen`), för tv eller projektor. Med ett gästnät inställt visar den två koder: först wifi, sedan spelet.
+- Storbild med QR-kod och lagens status (`/scen`), för en eller flera surfplattor, tv eller projektor. Med ett gästnät inställt visar den två koder: först wifi, sedan spelet.
 - Mobilvy där man väljer lag, publik eller kontrollant (`/`). I lobbyn väljer varje lag sitt eget namn.
 - Värdvy bakom pinkod: antal lag (2–6), rätta ett lagnamn, ta bort mobiler, nollställ (`/admin`).
 - En mobil som tappar kontakten eller laddas om får tillbaka sin plats.
@@ -67,8 +67,8 @@ npm start
 
 Startsidan `/start` är den enda adressen att minnas. På Unraid öppnas den också med länken WebUI på containern `boardgames` i Docker-fliken. Den länken är inte provad på Unraid.
 
-1. Öppna storbilden från startsidan på datorn som är kopplad till projektorn eller tv:n, och tryck F11 för helskärm.
-2. Öppna värdsidan från samma dator, eller skanna startsidans kod och styr från en mobil. Från datorn öppnas värdsidan i ett eget fönster som kan ligga på datorns skärm medan storbilden visas på projektorn. Det kräver utökat skrivbord, inte speglad bild.
+1. Öppna `/scen` på surfplattan och tryck på skärmen. Då blir den helskärm, hålls tänd och får spela ljud. Fler plattor går bra: den första låter, de andra är tysta.
+2. Öppna värdpanelen från surfplattans meny (tryck på strecket längst upp), eller skanna startsidans kod och styr från en mobil. Med en dator öppnas värdsidan i ett eget fönster.
 3. Lagen skannar koden på storbilden och väljer lag. En person väljer kontrollant.
 4. Värden trycker Starta spelet.
 
@@ -78,10 +78,15 @@ Pinkoden skrivs in en gång per webbläsare och ligger sedan kvar där. Den stå
 
 ## Storbilden
 
-Storbilden är en vanlig webbsida. Den visas från en dator med webbläsaren i helskärm, kopplad till en tv eller projektor.
+Storbilden är en vanlig webbsida. Den visas på en surfplatta på bordet, på flera, eller från en dator kopplad till en tv eller projektor.
 
-- Minsta text är 3,5 % av bildhöjden. Den går att läsa när bilden är minst 15 tum per meter till den som sitter längst bort: 61 tum på 4 meter, 76 tum på 5 meter.
-- Layouten är provad i 16:9 och 16:10, med upp till sex lag och lagnamn på 14 tecken.
+- Menyn öppnas med strecket längst upp på surfplattan: pausa spelet, ljud på den här plattan, helskärm och värdpanelen. Värdpanelen kräver värdens pinkod en gång per surfplatta.
+- Skärmen hålls tänd efter första trycket. Över https används webbläsarens eget skärmlås. Över http, som hemma, spelas en tyst film på 8 sekunder i bakgrunden, eftersom webbläsarna inte släcker medan en film med ljudspår spelas. Mobilerna gör likadant. Det är provat i Chromium men inte på en riktig iPhone eller iPad. Släcks skärmen ändå: ställ in automatiskt lås på en längre tid.
+- En surfplatta i taget låter. Den första som någon trycker på får ljudet, och det går att flytta i menyn.
+- Pausa stannar alla klockor och all uppläsning, på alla skärmar. Spelet fortsätter där det var.
+- Läggs sidan till på hemskärmen öppnas den utan webbläsarens ramar.
+- Alla mått räknas i enheten `--u`: 1 % av bildhöjden på en bred skärm, mindre på en surfplatta. Minsta text är 3,5 enheter. På en bred skärm går den att läsa när bilden är minst 15 tum per meter till den som sitter längst bort: 61 tum på 4 meter, 76 tum på 5 meter.
+- Layouten är provad i 16:9 och 16:10 och på surfplattor liggande och stående (ner till 600 x 960), med upp till sex lag och lagnamn på 14 tecken.
 - Typsnittet (Inter, `public/inter.woff2`) följer med appen. Sidorna ser därför likadana ut på alla skärmar, och layouten som provas är den som visas.
 - Saknas storbild räcker mobilerna. Husets röst finns bara på storbilden.
 - Spelets kod är 30 % av bildbredden. Med wifi-kod delar två koder på platsen: 22 % var med upp till fyra lag, 17 % med fem eller sex. Tumregeln att en QR-kod går att skanna på tio gånger sin bredd ger då ungefär 3,5 meter på en 80-tumsbild med fyra lag och 2,7 meter med sex. Det är inte provat med mobiler mot en projektor. Den som sitter längre bort går fram och skannar.
@@ -105,7 +110,7 @@ Skriptet visar vad det ska göra och frågar innan något ändras. En ny körnin
 - **Händelseloggen** ligger bredvid, i `events.jsonl`. En kväll ger ungefär 60 rader. Har filen vuxit över 5 MB läggs den undan som `events.1.jsonl` när servern startar.
 - **Värdens pinkod** slumpas vid första installationen, står i `.env` och skrivs ut när skriptet är klart. Välj en egen med `PIN=<4–8 siffror>` framför `bash`.
 - **Wifi-koden** bär gästnätets namn och lösenord. Skriptet frågar efter dem första gången, och lösenordet syns inte när det skrivs. Byt nät senare med `WIFI_NAMN=<nätets namn>` framför `bash`, och ta bort koden med `WIFI=av`. Nätet ska ha WPA2 eller WPA2/WPA3 och ett synligt namn. Enkla citattecken och bakstreck går inte att använda i namn eller lösenord.
-- **Konduktören och lamporna** i Slutstation använder samma token. Konduktören läser med Piper (`tts.piper`, ändra med `HA_TTS`) i den högtalare som väljs i lobbyn. Lamporna är de i högtalarens rum (området i Home Assistant) som går att dimma. Servern tar en ögonblicksbild (`scene.boardgames_fore`) före första ändringen och återställer den när spelet är slut.
+- **Rösten och lamporna** använder samma token. Rösten läser med Piper (`tts.piper`, ändra med `HA_TTS`) i den högtalare som väljs i lobbyn. Lamporna är de som går att dimma i de rum (områden i Home Assistant) som värden väljer i lobbyn under Ljud och lampor, annars i högtalarens rum. Knappen Prova låter och lyser i sex sekunder. Servern tar en ögonblicksbild (`scene.boardgames_fore`) före första ändringen och återställer den när spelet är slut.
 - **Musiken** i Slutstation och Låtlinjen spelas via Home Assistant och Music Assistant. Skriptet frågar efter Home Assistants adress och en token första gången, och provar dem. Token skapas i Home Assistant: profilen, fliken Säkerhet, Långlivade åtkomsttoken. Den syns inte när den skrivs och står bara i `.env`. Byt senare med `HA_ADRESS=<adress>` framför `bash` och ta bort med `HA=av`. Högtalaren väljs i lobbyn; servern hämtar listan från Home Assistant var femte minut.
 - **Foton** ur Wikipedia kommer från Kiwix. Ligger containern `kiwix` på `docker_network` hittar skriptet den själv (`http://kiwix:8080`). Finns Kiwix någon annanstans anges adressen med `KIWIX_ADRESS=<adress>`.
 - **Familjens foton** till Låtlinjen ligger i `fotolinjen/` bredvid läget, med året och platsen i `kort.json`. De läggs dit med `deploy/fotolinjen-exportera-v1.sh`, som läser ett urval ur Immich (`immich-postgres` och `immich` på samma server) och sparar om varje foto utan EXIF. Torrkörning utan `KOR=ja`, och `LAGE=tillbaka` lägger tillbaka den förra exporten. Servern läser listan när värden startar ett spel.
@@ -142,7 +147,7 @@ Containern startar om av sig själv högst tre gånger efter en krasch (`restart
 
 `/bild/nu` lämnar fotot till resan som pågår, och bara när det får visas. Adressen säger alltså inget om resmålet i förväg.
 
-Token till Home Assistant ger samma åtkomst som kontot som skapade den. Ett eget konto i Home Assistant utan administratörsrätt räcker för att spela musik (ej provat). Den står bara i `.env` (0600), lämnas aldrig ut till sidorna och används bara för att lista högtalarna och lamporna i deras rum, spela och pausa låtar, läsa upp ledtrådar och styra lamporna i högtalarens rum. Den tas bort i Home Assistant under profilen, och här med `HA=av`.
+Token till Home Assistant ger samma åtkomst som kontot som skapade den. Ett eget konto i Home Assistant utan administratörsrätt räcker för att spela musik (ej provat). Den står bara i `.env` (0600), lämnas aldrig ut till sidorna och används bara för att lista högtalarna och lamporna i deras rum, spela och pausa låtar, läsa upp ledtrådar och styra lamporna i de valda rummen. Den tas bort i Home Assistant under profilen, och här med `HA=av`.
 
 `/halsa` svarar `ok` när servern är uppe. `/lage` visar fas, antal anslutna och tid sedan senaste ändring, utan hemligheter.
 

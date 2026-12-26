@@ -1,0 +1,13 @@
+{
+  "name": "Sällskapsspel",
+  "short_name": "Spel",
+  "lang": "sv",
+  "start_url": "/scen",
+  "display": "fullscreen",
+  "background_color": "#1B2430",
+  "theme_color": "#1B2430",
+  "icons": [
+    { "src": "/ikon-180.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "/ikon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

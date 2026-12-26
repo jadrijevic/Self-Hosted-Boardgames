@@ -171,15 +171,15 @@ Mobilen visar förklaringarna och svaren i samma ordning och vid samma tid som s
 
 ## Lokföraren
 
-Ett barn kan vara lokförare. I introt, och när ankomsten eller svaren på plats har visats klart, syns en knapp på storbilden. Ett tryck på den, eller på mellanslag, får tåget att tuta och gå. Trycker ingen går tåget av sig självt som vanligt. Har värden stoppat tåget syns inte knappen, och bara värden kan låta det gå vidare.
+Ett barn kan vara lokförare. I introt, och när ankomsten eller svaren på plats har visats klart, syns en knapp på storbilden. Ett tryck på den får tåget att tuta och gå. Trycker ingen går tåget av sig självt som vanligt.
 
 ## Ljud, konduktör och lampor
 
-- Storbilden har egna ljud: ångvissla, rälsdunk, ding-dong vid varje station, gnissel när ett lag drar i nödbromsen, trumvirvel och fanfar vid ankomsten. Rälsdunket tystnar medan tåget står stilla, och visslan hörs när det rullar igen. Det finns inga ljud för fel svar. Ljudet slås på med knappen Slå på ljud och röst.
+- Storbilden har egna ljud: ångvissla, rälsdunk, ding-dong vid varje station, gnissel när ett lag drar i nödbromsen, trumvirvel och fanfar vid ankomsten. Rälsdunket tystnar medan tåget står stilla, och visslan hörs när det rullar igen. Det finns inga ljud för fel svar. Ljudet slås på med ett tryck på skärmen.
 - När ett lag drar i nödbromsen blinkar storbilden till i lagets färg och skakar, och landskapet bromsar in. En skylt över bildens överkant säger Nödbroms, vilka lag som svarar och hur många sekunder tåget väntar, och frågar om fler vill bromsa. Svarar fler än två lag står antalet där. Flaggorna för de lag som svarar blinkar, och bildens kanter lyser rött så länge tåget står.
 - Konduktören ropar ut nödbromsen och vilket lag som svarar. När tåget rullar igen säger konduktören det, och läser om ledtråden om bromsen kom innan den var uppläst.
 - Med en högtalare vald läser konduktören upp det storbilden visar, i högtalaren, efter en ding-dong. Storbilden tiger då. Konduktören tiger medan låten eller melodin spelas.
-- Lamporna i högtalarens rum kan följa resan: de dimmas när tåget går och lyser upp vid ankomsten. Lampor som kan byta färg blinkar i lagets färg vid nödbromsen. Efter spelet blir lamporna som de var före. Det slås på i lobbyn och är avslaget från början.
+- Lamporna i de rum värden väljer följer himlen utanför tåget: ljust på dagen, varmt i skymningen och nästan mörkt på natten. Vid varje station sveper en tunnel förbi, vid nödbromsen blinkar de till i lagets färg och framme lyser de upp. Efter spelet blir lamporna som de var före. Det slås på i lobbyn och är avslaget från början.
 
 ## Roller
 

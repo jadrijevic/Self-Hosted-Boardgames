@@ -458,7 +458,7 @@ function hemmaStage(s, g) {
   const since = h.at ? Math.max(0, g.now - h.at) : 1e9;
   // Långa namn bryts mellan orden, så texten behöver inte krympa under storbildens minsta storlek.
   const longest = Math.max(4, ...h.name.split(' ').map((w) => w.length));
-  const size = `font-size:max(5vh, min(11vh, ${34 / Math.max(longest, h.name.length / 2)}vw))`;
+  const size = `font-size:max(calc(5*var(--u)), min(calc(11*var(--u)), ${34 / Math.max(longest, h.name.length / 2)}vw))`;
   return `<div class="ss ss-dark ss-plats ss-hemma" style="--d:${1500 - since}ms;--dm:${300 - since}ms"><div class="ss-ptext2"><p class="ss-kicker">Hemresan · framme i</p>
     <div class="ss-aname" style="${size}" aria-label="${esc(h.name)}">${flapName(h.name)}</div>
     <p class="ss-sub ss-late" style="--d:${2600 - since}ms">${milText(h.km)} från Säffle</p>${hemmaRows(s, g)}</div>
@@ -483,7 +483,7 @@ function arriveStage(s, g) {
   // Långa namn bryts mellan orden och krymper så att det längsta ordet ryms, med plats för tavlans rutor.
   const longest = Math.max(4, ...a.name.split(' ').map((w) => w.length));
   // Barnresans namn delar raden med bilden. Golvet är lägre där, så att också Australien ryms på en 16:10-skärm.
-  const size = `font-size:max(${a.kind === 'barn' ? 4 : 6}vh, min(13vh, ${(a.kind === 'barn' ? 26 : 39) / longest}vw))`;
+  const size = `font-size:max(calc(${a.kind === 'barn' ? 4 : 6}*var(--u)), min(calc(13*var(--u)), ${(a.kind === 'barn' ? 26 : 39) / longest}vw))`;
   const rolled = (a.at ?? g.now) - (g.stopped ?? 0) - (g.departed ?? 0);
   // Med värdens foto fyller den skarpa bilden hela ankomsten, med namnet på den som tog fotot. Annars
   // står tåget i resmålets landskap.
@@ -661,7 +661,7 @@ function lokButton(g) {
   const lastQ = g.q ? g.q.n + 1 >= g.q.of : true; // mellan två frågor på plats kör ingen lokförare
   const from = g.step === 'intro' ? 0 : g.step === 'arrive' ? (g.arrived?.at ?? g.now) + (g.arrived?.lokAt ?? 7000) : g.step === 'platssvar' && lastQ ? (g.q?.result?.at ?? g.now) + LOK_AFTER.platssvar : null;
   if (from == null || g.paused) return ''; // har värden stoppat tåget väntar lokföraren
-  return `<button class="ss-lok" data-stage="lok" style="--p:${from - g.now}ms">🚂 Lokföraren: tryck här eller på mellanslag</button>`;
+  return `<button class="ss-lok" data-stage="lok" style="--p:${from - g.now}ms">🚂 ${g.step === 'intro' ? 'Avgång!' : 'Kör vidare'}</button>`;
 }
 export function stageKey(key, s) {
   const g = s.slutstation;
@@ -743,8 +743,6 @@ export function action(d) {
     case 'setResor': return { t: 'setResor', n: Number(d.n) };
     case 'setLage': return { t: 'setLage', lage: d.lage };
     case 'setProgram': return { t: 'setProgram', id: d.id ?? '' };
-    case 'setKonduktor': return { t: 'setKonduktor', on: d.on === '1' };
-    case 'setLjus': return { t: 'setLjus', on: d.on === '1' };
     case 'setHemresa': return { t: 'setHemresa', on: d.on === '1' };
     case 'hemresaDel': return { t: 'hemresaDel', id: d.id };
     case 'hemresaAdd': return { t: 'hemresaAdd', name: hemForm.name, clues: [hemForm.c1, hemForm.c2, hemForm.c3], lat: hemForm.pin?.lat, lon: hemForm.pin?.lon };
@@ -758,26 +756,11 @@ export function action(d) {
     case 'setPlats': return { t: 'setPlats', on: d.on === '1' };
     case 'klar': return { t: 'klar', ...(d.team ? { team: d.team } : {}) };
     case 'ljud': return { t: 'ljud', ok: false };
-    case 'setHogtalare': return { t: 'setHogtalare', id: d.id ?? '' };
     default: return null;
   }
 }
 
 // ---- värd ----
-
-// Konduktören och lamporna, när en högtalare är vald. Lamporna är de i högtalarens rum i Home Assistant.
-function huset(s, h) {
-  if (!h) return '';
-  const kond = s.settings.konduktor !== false;
-  const ljus = s.settings.ljus === true;
-  const n = h.lights?.length ?? 0;
-  const color = h.lights?.filter((l) => l.color).length ?? 0;
-  const rum = h.area ? `i ${esc(h.area)}` : 'i högtalarens rum';
-  return `<button class="btn ghost" data-do="setKonduktor" data-on="${kond ? 0 : 1}">Konduktören i högtalaren: ${kond ? 'på' : 'av'}</button>
-    <p class="muted">${kond ? 'Husets röst läser ledtrådarna i högtalaren efter en ding-dong. Storbilden tiger då.' : 'Storbilden läser upp, om husets röst är på.'}</p>
-    ${n ? `<button class="btn ghost" data-do="setLjus" data-on="${ljus ? 0 : 1}">Lamporna ${rum}: ${ljus ? 'på' : 'av'}</button>
-    <p class="muted">${n} ${n === 1 ? 'lampa' : 'lampor'}${color ? `, ${color} med färg` : ''}. De dimmas när tåget går, lyser upp vid ankomsten${color ? ' och blinkar i lagets färg vid nödbromsen' : ''}. Efter spelet blir de som förut.</p>` : `<p class="muted">Inga lampor att styra ${rum}.</p>`}`;
-}
 
 // Hemresans resmål läggs in i lobbyn på värdsidan. Fälten och nålen sparas här medan värden skriver,
 // eftersom värdsidan ritas om varje gång läget ändras.
@@ -876,12 +859,7 @@ export function adminAfter(app, state, link) {
 export function lobby(s) {
   const n = s.settings.resor ?? 6;
   const plats = s.settings.plats !== false;
-  // Högtalarna som Home Assistant har. Utan vald högtalare spelar storbilden de inbyggda melodierna.
-  const sp = s.speakers ?? [];
-  const valt = s.settings.hogtalare ?? '';
-  const ljud = !plats || !sp.length ? '' : `<p class="lbl">Musiken i frågan på plats</p><div class="gtwo">${[{ id: '', name: 'Inbyggda melodier' }, ...sp]
-    .map((h) => `<button class="btn ghost${valt === h.id ? ' on' : ''}" data-do="setHogtalare" data-id="${esc(h.id)}">${esc(h.name)}</button>`).join('')}</div>
-    <p class="muted">${valt ? 'Riktiga låtar spelas på högtalaren. Gissa året eller var artisten kommer ifrån.' : 'Storbilden spelar enkla melodier själv.'}</p>${huset(s, sp.find((h) => h.id === valt))}`;
+  const ljud = plats ? `<p class="muted">${s.settings.hogtalare ? 'Musiken i frågan på plats är riktiga låtar i högtalaren. Gissa året eller var artisten kommer ifrån.' : 'Musiken i frågan på plats är enkla melodier från surfplattan. Välj en högtalare under Ljud och lampor för riktiga låtar.'}</p>` : '';
   const lage = s.settings.lage ?? 'blandat';
   const LAGE = { blandat: 'Blandat', vuxen: 'Bara vuxna', barn: 'Bara barn' };
   const resor = { blandat: 'varannan barnresa', vuxen: 'bara vuxenresor', barn: 'bara barnresor' }[lage];
@@ -910,7 +888,6 @@ export function admin(s, now, armed) {
   const g = { ...s.slutstation, now };
   const NEXT = { intro: 'Låt tåget gå nu', ride: g.stop ? 'Låt tåget rulla nu' : 'Nästa station', arrive: g.q || s.settings.plats !== false ? 'Fråga på plats' : 'Nästa resa', plats: 'Visa svaren', platssvar: g.q && g.q.n + 1 < g.q.of ? 'Nästa fråga' : 'Nästa resa', hem: 'Nästa ledtråd', end: g.hemNext ? 'Starta hemresan' : null };
   const main = NEXT[g.step] ? `<button class="btn big2" data-do="next">${NEXT[g.step]}</button>` : '';
-  const pause = !['end', 'hemma'].includes(g.step) ? `<button class="btn ghost" data-do="pause">${g.paused ? 'Låt tåget gå vidare' : 'Stoppa tåget'}</button>` : '';
   let what = '';
   if (g.step === 'intro') what = 'Tåget går av sig självt. Du behöver inte göra något.';
   else if (g.step === 'ride') what = `${g.stop ? 'Nödbroms: tåget står stilla medan lagen svarar. ' : ''}${kindName(g.trip.kind)}, ledtråd ${g.station + 1} för ${g.points[g.station]} poäng: ${esc(g.trip.clues.at(-1).text)}`;
@@ -928,7 +905,7 @@ export function admin(s, now, armed) {
   }).join('');
   const tyst = g.step === 'plats' && g.q.kind === 'musik' ? '<button class="btn ghost" data-do="ljud">Hörs ingen musik? Ta en melodi i stället</button>' : '';
   return `<section class="card"><h2>${g.step === 'intro' || g.step === 'end' ? 'Slutstation' : g.step === 'hem' || g.step === 'hemma' ? 'Hemresan' : head(g)}</h2>
-      <p class="muted">${what}</p>${main}${tyst}${pause}</section>
+      <p class="muted">${what}</p>${main}${tyst}</section>
     <section class="card"><h2>Lagen</h2><div class="rrows">${rows}</div></section>
     ${proxyCard(s, g)}${endButton(armed)}`;
 }

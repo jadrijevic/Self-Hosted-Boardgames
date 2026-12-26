@@ -15,6 +15,7 @@ import { wifiPayload } from './wifi.js';
 const FOTO_FIL = /^[a-z0-9]{8,40}$/; // filnamnen i fotolinjen: slumpade, så att de inte säger något om bilden
 import { createLog, summary, parse, heardSongs } from './log.js';
 import { GAMES } from './games.js';
+import { ljus } from '../games/ljus.js';
 import { voice } from './rost.js';
 import { saver, writeWhole } from './save.js';
 
@@ -34,6 +35,8 @@ const TYPES = {
   '.svg': 'image/svg+xml',
   '.woff2': 'font/woff2',
   '.txt': 'text/plain; charset=utf-8',
+  '.png': 'image/png',
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
 };
 const KINDS = ['stage', 'player', 'admin'];
 const MAX_DEVICES = 300;
@@ -107,7 +110,7 @@ export async function startServer({ port = 8080, dataDir = './data', adminPin, p
   const log = createLog(dataDir);
   if (!Array.isArray(room.heard)) room.heard = heardSongs(parse(await log.raw())); // Låtlinjens låtbok, första gången ur loggen
   await log.boot(room);
-  const conns = new Map(); // ws -> { token, kind, isAdmin }
+  const conns = new Map(); // ws -> { token, kind, isAdmin, skarm }
   let saveTimer = null;
   let castTimer = null;
   let lastChange = Date.now();
@@ -133,7 +136,7 @@ export async function startServer({ port = 8080, dataDir = './data', adminPin, p
     castTimer = null;
     const on = online();
     for (const [ws, c] of conns) {
-      if (ws.bufferedAmount < SLOW_BYTES) send(ws, { t: 'state', state: viewFor(room, c.token, c.kind, on) });
+      if (ws.bufferedAmount < SLOW_BYTES) send(ws, { t: 'state', state: viewFor(room, c.token, c.kind, on, c.skarm) });
     }
   }
 
@@ -156,7 +159,7 @@ export async function startServer({ port = 8080, dataDir = './data', adminPin, p
   // Det spelet vill ska hända i huset: musik, konduktörens röst och lamporna. Spelet säger vad (effect),
   // och här görs det, en gång per ny önskan. Går musiken inte att spela får spelet veta det och väljer
   // något annat. Inget här får stoppa spelet: varje anrop har en tidsgräns och ett fel skrivs bara i loggen.
-  const done = { play: 'null', lights: '', flash: '' };
+  const done = { play: 'null', lights: '', flash: '', cue: '' };
   let playing = null; // högtalaren som spelar för spelets räkning
   let lightJob = Promise.resolve(); // lampornas anrop görs i tur och ordning
   const warn = (what) => (e) => console.error(`${what}:`, e.message);
@@ -202,10 +205,14 @@ export async function startServer({ port = 8080, dataDir = './data', adminPin, p
   }
   // Lamporna: ögonblicksbild före första ändringen, och tillbaka till den när spelet är slut.
   // Att bilden är tagen sparas i läget, så att en omstart mitt i spelet inte tar en ny bild av de dimmade lamporna.
-  function lamps(lights, flash) {
+  // En cue är ljus som händer i ett ögonblick (CUES i hemma.js). Den körs före stämningen, som gäller efteråt.
+  const lampJob = (run) => { lightJob = lightJob.then(run).catch(warn('Lamporna svarade inte')); };
+  function lamps(lights, flash, cue) {
     if (!hemma?.music) return;
     const mode = lights ? lights.mode : '';
-    if (mode !== done.lights) {
+    const now = lights && cue && cue.key !== done.cue ? cue : null;
+    if (now) done.cue = now.key;
+    if (mode !== done.lights || now) {
       done.lights = mode;
       lightJob = lightJob.then(async () => {
         if (lights) {
@@ -213,7 +220,8 @@ export async function startServer({ port = 8080, dataDir = './data', adminPin, p
             await hemma.snapshot(lights.lights.map((l) => l.id));
             room.lampor = true;
           }
-          await hemma.mood(lights.lights, lights.mode);
+          if (now && done.cue === now.key) await hemma.cue(lights.lights, now.name);
+          if (done.lights === mode) await hemma.mood(lights.lights, lights.mode);
         } else if (room.lampor) {
           await hemma.restore();
           room.lampor = false;
@@ -222,40 +230,48 @@ export async function startServer({ port = 8080, dataDir = './data', adminPin, p
     }
     if (flash && flash.key !== done.flash && lights) {
       done.flash = flash.key;
-      const color = lights.lights.filter((l) => l.color);
-      if (color.length) {
-        lightJob = lightJob.then(() => hemma.flash(color, flash.color)).catch(warn('Lamporna svarade inte'));
-        const back = mode;
-        setTimeout(() => {
-          if (done.lights === back) lightJob = lightJob.then(() => hemma.mood(color, back)).catch(warn('Lamporna svarade inte'));
-        }, 2500).unref?.();
-      }
+      lampJob(() => hemma.flash(lights.lights, flash.color));
+      setTimeout(() => {
+        if (done.lights === mode) lampJob(() => hemma.mood(lights.lights, mode));
+      }, 2500).unref?.();
     }
   }
+  // Värdens prov i lobbyn: rösten säger hej i högtalaren och lamporna blinkar till. Efter några sekunder blir de som förut.
+  const prova = (r) => ({
+    say: r.settings.hogtalare ? { player: r.settings.hogtalare, key: `prov:${r.prov}`, text: 'Hej! Jag är husets röst. Nu kan spelet börja.' } : null,
+    lights: ljus(r, 'intro'),
+    cue: { key: `prov:${r.prov}`, name: 'prov' },
+  });
   function effects() {
     let want = null;
     try {
-      want = room.phase === 'game' ? GAMES[room.game].effect?.(room) ?? null : null;
+      if (room.phase === 'game' && room.paus) want = { lights: ljus(room, 'paus') }; // tyst och ljust medan spelet väntar
+      else if (room.phase === 'game') want = GAMES[room.game].effect?.(room) ?? null;
+      else if (room.prov) want = prova(room);
     } catch (e) {
       console.error('Fel i spelets effekt:', e);
     }
     // Ett fel här, till exempel en tjänst som saknar en funktion, får aldrig stoppa ett meddelande.
-    for (const [what, run] of [['musiken', () => music(want?.play)], ['konduktören', () => speak(want?.say)], ['lamporna', () => lamps(want?.lights, want?.flash)]]) {
+    for (const [what, run] of [['musiken', () => music(want?.play)], ['konduktören', () => speak(want?.say)], ['lamporna', () => lamps(want?.lights, want?.flash, want?.cue)]]) {
       try { run(); } catch (e) { console.error(`Fel i ${what}:`, e); }
     }
   }
 
-  // Högtalarna som värden kan välja i lobbyn hämtas från Home Assistant och hålls aktuella.
-  async function refreshSpeakers() {
+  // Högtalarna och rummen med lampor, som värden kan välja i lobbyn, hämtas från Home Assistant och hålls aktuella.
+  async function refresh(key, what, get) {
     try {
-      const list = await hemma.speakers();
-      if (JSON.stringify(list) !== JSON.stringify(room.speakers ?? [])) {
-        room.speakers = list;
-        changed('högtalare');
+      const list = await get();
+      if (JSON.stringify(list) !== JSON.stringify(room[key] ?? [])) {
+        room[key] = list;
+        changed(what);
       }
     } catch (e) {
-      console.error('Kunde inte hämta högtalarna från Home Assistant:', e.message);
+      console.error(`Kunde inte hämta ${what} från Home Assistant:`, e.message);
     }
+  }
+  function refreshSpeakers() {
+    refresh('speakers', 'högtalarna', () => hemma.speakers());
+    if (hemma.rooms) refresh('rum', 'rummen', () => hemma.rooms());
   }
   const speakerTimer = hemma?.music ? setInterval(refreshSpeakers, 5 * 60_000) : null;
   if (hemma?.music) refreshSpeakers();
@@ -392,7 +408,13 @@ export async function startServer({ port = 8080, dataDir = './data', adminPin, p
     ws.isAlive = true;
     ws.on('pong', () => { ws.isAlive = true; });
     ws.on('error', () => {});
-    ws.on('close', () => { if (conns.delete(ws)) changed(); });
+    ws.on('close', () => {
+      const gone = conns.get(ws);
+      if (!conns.delete(ws)) return;
+      // Surfplattan som lät är borta. Nästa som någon trycker på får ljudet.
+      if (gone.skarm && gone.skarm === room.ljudskarm && ![...conns.values()].some((c) => c.skarm === gone.skarm)) room.ljudskarm = null;
+      changed();
+    });
     // Medan värdens pinkod prövas väntar förbindelsens övriga meddelanden på sin tur, i den ordning de kom.
     let waiting = null;
     const queue = (job) => {
@@ -435,7 +457,10 @@ export async function startServer({ port = 8080, dataDir = './data', adminPin, p
           token = known ? m.token : randomBytes(16).toString('hex');
           addDevice(room, token, randomBytes(3).toString('hex'));
         }
-        conns.set(ws, { token, kind, isAdmin: false });
+        // Varje surfplatta har ett eget nummer. En i taget låter, och den som lät före en omladdning får tillbaka ljudet.
+        const skarm = kind === 'stage' && typeof m.skarm === 'string' && /^[a-z0-9]{4,20}$/.test(m.skarm) ? m.skarm : null;
+        if (skarm && m.ljud === true && !room.ljudskarm) room.ljudskarm = skarm;
+        conns.set(ws, { token, kind, isAdmin: false, skarm });
         send(ws, { t: 'welcome', token, build: BUILD, now: Date.now() });
         return changed();
       }
@@ -445,9 +470,14 @@ export async function startServer({ port = 8080, dataDir = './data', adminPin, p
       // Ett fel i spellogiken får inte fälla servern mitt i en kväll. Felet loggas och spelet går vidare.
       let err;
       try {
-        // Lokföraren trycker på storbilden. Storbilden får bara skicka det här meddelandet, och spelet
-        // släpper bara fram det när en paus ändå är på väg att ta slut.
-        if (m.t === 'lok') err = c.kind === 'stage' || c.isAdmin ? logic.apply(room, null, { t: 'lok' }, true, Date.now()) : 'bara storbilden har lokförarens knapp';
+        // Storbilden får bara skicka tre saker: vilken platta som ska låta, paus, och lokförarens tryck, som
+        // spelet bara släpper fram när en paus ändå är på väg att ta slut.
+        if (m.t === 'ljudskarm' && c.kind === 'stage') {
+          if (!c.skarm) err = 'okänd skärm';
+          else if (m.on) room.ljudskarm = c.skarm;
+          else if (room.ljudskarm === c.skarm) room.ljudskarm = null;
+        } else if (m.t === 'paus' && c.kind === 'stage') err = logic.apply(room, null, { t: 'paus', on: m.on }, true, Date.now());
+        else if (m.t === 'lok') err = c.kind === 'stage' || c.isAdmin ? logic.apply(room, null, { t: 'lok' }, true, Date.now()) : 'bara storbilden har lokförarens knapp';
         else {
           if (c.isAdmin && (m.t === 'start' || m.t === 'setKort') && room.phase === 'lobby') loadFotokort();
           err = logic.apply(room, c.token, m, c.isAdmin, Date.now());

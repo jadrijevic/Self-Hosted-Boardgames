@@ -134,7 +134,7 @@ export const DRIVERS = {
       if (want.say && g.step === 'ride' && g.trip.kind === 'vuxen' && want.say.text.includes(PLACE_NAME(g.trip.id))) out.push('konduktören säger resmålet under resan');
       if (want.say && g.step === 'plats' && g.q.answer?.name && g.q.input === 'map' && want.say.text.includes(`Här ligger ${g.q.answer.name}`)) out.push('konduktören säger svaret på plats');
       if (want.say && g.step === 'plats' && ['musik', 'melodi'].includes(g.q.kind)) out.push('konduktören pratar i musiken');
-      if (want.lights && !g.ljus) out.push('lamporna styrs fast de är avslagna');
+      if (want.lights && !room.settings.ljus) out.push('lamporna styrs fast de är avslagna');
       if (g.step === 'plats' && g.q.kind === 'musik' && JSON.stringify(st).includes(g.q.track.title)) out.push('låtens namn syns före svaret');
       if (g.step === 'hem') {
         const seen = JSON.stringify(stage.slutstation);
@@ -462,7 +462,7 @@ function evening(id, drv, seed, report) {
   };
   let room = newRoom(2 + Math.floor(rnd() * 5));
   room.teams[0].name = '<b>Fet</b>'; // ska alltid visas som text
-  let now = 1_000_000;
+  let now = Date.UTC(2026, 11, 24, 17); // ett riktigt klockslag: en paus flyttar spelets klockor
   const devices = [];
   const join = (role, team) => {
     const token = `tok-${devices.length}-${seed}`;
@@ -512,6 +512,10 @@ function evening(id, drv, seed, report) {
   const admin = (msg) => send(null, msg, true);
   send(null, { t: 'setGame', game: id }, true);
   drv.lobby?.({ room, admin, chance, pick });
+  // Lamporna: inga, ett rum, flera eller ett som inte finns.
+  room.rum = [{ id: 'kok', name: 'Kök', lights: [{ id: 'light.kok', color: true }] }, { id: 'vardagsrum', name: 'Vardagsrum', lights: [{ id: 'light.vardagsrum', color: false }] }];
+  for (const rum of ['kok', 'vardagsrum', 'finns-inte']) if (chance(0.5)) admin({ t: 'setLjusrum', id: rum, on: chance(0.8) });
+  if (chance(0.3)) admin({ t: 'provaHus' });
   admin({ t: 'start' });
   const ctx = { room: null, send, admin, teamDev, chance, pick, rnd, now: () => now };
   // Kvällen är slut när spelet säger det (Slutstation har hemresan efter slutställningen), annars vid end.
@@ -529,7 +533,19 @@ function evening(id, drv, seed, report) {
       room = normalize(JSON.parse(JSON.stringify(room)));
       if (devices.some((d, k) => JSON.stringify(viewFor(room, d.token, 'player')) !== views[k])) fail('läget ändras av att sparas och läsas', '');
       report.restarts += 1;
-    } else if (r < 0.97) { const d = pick(devices); send(d.token, pick([{ t: 'next' }, { t: 'endGame' }, { t: 'start' }, { t: 'setGame', game: 'syna' }, { t: 'reset' }])); }
+    } else if (r < 0.96) {
+      // Paus: inget drag går igenom, klockan står, och läget är detsamma när spelet går vidare.
+      admin({ t: 'paus', on: true });
+      if (!room.paus) continue; // spelet tog slut på samma drag
+      const [clock, still] = [now, JSON.stringify(room[id])];
+      for (let k = 0; k < 4; k++) { drv.play(ctx); now += pick([1000, 90_000]); if (tick(room, now) && room.paus) fail('klockan gick under pausen', room[id].step); }
+      if (JSON.stringify(room[id]) !== still) fail('spelet ändrades under pausen', room[id].step);
+      admin({ t: 'paus', on: false });
+      if (room.paus) fail('pausen gick inte att avsluta', room[id].step);
+      const moved = JSON.stringify(room[id]).replace(/(?<![\d.])1[78]\d{11}/g, (n) => String(Number(n) - (now - clock)));
+      if (moved !== still) fail('klockorna flyttades fel efter pausen', room[id].step);
+      check();
+    } else if (r < 0.975) { const d = pick(devices); send(d.token, pick([{ t: 'paus', on: true }, { t: 'provaHus' }, { t: 'setLjusrum', id: 'kok', on: true }, { t: 'next' }, { t: 'endGame' }, { t: 'start' }, { t: 'setGame', game: 'syna' }, { t: 'reset' }])); }
     else join(pick(['team', 'audience']), pick(room.teams).id);
   }
   if (room.phase === 'game' && over()) { report.finished += 1; return; }

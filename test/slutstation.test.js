@@ -2,6 +2,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { MOODS } from '../server/hemma.js';
 import { setup, seeded } from './helpers.js';
 import { viewFor, tick, normalize, apply as applyRoom } from '../server/room.js';
 import { RESMAL } from '../games/slutstation/resmal.js';
@@ -840,9 +841,7 @@ test('mobilen och storbilden ritar låtfrågan, svaren och högtalarvalet', () =
   lobby.room.speakers = [{ id: 'media_player.koket', name: '<b>Köket</b>' }];
   lobby.admin({ t: 'setGame', game: 'slutstation' });
   const html = V.lobby(viewFor(lobby.room, null, 'admin'));
-  assert.match(html, /data-do="setHogtalare" data-id=""/);
-  assert.match(html, /&lt;b&gt;Köket/);
-  assert.deepEqual(V.action({ do: 'setHogtalare', id: 'media_player.koket' }), { t: 'setHogtalare', id: 'media_player.koket' });
+  assert.doesNotMatch(html, /setHogtalare/, 'högtalaren väljs i rutan Ljud och lampor');
   assert.deepEqual(V.action({ do: 'ljud' }), { t: 'ljud', ok: false });
 });
 
@@ -1035,7 +1034,9 @@ test('huset: konduktören läser det storbilden visar, lamporna följer resan oc
   assert.match(want.say.text, /^Slutstation\. Vid varje station/);
   g.admin({ t: 'next' });
   want = effect(g.room);
-  assert.equal(want.lights.mode, 'ride');
+  assert.equal(want.lights.mode, s.trip.sky, 'lamporna lyser som himlen utanför tåget');
+  assert.ok(MOODS[want.lights.mode]);
+  assert.equal(want.cue, undefined, 'ingen tunnel före första stationen');
   assert.equal(want.say.player, 'media_player.vardagsrum');
   assert.ok(want.say.text.includes(s.trip.clues[0].text));
   assert.equal(want.flash, undefined);
@@ -1063,12 +1064,14 @@ test('huset: konduktören läser det storbilden visar, lamporna följer resan oc
   g.admin({ t: 'next' });
   assert.equal(s.station, 1);
   assert.ok(effect(g.room).say.text.includes(s.trip.clues[1].text));
+  assert.equal(effect(g.room).cue.name, 'tunnel');
   // Sista chansen: konduktören säger vilka som svarar.
   while (!s.stop?.final) g.admin({ t: 'next' });
   assert.equal(effect(g.room).say.text, `Sista chansen. Lag ${g.room.teams[3].name} svarar för 2 poäng.`);
   while (s.step !== 'arrive') g.admin({ t: 'next' });
   want = effect(g.room);
   assert.equal(want.lights.mode, 'arrive');
+  assert.equal(want.cue.name, 'framme');
   assert.equal(want.say.delay, 2200, 'konduktören väntar in flipptavlan');
   // När alla lags svar har visats säger konduktören vilka som hade rätt.
   assert.equal(want.say.then.length, 1);
@@ -1084,7 +1087,7 @@ test('huset: konduktören läser det storbilden visar, lamporna följer resan oc
   h.admin({ t: 'setHogtalare', id: 'media_player.vardagsrum' });
   h.admin({ t: 'setKonduktor', on: false });
   h.admin({ t: 'start' });
-  assert.deepEqual(effect(h.room), {});
+  assert.equal(effect(h.room), null);
   assert.equal(viewFor(h.room, null, 'stage').slutstation.konduktor, false);
 });
 

@@ -5,15 +5,22 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#FBF6EE">
 <title>Sällskapsspel</title>
-<link rel="icon" href="data:,">
+<link rel="icon" href="/ikon-180.png">
+<link rel="apple-touch-icon" href="/ikon-180.png">
+<link rel="manifest" href="/app.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="stylesheet" href="/style.css">
 </head>
 <body class="player">
 <main id="app"><p class="wait">Ansluter …</p></main>
 <div id="conn" hidden>Ingen kontakt med servern. Försöker igen …</div>
 <div id="toast" hidden></div>
+<div id="pausad" hidden><b>Paus</b><span>Spelet väntar på er.</span></div>
 <script type="module">
-import { connect, esc, keepAwake, runClocks, loadGame } from '/common.js';
+import { connect, esc, runClocks, loadGame } from '/common.js';
+import { keepAwake } from '/vaken.js';
 import { voteBoard } from '/rosta.js';
 
 const app = document.getElementById('app');
@@ -26,6 +33,10 @@ let toastTimer = null;
 const link = connect('player', {
   onState(s) {
     state = s;
+    document.body.dataset.spel = s.game; // spelets egna färger och typsnitt
+    document.body.classList.toggle('ingame', s.phase === 'game');
+    document.body.classList.toggle('paus', Boolean(s.paus));
+    document.getElementById('pausad').hidden = !s.paus;
     if (modFor !== s.game) loadGame(s.game).then((m) => { mod = m; modFor = s.game; render(); }, () => {});
     render();
   },
@@ -91,6 +102,9 @@ function render() {
     <button class="link" data-do="leave">Byt lag eller roll</button>`;
 }
 
+// Skärmen hålls tänd från första trycket, också efter en omladdning mitt i ett spel.
+document.addEventListener('pointerdown', () => { keepAwake(); }, { capture: true });
+
 app.addEventListener('submit', (e) => {
   const f = e.target.closest('form.lagnamn');
   if (!f) return;
@@ -107,7 +121,6 @@ app.addEventListener('click', (e) => {
   if (!b) return;
   if (b.dataset.do === 'choose') {
     link.send({ t: 'choose', role: b.dataset.role, team: b.dataset.team });
-    keepAwake();
   } else if (b.dataset.do === 'leave') {
     link.send({ t: 'leave' });
   } else if (b.dataset.do === 'vote') {

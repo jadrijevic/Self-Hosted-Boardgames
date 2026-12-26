@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { newRoom, addDevice, apply, viewFor, tick, logKey, logEntry } from '../server/room.js';
 import { seeded } from './helpers.js';
 
-const TYPES = ['hello', 'ping', 'setGame', 'choose', 'leave', 'setTeamCount', 'renameTeam', 'kick', 'reset', 'setMaterial', 'setLong', 'setPractice', 'skipPractice', 'toFinal', 'start', 'bid', 'lockBid', 'call', 'count', 'stop', 'setResult', 'next', 'swapTask', 'undo', 'finalResult', 'endGame', 'okänd', undefined, null, 5, {}, '__proto__', 'constructor', 'toString'];
+const TYPES = ['hello', 'ping', 'setGame', 'choose', 'leave', 'setTeamCount', 'renameTeam', 'kick', 'reset', 'setMaterial', 'setLong', 'setPractice', 'skipPractice', 'toFinal', 'start', 'bid', 'lockBid', 'call', 'count', 'stop', 'setResult', 'next', 'swapTask', 'undo', 'finalResult', 'endGame', 'okänd', undefined, null, 5, {}, '__proto__', 'constructor', 'toString', 'paus', 'setLjusrum', 'provaHus', 'ljudskarm'];
 const ODD = [undefined, null, 0, -1, 1, 2, 7, 1e9, -1e9, NaN, Infinity, 0.5, '', 'x', 'rod', 'bla', 'gron', 'gul', 'lila', 'rosa', 'pass', 'team', 'audience', 'judge', '__proto__', 'constructor', 'hasOwnProperty', 'toString', [], [1], {}, { a: 1 }, true, false, 'a'.repeat(5000), '<script>', 'dev-rod', 'dev-judge'];
 const KEYS = ['role', 'team', 'name', 'count', 'device', 'on', 'value', 'target', 'delta', 'success', 'kind', 'pin', 'token', 'c', '__proto__', 'constructor'];
 
@@ -91,7 +91,7 @@ test('spelen utöver Syna kastar aldrig, vilka meddelanden som än kommer', asyn
   const rnd = seeded(77);
   const pick = (list) => list[Math.floor(rnd() * list.length)];
   // Alla spels meddelandetyper och några till. Varje spel får också de andras.
-  const types = ['next', 'endGame', 'start', 'reset', 'stay', 'home', 'guess', 'lockGuess', 'answer', 'stroke', 'undoStroke', 'clearPart', 'donePart', 'pick', 'brake', 'pause', 'setResor', 'svar', 'klar', 'setPlats', 'ljud', 'setHogtalare', 'foto', 'fotoBort', 'vote', 'voteClose', 'voteReset', 'setLage', 'setKonduktor', 'setLjus', 'hemsvar', 'hemresaAdd', 'hemresaDel', 'setHemresa', 'lok', 'setPeople', 'choose', 'leave', 'setGame', 'hello', 'place', 'artist', 'buy', 'lock', 'replay', 'skip', 'setMal', 'steal', 'pass', 'setSteal', 'setProgram', 'setKort', 'setTempo', 'more', 'bank'];
+  const types = ['next', 'endGame', 'start', 'reset', 'stay', 'home', 'guess', 'lockGuess', 'answer', 'stroke', 'undoStroke', 'clearPart', 'donePart', 'pick', 'brake', 'pause', 'setResor', 'svar', 'klar', 'setPlats', 'ljud', 'setHogtalare', 'foto', 'fotoBort', 'vote', 'voteClose', 'voteReset', 'setLage', 'setKonduktor', 'setLjus', 'hemsvar', 'hemresaAdd', 'hemresaDel', 'setHemresa', 'lok', 'setPeople', 'choose', 'leave', 'setGame', 'hello', 'place', 'artist', 'buy', 'lock', 'replay', 'skip', 'setMal', 'steal', 'pass', 'setSteal', 'setProgram', 'setKort', 'setTempo', 'more', 'bank', 'paus', 'paus', 'setLjusrum', 'provaHus', 'ljudskarm'];
   const keys = ['kort', 'tempo', 'team', 'value', 'points', 'part', 'word', 'option', 'count', 'game', 'role', 'on', 'id', 'n', 'lat', 'lon', 'year', 'slot', 'name', 'pick', 'key', 'by'];
   const odd = [undefined, null, 0, -1, 1, 3, 1e9, NaN, '', 'x', 'rod', 'bla', '__proto__', 'constructor', [], {}, [[1, 2, 3]], [[0, 0, 1000, 1000]], true, 'foton', 'hets'];
   for (const id of Object.keys(GAMES).filter((g) => g !== 'syna')) {
@@ -117,8 +117,10 @@ test('spelen utöver Syna kastar aldrig, vilka meddelanden som än kommer', asyn
         room.fotokort = Array.from({ length: 16 }, (_, k) => ({ f: `fuzzfoto${k}`, y: 2010 + k, plats: k % 4 ? ['Arnö', 'Åmål', 'Rovinj', 'Säffle'][k % 4] : undefined }));
         apply(room, null, { t: 'setKort', kort: 'foton' }, true);
       }
+      room.rum = [{ id: 'kok', name: 'Kök', lights: [{ id: 'light.kok', color: true }] }];
+      apply(room, null, { t: 'setLjusrum', id: 'kok', on: game % 4 > 1 }, true);
       apply(room, null, { t: 'start' }, true);
-      let now = 1_000_000;
+      let now = Date.UTC(2026, 11, 24, 17);
       for (let i = 0; i < 400; i++) {
         const msg = { t: pick(types) };
         for (let k = 0; k < 3; k++) if (rnd() < 0.7) msg[pick(keys)] = pick(odd);
