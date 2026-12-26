@@ -175,6 +175,7 @@ input{font:inherit;padding:10px 12px;border-radius:12px;border:2px solid var(--l
 .pill.hz{color:#fff}
 .gproxy{display:grid;gap:6px;padding:6px 0}
 .gtwo{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.gtwo .btn{min-width:0;overflow-wrap:anywhere}
 .gthree{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:8px}
 .bad{color:var(--red)}
 .stage .rrows.two{grid-template-columns:1fr 1fr;column-gap:2vw}

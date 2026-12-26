@@ -10,12 +10,12 @@ import { seeded } from './helpers.js';
 // Alla spels meddelandetyper och några till. Varje spel får också de andras.
 const TYPES = ['next', 'endGame', 'start', 'reset', 'hello', 'ping', 'setGame', 'choose', 'leave', 'kick', 'renameTeam', 'setTeamCount', 'vote', 'voteClose', 'voteReset', 'paus', 'paus', 'provaHus', 'ljudskarm', 'setLjus', 'setLjusrum', 'setHogtalare', 'setKonduktor', 'setLage', 'lok',
   'card', 'raise', 'call', 'believe', 'go', 'count', 'check', 'broke', 'correct', 'skip', 'verdict', 'redeal',
-  'stay', 'home', 'guess', 'lockGuess', 'setPeople', 'answer', 'stroke', 'undoStroke', 'clearPart', 'donePart',
+  'stay', 'home', 'guess', 'people', 'who', 'redo', 'swap', 'answer', 'stroke', 'undoStroke', 'clearPart', 'donePart',
   'pick', 'brake', 'pause', 'setResor', 'svar', 'klar', 'setPlats', 'ljud', 'foto', 'fotoBort', 'hemsvar', 'hemresaAdd', 'hemresaDel', 'setHemresa', 'setProgram',
   'place', 'artist', 'buy', 'lock', 'replay', 'setMal', 'steal', 'pass', 'setSteal', 'setKort', 'setTempo', 'more', 'bank',
   'okänd', undefined, null, 5, {}, '__proto__', 'constructor', 'toString'];
 const KEYS = ['kort', 'tempo', 'team', 'value', 'points', 'part', 'word', 'option', 'count', 'game', 'role', 'on', 'id', 'n', 'lat', 'lon', 'year', 'slot', 'name', 'pick', 'key', 'by', 'd', 'i', 'w', 'yes', 'made', 'lage', 'device', 'target', 'kind', 'pin', 'token', '__proto__', 'constructor'];
-const ODD = [undefined, null, 0, -1, 1, 2, 3, 7, 1e9, -1e9, NaN, Infinity, 0.5, '', 'x', 'rod', 'bla', 'gron', 'team', 'audience', 'judge', 'flip', '__proto__', 'constructor', 'hasOwnProperty', [], [1], {}, { a: 1 }, [[1, 2, 3]], [[0, 0, 1000, 1000]], true, false, 'foton', 'hets', 'barn', 'a'.repeat(5000), '<script>', 'dev-rod'];
+const ODD = [undefined, null, 0, -1, 1, 2, 3, 7, 1e9, -1e9, NaN, Infinity, 0.5, '', 'x', 'rod', 'bla', 'gron', 'team', 'audience', 'judge', 'flip', 'lika', 'hand', 'who:rod', '__proto__', 'constructor', 'hasOwnProperty', [], [1], {}, { a: 1 }, [[1, 2, 3]], [[0, 0, 1000, 1000]], true, false, 'foton', 'hets', 'barn', 'a'.repeat(5000), '<script>', 'dev-rod'];
 
 // Som meddelandet ser ut efter JSON över nätet. Servern släpper bara igenom objekt.
 const wire = (value) => { const json = JSON.stringify(value); return json === undefined ? undefined : JSON.parse(json); };
@@ -23,6 +23,7 @@ const wire = (value) => { const json = JSON.stringify(value); return json === un
 // Stegen som slumpprovet ska ha varit igenom, så att det säger något om hela spelet.
 const STEPS = {
   syna: ['intro', 'choose', 'lot', 'auction', 'sold', 'vote', 'ready', 'countdown', 'look', 'play', 'verdict', 'end'],
+  rummet: ['intro', 'card', 'guess', 'try', 'countdown', 'count', 'who', 'result', 'end'],
 };
 
 function evening(id, game, rnd, steps) {

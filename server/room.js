@@ -51,8 +51,7 @@ export function newRoom(teamCount = 4) {
 
 // Fyller på fält som saknas i ett läge som sparats av en äldre version.
 export function normalize(room) {
-  room.settings ??= { material: false };
-  room.settings.long ??= false;
+  room.settings ??= {};
   // Den första versionen av Syna hade en kontrollant och egna inställningar. Kontrollanten blir publik.
   for (const d of Object.values(room.devices)) if (d.role === 'judge') d.role = 'audience';
   for (const k of ['material', 'long', 'practice']) delete room.settings[k];
@@ -83,6 +82,7 @@ export function normalize(room) {
   // Ett spel som inte finns längre, eller ett läge från före valet av spel, får förvalt spel.
   if (!Object.hasOwn(GAMES, room.game)) { room.phase = 'lobby'; room.game = DEFAULT_GAME; }
   if (room.syna && room.syna.v !== 2) room.syna = null; // Syna från före auktionen går inte att spela vidare
+  if (room.rummet && room.rummet.v !== 2) room.rummet = null; // och inte Rummet svarar från före seriestilen
   if (room.phase !== 'game' || !room[room.game]) room.phase = 'lobby';
   if (room.phase !== 'game') room.paus = null;
   return room;
@@ -394,7 +394,7 @@ export function viewFor(room, token, kind, online = new Set(), skarm = null) {
   };
   if (kind === 'stage') view.ljud = { jag: skarm != null && room.ljudskarm === skarm, finns: Boolean(room.ljudskarm) };
   if (room.phase === 'game') {
-    view[room.game] = GAMES[room.game].view(room, { device: me, isAdmin: kind === 'admin' });
+    view[room.game] = GAMES[room.game].view(room, { device: me, isAdmin: kind === 'admin', stage: kind === 'stage' });
   }
   if (room.phase === 'lobby') view.vote = voteView(room, me);
   if (kind === 'admin') {

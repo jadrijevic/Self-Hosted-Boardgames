@@ -70,6 +70,12 @@ export const MOODS = {
   djup4: { brightness_pct: 5, rgb_color: [255, 100, 35], mork: true },
   djup5: { brightness_pct: 2, rgb_color: [255, 90, 30], mork: true },
   ras: { brightness_pct: 1, rgb_color: [120, 20, 10], mork: true, transition: 0 },
+  // Rummet svarar: en färg för varje sätt att svara, och nästan släckt när alla blundar
+  rumgul: { brightness_pct: 85, rgb_color: [255, 205, 40], transition: 1 },
+  rumbla: { brightness_pct: 80, rgb_color: [40, 170, 255], transition: 1 },
+  rumrosa: { brightness_pct: 80, rgb_color: [255, 70, 160], transition: 1 },
+  rumlila: { brightness_pct: 45, rgb_color: [130, 60, 255], transition: 1 },
+  blunda: { brightness_pct: 3, rgb_color: [70, 30, 160], mork: true, transition: 2 },
 };
 
 // Ljus som händer i ett ögonblick: steg av [ljusstyrka, övergång i sekunder, väntan i millisekunder, färg].
@@ -87,6 +93,9 @@ export const CUES = {
   vinst: [[100, 0, 500, GOLD], [15, 0, 400], [100, 0, 500, GOLD], [15, 0, 400], [100, 0, 1500, GOLD]],
   ras: [[100, 0, 250, RED], [1, 0, 2800, RED]], // Grottan: en blixt och sedan svart
   skatt: [[70, 0.3, 700, GOLD]], // Grottan: ädelstenar som glimmar
+  upp: [[100, 0, 500, [255, 255, 255]]], // Rummet svarar: händerna åker upp
+  peka: [[100, 0, 250, [255, 60, 150]], [40, 0, 200], [100, 0, 400, [255, 60, 150]]], // och alla pekar
+  oppna: [[100, 0.4, 1200, [255, 235, 200]]], // och ögonen öppnas
 };
 const SCENE = 'boardgames_fore'; // ögonblicksbilden av lamporna före spelet
 
