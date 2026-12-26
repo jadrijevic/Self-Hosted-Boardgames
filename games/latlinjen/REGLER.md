@@ -85,7 +85,7 @@ Samma år som en granne räknas som rätt på båda sidor, i båda sätten att s
 - Byt låt: en ny låt från högen, medan lagen lyssnar. Placeringarna nollställs, och samma lag står kvar i tur.
 - Spela igen: låten börjar om.
 - Fortsätt eller Lås åt laget i tur. Storbildens knapp väntar tills laget har valt.
-- Vidare till stölden, Visa svaret nu och Nästa låt. Storbilden har en egen knapp och mellanslag för att starta och gå vidare, tidigast sex sekunder efter svaret.
+- Vidare till stölden, Visa svaret nu och Nästa låt. Storbilden har en egen knapp för att starta och gå vidare, tidigast sex sekunder efter svaret.
 - Värden kan placera, låsa, utmana och stå över åt ett lag utan mobil.
 
 ## Familjens foton
@@ -99,6 +99,10 @@ Värden kan välja familjens foton i stället för låtar i lobbyn. Då är spel
 - Det behövs minst 12 foton. Lobbyn säger hur många som finns på servern.
 
 Fotona läggs på servern med `deploy/fotolinjen-exportera-v1.sh`, som läser ett urval ur Immich. Varje foto sparas om utan EXIF och får ett slumpat namn, så att varken filen eller namnet säger året. Året och platsen står bara i `fotolinjen/kort.json` bredvid läget. Servern lämnar bara ut fotot som spelas och foton som redan ligger i en linje, och aldrig året förrän svaret visas.
+
+## Lamporna
+
+Med lamporna påslagna i lobbyn dimmas de valda rummen medan låten spelas, och blir mörkare när ett annat lag kan sno den. När svaret visas far ljuset genom rummet: guld när någon fick låten, annars släcks det ett ögonblick. Efter spelet blir lamporna som förut.
 
 ## Utan musik
 

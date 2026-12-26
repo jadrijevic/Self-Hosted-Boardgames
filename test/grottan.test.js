@@ -1,6 +1,7 @@
 // Grottan: skatter delas, en fara två gånger tömmer ryggsäckarna, och det burna hem försvinner aldrig.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { MOODS } from '../server/hemma.js';
 import { viewFor } from '../server/room.js';
 import { CHOOSE_MS, TURN_MS, EXPEDITIONS, STATUES, effect } from '../games/grottan/game.js';
 import * as V from '../public/grottan.js';
@@ -236,13 +237,13 @@ test('Hasse berättar i högtalaren, lamporna följer med, och storbilden tiger 
   assert.equal(V.speech(stage().grottan, stage()), null, 'Hasse talar i högtalaren');
   g.admin({ t: 'next' });
   const s = g.room.grottan;
-  // En orm, och sedan ormen igen: första gången förklarar Hasse, andra gången blinkar lamporna rött.
+  // En orm, och sedan ormen igen: första gången förklarar Hasse, andra gången blixtrar lamporna till och slocknar.
   s.path = []; s.deck = [F('orm'), S(8), F('orm')]; s.step = 'turn';
   for (const id of s.inside) s.pack[id] = 0;
   g.admin({ t: 'next' });
   e = effect(g.room);
   assert.match(e.say.text, /^En orm\. Ingen fara än\. Men kommer ormen tillbaka/);
-  assert.equal(e.lights.mode, 'grotta');
+  assert.equal(e.lights.mode, 'djup1');
   const first = e.flash;
   assert.ok(first.color && first.color !== '#FF2A1A');
   g.as('rod', { t: 'stay' }); g.as('bla', { t: 'stay' });
@@ -255,8 +256,14 @@ test('Hasse berättar i högtalaren, lamporna följer med, och storbilden tiger 
   e = effect(g.room);
   assert.equal(s.step, 'bust');
   assert.match(e.say.text, /^Ormen igen! Lag Blå tappar allt de bar\.$/);
-  assert.equal(e.flash.color, '#FF2A1A');
-  assert.notEqual(e.flash.key, first.key);
+  assert.deepEqual([e.lights.mode, e.cue.name, e.flash], ['ras', 'ras', undefined]);
+  assert.notEqual(e.cue.key, first.key);
+  // Mörkare för varje kort, tills det är nästan svart.
+  s.step = 'choose';
+  const mode = (n) => { s.path = Array.from({ length: n }, () => S(1)); return effect(g.room).lights.mode; };
+  assert.deepEqual([0, 1, 2, 3, 5, 9, 14].map(mode), ['grotta', 'djup1', 'djup1', 'djup2', 'djup3', 'djup5', 'djup5']);
+  const pct = [0, 1, 3, 5, 7, 9].map((n) => MOODS[mode(n)].brightness_pct);
+  assert.deepEqual(pct, [...pct].sort((a, b) => b - a));
   // Varje rad har en egen nyckel, så att den sägs en gång.
   g.room.settings.konduktor = false;
   assert.equal(effect(g.room).say, undefined);

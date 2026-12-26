@@ -6,6 +6,7 @@
 // som en ledtråd utesluter stryks vid nästa station.
 // Inspirerat av tv-formatet med tåg och ledtrådar. Namn, ledtrådar och grafik är egna.
 
+import { ljus } from '../ljus.js';
 import { RESMAL } from './resmal.js';
 import { BARNMAL, EGENSKAPER } from './barn.js';
 import { PLACE } from '../../public/slutstation-platser.js';
@@ -262,7 +263,6 @@ export function start(room, now = Date.now(), rng = Math.random) {
     hem: pickHem(room, rng), // hemresan efter slutställningen, eller null
     hemDone: false,
     platsWon: {}, // hur många gånger varje lag var närmast på plats, för passet
-    ljus: room.settings.ljus === true, // lamporna i högtalarens rum följer resan
   };
   room.phase = 'game';
   return null;
@@ -911,24 +911,27 @@ export function view(room, ctx) {
 // Det som ska hända i huset, via Home Assistant. Servern gör det, en gång per ny önskan (server/server.js).
 //   play: låten i låtfrågan
 //   say: konduktören läser upp samma sak som storbilden skulle säga, utom när musik eller melodi spelas
-//   lights: hur lamporna i högtalarens rum ska lysa, och flash: lagets färg när det drar i spaken
+//   lights: hur lamporna ska lysa. Under resan är det ljuset utanför tåget: dag, skymning eller natt
+//   cue: tunneln före varje station och mörkret innan skylten slår om, och flash: lagets färg när det drar i spaken
 export function effect(room) {
   const g = room.slutstation;
-  if (!g || !g.musik) return null;
+  if (!g) return null;
   const out = {};
-  if (g.step === 'plats' && g.q?.kind === 'musik') out.play = { player: g.musik, artist: g.q.track.artist, title: g.q.track.title, journey: g.journey };
-  if (g.konduktor && !(g.step === 'plats' && ['musik', 'melodi'].includes(g.q?.kind))) {
+  if (g.musik && g.step === 'plats' && g.q?.kind === 'musik') out.play = { player: g.musik, artist: g.q.track.artist, title: g.q.track.title, journey: g.journey };
+  if (g.musik && g.konduktor && !(g.step === 'plats' && ['musik', 'melodi'].includes(g.q?.kind))) {
     const line = speechLine(view(room, { device: null, isAdmin: false }), room.teams);
     // Vid ankomsten väntar konduktören tills flipptavlan har visat namnet.
     if (line) out.say = { player: g.musik, key: `${g.startedAt ?? ''}:${line.key}`, text: line.text, delay: g.step === 'arrive' ? 2200 : 0, then: line.then ?? undefined };
   }
-  const lights = g.ljus ? (room.speakers ?? []).find((s) => s.id === g.musik)?.lights ?? [] : [];
-  if (lights.length) {
-    out.lights = { mode: { intro: 'intro', ride: 'ride', arrive: 'arrive', plats: 'plats', platssvar: 'plats', end: 'end', hem: 'ride', hemma: 'arrive' }[g.step] ?? 'intro', lights };
+  const lights = ljus(room, { ride: g.trip?.sky ?? 'dag', arrive: 'arrive', plats: 'plats', platssvar: 'plats', end: 'end', hem: 'natt', hemma: 'arrive' }[g.step] ?? 'intro');
+  if (lights) {
+    out.lights = lights;
     const last = Object.entries(g.locked).filter(([, l]) => l.at).sort((a, b) => b[1].at - a[1].at)[0];
     if (last && g.step === 'ride') out.flash = { key: `${g.journey}:${last[0]}`, color: room.teams.find((t) => t.id === last[0])?.color ?? '#FFFFFF' };
+    if (g.step === 'ride' && g.station > 0) out.cue = { key: `${g.startedAt ?? ''}:${g.journey}:${g.station}`, name: 'tunnel' };
+    if (g.step === 'arrive') out.cue = { key: `${g.startedAt ?? ''}:${g.journey}:framme`, name: 'framme' };
   }
-  return out;
+  return Object.keys(out).length ? out : null;
 }
 
 // Artikeln i svenska Wikipedia vars foto får visas just nu: från 4 poäng för vuxna, 6 poäng för barnen,

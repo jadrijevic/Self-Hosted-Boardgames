@@ -260,7 +260,7 @@ export function runEvening(seed, report) {
         if (send(d.token, { t: 'renameTeam', team, name }) === null && !own) fail('ett lag bytte namn som inte fick', `${dev(d)?.role}/${dev(d)?.team} -> ${team} i ${room.phase}`);
       }
     }
-    else if (kind === 'lobbyOnly') admin(pick([{ t: 'setTeamCount', count: pick([2, 3, 6]) }, { t: 'setMaterial', on: chance(0.5) }, { t: 'setLong', on: chance(0.5) }, { t: 'setPractice', on: chance(0.5) }, { t: 'setGame', game: pick(['syna', 'nope', '__proto__']) }, { t: 'setHogtalare', id: pick(['', 'media_player.koket', '__proto__', null]) }, { t: 'voteClose' }, { t: 'voteReset' }, { t: 'setKort', kort: pick(['foton', 'latar', null]) }, { t: 'start' }]));
+    else if (kind === 'lobbyOnly') admin(pick([{ t: 'setTeamCount', count: pick([2, 3, 6]) }, { t: 'setMaterial', on: chance(0.5) }, { t: 'setLong', on: chance(0.5) }, { t: 'setPractice', on: chance(0.5) }, { t: 'setGame', game: pick(['syna', 'nope', '__proto__']) }, { t: 'setHogtalare', id: pick(['', 'media_player.koket', '__proto__', null]) }, { t: 'voteClose' }, { t: 'voteReset' }, { t: 'paus', on: chance(0.3) }, { t: 'setLjusrum', id: pick(['kok', '__proto__', null]), on: true }, { t: 'provaHus' }, { t: 'setKort', kort: pick(['foton', 'latar', null]) }, { t: 'start' }]));
     else if (kind === 'restart') restart();
     else if (kind === 'clock') { now += pick([0, 1000, 44_000, 200_000]); try { tick(room, now); } catch (e) { fail('klockan kastade', e.message); } check(); }
     else if (kind === 'newPhone') join('team', pick(teams));
@@ -275,6 +275,7 @@ export function runEvening(seed, report) {
 
   // Det som för kvällen framåt, gjort av dem som ska göra det. Den som inte svarar ersätts av värden efter en stund.
   function progress() {
+    if (room.paus) return admin({ t: 'paus', on: false });
     const s = room.syna;
     const task = taskOf(s);
     const duel = duelOf(s);
@@ -321,6 +322,7 @@ export function runEvening(seed, report) {
     // Då och då: kan värden ensam ta kvällen i mål härifrån?
     if (i % 40 === 17) {
       const copy = normalize(JSON.parse(JSON.stringify(room)));
+      if (copy.paus) apply(copy, null, { t: 'paus', on: false }, true, now); // en pausad kväll får värden först i gång igen
       if (hostFinishes(copy, now, rng32(seed + i)) === null) fail('värden kan inte ta spelet i mål', `rond ${room.syna.round}, steg ${room.syna.step}`);
       report.finishers += 1;
     }

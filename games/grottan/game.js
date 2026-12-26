@@ -4,6 +4,7 @@
 // Förebilden är brädspelet Diamant. Från andra expeditionen ligger en guldstaty i leken, och den går
 // bara till ett lag som går hem ensamt.
 import { speechLine } from '../../public/grottan-repliker.js';
+import { ljus } from '../ljus.js';
 
 export const meta = {
   icon: '💎',
@@ -200,6 +201,7 @@ export function apply(room, ctx, msg, now = Date.now(), rng = Math.random) {
     }
     // Storbildens knapp och mellanslag: in i grottan, och vidare till nästa expedition.
     case 'lok': {
+      if (!ctx.isAdmin) return 'bara storbilden har den knappen';
       if (g.step !== 'intro' && g.step !== 'camp') return 'inte än';
       g.expedition += g.step === 'camp' ? 1 : 0;
       enter(room, now, rng);
@@ -305,28 +307,29 @@ export function view(room, ctx) {
   return out;
 }
 
-// Det spelet vill ha i huset: Hasse som berättar i högtalaren, och lamporna. Mörkare ju djupare lagen går,
-// en blink i farans färg första gången den syns och rött när den kommer igen.
+// Det spelet vill ha i huset: Hasse som berättar i högtalaren, och lamporna. Mörkare för varje kort,
+// en blink i farans färg första gången den syns, och en blixt och svart när den kommer igen.
 const HAZ_COLOR = { ras: '#B08A5A', orm: '#3FBF6A', spindel: '#8A5BD1', eld: '#FF7A1A', vatten: '#2D8CFF' };
 export function effect(room) {
   const g = room.grottan;
   const player = room.settings?.hogtalare;
-  if (!g || !player) return null;
+  if (!g) return null;
   const out = {};
-  if (room.settings?.konduktor !== false) {
+  if (player && room.settings?.konduktor !== false) {
     const line = speechLine(view(room, { device: null, isAdmin: false }), room.teams);
     if (line?.text) out.say = { player, key: `${g.startedAt ?? ''}:${line.key}`, text: line.text, delay: line.delay ?? 0 };
   }
-  const lights = room.settings?.ljus ? (room.speakers ?? []).find((s) => s.id === player)?.lights ?? [] : [];
-  if (lights.length) {
-    const deep = g.path.length >= 5 ? 'djup' : 'grotta';
-    out.lights = { mode: { intro: 'intro', choose: deep, turn: deep, bust: 'grotta', camp: 'intro', end: 'end' }[g.step] ?? 'intro', lights };
+  const deep = g.path.length ? `djup${Math.min(5, Math.ceil(g.path.length / 2))}` : 'grotta';
+  const lights = ljus(room, { choose: deep, turn: deep, bust: 'ras', end: 'end' }[g.step] ?? 'intro');
+  if (lights) {
+    out.lights = lights;
     const last = g.path.at(-1);
-    if (last?.kind === 'fara' && (g.step === 'choose' || g.step === 'bust')) {
-      out.flash = { key: `${g.startedAt ?? ''}:${g.expedition}:${g.path.length}`, color: g.step === 'bust' ? '#FF2A1A' : HAZ_COLOR[last.hazard] ?? '#FFFFFF' };
-    }
+    const key = `${g.startedAt ?? ''}:${g.expedition}:${g.path.length}`;
+    if (g.step === 'bust') out.cue = { key, name: 'ras' };
+    else if (g.step === 'choose' && last?.kind === 'fara') out.flash = { key, color: HAZ_COLOR[last.hazard] ?? '#FFFFFF' };
+    else if (g.step === 'choose' && last) out.cue = { key, name: 'skatt' };
   }
-  return out;
+  return Object.keys(out).length ? out : null;
 }
 
 // Händelseloggen: en rad per kort och val.

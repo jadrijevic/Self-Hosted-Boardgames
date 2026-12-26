@@ -286,6 +286,9 @@ export function seatLocked(room, dev, msg) {
     if (s.step === 'bid' && duel.includes(dev.team)) return 'vänta tills buden är lagda';
     if (s.step === 'call' && !duel.includes(dev.team)) return 'vänta tills alla har synat';
   }
+  // En mobil som värden tog bort mitt i budgivningen har redan sett sitt lags bud. Den får komma tillbaka
+  // till laget, men inte sätta sig hos motståndarna förrän buden är lagda.
+  if (s.step === 'bid' && msg.t === 'choose' && msg.role === 'team' && dev.removedFrom && dev.removedFrom !== msg.team && duel.includes(dev.removedFrom) && duel.includes(msg.team)) return 'vänta tills buden är lagda';
   if (msg.t === 'choose' && msg.role === 'judge' && dev.role !== 'judge' && Object.values(room.devices).some((d) => d.role === 'judge')) {
     return 'det finns redan en kontrollant. Värden kan ta bort den';
   }

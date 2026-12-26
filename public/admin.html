@@ -4,13 +4,19 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Sällskapsspel – värd</title>
-<link rel="icon" href="data:,">
+<link rel="icon" href="/ikon-180.png">
+<link rel="apple-touch-icon" href="/ikon-180.png">
+<link rel="manifest" href="/app.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="stylesheet" href="/style.css">
 </head>
 <body class="admin">
 <main id="app"><p class="muted">Ansluter …</p></main>
 <script type="module">
 import { connect, esc, store, runClocks, loadGame } from '/common.js';
+import { huset, husetISpel, husetAction } from '/huset.js';
 
 const app = document.getElementById('app');
 let state = null;
@@ -60,7 +66,7 @@ function render() {
   if (!state) return;
   const ready = mod && modFor === state.game;
   if (state.phase === 'game') {
-    app.innerHTML = `<h1>Värd</h1><div class="err">${esc(error)}</div>${ready ? mod.admin(state, link.now(), armed) : '<p class="muted">Laddar …</p>'}`;
+    app.innerHTML = `<h1>Värd</h1><div class="err">${esc(error)}</div>${husetISpel(state)}${ready ? mod.admin(state, link.now(), armed) : '<p class="muted">Laddar …</p>'}`;
     if (ready) mod.adminAfter?.(app, state, link);
     return;
   }
@@ -92,6 +98,7 @@ function render() {
       <button class="btn big2" data-do="start">Starta spelet</button>
       ${ready && mod.lobby ? mod.lobby(state) : ''}
     </section>
+    ${huset(state)}
     <section class="card">
       <h2>Antal lag</h2>
       <div class="step">
@@ -149,7 +156,7 @@ app.addEventListener('click', (e) => {
     if (confirmed) link.send(act === 'undo' ? mod.action(b.dataset) : { t: act });
     render();
   } else {
-    const msg = mod?.action(b.dataset);
+    const msg = husetAction(b.dataset) ?? mod?.action(b.dataset);
     if (msg) link.send(msg);
   }
 });

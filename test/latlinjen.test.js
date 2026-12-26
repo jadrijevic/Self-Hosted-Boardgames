@@ -246,6 +246,7 @@ test('utan högtalare står låten som text från början och ingen musik efterf
 test('storbildens knapp startar och går vidare, men inte förrän svaret har synts en stund', () => {
   const g = latlinjen(2);
   const s = g.room.latlinjen;
+  assert.equal(g.as('rod', { t: 'lok' }), 'bara storbilden har den knappen');
   assert.equal(g.admin({ t: 'lok' }), null);
   assert.equal(s.step, 'listen');
   assert.equal(g.admin({ t: 'lok' }), 'inte än');
@@ -491,7 +492,7 @@ test('fortsätt eller lås: olåsta låtar försvinner vid fel svar, och det lå
   assert.match(stage(), /1 olåst\. Fortsätta eller låsa\?/);
   assert.doesNotMatch(stage(), /data-stage="lok"/, 'storbilden kan inte välja åt laget');
   g.clock.add(NEXT_AFTER_MS);
-  assert.equal(g.as('aud', { t: 'lok' }), 'laget väljer först');
+  assert.equal(g.admin({ t: 'lok' }), 'laget väljer först');
   assert.match(mobil('rod'), /data-do="more".*data-do="bank"/s);
   assert.doesNotMatch(mobil('bla'), /data-do="more"/);
   assert.equal(g.as('bla', { t: 'bank' }), 'bara laget i tur väljer');
@@ -775,6 +776,22 @@ test('foton: bilden visas utan år tills svaret, och frågan gäller var den tog
   // Linjen är sorterad efter året.
   const years = s.lines.rod.map((i) => s.cards[i].year);
   assert.deepEqual(years, [...years].sort((a, b) => a - b));
+});
+
+test('foton: en i taget visar fotot på varje mobil, också hos laget i tur och hos lagen som får utmana', () => {
+  const g = fotolinjen(3, [{ t: 'setSteal', on: true }]);
+  const s = g.room.latlinjen;
+  g.admin({ t: 'next' });
+  const bild = `/fotolinjen/${s.cards[s.song].file}.jpg`;
+  const alla = [...g.room.teams.map((t) => `tok-${t.id}`), 'tok-aud'];
+  const syns = (steg) => {
+    assert.equal(s.step, steg);
+    for (const who of alla) assert.equal(V.player(viewFor(g.room, who, 'player'), g.clock.now).split(bild).length, 2, `${who} ser fotot en gång i ${steg}`);
+  };
+  syns('listen');
+  g.as(s.spot, { t: 'place', slot: 0 });
+  g.as(s.spot, { t: 'lock' });
+  syns('steal');
 });
 
 test('foton: servern lämnar bara ut fotot som spelas och foton som ligger i en linje', () => {

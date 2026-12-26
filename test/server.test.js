@@ -480,6 +480,7 @@ test('servern spelar låten på högtalaren, byter till en melodi när den inte 
     snapshot: async (ids) => { lamps.push(`bild:${ids.join(',')}`); },
     restore: async () => { lamps.push('tillbaka'); },
     mood: async (lights, mode) => { lamps.push(`${mode}:${lights.length}`); },
+    cue: async (lights, name) => { lamps.push(`cue:${name}:${lights.length}`); },
     flash: async (lights, color) => { lamps.push(`blink:${color}`); },
     photo: async (article) => ({ type: 'image/jpeg', body: Buffer.from(`foto av ${article}`) }),
   };
@@ -538,7 +539,9 @@ test('servern spelar låten på högtalaren, byter till en melodi när den inte 
     await new Promise((resolve) => setTimeout(resolve, 100));
     assert.equal(lamps[0], 'bild:light.tak,light.ring');
     assert.equal(lamps.filter((x) => x.startsWith('bild:')).length, 1);
-    for (const mode of ['intro:2', 'ride:2', 'arrive:2', 'plats:2']) assert.ok(lamps.includes(mode), mode);
+    for (const mode of ['intro:2', 'arrive:2', 'plats:2', 'cue:tunnel:2', 'cue:framme:2']) assert.ok(lamps.includes(mode), mode);
+    assert.ok(lamps.some((x) => /^(dag|skymning|natt):2$/.test(x)), 'ljuset utanför tåget');
+    assert.ok(lamps.indexOf('cue:framme:2') < lamps.indexOf('arrive:2'), 'ögonblicket först, stämningen sedan');
     assert.equal(lamps.at(-1), 'tillbaka');
     host.ws.close();
   } finally {

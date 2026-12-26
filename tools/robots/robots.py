@@ -371,6 +371,14 @@ def main():
                     if time.time() - started > LIMIT_S[game]:
                         rep.fail("kvällen blev inte klar i tid", f"{game} står i {step}")
                         break
+                    # Någon pausade spelet. Då ligger pausen över allt annat på skärmarna, tills värden sätter i gång det igen.
+                    resume = host.query_selector("button[data-do=paus][data-on='0']")
+                    if resume:
+                        rep.counts["pauser"] += 1
+                        host.wait_for_timeout(RNG.randint(300, 3000))
+                        resume.click(timeout=1500)
+                        host.wait_for_timeout(200)
+                        continue
                     # Värden väntar in lagen: stora knappen trycks först när steget har stått en stund,
                     # som en värd som ser att alla är klara. Ibland trycker värden på något annat.
                     if step != last_step:

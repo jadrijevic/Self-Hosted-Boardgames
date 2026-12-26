@@ -5,6 +5,12 @@ export const team = (s, id) => s.teams.find((t) => t.id === id);
 export const lag = (s, id) => `Lag ${esc(team(s, id)?.name)}`;
 export const col = (s, id) => esc(team(s, id)?.color ?? '#1B2430');
 export const fmt = (n) => (n == null ? '–' : String(n).replace('.', ',').replace('-', '−'));
+// Så bred är storbilden i enheten --u (body.stage i style.css): minst 160 liggande och omkring 91 stående.
+export const wide = () => {
+  if (typeof innerWidth === 'undefined') return 160;
+  const [w, h] = [innerWidth, innerHeight];
+  return w / (w > h ? Math.min(h / 100, w / 160) : Math.min(h * 0.0072, w * 0.011));
+};
 export const secs = (endsAt, now) => Math.max(0, Math.ceil((endsAt - now) / 1000));
 // Nedräkningen står i en ruta med texten "sekunder kvar", så att den inte förväxlas med spelets egna tal.
 export const clock = (endsAt, now) => `<div class="clockw"><div class="clock" data-ends="${endsAt}">${secs(endsAt, now)}</div><small>sekunder kvar</small></div>`;

@@ -88,10 +88,11 @@ test('konduktören och lamporna går till rätt tjänster i Home Assistant', asy
   assert.equal(svc(1), 'scene/create');
   assert.deepEqual(body(1), { scene_id: 'boardgames_fore', snapshot_entities: ['light.tak', 'light.ring'] });
   const lights = [{ id: 'light.tak', color: false }, { id: 'light.ring', color: true }];
-  await h.mood(lights, 'ride');
-  assert.deepEqual([svc(2), body(2)], ['light/turn_on', { entity_id: ['light.tak'], brightness_pct: MOODS.ride.brightness_pct, transition: 3 }]);
+  await h.mood(lights, 'skymning');
+  assert.deepEqual([svc(2), body(2)], ['light/turn_on', { entity_id: ['light.tak'], brightness_pct: MOODS.skymning.brightness_pct, transition: 3 }]);
   assert.deepEqual(body(3).entity_id, ['light.ring']);
-  assert.deepEqual(body(3).rgb_color, MOODS.ride.rgb_color);
+  assert.deepEqual(body(3).rgb_color, MOODS.skymning.rgb_color);
+  assert.equal(body(3).brightness_pct, 40, 'färgen ska synas');
   await h.flash([lights[1]], '#E4572E');
   assert.deepEqual(body(4), { entity_id: ['light.ring'], brightness_pct: 100, rgb_color: [228, 87, 46], transition: 0 });
   await h.restore();
@@ -99,7 +100,8 @@ test('konduktören och lamporna går till rätt tjänster i Home Assistant', asy
   // Utan Home Assistant händer ingenting.
   const none = createHemma({ fetchImpl: net.fetchImpl });
   await none.say('media_player.x', 'hej');
-  await none.mood(lights, 'ride');
+  await none.mood(lights, 'dag');
+  await none.cue(lights, 'prov');
   await none.restore();
   assert.equal(net.calls.length, 6);
 });

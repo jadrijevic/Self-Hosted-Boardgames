@@ -27,8 +27,6 @@ export function action(d) {
   switch (d.do) {
     case 'stay': case 'home': return { t: d.do, team: d.team };
     case 'next': case 'endGame': return { t: d.do };
-    case 'setHogtalare': return { t: 'setHogtalare', id: d.id ?? '' };
-    case 'setKonduktor': case 'setLjus': return { t: d.do, on: d.on === '1' };
     default: return null;
   }
 }
@@ -98,13 +96,13 @@ function teams(s, g, now) {
   }).join('')}</div>`;
 }
 
-const lok = (text) => `<button class="ss-lok gr-lok" data-stage="lok" style="--p:0ms">${text} (mellanslag)</button>`;
+const lok = (text) => `<button class="ss-lok gr-lok" data-stage="lok" style="--p:0ms">${text}</button>`;
 const confetti = () => `<span class="ll-conf" aria-hidden="true">${Array.from({ length: 36 }, (_, k) => `<i style="--k:${k};--x:${(k * 37) % 95}vw;--h:${20 + ((k * 47) % 40)}"></i>`).join('')}</span>`;
 
 export function stage(s, now) {
   const g = s.grottan;
   if (g.step === 'intro') {
-    const mute = typeof window !== 'undefined' && !L.running() ? '<p class="gr-mute" data-ljud-av>Ljudet är av. Tryck på en tangent.</p>' : '';
+    const mute = typeof window !== 'undefined' && !L.running() ? '<p class="gr-mute" data-ljud-av>Ljudet är av. Tryck på skärmen.</p>' : '';
     return `<div class="gr gr-intro"><div class="gr-torch" aria-hidden="true"></div><div class="gr-title">Grottan</div>
       <div class="gr-how">${HOW.map(([pic, text]) => `<div><span>${pic}</span><p>${esc(text)}</p></div>`).join('')}</div>${mute}${lok('Gå in i grottan')}</div>`;
   }
@@ -240,22 +238,12 @@ export function admin(s, now, armed) {
   const waiting = g.step === 'choose' ? g.inside.filter((id) => !g.choices[id]) : [];
   const proxy = waiting.length ? `<section class="card"><h2>Välj åt ett lag</h2>${waiting.map((id) => `<div class="gproxy"><div class="rowx" style="--c:${col(s, id)}"><div class="dot"></div><div class="grow">${lag(s, id)} · bär ${fmt(g.pack[id])}</div></div>
       <div class="gtwo"><button class="btn ghost" data-do="stay" data-team="${esc(id)}">Djupare</button><button class="btn ghost" data-do="home" data-team="${esc(id)}">Hem</button></div></div>`).join('')}<p class="muted">För lag utan mobil. Den som inte väljer går djupare.</p></section>` : '';
-  const note = g.step === 'intro' || g.step === 'camp' ? 'Storbilden har en egen knapp, och mellanslag gör samma sak.' : 'Korten vänds av sig själva.';
+  const note = g.step === 'intro' || g.step === 'camp' ? 'Surfplattan har samma knapp.' : 'Korten vänds av sig själva.';
   return `<section class="card"><h2>${g.step === 'intro' || g.step === 'end' ? 'Grottan' : head(g)}</h2><p class="muted">${esc(tell(g, s.teams, true) || 'Lagen står vid ingången.')}</p>${main}<p class="muted">${note}</p></section>
     ${proxy}<section class="card"><h2>Ställning</h2>${board(s, g)}</section>${endButton(armed)}`;
 }
 
-// Lobbyn: Hasse i högtalaren och lamporna i rummet.
+// Lobbyn: högtalaren och lamporna väljs i den gemensamma rutan Ljud och lampor.
 export function lobby(s) {
-  const sp = s.speakers ?? [];
-  const valt = s.settings.hogtalare ?? '';
-  const h = sp.find((x) => x.id === valt);
-  const kond = s.settings.konduktor !== false;
-  const ljus = s.settings.ljus === true;
-  const n = h?.lights?.length ?? 0;
-  return `<p class="lbl">Hasse berättar i</p><div class="gtwo">${[{ id: '', name: 'Storbilden' }, ...sp].map((x) => `<button class="btn ghost${valt === x.id ? ' on' : ''}" data-do="setHogtalare" data-id="${esc(x.id)}">${esc(x.name)}</button>`).join('')}</div>
-    ${h ? `<button class="btn ghost" data-do="setKonduktor" data-on="${kond ? 0 : 1}">Hasse i högtalaren: ${kond ? 'på' : 'av'}</button>` : ''}
-    ${h && n ? `<button class="btn ghost" data-do="setLjus" data-on="${ljus ? 0 : 1}">Lamporna${h.area ? ` i ${esc(h.area)}` : ''}: ${ljus ? 'på' : 'av'}</button>
-      <p class="muted">${n} ${n === 1 ? 'lampa' : 'lampor'}. Mörkare ju djupare ni går, och rött när faran kommer igen. Efter spelet blir de som förut.</p>` : ''}
-    <p class="muted">${h ? 'Rösten och ljuden gör att ingen behöver läsa.' : 'Utan högtalare läser storbilden själv, om ljudet är på.'}</p>`;
+  return `<p class="muted">Hasse berättar allt som händer, ${s.settings.hogtalare && s.settings.konduktor !== false ? 'i högtalaren' : 'från surfplattan'}. Med lampor på blir rummet mörkare för varje kort.</p>`;
 }

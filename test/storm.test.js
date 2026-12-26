@@ -124,6 +124,18 @@ test('under spelet kan ingen ny bli kontrollant så länge det finns en', () => 
   assert.equal(g.as('aud', { t: 'next' }), null);
 });
 
+test('en mobil som värden tar bort mitt i budgivningen kommer inte åt motståndarnas bud', () => {
+  // Masstestet hittade det: borttagen från det ena laget, in i det andra, och båda buden var sedda.
+  const { g, a, b, watchers } = at('kedjan', 'bid');
+  assert.equal(g.admin({ t: 'kick', device: `dev-${a}` }), null);
+  assert.equal(g.as(a, { t: 'choose', role: 'team', team: b }), 'vänta tills buden är lagda');
+  assert.equal(g.as(a, { t: 'choose', role: 'audience' }), null);
+  assert.equal(g.as(a, { t: 'choose', role: 'team', team: b }), 'vänta tills buden är lagda', 'inte heller via publiken');
+  assert.equal(g.as(a, { t: 'choose', role: 'team', team: watchers[0] }), null, 'ett lag som inte bjuder går bra');
+  assert.equal(g.as(a, { t: 'choose', role: 'team', team: b }), 'vänta tills buden är lagda', 'men inte vidare därifrån');
+  assert.equal(g.as(a, { t: 'choose', role: 'team', team: a }), null, 'och laget självt');
+});
+
 test('vid lika bud avgör slumpen vem som börjar, inte platsen i schemat', () => {
   const first = {};
   for (let seed = 1; seed <= 200; seed++) {
@@ -168,4 +180,24 @@ test('masstestet för spelen utöver Syna: kvällar där allt krånglar, och ing
   assert.deepEqual(report.violations, {}, JSON.stringify(report.violations, null, 1).slice(0, 1500));
   assert.equal(report.finished + report.rescued, 60 * Object.keys(DRIVERS).length, 'varje kväll kom i mål');
   assert.ok(report.restarts > 50, JSON.stringify(report));
+});
+
+test('bara storbilden trycker på storbildens knapp, i alla spel som har den', async () => {
+  // Masstestet hittade det: i Låtlinjen och Grottan var det bara servern som sa nej till en mobil, inte spelet självt.
+  for (const id of ['slutstation', 'latlinjen', 'grottan']) {
+    const g = setup(3, 2);
+    g.admin({ t: 'setGame', game: id });
+    g.admin({ t: 'start' });
+    const before = JSON.stringify(g.room[id]);
+    assert.notEqual(g.as('rod', { t: 'lok' }), null, id);
+    assert.equal(JSON.stringify(g.room[id]), before, id);
+  }
+});
+
+test('provet av ljud och lampor är slut när spelet startar', () => {
+  const g = setup(2, 1);
+  g.admin({ t: 'provaHus' });
+  assert.ok(g.room.prov);
+  g.admin({ t: 'start' });
+  assert.equal(g.room.prov, null);
 });

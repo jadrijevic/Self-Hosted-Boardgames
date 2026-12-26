@@ -210,13 +210,15 @@ test('varje element som sidornas skript hämtar finns i sidan', () => {
   }
 });
 
-test('ingen text på storbilden är mindre än 3,5 % av bildhöjden', () => {
+test('ingen text på storbilden är mindre än 3,5 enheter, och enheten är 1 % av höjden på en bred skärm', () => {
   const css = readFileSync(new URL('../public/style.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-  assert.match(css, /\.stage\{--min:3\.5vh;/);
+  // 16:10 och bredare: 1 % av höjden. På en surfplatta följer enheten bredden, så att raderna ryms.
+  assert.match(css, /\.stage\{--u:min\(1vh,\.625vw\);--min:calc\(3\.5\*var\(--u\)\);/);
   const small = [];
   for (const [, selector, body] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
-    const size = /font-size:([\d.]+)vh/.exec(body);
+    const size = /font-size:calc\(([\d.]+)\*var\(--u\)\)/.exec(body);
     if (size && Number(size[1]) < 3.5) small.push(selector.trim());
+    assert.ok(!/font-size:[\d.]+vh/.test(body), `${selector.trim()} mäter texten i vh i stället för --u`);
   }
   // Värdens egna knappar syns bara i lobbyn.
   assert.deepEqual(small, ['.ctl']);

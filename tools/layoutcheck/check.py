@@ -3,7 +3,8 @@
 
 Ritar varje läge från states.js på storbilden, mobilen och värdsidan och mäter:
 - storbilden: inget hamnar utanför bilden, inget innehåll är bredare än sin ruta och
-  ingen text är mindre än 3,5 % av bildhöjden (i 16:9 och 16:10)
+  ingen text är mindre än 3,5 % av bildhöjden (i 16:9 och 16:10, och på surfplattor liggande och stående,
+  där gränsen följer enheten --u i style.css)
 - skyltar och paneler märkta data-solo ligger inte över varandra
 - lobbyn på storbilden: samma mått med wifi-kod och utan, med sex lag och med fyra, och hur breda koderna blir
 - mobilen, värdsidan och startsidan: ingenting sticker ut i sidled
@@ -17,11 +18,17 @@ Kräver Python med Playwright och en Chrome eller Chromium. Körs från repots r
 
     python3 tools/layoutcheck/check.py
 
+Lägena mäts en skärmstorlek per process, så många åt gången som datorn har kärnor.
+
 Miljövariabler: CHROME (sökväg till webbläsaren), SHOTS (mapp för skärmbilder), PORT.
+Ett omprov efter en rättning går fortare med STORLEK (till exempel 820x1180,600x960) och LAGEN (ett uttryck
+som lägenas namn ska matcha, till exempel slutstation|latlinjen). Utan dem mäts allt.
 """
+import concurrent.futures
 import json
 import os
 import pathlib
+import re
 import struct
 import subprocess
 import sys
@@ -36,12 +43,20 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 PORT = os.environ.get("PORT", "8097")
 URL = f"http://127.0.0.1:{PORT}"
 SHOTS = pathlib.Path(os.environ["SHOTS"]) if os.environ.get("SHOTS") else None
-STAGE_SIZES = [(1920, 1080), (1280, 720), (1280, 800)]
+STAGE_SIZES = [(1920, 1080), (1280, 720), (1280, 800), (1180, 820), (1024, 768), (820, 1180), (600, 960)]
+TABLETS = STAGE_SIZES[3:]
+if os.environ.get("STORLEK"):
+    STAGE_SIZES = [s for s in STAGE_SIZES if f"{s[0]}x{s[1]}" in os.environ["STORLEK"].split(",")]
+# Spelen som ännu inte är ritade för surfplattan mäts bara på de breda skärmarna.
+NOT_ON_TABLETS = ("grottan", "gubben", "rummet", "syna")
 PHONE_SIZES = [(390, 844), (360, 640)]
 
 MEASURE = """
 (root, big) => {
-  const vw = innerWidth, vh = innerHeight, min = 0.035 * vh - 0.01;
+  const vw = innerWidth, vh = innerHeight;
+  // Minsta text räknas i storbildens enhet --u: 1 % av höjden på en bred skärm, mindre på en surfplatta (style.css).
+  const unit = vh > vw ? Math.min(0.0072 * vh, 0.011 * vw) : Math.min(0.01 * vh, 0.00625 * vw);
+  const min = 3.5 * unit - 0.01;
   const bad = new Set();
   let margin = Infinity;
   for (const el of root.querySelectorAll('*')) {
@@ -175,6 +190,59 @@ def jpeg_size(body):
 WIFI = {"WIFI_SSID": "Gästnätet på övervåningen jul 26", "WIFI_PASSWORD": "ett-langt-losenord-for-provet-0123456789"}
 
 
+# Öppnar en sida mot servern. Den har ett gästnät inställt; med wifi=False får sidan svaret att inget är inställt.
+def opener(browser, errors):
+    def open_page(path, w, h, wait, wifi=True):
+        page = browser.new_context(viewport={"width": w, "height": h}).new_page()
+        page.on("pageerror", lambda e: errors.append(f"{path}: {e}"))
+        if not wifi:
+            page.route("**/wifi", lambda route: route.fulfill(json={"ssid": None}))
+        page.route("**/bild/nu*", lambda route: route.fulfill(content_type="image/svg+xml", body=PHOTO))
+        page.route("**/foto/nu/*", lambda route: route.fulfill(content_type="image/svg+xml", body=PHOTO))
+        page.route("**/fotolinjen/*", lambda route: route.fulfill(content_type="image/svg+xml", body=PORTRAIT if "/hog" in route.request.url else PHOTO))
+        page.goto(URL + path)
+        page.wait_for_selector(wait)
+        page.wait_for_function("[...document.images].filter((i) => i.getAttribute('src')).every((i) => i.complete && i.naturalWidth)")
+        page.wait_for_timeout(300)
+        return page
+    return open_page
+
+
+# En del av kontrollen: alla lägen i en skärmstorlek, på storbilden eller på mobilen och värdsidan.
+def part(kind, w, h, statefile):
+    cases = json.loads(pathlib.Path(statefile).read_text())
+    size, failures, tightest, tall, errors = f"{w}x{h}", [], {}, {}, []
+    with sync_playwright() as p:
+        browser = p.chromium.launch(executable_path=os.environ.get("CHROME") or None, args=["--no-sandbox"])
+        open_page = opener(browser, errors)
+        if kind == "stage":
+            page = open_page("/scen", w, h, "#lobby .others:not(:empty)", False)
+            for c in cases:
+                if (w, h) in TABLETS and c["stage"]["game"] in NOT_ON_TABLETS:
+                    continue
+                res = page.evaluate(STAGE, {"state": c["stage"], "now": c["now"]})
+                failures += [f"storbild {size}, {c['name']}: {b}" for b in res["bad"]]
+                if size not in tightest or res["margin"] < tightest[size][1]:
+                    tightest[size] = (c["name"], res["margin"])
+                if SHOTS and w == 1920:
+                    page.screenshot(path=str(SHOTS / f"scen-{c['name']}.png"))
+        else:
+            page = open_page("/", w, h, "button.big")
+            host = open_page("/admin", w, h, "#pinform")
+            for c in cases:
+                views = [(f"mobil {role}", page, s, False) for role, s in c["phones"].items()] + [("värd", host, c["admin"], True)]
+                for label, pg, state, is_host in views:
+                    res = pg.evaluate(PHONE, {"state": state, "now": c["now"], "host": is_host})
+                    failures += [f"{label} {size}, {c['name']}: {b}" for b in res["bad"]]
+                    if not is_host and res["height"] > h and res["height"] > tall.get(label, ("", 0))[1]:
+                        tall[label] = (c["name"], res["height"])
+                    if SHOTS and w == 390:
+                        pg.screenshot(path=str(SHOTS / f"{label.replace(' ', '-')}-{c['name']}.png"), full_page=True)
+        browser.close()
+    failures += [f"fel i sidan: {e}" for e in errors]
+    print(json.dumps({"failures": failures, "tightest": tightest, "tall": [[size, label, name, height] for label, (name, height) in tall.items()]}))
+
+
 def main():
     data = json.loads(subprocess.check_output(["node", "tools/layoutcheck/states.js"], cwd=ROOT))
     cases = data["cases"]
@@ -196,20 +264,7 @@ def main():
             browser = p.chromium.launch(executable_path=os.environ.get("CHROME") or None, args=["--no-sandbox"])
             errors = []
 
-            # Servern har ett gästnät inställt. Med wifi=False får sidan svaret att inget är inställt.
-            def open_page(path, w, h, wait, wifi=True):
-                page = browser.new_context(viewport={"width": w, "height": h}).new_page()
-                page.on("pageerror", lambda e: errors.append(f"{path}: {e}"))
-                if not wifi:
-                    page.route("**/wifi", lambda route: route.fulfill(json={"ssid": None}))
-                page.route("**/bild/nu*", lambda route: route.fulfill(content_type="image/svg+xml", body=PHOTO))
-                page.route("**/foto/nu/*", lambda route: route.fulfill(content_type="image/svg+xml", body=PHOTO))
-                page.route("**/fotolinjen/*", lambda route: route.fulfill(content_type="image/svg+xml", body=PORTRAIT if "/hog" in route.request.url else PHOTO))
-                page.goto(URL + path)
-                page.wait_for_selector(wait)
-                page.wait_for_function("[...document.images].filter((i) => i.getAttribute('src')).every((i) => i.complete && i.naturalWidth)")
-                page.wait_for_timeout(300)
-                return page
+            open_page = opener(browser, errors)
 
             def check_lobby(w, h, teams, wifi):
                 size, label = f"{w}x{h}", f"lobbyn med {teams} lag" + (" och wifi-kod" if wifi else "")
@@ -226,35 +281,19 @@ def main():
                 return page
 
             for w, h in STAGE_SIZES:
-                size = f"{w}x{h}"
                 check_lobby(w, h, 6, True).context.close()
-                page = check_lobby(w, h, 6, False)
-                for c in cases:
-                    res = page.evaluate(STAGE, {"state": c["stage"], "now": c["now"]})
-                    failures += [f"storbild {size}, {c['name']}: {b}" for b in res["bad"]]
-                    if size not in tightest or res["margin"] < tightest[size][1]:
-                        tightest[size] = (c["name"], res["margin"])
-                    if SHOTS and w == 1920:
-                        page.screenshot(path=str(SHOTS / f"scen-{c['name']}.png"))
-                page.context.close()
-
-            for w, h in PHONE_SIZES:
-                size = f"{w}x{h}"
-                page = open_page("/", w, h, "button.big")
-                host = open_page("/admin", w, h, "#pinform")
-                for c in cases:
-                    views = [(f"mobil {role}", page, s, False) for role, s in c["phones"].items()] + [("värd", host, c["admin"], True)]
-                    for label, pg, state, is_host in views:
-                        res = pg.evaluate(PHONE, {"state": state, "now": c["now"], "host": is_host})
-                        failures += [f"{label} {size}, {c['name']}: {b}" for b in res["bad"]]
-                        if not is_host and res["height"] > h:
-                            key = (size, label)
-                            if res["height"] > tall.get(key, ("", 0))[1]:
-                                tall[key] = (c["name"], res["height"])
-                        if SHOTS and w == 390:
-                            pg.screenshot(path=str(SHOTS / f"{label.replace(' ', '-')}-{c['name']}.png"), full_page=True)
-                page.context.close()
-                host.context.close()
+                check_lobby(w, h, 6, False).context.close()
+            # Lägena, en process per skärmstorlek
+            statefile = pathlib.Path(tmp, "lagen.json")
+            cases = [c for c in cases if re.search(os.environ.get("LAGEN", ""), c["name"])]
+            statefile.write_text(json.dumps(cases))
+            jobs = [("stage", w, h) for w, h in STAGE_SIZES] + [("phone", w, h) for w, h in PHONE_SIZES]
+            run = lambda job: json.loads(subprocess.run([sys.executable, __file__, "--del", *map(str, job), str(statefile)], cwd=ROOT, stdout=subprocess.PIPE, check=True).stdout)
+            with concurrent.futures.ThreadPoolExecutor(max(2, os.cpu_count() or 2)) as pool:
+                for part in pool.map(run, jobs):
+                    failures += part["failures"]
+                    tightest.update(part["tightest"])
+                    tall.update({(size, label): (name, height) for size, label, name, height in part["tall"]})
 
             # Värden loggar in och minskar till fyra lag, som en riktig värd gör. Då får koderna mer plats.
             host = open_page("/admin", 390, 844, "#pinform")
@@ -494,4 +533,7 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    if sys.argv[1:2] == ["--del"]:
+        part(sys.argv[2], int(sys.argv[3]), int(sys.argv[4]), sys.argv[5])
+    else:
+        main()

@@ -2,9 +2,14 @@
 <html lang="sv">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>Sällskapsspel – storbild</title>
-<link rel="icon" href="data:,">
+<link rel="icon" href="/ikon-180.png">
+<link rel="apple-touch-icon" href="/ikon-180.png">
+<link rel="manifest" href="/app.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="stylesheet" href="/style.css">
 </head>
 <body class="stage">
@@ -35,6 +40,7 @@
 <script type="module">
 import { connect, esc, popups, runClocks, loadGame } from '/common.js';
 import { voteBoard, voting } from '/rosta.js';
+import { platta } from '/platta.js';
 
 const teams = document.getElementById('teams');
 const others = document.getElementById('others');
@@ -42,23 +48,18 @@ const game = document.getElementById('game');
 const voice = document.getElementById('voice');
 const vote = document.getElementById('vote');
 
-// Husets röst: webbläsarens talsyntes läser upp uppdraget. Den måste slås på med ett tryck.
+// Husets röst: webbläsarens talsyntes läser upp uppdraget, på den skärm som har ljudet (platta.js).
 let voiceOn = false;
 let spoken = '';
 function say(text) {
-  if (!voiceOn) return;
+  if (!voiceOn || !('speechSynthesis' in window)) return;
   const u = new SpeechSynthesisUtterance(text);
   u.lang = 'sv-SE';
   u.rate = 0.95;
   speechSynthesis.cancel();
   speechSynthesis.speak(u);
 }
-if (!('speechSynthesis' in window)) voice.hidden = true;
-voice.addEventListener('click', () => {
-  voiceOn = !voiceOn;
-  voice.textContent = voiceOn ? 'Ljud och röst är på' : 'Slå på ljud och röst';
-  say('Husets röst är på.');
-});
+voice.addEventListener('click', () => skarm.sound(!voiceOn));
 // Spelets vyer säger vad rösten ska läsa. Nyckeln ändras när det finns något nytt att säga.
 // En replik kan ha fler som sägs en stund senare (then), om inget annat har sagts under tiden.
 let later = [];
@@ -102,11 +103,21 @@ game.addEventListener('click', (e) => {
 const link = connect('stage', {
   onState(s) {
     last = s;
+    skarm.state(s);
     loadGame(s.game).then((m) => { if (s === last) draw(m, s); }, () => {});
+  },
+});
+const skarm = platta(link, {
+  onSound(on) {
+    if (on === voiceOn) return;
+    voiceOn = on;
+    voice.textContent = on ? 'Ljud och röst är på' : 'Slå på ljud och röst';
+    if (!on && 'speechSynthesis' in window) speechSynthesis.cancel();
   },
 });
 function draw(m, s) {
   current = m;
+  document.body.dataset.spel = s.game; // spelets egna färger och typsnitt
   const inGame = s.phase === 'game';
   const chosen = s.games.find((g) => g.id === s.game);
   document.getElementById('brand').textContent = (chosen?.name ?? 'Sällskapsspel').toUpperCase();
