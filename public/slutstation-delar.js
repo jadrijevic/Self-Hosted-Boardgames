@@ -144,7 +144,7 @@ export function clueText(g) {
   }).join(' ');
 }
 // Ju längre text, desto mindre bokstäver.
-export const sizeOf = (text) => { const n = text.trim().length; return n <= 42 ? 'xl' : n <= 78 ? 'l' : n <= 112 ? 'm' : n <= 165 ? 's' : 'xs'; };
+export const sizeOf = (text) => ['xl', 'l', 'm', 's', 'xs'][[30, 50, 80, 112].filter((n) => text.trim().length > n).length] + (text.trim().length > 165 ? ' xxs' : '');
 
 // ---- resväskan ----
 
@@ -166,7 +166,7 @@ export function suitcase(things, { fresh = null, at = 0, key = '', stickers = []
 export function tickets(list, { pick = null, chosen = null, votes = {} } = {}) {
   return `<ul class="tg-sex">${list.map((t) => {
     const who = votes[t.id] ?? '';
-    const inner = `<i class="pic">${t.pic}</i><b>${esc(t.name)}</b>${who ? `<small>${who}</small>` : ''}`;
+    const inner = `<i class="pic">${t.pic}</i><b${t.name.length > 7 ? ' class="lang"' : ''}>${esc(t.name)}</b>${who ? `<small>${who}</small>` : ''}`;
     const cls = `${t.crossed ? 'struken' : ''}${chosen === t.id ? ' vald' : ''}`;
     return `<li data-k="b:${esc(t.id)}" class="${cls}" style="--bg:${esc(t.bg)}">${pick && !t.crossed ? `<button ${pick(t.id)}>${inner}</button>` : `<div>${inner}</div>`}</li>`;
   }).join('')}</ul>`;
@@ -175,9 +175,10 @@ export function tickets(list, { pick = null, chosen = null, votes = {} } = {}) {
 // ---- kartan ----
 
 // points: orter att få med i bilden. Rutan anpassas efter dem och efter bildens form (aspect, bredd genom höjd). box är
-// en given ruta (frågan på plats), och grow förstorar den något och tar med lagens nålar när svaren visas.
+// en given ruta (frågan på plats), och grow förstorar den något och tar med lagens nålar när svaren visas. text är
+// namnens storlek, i hundradelar av kartans bredd.
 // Landet ritas en gång per ruta. Nålarna, ringarna och namnen ligger i en egen bild ovanpå och ritas om fritt.
-export function map({ points = [], pins = [], circle = null, ring = null, lines = [], aspect = 1.6, minKm = 1600, labels = [], box = null, tap = '', thick = 1, grow = 1 }) {
+export function map({ points = [], pins = [], circle = null, ring = null, lines = [], aspect = 1.6, minKm = 1600, labels = [], box = null, tap = '', thick = 1, grow = 1, text = 4.6 }) {
   const all = [...points, ...pins, ...(circle ? [circle] : [])].map((p) => project(p.lat, p.lon));
   if (circle) {
     const [cx, cy] = project(circle.lat, circle.lon);
@@ -220,7 +221,7 @@ export function map({ points = [], pins = [], circle = null, ring = null, lines 
   }
   const [hx, hy] = P(HOME);
   over += `<circle cx="${hx}" cy="${hy}" r="${u * 1.1 * thick}" class="tg-hem" style="stroke-width:${u * 0.4 * thick}"/>`;
-  over += place(labels.map((l) => ({ ...l, xy: P(l) })), { u, safe, cx, cy, h });
+  over += place(labels.map((l) => ({ ...l, xy: P(l) })), { u, safe, cx, cy, h, text });
   const vb = [cx - w / 2, cy - h / 2, w, h].map((n) => n.toFixed(2)).join(' ');
   const land = standing(`karta:${vb.replace(/ /g, '_')}`, 'tg-land', () => `<svg viewBox="${vb}" preserveAspectRatio="none" aria-hidden="true"><g transform="scale(.1)"><path d="${LAND}" style="stroke-width:${u * 2.4}"/><path class="sjo" d="${LAKES}"/></g></svg>`);
   return `<div class="tg-karta" style="--k:${aspect}">${land}<svg class="tg-over" ${tap} viewBox="${vb}" preserveAspectRatio="none" aria-hidden="true">${over}</svg></div>`;
@@ -228,12 +229,12 @@ export function map({ points = [], pins = [], circle = null, ring = null, lines 
 
 // Namnen på kartan. Ett namn står bredvid sin punkt om det ryms där, annars under eller över den, och flyttas undan
 // för namn som redan står där.
-function place(labels, { u, safe, cx, cy, h }) {
+function place(labels, { u, safe, cx, cy, h, text }) {
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
   const placed = [];
   return labels.map((l) => {
     const [x, y] = l.xy;
-    const size = u * (l.big ? 6 : 4.6);
+    const size = u * text * (l.big ? 1.3 : 1);
     const len = String(l.text).length * size * 0.56; // textens bredd, hellre för lång än för kort
     const roomLeft = x - u * 2.6 - safe.x0;
     const roomRight = safe.x1 - (x + u * 2.6);

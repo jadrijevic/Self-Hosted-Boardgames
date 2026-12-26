@@ -48,48 +48,57 @@ function ride(s, g) {
   const how = at <= -600 ? '' : !g.stop ? ' in' : at > 0 ? ' sen' : '';
   const letter = `<section class="tg-brev ${D.sizeOf(text)}${how}" data-k="brev:${g.since}" data-solo style="--d:${steady(`brev:${g.since}:${g.resumed?.n ?? ''}`, at)}">
     <header><b>Telegram</b><span>${g.points[g.station]}<small>poäng</small></span></header><p>${D.clueText(g)}</p></section>`;
-  const control = g.stop ? stopPanel(s, g) : '';
-  // Barnen väljer bland sex biljetter, som ligger framme hela resan. De vuxna får en karta mot slutet.
-  const map = !kids && t.circle ? D.map({ points: [D.HOME], circle: t.circle, ring: t.ring, aspect: 1.62, minKm: 900, thick: 1.4 }) : '';
+  const stop = g.stop ? stopPanel(s, g) : '';
+  // Barnen väljer bland sex biljetter, som ligger framme hela resan. Annars kommer en karta mot slutet.
+  const map = !kids && t.circle ? D.map({ points: [D.HOME], circle: t.circle, ring: t.ring, labels: [{ ...D.HOME, text: 'Säffle' }], aspect: 1.62, minKm: 900, thick: 1.4, text: 8 }) : '';
   const own = g.foto && !kids ? `<div class="tg-fotoram" data-clip>${D.photo(g, 'fyll')}</div>` : ''; // värdens eget foto klarnar station för station
   const pic = g.photo && !g.foto ? `<div class="tg-vykort">${D.photo(g)}</div>` : '';
-  const caption = t.ring ? `${milText(t.ring.km)} från Säffle` : 'Någonstans i ringen';
-  const side = kids ? `${status(s, g, true)}${D.tickets(t.tickets)}`
-    : `${status(s, g, Boolean(map || own))}${own ? `<div class="tg-bildkarta">${own}${map}</div>` : map ? `<div class="tg-kartram">${map}<p>${caption}</p></div>` : `<p class="tg-tips">${g.journey === 0 || g.station === 0 ? 'Dra i nödbromsen i mobilen när ni tror att ni vet. Tidigt ger mest.' : 'Vem vågar först?'}</p>`}`;
-  const sky = { dag: 'Där är det dag nu', skymning: 'Där skymmer det nu', natt: 'Där är det natt nu' }[t.sky] ?? '';
+  const top = kids ? D.tickets(t.tickets) : own ? `<div class="tg-bildkarta">${own}${map}</div>` : map ? `<div class="tg-kartram">${map}${pic}</div>`
+    : g.journey < 2 && !g.station ? '<p class="tg-tips">Vet ni redan? Dra i nödbromsen!</p>' : '';
   return `<div class="tg s-ride ${t.kind}${g.stop ? ' stopp' : ''}${flash ? ` skak${last % 2}` : ''}">${wood}
     <div class="tg-fonster" data-clip>${kids && g.foto ? `<div class="tg-bak">${D.photo(g, 'fyll')}</div>` : D.rideView(g)}<i class="tg-gardin v"></i><i class="tg-gardin h"></i></div><i class="tg-bord"></i>
-    <header class="tg-tavla" data-solo><p><small>Resa</small><b>${g.journey + 1} av ${g.journeys}</b></p>${D.track(s, g)}<p>${g.double ? '<b class="dubbel">Dubbla poäng</b>' : g.lage === 'blandat' ? `<b>${kindName(g.kind)}</b>` : ''}<small>${sky}</small></p></header>
-    ${kids && control ? control : letter}${kids ? pic : ''}<section class="tg-sida" data-solo>${!kids && control ? control : side + (kids ? '' : pic)}</section>
-    <section class="tg-vaska" data-solo>${D.suitcase(t.things, { fresh: t.things.length - 1, at: THING_AT - done, key: g.departed, stickers: g.history.map((h) => h.name) })}</section>
+    ${g.stop ? alarm(s, g) : board(s, g)}${kids && stop ? stop : letter}${kids ? pic : ''}
+    <section class="tg-sida" data-solo>${!kids && stop ? stop : `${top}${s.teams.length > 3 && (kids || map || own) ? '' : status(s, g, Boolean(kids || map || own))}`}</section>
+    <section class="tg-vaska" data-solo>${D.suitcase(t.things, { fresh: t.things.length - 1, at: THING_AT - done, key: g.departed })}</section>
     ${flash ? `<i class="tg-blixt" data-fix="blixt:${last}" style="--c:${col(s, Object.entries(g.tickets).find(([, k]) => k?.at === last)[0])}"></i>` : ''}</div>`;
 }
 
-// Lagen vid sidan av telegrammet: vilka de är, och om de har biljett. slim: en rad när kartan eller biljetterna tar platsen.
-function status(s, g, slim) {
-  const many = s.teams.length > 2;
-  return `<ul class="tg-lagen n${s.teams.length}${slim || many ? ' smal' : ''}">${s.teams.map((t) => {
-    const k = g.tickets[t.id];
-    const holds = person(s, g.crew?.brake?.[t.id]);
-    const line = !k ? (g.hurry.includes(t.id) ? 'vill ha nästa sak' : slim || many ? 'letar' : g.kind === 'barn' ? 'Barnen håller i bromsen' : holds ? `${esc(holds.name)} håller i bromsen` : 'letar vidare')
-      : !k.done ? 'väljer …' : `biljett: ${g.points[k.station]} p`;
-    return `<li data-k="lag:${esc(t.id)}" class="${k ? 'har' : ''}" style="--c:${esc(t.color)}">${slim || many ? '' : crowd(s, t.id, 4)}<p><b>${esc(t.name)}</b><small>${line}</small></p><em>${fmt(g.scores[t.id])}</em></li>`;
-  }).join('')}</ul>`;
+// Tavlan högst upp: vilken resa det är, linjen med tåget, och vad klockan är där vi ska vara.
+const SKY = { dag: 'Där är det dag nu', skymning: 'Där skymmer det nu', natt: 'Där är det natt nu' };
+const board = (s, g) => `<header class="tg-tavla" data-k="tavla" data-solo><p><small>Resa</small><b>${g.journey + 1} av ${g.journeys}</b></p>${D.track(s, g)}<p>${g.double ? '<b class="dubbel">Dubbla poäng</b>' : g.lage === 'blandat' ? `<b>${kindName(g.kind)}</b>` : ''}<small>${SKY[g.trip.sky] ?? ''}</small></p></header>`;
+
+// Biljetterna som det här stoppet gäller.
+const atStop = (s, g) => s.teams.map((t) => t.id).filter((id) => g.tickets[id] && (g.stop.final ? g.tickets[id].auto : g.tickets[id].at >= g.stop.at));
+
+// Någon har dragit i nödbromsen: tavlan blir en röd larmskylt, med konduktörens kommentar och klockan.
+function alarm(s, g) {
+  const st = g.stop;
+  const from = Math.max(st.at, ...atStop(s, g).map((id) => g.tickets[id].doneAt ?? g.tickets[id].at ?? 0));
+  return `<header class="tg-larm${st.final ? ' final' : ''}" data-k="larm:${st.at}" data-solo>${saker(st.final ? 'klocka' : 'kontrollant')}<b>${st.final ? 'Sista chansen!' : 'Nödbroms!'}</b><p>${st.final ? `Ni som är kvar gissar nu, för ${g.points[g.station]} poäng.` : st.line ? esc(brakeText(st.line, s.teams)) : ''}</p>${ring(st.until, Math.max(1000, st.until - from), g.now)}</header>`;
 }
 
-// Tåget står. Skylten säger vem som drog, biljetten vad den är värd, och de andra lagen är kontrollanter.
+// Biljetten, vad den är värd, och frågan till de andra lagen: är den giltig?
 function stopPanel(s, g) {
-  const st = g.stop;
-  const here = s.teams.map((t) => t.id).filter((id) => g.tickets[id] && (st.final ? !g.tickets[id].done || g.tickets[id].auto : g.tickets[id].at >= st.at));
+  const here = atStop(s, g);
   const open = g.stamp.open;
   const done = Object.keys(g.stamp.done).filter((by) => here.includes(g.stamp.done[by]));
-  const pts = g.points[g.station];
-  const title = st.final ? 'Sista chansen!' : 'Nödbroms!';
-  const said = st.final ? `Ni som är kvar gissar nu, för ${pts} poäng.` : st.line ? esc(brakeText(st.line, s.teams)) : '';
-  const cards = here.map((id) => `<li data-k="har:${esc(id)}" class="${g.tickets[id].done ? 'klar' : ''}" style="--c:${col(s, id)}">${here.length > 2 ? '' : crowd(s, id, 3)}<p><b>${D.teamName(s, id)}</b><small>${g.tickets[id].done ? 'har valt' : 'väljer vart …'}</small></p><em>${g.points[g.tickets[id].station]}<small>poäng</small></em></li>`).join('');
-  const jury = open.length || done.length ? `<div class="tg-fraga"><p>${here.length > 1 ? 'Är biljetterna giltiga?' : 'Är biljetten giltig?'}</p><span>${done.map((id) => `<i class="stamplat" data-k="j:${esc(id)}" style="--c:${col(s, id)}">${D.teamName(s, id)} har stämplat</i>`).join('')}${open.map((id) => `<i data-k="j:${esc(id)}" style="--c:${col(s, id)}">${D.teamName(s, id)} stämplar</i>`).join('')}</span></div>` : '';
-  return `<section class="tg-stopp${st.final ? ' final' : ''}" data-k="stopp:${st.at}" data-solo><header>${saker(st.final ? 'klocka' : 'kontrollant')}<p><b>${title}</b><span>${said}</span></p>${ring(st.until, Math.max(1000, st.until - Math.max(st.at, ...here.map((id) => g.tickets[id].doneAt ?? g.tickets[id].at ?? 0))), g.now)}</header>
-    <ul class="tg-har n${here.length}">${cards}</ul>${jury}</section>`;
+  const cards = here.map((id) => `<li data-k="har:${esc(id)}" class="${g.tickets[id].done ? 'klar' : 'valjer'}" style="--c:${col(s, id)}">${here.length > 1 ? '' : crowd(s, id, 4)}<p><b>${D.teamName(s, id)}</b>${here.length > 2 ? '' : `<small>${g.tickets[id].done ? 'har valt' : 'väljer vart …'}</small>`}</p><em>${g.points[g.tickets[id].station]}<small>poäng</small></em></li>`).join('');
+  // Är lagen många räcker det med hur många som har stämplat.
+  const jurors = s.teams.map((t) => t.id).filter((id) => open.includes(id) || done.includes(id));
+  const who = jurors.length > 2 ? `<i class="antal">${done.length} av ${jurors.length} har stämplat</i>` : jurors.map((id) => `<i class="${done.includes(id) ? 'stamplat' : ''}" data-k="j:${esc(id)}" style="--c:${col(s, id)}">${D.teamName(s, id)}${done.includes(id) ? ' har stämplat' : ' stämplar i mobilen'}</i>`).join('');
+  const jury = jurors.length ? `<div class="tg-fraga"><p>${here.length > 1 ? 'Är biljetterna giltiga?' : 'Är biljetten giltig?'}</p><div>${D.stampMark(true)}<i>eller</i>${D.stampMark(false)}</div><span>${who}</span></div>` : '';
+  return `<section class="tg-stopp" data-k="stopp:${g.stop.at}"${g.kind === 'barn' ? ' data-solo' : ''}><ul class="tg-har n${here.length}">${cards}</ul>${jury}</section>`;
+}
+
+// Lagen: vilka de är, vem som håller i bromsen och om de har biljett. slim: en rad per lag när platsen behövs till annat.
+function status(s, g, slim) {
+  const small = slim || s.teams.length > 2;
+  return `<ul class="tg-lagen n${s.teams.length}${small ? ' smal' : ''}">${s.teams.map((t) => {
+    const k = g.tickets[t.id];
+    const p = person(s, g.crew?.brake?.[t.id]);
+    const line = !k ? (g.hurry.includes(t.id) ? 'vill ha nästa sak' : p ? `${esc(p.name)} bromsar` : 'letar') : !k.done ? 'väljer …' : 'har biljett';
+    return `<li data-k="lag:${esc(t.id)}" class="${k ? 'har' : ''}" style="--c:${esc(t.color)}">${small ? '' : crowd(s, t.id, 4)}<b>${esc(t.name)}</b>${small ? '' : `<small>${line}</small>`}${k ? `<u>${g.points[k.station]} p</u>` : ''}<em>${fmt(g.scores[t.id])}</em></li>`;
+  }).join('')}</ul>`;
 }
 
 // ---- framme ----

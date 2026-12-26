@@ -1,0 +1,152 @@
+// Spellägen ur Slutstation att prova layouten med: varje steg i kvällen med två, tre och sex lag, de längsta
+// ledtrådarna, namnen och resmålen, och kvällens program med värdens foton.
+import { RESMAL } from '../../games/slutstation/resmal.js';
+import { adultLadder, drawable } from '../../games/slutstation/ledtradar.js';
+import { drawnQuestion } from '../../games/slutstation/plats.js';
+import { seeded } from '../../test/helpers.js';
+
+const SPEAKER = { id: 'media_player.vardagsrummet', name: 'Vardagsrummets stora högtalare' };
+
+// De längsta ledtrådarna som en lottad resa kan få, station för station, räknat i tecken.
+const longest = [0, 1, 2].map((i) => {
+  let best = '';
+  for (const d of drawable(RESMAL)) for (let k = 0; k < 12; k++) {
+    const { text } = adultLadder(d, Date.UTC(2026, k, 15, 9 + (k % 3) * 5), seeded(k + 1)).clues[i];
+    if (text.length > best.length) best = text;
+  }
+  return best;
+});
+// Sakerna med de längsta namnen.
+const LONG_THINGS = ['forstoringsglas', 'frihetsgudinnan', 'solglasogon', 'bergodalbana', 'spelkontroll'];
+
+export function slutstation({ setup, snap, longNames }) {
+  // Två lag är det vanliga: en barnresa och en resa för alla, med tullen och musiken emellan.
+  for (const n of [2, 3, 6]) {
+    const g = setup(n, 4);
+    if (n > 2) longNames(g);
+    const name = `${n}lag`;
+    g.admin({ t: 'setGame', game: 'slutstation' });
+    if (n === 3) { g.room.speakers = [SPEAKER]; g.admin({ t: 'setHogtalare', id: SPEAKER.id }); }
+    g.admin({ t: 'start' });
+    const ids = g.room.teams.map((t) => t.id);
+    const s = g.room.slutstation;
+    const look = (what, ms = 0) => { g.clock.add(ms); snap(g, `${name}-${what}`); };
+    look('intro', 2000);
+    g.admin({ t: 'next' });
+    for (let k = 0; k < 2; k++) {
+      const { kind } = s.trip;
+      if (n === 6) {
+        if (kind === 'vuxen') s.trip.clues.slice(0, 3).forEach((c, i) => { c.text = longest[i]; });
+        s.trip.things.forEach((x, i) => { x.id = LONG_THINGS[i]; });
+      }
+      const wrong = kind === 'barn' ? s.trip.tickets.find((x) => x !== s.trip.id) : ['sankt-petersburg', 'rom'].find((x) => x !== s.trip.id);
+      look(`${kind}-station1`, 6000);
+      g.as(ids[1], { t: 'hurry' });
+      // Laget bromsar, och ångrar sig sedan mot slutet av resan.
+      g.as(ids[0], { t: 'brake' });
+      look(`${kind}-broms`, 600);
+      if (n === 6) for (const id of ids.slice(1, 4)) g.as(id, { t: 'brake' });
+      g.as(ids[0], { t: 'pick', id: wrong });
+      look(`${kind}-valjer`, 2600);
+      for (const id of n === 6 ? ids.slice(0, 4) : ids.slice(0, 1)) { g.as(id, { t: 'pick', id: id === ids[2] ? s.trip.id : wrong }); g.as(id, { t: 'done' }); }
+      look(`${kind}-kontroll`, 1200);
+      g.as(ids.at(-1), { t: 'stamp', on: ids[0], ok: k === 0 });
+      g.admin({ t: 'next' });
+      look(`${kind}-vidare`, 2500);
+      g.admin({ t: 'next' });
+      look(`${kind}-station2`, 6000);
+      g.admin({ t: 'next' });
+      look(`${kind}-station3`, 6000);
+      if (n !== 6) {
+        g.as(ids[1], { t: 'brake' });
+        g.as(ids[1], { t: 'pick', id: s.trip.id });
+        g.as(ids[1], { t: 'done' });
+        g.clock.add(1500);
+        g.as(ids[0], { t: 'stamp', on: ids[1], ok: true });
+        g.admin({ t: 'next' });
+      }
+      while (s.step === 'ride' && s.station < 3) g.admin({ t: 'next' });
+      if (s.step === 'ride') look(`${kind}-station4`, 6000);
+      while (s.step === 'ride' && s.station < 4) g.admin({ t: 'next' });
+      if (s.step === 'ride') look(`${kind}-station5`, 7000);
+      if (s.step === 'ride') { g.admin({ t: 'next' }); if (s.step === 'ride') look(`${kind}-sista`, 3000); }
+      while (s.step === 'ride') g.admin({ t: 'next' });
+      look(`${kind}-framme`, 3000);
+      look(`${kind}-framme-biljett`, 5200);
+      look(`${kind}-framme-klar`, 30_000);
+      if (n === 6) { const last = s.results.at(-1); last.name = kind === 'barn' ? 'Wallabyland' : 'Köpenhamn Mw'; look(`${kind}-framme-langst`); }
+      g.admin({ t: 'next' });
+      if (s.step === 'hide') {
+        g.as(ids[0], { t: 'hide', bag: 'ryggsack' });
+        look('tull-gommer', 3000);
+        for (const id of ids.slice(1)) g.as(id, { t: 'hide', bag: 'portfolj' });
+        g.admin({ t: 'next' });
+        g.as(ids[0], { t: 'open', bag: 'portfolj' });
+        look('tull-letar', 5000);
+        for (const id of ids.slice(1)) g.as(id, { t: 'open', bag: 'portfolj' });
+        g.admin({ t: 'next' });
+        look('tull-oppnar', 4200);
+        look('tull-klar', 30_000);
+      } else quiz(g, ids, look, s.q.kind);
+      g.admin({ t: 'next' });
+      if (s.step === 'platform') look(`perrong-${s.kinds[s.journey]}`, 4000);
+      g.admin({ t: 'next' });
+    }
+    // De frågor som inte kom av sig själva: kartan, melodin och låten.
+    for (const kind of ['karta', 'musik']) {
+      Object.assign(s, { step: 'quiz', since: g.clock.now, endsAt: g.clock.now + 25_000, answers: {}, done: {}, q: { ...drawnQuestion(g.room, kind, seeded(3)), n: 0, of: 1 } });
+      quiz(g, ids, look, `extra-${s.q.kind}`);
+    }
+    s.scores = Object.fromEntries(ids.map((id, i) => [id, [48, 31, 30, 12, 2, 0][i]]));
+    Object.assign(s, { step: 'end', since: g.clock.now, endsAt: null });
+    look('slut', 3000);
+  }
+
+  // Kvällens program: de skrivna ledtrådarna är de längsta, tre frågor kommer efter varje resa, och två av resorna har
+  // värdens foton. Upphovsmannens namn är så långt som servern tar emot.
+  const g = setup(2, 4);
+  g.admin({ t: 'setGame', game: 'slutstation' });
+  g.admin({ t: 'setProgram', id: 'jul2026' });
+  for (const n of [2, 3]) g.admin({ t: 'foto', key: `jul2026-${n}`, by: 'Matti&Keti; Lorenz.King at Giessen.university.de och Karl-Johan Andersson-Lindqvist', licens: 'CC BY-SA 4.0' });
+  g.admin({ t: 'start' });
+  const s = g.room.slutstation;
+  const ids = g.room.teams.map((t) => t.id);
+  for (let n = 0; n < s.journeys; n++) {
+    while (!(s.step === 'ride' && s.journey === n)) g.admin({ t: 'next' });
+    const look = (what, ms = 0) => { g.clock.add(ms); snap(g, `program-resa${n + 1}-${what}`); };
+    const { kind } = s.trip;
+    for (let st = 0; st < 5; st++) {
+      look(`station${st + 1}`, 16_000);
+      if (st === 1) {
+        g.as(ids[0], { t: 'brake' });
+        g.as(ids[0], { t: 'pick', id: s.trip.id });
+        look('broms', 2500);
+        g.as(ids[0], { t: 'done' });
+        g.admin({ t: 'next' });
+      }
+      g.admin({ t: 'next' });
+    }
+    if (s.step === 'ride') { g.as(ids[1], { t: 'pick', id: kind === 'barn' ? s.trip.id : 'sankt-petersburg' }); g.as(ids[1], { t: 'done' }); }
+    while (s.step === 'ride') g.admin({ t: 'next' });
+    look('framme-forklaring', 14_500);
+    look('framme-klar', 60_000);
+    g.admin({ t: 'next' });
+    for (let k = 0; k < 3; k++) { quiz(g, ids, look, `fraga${k + 1}`); g.admin({ t: 'next' }); }
+  }
+}
+
+// En fråga på plats: några lag har svarat och ett är klart, och sedan svaren. Nålarna står inom kartan.
+function quiz(g, ids, look, name) {
+  const s = g.room.slutstation;
+  const { q } = s;
+  const target = Array.isArray(q.answer.n) ? q.answer.n[0] : q.answer.n; // svaret kan vara ett spann
+  ids.slice(0, Math.max(2, ids.length - 1)).forEach((id, i) => {
+    if (q.input === 'pick') g.as(id, { t: 'answer', pick: i % 2 ? (q.answer.i + i) % 4 : q.answer.i });
+    else if (q.input === 'number') g.as(id, { t: 'answer', n: Math.round(Math.min(q.max, Math.max(q.min, target + (i - 2) * 7))) });
+    else g.as(id, { t: 'answer', lat: q.answer.lat + (i - 1) * 2.4, lon: q.answer.lon + (i - 0.6) * 4 });
+  });
+  g.as(ids[1], { t: 'done' });
+  look(`${name}-fraga`, 5000);
+  g.admin({ t: 'next' });
+  look(`${name}-svar`, 7000);
+}

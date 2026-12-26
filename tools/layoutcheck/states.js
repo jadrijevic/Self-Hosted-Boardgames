@@ -5,11 +5,10 @@
 import { addDevice, atEnd, tick, viewFor } from '../../server/room.js';
 import { TASKS, taskById, phrase } from '../../games/syna/tasks.js';
 import { setup as empty, seeded } from '../../test/helpers.js';
-import { platsQuestion, adultLadder, drawable } from '../../games/slutstation/game.js';
-import { RESMAL } from '../../games/slutstation/resmal.js';
 import { insertAt } from '../../games/latlinjen/game.js';
 import { LATAR } from '../../games/latlinjen/latar.js';
 import { PROGRAM } from '../../games/slutstation/program.js';
+import { slutstation } from './slutstation.js';
 import { CATS, SAKER } from '../../public/kludd-bilder.js';
 import { STEG } from '../../public/foto.js';
 
@@ -41,9 +40,8 @@ function snap(g, name) {
   if (room.latlinjen?.steal) { phones.rival = as(room.teams[1].id); if (room.teams[2]) phones.pank = as(room.teams[2].id); }
   // Kludd: lagets andra mobil, och en mobil i det andra laget.
   if (room.kludd) { phones.rival = as(room.teams[1].id); if (room.devices[`tok-${room.teams[0].id}2`]) phones.andra = as(`${room.teams[0].id}2`); }
-  // Slutstation vid en nödbroms: också ett lag som svarar medan tåget står stilla.
-  const answering = room.slutstation?.stop ? room.teams.map((t) => t.id).find((id) => room.slutstation.locked[id]?.done === false) : null;
-  if (answering) phones.svarar = as(answering);
+  // Slutstation: också laget som inte bromsade eller som öppnar väskan, och en mobil till i laget.
+  if (room.slutstation) phones.rival = as(room.teams[1].id);
   // Syna: laget som har budet och går upp på scenen, laget som synade och dömer, och ett som tittar på.
   if (room.syna?.bid) {
     const { bid, caller } = room.syna;
@@ -323,185 +321,8 @@ for (const teams of [2, 6]) {
   }
 }
 
-// 8. Slutstation med sex lag och långa namn: en barnresa och en vuxenresa i varje steg. Tre lag drar i
-// nödbromsen vid samma station (flest flaggor och flest namn i raden på en gång), de andra tre svarar i
-// sista chansen, och sedan framme med gissningar långt bort och slutet.
-{
-  const g = setup(6, 4);
-  longNames(g);
-  g.admin({ t: 'setGame', game: 'slutstation' });
-  // En högtalare med långt namn, så att den tredje frågan blir en riktig låt.
-  g.room.speakers = [{ id: 'media_player.vardagsrummet', name: 'Vardagsrummets stora högtalare' }];
-  g.admin({ t: 'setHogtalare', id: 'media_player.vardagsrummet' });
-  // Hemresan med det längsta namnet och de längsta ledtrådarna som går att skriva in.
-  g.admin({ t: 'hemresaAdd', name: 'Farmor och farfars sommarstuga', lat: 59.75, lon: 13.2, clues: ['Här firade vi midsommar varje år när pappa och farbror Anders var små.', 'Kort ledtråd.'] });
-  g.admin({ t: 'start' });
-  snap(g, 'intro');
-  const s = g.room.slutstation;
-  const ids = g.room.teams.map((t) => t.id);
-  g.admin({ t: 'next' });
-  // De längsta ledtrådarna som en lottad vuxenresa kan få, station för station, räknat i tecken. Med
-  // dem prövas storbilden och mobilerna med det värsta fallet och inte bara med det som slumpen gav här.
-  const longest = [0, 1, 2, 3].map((i) => {
-    let best = '';
-    for (const d of drawable(RESMAL)) {
-      for (let k = 0; k < 30; k++) {
-        const t = adultLadder(d, Date.UTC(2026, k % 12, 15, 9 + (k % 3) * 5), seeded(k + 1)).clues[i].text;
-        if (t.length > best.length) best = t;
-      }
-    }
-    return best;
-  });
-  for (let k = 0; k < 2; k++) {
-    const kind = s.trip.kind;
-    if (kind === 'vuxen') s.trip.clues.slice(0, 4).forEach((c, i) => { c.text = longest[i]; });
-    const pickOf = (i) => (kind === 'barn' ? s.trip.tickets[i % 6] : ['rom', 'sankt-petersburg', 'buenos-aires', 'los-angeles', 'vatikanstaten', 'kopenhamn'][i]);
-    snap(g, `${kind}-station1`);
-    // Hälften av lagen drar i nödbromsen vid första stationen: först blinkar storbilden, sedan står
-    // tåget stilla medan de svarar. Ett lag har valt orten med det längsta namnet.
-    ids.slice(1, 4).forEach((id) => g.as(id, { t: 'brake' }));
-    g.clock.add(1000); // skakningen är över, blinken syns
-    snap(g, `${kind}-broms`);
-    g.clock.add(3300);
-    g.as(ids[1], { t: 'pick', id: pickOf(1) });
-    snap(g, `${kind}-stopp`);
-    ids.slice(1, 4).forEach((id, i) => { g.as(id, { t: 'pick', id: pickOf(i + 1) }); g.as(id, { t: 'klar' }); });
-    g.clock.add(3000);
-    g.admin({ t: 'next' }); // tåget rullar vidare
-    snap(g, `${kind}-vidare`);
-    g.admin({ t: 'next' });
-    g.admin({ t: 'next' });
-    snap(g, `${kind}-station3`);
-    g.admin({ t: 'next' });
-    snap(g, `${kind}-station4`);
-    g.admin({ t: 'next' });
-    snap(g, `${kind}-station5`);
-    // Sista chansen: de tre lag som aldrig bromsade svarar samtidigt.
-    g.admin({ t: 'next' });
-    g.clock.add(4000);
-    // I barnresan är alla biljetter utom den rätta strukna vid det här laget.
-    [0, 4, 5].forEach((i) => g.as(ids[i], { t: 'pick', id: kind === 'barn' ? s.trip.id : pickOf(i) }));
-    snap(g, `${kind}-sista`);
-    g.admin({ t: 'next' });
-    snap(g, `${kind}-framme`);
-    // Lagens svar visas ett i taget. Här har de flesta kommit fram, och konfettin har landat.
-    g.clock.add(15_000);
-    snap(g, `${kind}-framme-svar`);
-    g.admin({ t: 'next' });
-    // Frågan på plats: hälften av lagen har svarat, sedan svaren. Nålarna står inom kartan som mobilen
-    // visar, kring det rätta svaret: en mobil kan inte sätta en nål utanför sin egen karta.
-    ids.slice(0, 3).forEach((id, i) => g.as(id, s.q.input === 'year' ? { t: 'svar', year: 1900 + i * 37 } : { t: 'svar', lat: s.q.answer.lat + (i - 1) * 3, lon: s.q.answer.lon + (i - 1) * 4 }));
-    g.as(ids[0], { t: 'klar' });
-    snap(g, `plats-${s.q.kind}`);
-    g.admin({ t: 'next' });
-    snap(g, `platssvar-${s.q.kind}`);
-    g.admin({ t: 'next' });
-  }
-  // Den tredje sortens fråga: en riktig låt, i båda formerna (årtal och karta), och sedan melodin som
-  // tar över när låten inte hörs. Frågan byggs om här för att få med båda formerna.
-  while (s.step === 'ride') g.admin({ t: 'next' });
-  g.admin({ t: 'next' });
-  const answerAll = () => ids.slice(0, 4).forEach((id, i) => g.as(id, s.q.input === 'year' ? { t: 'svar', year: 1950 + i * 11 } : { t: 'svar', lat: s.q.answer.lat + (i - 1.5) * 4, lon: s.q.answer.lon + (i - 1.5) * 7 }));
-  for (const input of ['year', 'map']) {
-    let tries = 0;
-    while (s.q.input !== input && tries++ < 50) s.q = platsQuestion(s, Math.random);
-    s.answers = {};
-    s.done = {};
-    answerAll();
-    snap(g, `plats-${s.q.kind}-${input}`);
-    g.admin({ t: 'next' });
-    snap(g, `platssvar-${s.q.kind}-${input}`);
-    s.step = 'plats';
-  }
-  g.admin({ t: 'ljud', ok: false });
-  answerAll();
-  snap(g, `plats-${s.q.kind}`);
-  g.admin({ t: 'next' });
-  snap(g, `platssvar-${s.q.kind}`);
-  s.journey = s.journeys - 1;
-  s.step = 'arrive';
-  s.scores = Object.fromEntries(ids.map((id, i) => [id, [48, 48, 30, 12, 2, 0][i]]));
-  while (s.step !== 'end') g.admin({ t: 'next' }); // förbi frågan på plats
-  snap(g, 'end');
-  // Hemresan: nålar från hälften av lagen, sista ledtråden, och framme.
-  g.admin({ t: 'next' });
-  ids.slice(0, 3).forEach((id, i) => g.as(id, { t: 'hemsvar', lat: 59 + i * 0.4, lon: 13 + i * 0.6 }));
-  while (s.station < s.hemClues.length - 1) g.admin({ t: 'next' });
-  snap(g, 'hem');
-  g.admin({ t: 'next' });
-  snap(g, 'hemma');
-}
-
-// 8b. Slutstation med kvällens program: alla fyra resorna. Vuxenresornas skrivna ledtrådar är kvällens
-// längsta texter, och ritas vid varje station både medan tåget rullar och under en nödbroms, där skylten
-// överst är som högst. Vid ankomsten förklaras ledtrådarna en i taget före svaren. Sex lag med långa
-// namn, som har svarat vid olika stationer.
-{
-  const g = setup(6, 4);
-  longNames(g);
-  g.admin({ t: 'setGame', game: 'slutstation' });
-  g.admin({ t: 'setProgram', id: 'jul2026' });
-  // Värden har lagt upp foton till den andra och den tredje resan, en vuxenresa och en barnresa. Då står
-  // fotot bredvid ledtråden och fyller ankomsten. De två andra resorna ritas utan foto.
-  // Upphovsmannen är så lång som servern tar emot, 80 tecken: raden under fotot ska rymmas ändå.
-  for (const n of [2, 3]) g.admin({ t: 'foto', key: `jul2026-${n}`, by: 'Matti&Keti; Lorenz.King at Giessen.university.de och Karl-Johan Andersson-Lindqvist', licens: 'CC BY-SA 4.0' });
-  g.admin({ t: 'start' });
-  const s = g.room.slutstation;
-  const ids = g.room.teams.map((t) => t.id);
-  for (let n = 0; n < 4; n++) {
-    while (!(s.step === 'ride' && s.journey === n)) g.admin({ t: 'next' });
-    const kind = s.trip.kind;
-    const label = `program-resa${n + 1}`;
-    const wrong = kind === 'barn' ? s.trip.tickets.find((x) => x !== s.trip.id) : 'sankt-petersburg';
-    for (let st = 0; st < (kind === 'barn' ? 2 : 5); st++) {
-      // Sex sekunder in på stationen: de första trådarna har kommit, den sista är på väg.
-      g.clock.add(6000);
-      snap(g, `${label}-station${st + 1}`);
-      g.as(ids[st], { t: 'brake' });
-      g.clock.add(4300);
-      if (kind === 'vuxen') snap(g, `${label}-stopp${st + 1}`);
-      g.as(ids[st], { t: 'pick', id: st === 1 ? wrong : s.trip.id });
-      g.as(ids[st], { t: 'klar' });
-      g.clock.add(3000);
-      g.admin({ t: 'next' }); // tåget rullar vidare
-      g.admin({ t: 'next' }); // nästa station
-    }
-    while (s.step === 'ride') g.admin({ t: 'next' });
-    // Första förklaringen står på storbilden.
-    g.clock.add(6400);
-    snap(g, `${label}-framme-forklaring`);
-    // Alla förklaringar är lästa och svaren visas.
-    g.clock.add(kind === 'barn' ? 12_000 : 26_000);
-    snap(g, `${label}-framme-svar`);
-    if (n < 2) {
-      // Samma ankomst med det längsta namnet i banken, som ska rymmas bredvid kartan. Namnen har också
-      // de bredaste bokstäverna, M och W, som ska rymmas i tavlans rutor.
-      const long = JSON.parse(JSON.stringify(cases.at(-1)));
-      long.name = `slutstation-${label}-framme-langst`;
-      for (const v of [long.stage, long.admin, ...Object.values(long.phones)]) v.slutstation.arrived.name = kind === 'barn' ? 'Wallabyland' : 'Köpenhamn Mw';
-      cases.push(long);
-    }
-    // Resans tre frågor på plats: bilden, talet och kartan. Först medan lagen svarar (två är klara,
-    // tre har valt, bland dem laget vars mobil ritas, och ett har inte svarat), sedan med svaren.
-    g.admin({ t: 'next' });
-    for (let k = 0; k < 3; k++) {
-      const q = s.q;
-      const target = Array.isArray(q.answer?.n) ? q.answer.n[0] : q.answer?.n; // svaret kan vara ett spann
-      ids.slice(0, 5).forEach((id, i) => {
-        if (q.input === 'pick') g.as(id, { t: 'svar', pick: i < 3 ? q.answer.i : (q.answer.i + i) % 4 });
-        else if (q.input === 'number') g.as(id, { t: 'svar', n: Math.round(Math.min(q.max, Math.max(q.min, target + (i - 2) * 7))) });
-        else g.as(id, { t: 'svar', lat: q.answer.lat + (i - 2) * 3, lon: q.answer.lon + (i - 1) * 4 });
-        if (i === 1 || i === 2) g.as(id, { t: 'klar' });
-      });
-      g.clock.add(5000);
-      snap(g, `${label}-plats${k + 1}`);
-      g.admin({ t: 'next' });
-      g.clock.add(7000);
-      snap(g, `${label}-platssvar${k + 1}`);
-      g.admin({ t: 'next' });
-    }
-  }
-}
+// 8. Slutstation. Lägena byggs i slutstation.js.
+slutstation({ setup, snap, longNames });
 
 // 9. Låtlinjen med sex lag och långa namn: linjer med nio låtar (en från målet), den längsta titeln
 // som text, ett svar där varje sorts utfall finns med och alla når målet, och slutet med utmärkelser.
