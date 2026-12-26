@@ -10,12 +10,12 @@ import { seeded } from './helpers.js';
 // Alla spels meddelandetyper och några till. Varje spel får också de andras.
 const TYPES = ['next', 'endGame', 'start', 'reset', 'hello', 'ping', 'setGame', 'choose', 'leave', 'kick', 'renameTeam', 'setTeamCount', 'vote', 'voteClose', 'voteReset', 'paus', 'paus', 'provaHus', 'ljudskarm', 'setLjus', 'setLjusrum', 'setHogtalare', 'setKonduktor', 'setLage', 'lok',
   'card', 'raise', 'call', 'believe', 'go', 'count', 'check', 'broke', 'correct', 'skip', 'verdict', 'redeal',
-  'stay', 'home', 'guess', 'people', 'who', 'redo', 'swap', 'answer', 'stroke', 'undoStroke', 'clearPart', 'donePart',
+  'stay', 'home', 'guess', 'people', 'who', 'redo', 'swap', 'answer', 'stroke', 'undo', 'clear', 'done', 'open', 'blot', 'heart', 'drawers',
   'pick', 'brake', 'pause', 'setResor', 'svar', 'klar', 'setPlats', 'ljud', 'foto', 'fotoBort', 'hemsvar', 'hemresaAdd', 'hemresaDel', 'setHemresa', 'setProgram',
   'place', 'artist', 'buy', 'lock', 'replay', 'setMal', 'steal', 'pass', 'setSteal', 'setKort', 'setTempo', 'more', 'bank',
   'okänd', undefined, null, 5, {}, '__proto__', 'constructor', 'toString'];
-const KEYS = ['kort', 'tempo', 'team', 'value', 'points', 'part', 'word', 'option', 'count', 'game', 'role', 'on', 'id', 'n', 'lat', 'lon', 'year', 'slot', 'name', 'pick', 'key', 'by', 'd', 'i', 'w', 'yes', 'made', 'lage', 'device', 'target', 'kind', 'pin', 'token', '__proto__', 'constructor'];
-const ODD = [undefined, null, 0, -1, 1, 2, 3, 7, 1e9, -1e9, NaN, Infinity, 0.5, '', 'x', 'rod', 'bla', 'gron', 'team', 'audience', 'judge', 'flip', 'lika', 'hand', 'who:rod', '__proto__', 'constructor', 'hasOwnProperty', [], [1], {}, { a: 1 }, [[1, 2, 3]], [[0, 0, 1000, 1000]], true, false, 'foton', 'hets', 'barn', 'a'.repeat(5000), '<script>', 'dev-rod'];
+const KEYS = ['paper', 'cat', 'c', 'more', 'kort', 'tempo', 'team', 'value', 'points', 'part', 'word', 'option', 'count', 'game', 'role', 'on', 'id', 'n', 'lat', 'lon', 'year', 'slot', 'name', 'pick', 'key', 'by', 'd', 'i', 'w', 'yes', 'made', 'lage', 'device', 'target', 'kind', 'pin', 'token', '__proto__', 'constructor'];
+const ODD = [undefined, null, 0, -1, 1, 2, 3, 7, 1e9, -1e9, NaN, Infinity, 0.5, '', 'x', 'rod', 'bla', 'gron', 'team', 'audience', 'judge', 'flip', 'lika', 'hand', 'who:rod', '__proto__', 'constructor', 'hasOwnProperty', [], [1], {}, { a: 1 }, [[1, 2, 3]], [[0, 0, 1000, 1000]], true, false, 'foton', 'hets', 'barn', 'ko', 'nose', 'rod-0', 'drawers:4', 'a'.repeat(5000), '<script>', 'dev-rod'];
 
 // Som meddelandet ser ut efter JSON över nätet. Servern släpper bara igenom objekt.
 const wire = (value) => { const json = JSON.stringify(value); return json === undefined ? undefined : JSON.parse(json); };
@@ -24,7 +24,11 @@ const wire = (value) => { const json = JSON.stringify(value); return json === un
 const STEPS = {
   syna: ['intro', 'choose', 'lot', 'auction', 'sold', 'vote', 'ready', 'countdown', 'look', 'play', 'verdict', 'end'],
   rummet: ['intro', 'card', 'guess', 'try', 'countdown', 'count', 'who', 'result', 'end'],
+  kludd: ['intro', 'card', 'draw', 'blot', 'splat', 'guess', 'show', 'score', 'end'],
 };
+
+// Riktiga meddelanden som blandas in där slumpen annars aldrig skulle ta spelet genom alla steg: i Kludd måste någon rita.
+const REAL = { kludd: [{ t: 'open' }, { t: 'open' }, { t: 'stroke', points: [0, 0, 1000, 1000], c: 0 }] };
 
 function evening(id, game, rnd, steps) {
   const pick = (list) => list[Math.floor(rnd() * list.length)];
@@ -62,8 +66,9 @@ function evening(id, game, rnd, steps) {
   for (let i = 0; i < 400; i++) {
     const odd = { t: pick(types) };
     for (let k = 0; k < 3; k++) if (rnd() < 0.7) odd[pick(KEYS)] = pick(ODD);
-    const msg = wire(deep && rnd() < 0.3 ? { t: 'next' } : rnd() < 0.03 ? pick(ODD) : odd);
-    const isAdmin = rnd() < (deep ? 0.6 : 0.4);
+    const real = deep && REAL[id] && rnd() < 0.5;
+    const msg = wire(real ? pick(REAL[id]) : deep && rnd() < 0.3 ? { t: 'next' } : rnd() < 0.03 ? pick(ODD) : odd);
+    const isAdmin = !real && rnd() < (deep ? 0.6 : 0.4);
     now += Math.floor(rnd() * 12_000);
     const where = `${id}, spel ${game}, drag ${i}, steg ${room[id]?.step ?? room.phase}: ${JSON.stringify(msg)?.slice(0, 120)}`;
     assert.doesNotThrow(() => apply(room, isAdmin ? null : pick([...tokens, 'okänd', null]), msg, isAdmin, now, rnd), where);

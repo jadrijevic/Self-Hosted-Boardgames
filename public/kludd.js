@@ -68,6 +68,8 @@ export function drawing(sheet, { replay = false, wait = 250 } = {}) {
   return `<svg class="kl-bild${replay ? ' ritas' : ''}" viewBox="0 0 ${SIZE} ${SIZE}" fill="none" stroke-width="${nib(sheet.blot)}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ink}</svg>`;
 }
 const paper = (html, cls = '', k = '', extra = '') => `<div class="kl-ark ${cls}"${k ? ` data-k="${k}"` : ''}${extra}>${html}</div>`;
+// Har laget två bilder i gång heter de Bild 1 och Bild 2, både på plattan och i mobilens flikar.
+const siffra = (papers, p) => (papers.filter((x) => x.team === p.team).length > 1 ? ` ${papers.filter((x) => x.team === p.team).indexOf(p) + 1}` : '');
 const lapp = (id) => (id ? `<span class="kl-lapp">${blotIcon(id)}<b>${esc(blotById(id)?.name ?? '')}</b></span>` : '');
 
 // ---------------- storbilden ----------------
@@ -108,7 +110,7 @@ function draw(s, g, now) {
     main: `<div class="kl-atelje n${n}">${g.papers.map((p, i) => `<div class="kl-plats m-${p.state}" data-k="plats:${p.id}" style="--c:${col(s, p.team)}">
       <div class="kl-vem" data-k="vem:${g.link}">${artist(nr(s, p.team) + g.link * s.teams.length + g.round * 5 + (i % 2) * 3, p.state, col(s, p.team))}</div>
       ${p.state === 'draw' ? `<span class="kl-blyerts" data-fix="penna:${g.link}:${p.strokes}">${PENCIL}</span>` : ''}
-      <div class="kl-staffli"><b>${lag(s, p.team)}</b><span>${p.state !== 'wait' && p.state !== 'done' && p.by ? `${esc(p.by)} ${p.state === 'look' ? 'tittar' : 'ritar'}` : STATE[p.state]}</span>${p.ends ? ring(p.ends, TOTAL[p.state], now) : '<i class="kl-bock">✓</i>'}${lapp(p.blot)}</div></div>`).join('')}</div>`,
+      <div class="kl-staffli"><b>${lag(s, p.team)}${siffra(g.papers, p)}</b><span>${p.state !== 'wait' && p.state !== 'done' && p.by ? `${esc(p.by)} ${p.state === 'look' ? 'tittar' : 'ritar'}` : STATE[p.state]}</span>${p.ends ? ring(p.ends, TOTAL[p.state], now) : '<i class="kl-bock">✓</i>'}${lapp(p.blot)}</div></div>`).join('')}</div>`,
     foot: `<p class="kl-tips fot" data-k="fot" data-solo>${g.link === 0 ? 'Väntar du på din tur? Gå och smygtitta på de andra lagens mobiler. Men säg inget!' : 'Ge mobilen till någon som inte har sett bilden. Ni andra får gärna smygtitta hos motståndarna.'}</p>`,
   };
 }
@@ -128,7 +130,7 @@ const splat = (s, g) => ({
 
 const guess = (s, g, now) => ({
   title: 'Vad är det här?', clock: ring(g.endsAt, GUESS_MS, now),
-  main: `<div class="kl-vagg n${g.papers.length}">${g.papers.map((p, i) => `<figure data-k="g:${p.id}" style="--c:${col(s, p.team)};--i:${i}">${paper(drawing(p.sheet), 'tejp')}<figcaption><b>${lag(s, p.team)}</b><span${p.done === g.cats.length ? '' : ' class="antal"'}>${p.done === g.cats.length ? '✓' : `${p.done} av ${g.cats.length}`}</span></figcaption></figure>`).join('')}</div>`,
+  main: `<div class="kl-vagg n${g.papers.length}">${g.papers.map((p, i) => `<figure data-k="g:${p.id}" style="--c:${col(s, p.team)};--i:${i}">${paper(drawing(p.sheet), 'tejp')}<figcaption><b>${lag(s, p.team)}${siffra(g.papers, p)}</b><span${p.done === g.cats.length ? '' : ' class="antal"'}>${p.done === g.cats.length ? '✓' : `${p.done} av ${g.cats.length}`}</span></figcaption></figure>`).join('')}</div>`,
   foot: '<p class="kl-tips fot" data-k="fot" data-solo>Säg högt vad ni ser, och svara i mobilen. Den som ritade först håller tyst!</p>',
 });
 
@@ -163,7 +165,7 @@ function show(s, g) {
 }
 
 // Tavlor i guldram.
-const ram = (html, name, tech, color, style = '') => `<figure class="kl-ram" style="--c:${color}${style}"><div>${html}</div><figcaption><b>${esc(name)}</b>${tech ? `<small>${esc(tech)}</small>` : ''}</figcaption></figure>`;
+export const ram = (html, name, tech, color, style = '') => `<figure class="kl-ram" style="--c:${color}${style}"><div>${html}</div><figcaption><b>${esc(name)}</b>${tech ? `<small>${esc(tech)}</small>` : ''}</figcaption></figure>`;
 const score = (s, g) => ({
   title: g.favs.length > 1 ? 'Rundans tavlor' : g.favs.length ? 'Rundans tavla' : 'Ställningen',
   main: g.favs.length ? `<div class="kl-ramar n${Math.min(2, g.favs.length)}">${g.favs.slice(0, 2).map((f, i) => ram(`${drawing(f.sheet, { replay: true })}${hearts(f.hearts, 'fav')}`, `${s.teams.length > 4 ? '' : 'Lag '}${teamOf(s, f.team)?.name} +1`, plaque(f.picture, f.sheet.blot).tech, col(s, f.team), `;--i:${i}`)).join('')}</div>` : '<p class="kl-tips stor">Ingen teckning fick något hjärta. Ge hjärtan i mobilen medan kedjan visas!</p>',
@@ -176,7 +178,7 @@ const bests = (s, g) => s.teams.map((t) => {
   const own = g.wall.filter((w) => w.team === t.id);
   return own.sort((a, b) => (b.drawings[b.best]?.hearts ?? 0) - (a.drawings[a.best]?.hearts ?? 0) || b.round - a.round)[0];
 }).filter(Boolean);
-const hang = (w, color, i = 0) => { const d = w.drawings[w.best]; const { title, tech } = plaque(w.picture, d.blot); return ram(drawing(d), title, tech, color, `;--i:${i}`); };
+export const hang = (w, color, i = 0) => { const d = w.drawings[w.best]; const { title, tech } = plaque(w.picture, d.blot); return ram(drawing(d), title, tech, color, `;--i:${i}`); };
 const lista = (s, g) => `<ol class="kl-lista n${g.standings.length}">${g.standings.map((r, i) => `<li data-k="plats:${esc(r.team)}" class="p${Math.min(r.place, 4)}" style="--c:${col(s, r.team)};--d:${((g.standings.length - 1 - i) * 0.8 + 0.3).toFixed(1)}s"><b>${r.place === 1 ? '👑 ' : ''}${lag(s, r.team)}</b><span>${r.score}</span><small>${esc(g.awards[r.team])}</small></li>`).join('')}</ol>`;
 const end = (s, g) => ({
   main: `${konfetti('slut', s.teams.map((t) => t.color).concat('#FFD83D', '#FF4F8B'), 60)}<h1 class="kl-rop">${winner(s, g)}</h1>
@@ -238,7 +240,7 @@ export function onStage(s, now = Date.now()) {
 }
 
 // ---------------- mobilen ----------------
-const small = (g) => (g.step === 'intro' ? 'Snart börjar det' : g.step === 'end' ? 'Slut' : `Runda ${g.round + 1} av ${g.rounds}`);
+const small = (g) => (g.step === 'intro' ? 'Strax' : g.step === 'end' ? 'Slut' : `Runda ${g.round + 1} av ${g.rounds}`);
 export function player(s, now) {
   const g = s.kludd;
   const mine = s.me.role === 'team' ? s.me.team : null;
@@ -310,7 +312,7 @@ function answers(g, own, p, cat, team = '') {
   return `${tabs}${row}${opts}`;
 }
 function pguess(s, g, now, mine) {
-  if (!mine) return `<h2 class="kp-rop">Vad är det här?</h2><div class="kp-sma">${g.papers.map((p) => `<figure style="--c:${col(s, p.team)}">${paper(drawing(p.sheet))}<figcaption>${lag(s, p.team)}</figcaption></figure>`).join('')}</div>`;
+  if (!mine) return `<h2 class="kp-rop">Vad är det här?</h2><div class="kp-sma">${g.papers.map((p) => `<figure style="--c:${col(s, p.team)}">${paper(drawing(p.sheet))}<figcaption>${lag(s, p.team)}${siffra(g.papers, p)}</figcaption></figure>`).join('')}</div>`;
   const { own, p, cat } = guessing(g, mine);
   if (!p) return '<h2 class="kp-rop">Vad är det här?</h2><p class="kp-text">Ert lag hann inte rita något. Titta på surfplattan och gissa ändå.</p>';
   return `<div class="kp-vad"><div class="kp-se">${paper(drawing(p.sheet))}</div><div class="kp-info">${ring(g.endsAt, GUESS_MS, now)}<p class="kp-text">${p.knows ? '<b>Ritade du först?</b> Ge mobilen till någon annan och håll tyst!' : 'Vad ser ni? Bestäm tillsammans.'}</p></div></div>${answers(g, own, p, cat)}`;
@@ -323,13 +325,13 @@ function pshow(s, g, now, mine) {
   const head = `<p class="kp-text"><b class="kl-lag" style="--c:${col(s, x.team)}">${lag(s, x.team)}</b> ${esc(caption(x))}</p>`;
   const love = (y) => (own || !y || !s.me?.role ? '' : `<button class="kp-hjarta${y.mine ? ' pa' : ''}" data-do="heart" data-i="${y.i}" data-k="hj:${x.paper}:${y.i}"${y.mine ? ' disabled' : ''}>${y.mine ? '❤️ Skickat!' : '🤍 Den är bäst!'}</button>`);
   if (x.kind !== 'answer') return `${head}${at < 0 ? paper(picture(x.picture), 'visas', `v:${x.paper}:s`) : paper(`${drawing(x.sheets[at], { replay: true })}${lapp(x.sheets[at].blot)}`, 'visas', `v:${x.paper}:${at}`)}${at < 0 ? `<p class="kp-text"><b>${esc(describe(x.picture))}</b></p>` : `${kritik(x.sheets[at], `${x.paper}:${x.frame}`)}${love(x.sheets[at])}`}${own && at >= 0 ? '<p class="kp-text">Vem ritade den här? Räck upp handen!</p>' : ''}`;
-  return `${head}<div class="kp-kedja">${[-1, ...x.sheets.keys()].map((i) => `<figure data-k="k:${i}">${i < 0 ? paper(picture(x.picture)) : paper(`${drawing(x.sheets[i])}${hearts(x.sheets[i].hearts, i)}`)}${i < 0 || own ? `<figcaption>${under(x, i)}</figcaption>` : love(x.sheets[i])}</figure>`).join('')}</div>
+  return `${head}<div class="kp-kedja">${[-1, ...x.sheets.keys()].map((i) => `<figure data-k="k:${i}">${i < 0 ? paper(picture(x.picture)) : paper(`${drawing(x.sheets[i])}${hearts(x.sheets[i].hearts, i)}`)}<figcaption>${under(x, i)}</figcaption>${i < 0 || own ? '' : love(x.sheets[i])}</figure>`).join('')}</div>
     <p class="kp-text">${own ? 'Ni' : `Lag ${lag(s, x.team)}`} såg: ${esc(answered(x).toLowerCase())}.</p><p class="kp-fick">${x.right ? `+${x.right}` : 'Inget rätt!'}</p>`;
 }
 const pscore = (s, g, now, mine) => `<h2 class="kp-rop">${g.favs.length > 1 ? 'Rundans tavlor' : g.favs.length ? 'Rundans tavla' : 'Ställningen'}</h2>${g.favs.slice(0, 2).map((f) => ram(drawing(f.sheet), `Lag ${teamOf(s, f.team)?.name} +1`, plaque(f.picture, f.sheet.blot).tech, col(s, f.team))).join('')}${pboard(s, g, g.points)}${mine && g.round < g.rounds - 1 ? '<p class="kp-text">Någon annan ritar först nästa runda.</p>' : ''}`;
 const pend = (s, g, now, mine) => {
   const row = g.standings.find((r) => r.team === mine);
-  return `${row?.place === 1 ? konfetti('slut', [col(s, mine), '#FFD83D', '#FF4F8B'], 36) : ''}<h1 class="kp-rop">${winner(s, g)}</h1>${row ? `<p class="kp-text"><b>${esc(g.awards[mine])}</b></p>` : ''}${pboard(s, g)}
+  return `${row?.place === 1 ? konfetti('slut', [col(s, mine), '#FFD83D', '#FF4F8B'], 36) : ''}<h1 class="kp-rop">${winner(s, g)}</h1>${row ? `<p class="kp-pris">${esc(g.awards[mine])}</p>` : ''}${pboard(s, g)}
     <div class="kp-galleri">${bests(s, g).map((w) => hang(w, col(s, w.team))).join('')}</div><a class="kp-lank" href="/galleri.html" target="_blank">Alla tavlor i galleriet</a>`;
 };
 

@@ -48,7 +48,7 @@ TABLETS = STAGE_SIZES[3:]
 if os.environ.get("STORLEK"):
     STAGE_SIZES = [s for s in STAGE_SIZES if f"{s[0]}x{s[1]}" in os.environ["STORLEK"].split(",")]
 # Spelen som ännu inte är ritade för surfplattan mäts bara på de breda skärmarna.
-NOT_ON_TABLETS = ("grottan", "gubben")
+NOT_ON_TABLETS = ("grottan",)
 PHONE_SIZES = [(390, 844), (360, 640)]
 
 MEASURE = """
@@ -534,37 +534,49 @@ def main():
             host.click("button[data-do=verdict][data-made='1']")
             host.wait_for_function(f"document.querySelector('{quit}')?.textContent === 'Avsluta spelet'")
 
-            # Valet av spel och ritytan i Gubben, med riktiga knappar och ett riktigt finger.
+            # Valet av spel och ritytan i Kludd, med riktiga knappar och ett riktigt finger.
             host.click("button[data-do=endGame]")
             host.click("button[data-do=endGame]")
-            host.wait_for_selector("button[data-do=setGame][data-game=gubben]")
-            host.click("button[data-do=setGame][data-game=gubben]")
-            host.wait_for_selector("button.game.on[data-game=gubben]")
+            host.wait_for_selector("button[data-do=setGame][data-game=kludd]")
+            host.click("button[data-do=setGame][data-game=kludd]")
+            host.wait_for_selector("button.game.on[data-game=kludd]")
             phone = browser.new_context(viewport={"width": 390, "height": 844}, has_touch=True, reduced_motion="reduce").new_page()
-            phone.on("pageerror", lambda e: errors.append(f"/ (Gubben): {e}"))
+            phone.on("pageerror", lambda e: errors.append(f"/ (Kludd): {e}"))
             phone.goto(URL + "/")
             phone.click("button[data-role=team][data-team=rod]")
             phone.wait_for_selector(".seat")
             host.click("button[data-do=start]")
-            host.wait_for_selector("button[data-do=next]")
-            host.click("button[data-do=next]")
-            phone.wait_for_selector("[data-pad]")
+            for _ in range(2):  # början och kortet
+                host.wait_for_selector("button[data-do=next]")
+                host.click("button[data-do=next]")
+                host.wait_for_timeout(200)
+            phone.tap("button[data-do=open]")
+            phone.wait_for_selector(".kp-titt .kb")
+            failures += [f"mobilen när bilden i Kludd visas: {b}" for b in phone.evaluate(PAGE)["bad"]]
+            phone.wait_for_selector("[data-pad]", timeout=8000)
+            if phone.query_selector(".kp-titt"):
+                failures.append("mobilen: bilden i Kludd syns fortfarande när ritandet har börjat")
+            drawn = "document.querySelectorAll('[data-pad] .ink path').length"
             box = phone.locator("[data-pad]").bounding_box()
             for stroke in range(2):
                 y = box["y"] + box["height"] * (0.3 + 0.3 * stroke)
+                phone.tap(f"[data-ink='{stroke + 1}']")
                 phone.mouse.move(box["x"] + 20, y)
                 phone.mouse.down()
                 for k in range(1, 20):
                     phone.mouse.move(box["x"] + 20 + k * (box["width"] - 40) / 19, y + (k % 4) * 6)
                 phone.mouse.up()
-                phone.wait_for_function(f"document.querySelectorAll('[data-pad] > .ink:not(.live) polyline').length === {stroke + 1}")
-            phone.click("button[data-do=undoStroke]")
-            phone.wait_for_function("document.querySelectorAll('[data-pad] > .ink:not(.live) polyline').length === 1")
-            failures += [f"mobilen när Gubben ritas: {b}" for b in phone.evaluate(PAGE)["bad"]]
+                phone.wait_for_function(f"{drawn} === {stroke + 1}")
+            inks = phone.evaluate("[...document.querySelectorAll('[data-pad] .ink path')].map((p) => p.getAttribute('stroke'))")
+            if len(set(inks)) != 2:
+                failures.append(f"mobilen: de två strecken i Kludd har färgerna {inks}")
+            phone.tap("[data-undo]")
+            phone.wait_for_function(f"{drawn} === 1")
+            failures += [f"mobilen när Kludd ritas: {b}" for b in phone.evaluate(PAGE)["bad"]]
             if SHOTS:
-                phone.screenshot(path=str(SHOTS / "mobil-gubben-ritar.png"), full_page=True)
-            phone.click("button[data-do=donePart]")
-            phone.wait_for_selector("text=Väntar på de andra lagen")
+                phone.screenshot(path=str(SHOTS / "mobil-kludd-ritar.png"), full_page=True)
+            phone.tap("button[data-do=done]")
+            phone.wait_for_selector("text=Väntar på de andra")
             phone.context.close()
             host.context.close()
             browser.close()

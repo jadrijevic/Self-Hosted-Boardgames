@@ -6,20 +6,63 @@
 <title>Sällskapsspel – galleriet</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/kludd.css">
+<style>
+/* En utställningssal: röd vägg, en lampa över varje tavla och ett trägolv längst ner. */
+.ga{min-height:100vh;margin:0;display:flex;flex-direction:column;background:repeating-linear-gradient(90deg,rgba(0,0,0,.07) 0 2px,rgba(0,0,0,0) 2px 64px),#7C2231;color:#FFF6E6}
+.ga h1,.ga h2,.ga p,.ga figure{margin:0}
+.ga-topp{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px 28px;padding:26px 16px 8px;text-align:center}
+.ga-topp h1{font:400 clamp(3.4rem,13vw,6rem)/.95 var(--hand);color:#FFE58A;text-shadow:3px 3px 0 #3E0E17}
+.ga-topp .kl-kritik{color:#221E2B}
+.ga-topp .kl-kritik p{animation-delay:.4s}
+.ga-hur{flex:1 0 100%;font-size:1rem;font-weight:600}
+.ga-sal{flex:1;display:grid;gap:34px;align-content:start;padding:22px 14px 60px}
+.ga-sal h2{justify-self:center;padding:5px 20px 8px;border-radius:6px;background:#F3E9D2;color:#3E2A1A;font:400 1.5rem/1.1 var(--hand);box-shadow:0 3px 8px rgba(0,0,0,.35)}
+.ga-rad{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:center;gap:34px 38px}
+.ga-verk{position:relative;padding:26px 14px 0;color:#221E2B;background:radial-gradient(ellipse 60% 62% at 50% 34%,rgba(255,226,160,.42),rgba(255,226,160,0) 72%)}
+.ga-verk::before{content:"";position:absolute;left:50%;top:2px;width:76px;height:11px;margin-left:-38px;border-radius:6px 6px 3px 3px;background:linear-gradient(#FFE58A,#A56C0D)}
+.ga-verk summary{display:grid;justify-items:center;list-style:none;cursor:pointer}
+.ga-verk summary::-webkit-details-marker{display:none}
+.kp .ga-verk .kl-ram{--r:min(68vw,250px);animation:none}
+.ga-lag{margin-top:8px!important;color:#FFF6E6;font-size:1rem;font-weight:600}
+.ga-verk[open]{flex:1 0 100%;display:grid;justify-items:center}
+.ga-kedja{display:flex;flex-wrap:wrap;justify-content:center;gap:18px 16px;max-width:900px;padding-top:26px}
+.ga-kedja figure{display:grid;justify-items:center;gap:6px;width:min(40vw,150px);color:#FFF6E6}
+.ga-kedja figcaption{font:400 1.2rem/1.1 var(--hand)}
+.ga-sag{padding:14px 10px 0;color:#FFE58A;font:400 1.6rem/1.15 var(--hand);text-align:center;text-wrap:balance}
+.ga-golv{height:74px;background:repeating-linear-gradient(90deg,rgba(0,0,0,.18) 0 2px,rgba(0,0,0,0) 2px 110px),linear-gradient(#5E3B06 0 8px,#B97F3F 8px,#8A5A2B)}
+.ga-tom{justify-self:center;max-width:30ch;text-align:center;font:400 1.7rem/1.2 var(--hand)}
+.gubbe{display:block;width:100%;height:auto}
+.gubbe polyline{fill:none;stroke:#1B2430;stroke-width:16;stroke-linecap:round;stroke-linejoin:round}
+</style>
 </head>
-<body class="admin gallery">
-<main>
-  <h1>Galleriet</h1>
-  <p class="muted">Gubbarna från Gubben, de senaste först. Orden står under varje gubbe.</p>
-  <div class="gall" id="gall"><p class="muted">Laddar …</p></div>
-</main>
+<body class="ga kp" data-spel="kludd">
+<header class="ga-topp" id="topp"><h1>Galleriet</h1></header>
+<main class="ga-sal" id="sal"><p class="ga-tom">Tavlorna hängs upp …</p></main>
+<div class="ga-golv" aria-hidden="true"></div>
 <script type="module">
 import { esc } from '/common.js';
-import { figure } from '/gubben.js';
+import { drawing, hang, ram } from '/kludd.js';
+import { critic, picture } from '/kludd-bilder.js';
+import { answered } from '/kludd-repliker.js';
+
 const list = await fetch('/galleri.json').then((r) => r.json()).catch(() => []);
-document.getElementById('gall').innerHTML = list.length
-  ? list.map((x) => `<figure style="--c:${esc(x.color)}">${figure(x.parts)}<figcaption>Lag ${esc(x.team)} · ${esc(x.date)}<small>${x.words.map(esc).join(' · ')}</small></figcaption></figure>`).join('')
-  : '<p class="muted">Inga gubbar ännu. De sparas när en omgång Gubben är slut.</p>';
+const DAG = new Intl.DateTimeFormat('sv-SE', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+const dag = (date) => { const d = new Date(`${date}T12:00:00Z`); return Number.isNaN(d.getTime()) ? esc(date) : DAG.format(d); };
+const blad = (html, text) => `<figure><div class="kl-ark">${html}</div><figcaption>${text}</figcaption></figure>`;
+
+// En tavla ur Kludd. Ett tryck visar hela kedjan: bilden, teckningarna och vad laget trodde att det var.
+const verk = (x) => `<details class="ga-verk"><summary>${hang(x, esc(x.color))}<p class="ga-lag">Lag ${esc(x.team)}</p></summary>
+  <div class="ga-kedja">${blad(picture(x.picture), 'Bilden')}${x.drawings.map((d, i) => blad(drawing(d), `Nr ${i + 1}${d.hearts ? ` ❤️ ${d.hearts}` : ''}`)).join('')}</div>
+  <p class="ga-sag">Laget såg: ${esc(answered(x).toLowerCase())}</p></details>`;
+// Gubbarna från spelet Gubben, som fanns före Kludd: tre delar under varandra.
+const gubbe = (x) => `<div class="ga-verk">${ram(`<svg class="gubbe" viewBox="0 0 1000 1800" aria-hidden="true">${x.parts.map((p, k) => p.map((s) => `<polyline points="${s.map((v, i) => (i % 2 ? v + k * 600 : v)).join(' ')}"/>`).join('')).join('')}</svg>`, 'Gubbe', x.words.join(', '), esc(x.color))}<p class="ga-lag">Lag ${esc(x.team)}</p></div>`;
+
+const dagar = [...new Set(list.map((x) => x.date))];
+document.getElementById('topp').insertAdjacentHTML('beforeend', `<div class="kl-kritik">${critic()}<p>${list.length ? '”Rör inget. Det mesta är torrt.”' : '”Tomt. Mycket modernt.”'}</p></div>${list.some((x) => !x.parts) ? '<p class="ga-hur">Tryck på en tavla för att se hela kedjan.</p>' : ''}`);
+document.getElementById('sal').innerHTML = list.length
+  ? dagar.map((d) => `<h2>${dag(d)}</h2><div class="ga-rad">${list.filter((x) => x.date === d).map((x) => (x.parts ? gubbe(x) : verk(x))).join('')}</div>`).join('')
+  : '<p class="ga-tom">Här hänger tavlorna när ni har spelat Kludd.</p>';
 </script>
 </body>
 </html>

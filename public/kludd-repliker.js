@@ -70,7 +70,7 @@ export function caption(show) {
 }
 
 // Det laget svarade, i ord. Det laget inte svarade på är med som "något".
-export const answered = (show) => describe(Object.fromEntries(show.cats.map((c) => [c, show.answers[c] ?? null])));
+export const answered = (show) => describe(Object.fromEntries((show.cats ?? Object.keys(show.picture)).map((c) => [c, show.answers[c] ?? null])));
 
 // { key, text }: nyckeln ändras när det finns något nytt att säga. teams behövs för lagens namn.
 export function line(g, teams) {

@@ -16,7 +16,7 @@ import { ljus } from '../ljus.js';
 
 export const meta = {
   icon: '🎨', name: 'Kludd', tagline: 'Viskleken, fast med bilder.',
-  about: 'Titta på en tokig bild i fem sekunder, rita av den ur minnet och skicka mobilen vidare. Vad finns kvar när alla har ritat? 10–15 minuter.', teams: [2, 6],
+  about: 'Titta på en tokig bild i fem sekunder, rita av den ur minnet och skicka mobilen vidare. Vad finns kvar när alla har ritat? 10–20 minuter.', teams: [2, 6],
 };
 
 export const ROUNDS = 3;

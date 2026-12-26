@@ -358,6 +358,8 @@ body[data-spel=kludd]{--hand:"Kludd Hand","Comic Sans MS",cursive;--black:#221E2
 .kp-titel{font:400 min(6rem,26vw)/.9 var(--hand);color:var(--rosa);text-shadow:3px 3px 0 var(--black)}
 .kp-rop{font:400 min(2.7rem,11vw)/1.02 var(--hand);text-wrap:balance}
 .kp-text{font-size:1.06rem;line-height:1.35;text-wrap:balance}
+/* Hederspriset vid slutet: en gul lapp i Kludds egen handstil. */
+.kp .kp-pris{padding:7px 18px 9px;border:3px solid var(--black);border-radius:var(--sned);background:var(--gul);font:400 1.5rem/1.1 var(--hand);transform:rotate(-1.5deg)}
 .kp .kl-lag{padding:.02em .45em .1em;border-radius:.4em;background:var(--c);color:#fff;font-weight:800;white-space:nowrap}
 .kp-rad{display:flex;align-items:center;justify-content:center;gap:14px}
 .kp-rad .kp-text{text-align:left}

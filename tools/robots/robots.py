@@ -48,8 +48,8 @@ URL = f"http://127.0.0.1:{PORT}"
 SHOTS = pathlib.Path(os.environ.get("BILDER") or tempfile.mkdtemp(prefix="robotar-"))
 RNG = random.Random(int(os.environ.get("FRO", "2026")))
 TEAMS = ["rod", "bla", "gron", "gul", "lila", "rosa"][: int(os.environ.get("LAG", "4"))]
-GAMES = sys.argv[1:] or ["syna", "grottan", "rummet", "gubben", "slutstation", "latlinjen"]
-LIMIT_S = {"syna": 420, "grottan": 240, "rummet": 300, "gubben": 360, "slutstation": 420, "latlinjen": 600}
+GAMES = sys.argv[1:] or ["syna", "grottan", "rummet", "kludd", "slutstation", "latlinjen"]
+LIMIT_S = {"syna": 420, "grottan": 240, "rummet": 300, "kludd": 420, "slutstation": 420, "latlinjen": 600}
 
 # Måtten från layoutkontrollen: ingenting får sticka ut i sidled på mobilen.
 spec = importlib.util.spec_from_file_location("check", ROOT / "tools/layoutcheck/check.py")
@@ -60,7 +60,7 @@ spec.loader.exec_module(check)
 DANGER = {"endGame", "reset", "kick", "leave"}
 
 
-def usable(page, sel="button[data-do], button[data-ui]"):
+def usable(page, sel="button[data-do], button[data-ui], button[data-ink], button[data-undo], button[data-look], button[data-cat]"):
     # Knappar som syns och går att trycka på. Sidan ritas om när läget ändras, så en knapp kan
     # försvinna mellan att den hittas och att den kontrolleras. Den räknas då inte.
     out = []
