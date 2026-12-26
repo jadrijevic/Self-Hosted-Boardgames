@@ -48,7 +48,7 @@ TABLETS = STAGE_SIZES[3:]
 if os.environ.get("STORLEK"):
     STAGE_SIZES = [s for s in STAGE_SIZES if f"{s[0]}x{s[1]}" in os.environ["STORLEK"].split(",")]
 # Spelen som ännu inte är ritade för surfplattan mäts bara på de breda skärmarna.
-NOT_ON_TABLETS = ("grottan", "gubben", "rummet")
+NOT_ON_TABLETS = ("grottan", "gubben")
 PHONE_SIZES = [(390, 844), (360, 640)]
 
 MEASURE = """

@@ -2,7 +2,7 @@
 // Varje funktion tar hela läget och ger tillbaka HTML. Berättarens text står i rummet-repliker.js.
 import { esc } from './common.js';
 import { aloud, buzz, canSpeak, konfetti, onceAt, pall, ring } from './kit.js';
-import { endButton } from './vy.js';
+import { endButton, mute } from './vy.js';
 import { KINDS, caption, line } from './rummet-repliker.js';
 import * as L from './ljud.js';
 
@@ -346,8 +346,8 @@ export function admin(s, now, armed) {
         : g.step === 'result' ? `<button class="btn ghost" data-do="redo">${counted(g) ? 'Räkna om' : 'Fel lag'}</button>`
           : g.step === 'guess' && g.swaps && !Object.values(g.guesses).some((x) => x.locked) ? '<button class="btn ghost" data-do="swap">Passar inte. Byt fråga</button>' : '';
   // Lag utan mobil: värden gissar åt dem.
-  const mute = g.step === 'guess' ? s.teams.filter((t) => !t.devices.length && !g.guesses[t.id]?.locked) : [];
-  const help = mute.map((t) => {
+  const silent = g.step === 'guess' ? s.teams.filter((t) => mute(t) && !g.guesses[t.id]?.locked) : [];
+  const help = silent.map((t) => {
     const v = g.guesses[t.id]?.value;
     const body = g.kind === 'point' ? `<div class="gtwo">${s.teams.map((o) => `<button class="btn" data-do="guess" data-team="${esc(t.id)}" data-lag="${esc(o.id)}">Lag ${esc(o.name)}</button>`).join('')}</div>`
       : `${step(v ?? '?', (x) => `data-do="guess" data-team="${esc(t.id)}" data-value="${x}"`, Math.max(0, (v ?? Math.round(g.people / 2)) - 1), Math.min(g.people, (v ?? Math.round(g.people / 2)) + 1))}${v == null ? '' : `<button class="btn" data-do="lock" data-team="${esc(t.id)}">Lås ${v}</button>`}`;
