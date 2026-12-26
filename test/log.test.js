@@ -96,7 +96,7 @@ test('sammanfattningen visar vad som såldes, hur det gick och tiden per steg', 
   const lag = (id) => l.g.room.teams.find((t) => t.id === id).name;
   assert.match(text, /^Händelselogg\nHämtad 2026-12-24 20:30\.\n1 kväll i loggen\.\nBara det som har visats på storbilden står här\. Rådata: \/logg\.jsonl\n/);
   assert.match(text, /Kvällen 2026-12-24, 19:30–19:\d\d, [\d,]+ min\. 2 lag: /);
-  assert.match(text, /2 av 6 nummer spelade\. 2 klarade, 1 synade\. Omstarter av servern: 0\./);
+  assert.match(text, /2 av 5 nummer spelade\. 2 klarade, 1 synade\. Omstarter av servern: 0\./);
   const row = (key, from) => text.slice(text.indexOf(from)).split('\n').find((x) => x.startsWith(`${key} `)).split(/\s{2,}/);
   assert.deepEqual(row('1', 'Auktionerna').slice(1), ['Grodhopp', '11 grodhopp', lag('bla'), '2', lag('rod'), 'ja, rekord', `${lag('bla')} 3`]);
   assert.deepEqual(row('2', 'Auktionerna').slice(1, 7), ['Listan (saker som luktar illa), yngsta', '7 svar', lag('rod'), '1', '–', 'ja, rekord']);

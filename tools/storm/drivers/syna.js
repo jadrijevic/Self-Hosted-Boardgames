@@ -56,11 +56,11 @@ export default {
     const out = [];
     const g = room.syna;
     const ids = room.teams.map((t) => t.id);
-    const x = g.lot === g.lots - 1 ? 2 : 1;
+    const x = g.lot === g.lots - 1 ? (ids.length === 2 ? 3 : 2) : 1;
     if (g.lot >= g.lots && g.step !== 'end') out.push('ett nummer för mycket');
     if (g.v !== 2) out.push('versionen saknas i läget');
 
-    // Poängen: den som klarar det får 3, annars får den som synade 2, och rätt gissning ger 1. Sista numret dubbelt.
+    // Poängen: den som klarar det får 3, annars får den som synade 3, och rätt gissning ger 1. Sista numret ger mer.
     if (before) {
       const got = Object.fromEntries(ids.map((id) => [id, (g.scores[id] ?? 0) - (before.scores[id] ?? 0)]));
       if (Object.values(got).some((p) => p < 0)) out.push('poängen minskade');
@@ -70,7 +70,7 @@ export default {
     if (g.step === 'verdict') {
       const want = {};
       if (g.made) want[g.bid.team] = 3 * x;
-      else if (g.caller) want[g.caller] = 2 * x;
+      else if (g.caller) want[g.caller] = 3 * x;
       for (const [id, yes] of Object.entries(g.votes)) if (yes === g.made) want[id] = (want[id] ?? 0) + x;
       if (JSON.stringify(Object.entries(want).sort()) !== JSON.stringify(Object.entries(g.points).sort())) out.push(`fel poäng i domen: ${JSON.stringify(g.points)} i stället för ${JSON.stringify(want)}`);
     }
@@ -86,7 +86,7 @@ export default {
       if (g.bid && g.bids.at(-1)?.value !== g.bid.value) out.push('budet är inte det sista som lades');
       if (g.youngLots.includes(g.lot) && !taskById(g.task).young) out.push(`de yngsta fick ${g.task}`);
     }
-    if (g.youngLots.includes(g.lots - 1)) out.push('de yngsta fick numret som ger dubbelt');
+    if (g.youngLots.includes(g.lots - 1)) out.push('de yngsta fick numret som ger mest');
     if (g.caller && g.caller === g.bid?.team) out.push('ett lag synade sig självt');
     if (g.judge && g.judge === g.bid?.team) out.push('laget på scenen dömer sig självt');
     if (Object.keys(g.votes ?? {}).some((id) => id === g.bid?.team || id === g.caller)) out.push('fel lag har gissat om det går vägen');

@@ -145,7 +145,7 @@ test('laget som synade räknar, numret slutar när budet är nått, och laget f�
   assert.equal(g.s.lot, 1);
 });
 
-test('räcker det inte får den som synade två poäng, och ett tryck i sista sekunden hinner fram', () => {
+test('räcker det inte får den som synade tre poäng, och ett tryck i sista sekunden hinner fram', () => {
   const g = game(2);
   g.open('grodhopp');
   sell(g, 6);
@@ -155,7 +155,7 @@ test('räcker det inte får den som synade två poäng, och ett tryck i sista se
   assert.equal(g.wait(15_000), false); // klockan står på noll, men trycket kan vara på väg
   assert.equal(g.wait(syna.LATE_MS), true);
   assert.equal(g.s.made, false);
-  assert.deepEqual(g.s.points, { bla: 2 });
+  assert.deepEqual(g.s.points, { bla: 3 });
 });
 
 test('utan syn får ingen poäng när det inte räcker', () => {
@@ -310,19 +310,24 @@ test('ett rekord skrivs i rekordboken när numret är slut, och visas nästa gå
   assert.deepEqual(g.view().best, { value: 12, team: 'Jozzan' });
 });
 
-test('sista numret ger dubbla poäng, och alla lag får en utmärkelse', () => {
-  const g = game(5, { seed: 4 });
-  assert.equal(g.s.lots, 7);
+// Två lag: fem nummer och nio poäng i det sista, så att det nästan alltid går att vinna där och aldrig blir lika.
+for (const [teams, lots, stake] of [[2, 5, 9], [3, 6, 6], [5, 7, 6]]) test(`${teams} lag: sista numret av ${lots} är värt ${stake} poäng, och alla lag får en utmärkelse`, () => {
+  const g = game(teams, { seed: 4 });
+  assert.equal(g.s.lots, lots);
+  let last = 0;
   for (let i = 0; i < 400 && g.s.step !== 'end'; i++) {
-    if (g.s.step === 'verdict' && g.view().double) {
-      const max = Math.max(0, ...Object.values(g.s.points));
-      assert.ok([0, 2, 4, 6].includes(max), `poängen är ${max}`);
+    if (g.s.step === 'verdict') {
+      assert.equal(g.view().stake, g.view().last ? stake : 3);
+      g.admin({ t: 'verdict', made: i % 2 === 0 });
+      for (const [id, p] of Object.entries(g.s.points)) assert.equal(p, [g.s.bid.team, g.s.caller].includes(id) ? g.view().stake : g.view().stake / 3);
+      last += g.view().last ? 1 : 0;
     }
     if (g.s.step === 'auction' && g.s.bid && g.s.bids.length < 3) g.as(g.ids.find((id) => id !== g.s.bid.team), { t: 'raise', value: g.view().next[0] });
     else g.admin({ t: 'next' });
   }
   assert.equal(g.s.step, 'end');
-  assert.equal(new Set(Object.keys(g.s.awards)).size, 5);
+  assert.equal(last, 1);
+  assert.equal(new Set(Object.keys(g.s.awards)).size, teams);
   assert.equal(g.admin({ t: 'next' }), 'spelet är slut');
   assert.equal(g.view().standings[0].place, 1);
   assert.equal(g.wait(10 * 60_000), false);

@@ -27,6 +27,10 @@ export const LOOK_MS = 8_000;
 export const VERDICT_MS = 12_000;
 export const LATE_MS = 700; // ett tryck i sista sekunden hinner fram över nätet
 export const SKIPS = 3; // så många ord får den på scenen hoppa över
+export const POINTS = { made: 3, caller: 3, right: 1 }; // klarat bud, den som synade ett missat bud, rätt svar i salongen
+// Antal nummer, och hur många gånger mer det sista ger. Med två lag gör ett udda antal och tre gånger pengarna
+// att kvällen nästan alltid är öppen inför sista numret och aldrig slutar lika. Se tools/storm/balance.js.
+export const PROGRAM = { 2: [5, 3], 3: [6, 2], 4: [6, 2], 5: [7, 2], 6: [8, 2] };
 const KINDS = ['body', 'voice', 'mind'];
 const KIMS_N = 12;
 
@@ -46,14 +50,15 @@ export function raises(s) {
 export function start(room, now = Date.now()) {
   const ids = teamIds(room);
   if (ids.length < 2 || ids.length > 6) return 'Syna spelas med 2–6 lag';
-  const lots = ids.length <= 4 ? 6 : ids.length + 2;
+  const [lots, finale] = PROGRAM[ids.length];
   const lage = room.settings?.lage ?? 'blandat';
   room.syna = {
     v: 2, // spelet före auktionen sparade sitt läge på samma plats. Se normalize i server/room.js
     lot: -1,
     lots,
+    finale,
     lage,
-    // De yngstas nummer: det andra, det fjärde och, när det är många nummer, det sjätte. Aldrig det sista, som ger dubbelt.
+    // De yngstas nummer: det andra, det fjärde och, när det är många nummer, det sjätte. Aldrig det sista, som ger mer.
     youngLots: lage === 'vuxen' ? [] : [1, 3, 5].filter((n) => n < lots - 1),
     scores: Object.fromEntries(ids.map((id) => [id, 0])),
     chosen: Object.fromEntries(ids.map((id) => [id, 0])), // hur många gånger laget har fått välja
@@ -116,15 +121,17 @@ const perform = (s, now) => enter(s, 'play', now, (taskById(s.task).mode === 'ho
 
 export const recordKey = (s) => `syna:${s.task}${s.youngLots.includes(s.lot) ? ':young' : ''}`;
 
+const weight = (s) => (s.lot === s.lots - 1 ? s.finale : 1);
+
 // Domen. Poängen läggs till ställningen först när numret är slut, så att domen går att ändra.
 function decide(room, now, made) {
   const s = room.syna;
-  const x = s.lot === s.lots - 1 ? 2 : 1;
+  const x = weight(s);
   s.made = made;
   s.points = {};
-  if (made) s.points[s.bid.team] = 3 * x;
-  else if (s.caller) s.points[s.caller] = 2 * x;
-  for (const [id, yes] of Object.entries(s.votes)) if (yes === made) s.points[id] = (s.points[id] ?? 0) + x;
+  if (made) s.points[s.bid.team] = POINTS.made * x;
+  else if (s.caller) s.points[s.caller] = POINTS.caller * x;
+  for (const [id, yes] of Object.entries(s.votes)) if (yes === made) s.points[id] = (s.points[id] ?? 0) + POINTS.right * x;
   s.record = made && s.bid.value > (room.records[recordKey(s)]?.value ?? 0);
   if (s.step !== 'verdict') enter(s, 'verdict', now, VERDICT_MS);
 }
@@ -318,7 +325,7 @@ export function view(room, ctx) {
   const own = ctx.device?.role === 'team' ? ctx.device.team : null;
   const out = {
     step: s.step, at: s.at, endsAt: s.endsAt, lot: s.lot, lots: s.lots, scores: { ...s.scores },
-    young: s.youngLots.includes(s.lot), double: s.lot === s.lots - 1,
+    young: s.youngLots.includes(s.lot), last: s.lot === s.lots - 1, stake: POINTS.made * weight(s),
   };
   if (s.step === 'intro') return out;
   if (s.step === 'end') return { ...out, standings: s.standings, awards: s.awards };
@@ -393,7 +400,7 @@ export const logKey = (room) => (room.syna ? [room.syna.lot, room.syna.step, roo
 // En rad till loggen, byggd ur storbildens vy: det som har visats för alla, och inget annat.
 export function logEntry(g) {
   return {
-    step: g.step, lot: g.lot + 1, lots: g.lots, young: g.young, double: g.double, scores: g.scores,
+    step: g.step, lot: g.lot + 1, lots: g.lots, young: g.young, last: g.last, scores: g.scores,
     ...(g.task ? { task: g.task.id, taskName: g.task.name, topic: g.task.topic, mode: g.task.mode, unit: g.task.unit[1] } : {}),
     ...(g.bid ? { bid: { team: g.bid.team, value: g.bid.value }, bids: g.bids.length, caller: g.caller } : {}),
     ...(['play', 'verdict'].includes(g.step) ? { count: g.count, made: g.made, points: g.points, record: g.record } : {}),

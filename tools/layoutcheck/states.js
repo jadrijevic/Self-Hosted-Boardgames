@@ -113,7 +113,7 @@ for (const [name, teams, id, opt] of [['två', 2, 'grodhopp', { value: 14, made:
   g.admin({ t: 'start' });
   nummer(g, id, (step) => snap(g, `${name}-${step}`), opt);
 }
-// De yngstas nummer, det sista numret med dubbla poäng, och slutet med delad seger.
+// De yngstas nummer, det sista numret som ger mest, och slutet med delad seger.
 for (const teams of [2, 6]) {
   const g = setup(teams, 5);
   if (teams === 6) longNames(g);
@@ -125,7 +125,7 @@ for (const teams of [2, 6]) {
   nummer(g, 'skattjakten', (step) => { if (['choose', 'lot', 'ready'].includes(step)) snap(g, `yngsta-${teams}-${step}`); }, { made: true });
   s.lot = s.lots - 2;
   g.admin({ t: 'next' });
-  nummer(g, 'stenansiktet', (step) => { if (['choose', 'auction', 'verdict'].includes(step)) snap(g, `dubbelt-${teams}-${step}`); }, { value: 35, made: true });
+  nummer(g, 'stenansiktet', (step) => { if (['choose', 'auction', 'verdict'].includes(step)) snap(g, `sista-${teams}-${step}`); }, { value: 35, made: true });
   const ids = g.room.teams.map((t) => t.id);
   const top = 21;
   ids.forEach((id, i) => { s.scores[id] = [top, top, 14, 9, 5, 2][i]; });

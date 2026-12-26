@@ -93,7 +93,7 @@ export function stage(s, now) {
   const ramp = ['ready', 'countdown', 'look', 'play', 'verdict'].includes(g.step) ? 'pascen' : '';
   return `<div class="sy s-${g.step} ${ramp} ${g.caller ? 'synad' : ''} n${s.teams.length}" style="--lead:${g.bid ? col(s, g.bid.team) : '#F2C14E'}">
     <div class="sy-bakgrund ${OPEN[g.step] ?? 'vidoppen'}" data-k="bakgrund" data-clip aria-hidden="true"><i class="sy-kon"></i><i class="sy-golv"></i><i class="sy-gardin v"></i><i class="sy-gardin h"></i><i class="sy-kappa"></i><i class="sy-ramp"></i></div>
-    <div class="sy-topp" data-k="topp" data-solo>${g.step === 'intro' ? '' : g.step === 'end' ? '<span>Applåder!</span>' : `<span>Nummer ${g.lot + 1} av ${g.lots}</span>${g.young ? '<em>De yngsta!</em>' : ''}${g.double ? '<em>Dubbla poäng</em>' : ''}`}</div>
+    <div class="sy-topp" data-k="topp" data-solo>${g.step === 'intro' ? '' : g.step === 'end' ? '<span>Applåder!</span>' : `<span>Nummer ${g.lot + 1} av ${g.lots}</span>${g.young ? '<em>De yngsta!</em>' : ''}${g.last ? `<em>${g.stake} poäng!</em>` : ''}`}</div>
     <div class="sy-mitt" data-k="mitt:${g.step}:${g.lot}" data-solo>${mitt}</div>
     ${g.step === 'verdict' ? kast(g) : ''}
     ${g.step === 'end' ? '' : `<div class="sy-ropare" data-k="ropare" data-solo>${klubba(g, now)}${said ? `<p class="sy-pratar" data-k="prat:${esc(said)}">${esc(said)}</p>` : ''}</div>`}
@@ -112,7 +112,7 @@ function spadar(s, g) {
 
 const HOW = [['🙋', 'Bjud på vad ni klarar'], ['✋', 'Höj, eller syna'], ['🎭', 'Högsta budet ska bevisas']];
 const intro = () => `<h1 class="sy-titel">Syna</h1><div class="sy-hur">${HOW.map(([i, t]) => `<p><i>${i}</i><b>${t}</b></p>`).join('')}</div>
-  <p class="sy-poang">Klarar de det får de 3 poäng, annars får den som synade 2.</p><button class="sy-knapp" data-stage="go">Upp med ridån</button>`;
+  <p class="sy-poang">Klarar de det får de 3 poäng. Annars får den som synade dem.</p><button class="sy-knapp" data-stage="go">Upp med ridån</button>`;
 
 const choosing = (s, g, now) => `<h2>${chip(s, g.chooser)} väljer</h2>
   <div class="sy-kort">${g.cards.map((c, i) => `<button data-stage="card:${esc(c.id)}" style="--i:${i}"><i>${c.icon}</i><b>${bryt(c.name)}</b><small>${KIND[c.kind]}</small></button>`).join('')}</div>
@@ -137,7 +137,7 @@ const sold = (s, g) => `<p class="sy-stampel" data-k="stampel">${g.caller ? 'Syn
   <p class="sy-vem">${g.caller ? `${chip(s, g.caller)} <span>tror inte på</span> ${chip(s, g.bid.team)}` : chip(s, g.bid.team)}</p><p class="sy-fraga">${esc(units(g.task, g.bid.value))}</p>`;
 
 const vote = (s, g, now) => `${uppdrag(g)}<p class="sy-stor">Klarar ${chip(s, g.bid.team)} ${esc(units(g.task, g.bid.value))}?</p>
-  <p class="sy-fraga">Tippa i mobilen. Rätt ger en poäng.</p>${ring(g.endsAt, steps(g), now, 'liten')}`;
+  <p class="sy-fraga">Tippa i mobilen. Rätt ger ${g.stake > 3 ? 'två' : 'en'} poäng.</p>${ring(g.endsAt, steps(g), now, 'liten')}`;
 
 const target = (g) => (g.task.mode === 'hold' ? `Håll ut i ${units(g.task, g.bid.value)}` : `${units(g.task, g.bid.value)} på ${g.task.seconds} sekunder`);
 const counter = { count: 'räknar högt', hold: 'dömer', memory: 'bockar av', words: 'ser till att ingen fuskar' };
@@ -243,13 +243,13 @@ export function player(s, now) {
   const mine = s.me.role === 'team' ? s.me.team : null;
   const lead = mine && g.bid?.team === mine;
   const mid = { intro: pintro, choose: pchoose, lot: plot, auction: pauction, sold: psold, vote: pvote, ready: pready, countdown, look: plook, play: pplay, verdict: pverdict, end: pend }[g.step](s, g, now, mine, lead);
-  const sub = g.step === 'intro' ? 'Auktionen börjar snart' : g.step === 'end' ? 'Ridån har gått ner' : `Nummer ${g.lot + 1} av ${g.lots}${g.young ? ' · de yngstas' : ''}${g.double ? ' · dubbla poäng' : ''}`;
+  const sub = g.step === 'intro' ? 'Auktionen börjar snart' : g.step === 'end' ? 'Ridån har gått ner' : `Nummer ${g.lot + 1} av ${g.lots}${g.young ? ' · de yngstas' : ''}${g.last ? ` · ${g.stake} poäng` : ''}`;
   return `<div class="sp s-${g.step}${lead ? ' ledare' : ''}" style="--c:${mine ? col(s, mine) : '#5B0A1C'};--lead:${g.bid ? col(s, g.bid.team) : '#F2C14E'}">
     <header class="sp-topp" data-k="topp"><b>${mine ? `Lag ${lag(s, mine)}` : 'Publik'}</b><span>${sub}</span></header>
     <section class="sp-mitt" data-k="m:${g.step}:${g.lot}">${mid}</section>${g.step === 'end' ? '' : pboard(s, g)}</div>`;
 }
 
-const pintro = () => `<div class="sp-hur">${HOW.map(([i, t]) => `<p><i>${i}</i><b>${t}</b></p>`).join('')}</div><p class="sp-text">Klarar laget med högsta budet det får de 3 poäng. Annars får den som synade 2.</p>`;
+const pintro = () => `<div class="sp-hur">${HOW.map(([i, t]) => `<p><i>${i}</i><b>${t}</b></p>`).join('')}</div><p class="sp-text">Klarar laget med högsta budet det får de 3 poäng. Annars får den som synade dem.</p>`;
 const pchoose = (s, g, now, mine) => (mine === g.chooser
   ? `<h2>Välj nummer</h2><div class="sp-kort">${g.cards.map((c) => `<button data-do="card" data-id="${esc(c.id)}"><i>${c.icon}</i><b>${bryt(c.name)}</b></button>`).join('')}</div>`
   : `<h2>${chip(s, g.chooser)} väljer</h2><div class="sp-kort bara">${g.cards.map((c) => `<p><i>${c.icon}</i><b>${bryt(c.name)}</b></p>`).join('')}</div>`);
@@ -271,7 +271,7 @@ const psold = (s, g, now, mine, lead) => `<p class="sp-stampel${g.caller ? ' rod
 function pvote(s, g, now, mine) {
   const mina = mine && g.crowd.includes(mine);
   const v = g.votes[mine];
-  return `${what(g)}<p class="sp-fraga">Klarar ${chip(s, g.bid.team)} ${esc(units(g.task, g.bid.value))}?</p>${mina ? `<div class="sp-janej"><button class="ja${v === true ? ' vald' : ''}" data-do="believe" data-yes="1">Ja</button><button class="nej${v === false ? ' vald' : ''}" data-do="believe" data-yes="0">Nej</button></div><p class="sp-text">Rätt svar ger en poäng.</p>` : '<p class="sp-text">De andra lagen svarar.</p>'}`;
+  return `${what(g)}<p class="sp-fraga">Klarar ${chip(s, g.bid.team)} ${esc(units(g.task, g.bid.value))}?</p>${mina ? `<div class="sp-janej"><button class="ja${v === true ? ' vald' : ''}" data-do="believe" data-yes="1">Ja</button><button class="nej${v === false ? ' vald' : ''}" data-do="believe" data-yes="0">Nej</button></div><p class="sp-text">Rätt svar ger ${g.stake > 3 ? 'två' : 'en'} poäng.</p>` : '<p class="sp-text">De andra lagen svarar.</p>'}`;
 }
 
 function pready(s, g, now, mine, lead) {

@@ -22,25 +22,25 @@ Syna är en auktion på vad lagen klarar. Ett nummer ropas ut, lagen höjer vara
 6. **Visa.** Laget väljer själv vem eller vilka som går upp på scenen, och startar i sin mobil eller på surfplattan. Laget som synade räknar i sin mobil. Synade ingen räknar nästa lag i ordningen.
 7. **Dom.** Klarade de det eller inte. Det syns och hörs direkt. Är rummet oense med mobilen ändras domen med ett tryck på surfplattan, tills nästa nummer börjar.
 
-En kväll är sex nummer med två till fyra lag, och två fler än antalet lag med fem eller sex.
+En kväll är fem nummer med två lag, sex med tre eller fyra, sju med fem och åtta med sex.
 
 ## Poäng
 
 | Vad som händer | Poäng |
 |---|---|
 | Laget på scenen klarar sitt bud | 3 till laget |
-| Laget på scenen missar och någon synade | 2 till laget som synade |
+| Laget på scenen missar och någon synade | 3 till laget som synade |
 | Laget på scenen missar och ingen synade | ingen får något |
 | Ett lag i salongen svarade rätt | 1 till laget |
 
-- Sista numret ger dubbelt på allt.
+- Sista numret ger tre gånger så mycket med två lag, och dubbelt med fler. Skärmarna säger hur många poäng som står på spel.
 - Ingen förlorar poäng, vad som än händer.
 - Slutet visar alla lag, vinnaren först. Varje lag får en utmärkelse för något det var bäst på.
 
 ## De yngsta
 
 - Det andra och det fjärde numret är de yngstas, och det sjätte när det är fler än sex nummer. Då går lagets yngsta upp på scenen, oavsett ålder. Bara nummer som går att göra utan att läsa delas ut.
-- Sista numret är aldrig de yngstas, eftersom det ger dubbelt.
+- Sista numret är aldrig de yngstas, eftersom det ger mest.
 - I de yngstas nummer kastas bara rosor, också när det inte går vägen.
 - Värden kan välja Bara vuxna eller Bara barn i lobbyn. Med Bara vuxna finns inga nummer för de yngsta. Med Bara barn är alla kort sådana som barn klarar.
 
@@ -77,7 +77,8 @@ Principerna (P1–P17) står i `FORSKNING-sallskapsspel.md` i drift-repot.
 - **Bara ett lag på scenen, alla andra har något att göra (P8, P9).** Laget som synade räknar, och de andra har sagt vad de tror.
 - **Fungerar med två lag (P8).** I den gamla versionen fanns ingen som kunde syna när bara två lag spelade, och det var så familjen spelade.
 - **Laget med minst poäng väljer kort (P5).** Det jämnar ut utan gåvopoäng.
-- **Sista numret ger dubbelt (P4).** Det går att vinna från sista plats, men inte utan att våga.
+- **Tre poäng står på spel i varje nummer (P1).** De går till laget på scenen eller till laget som synade. Det är den enda siffran att komma ihåg.
+- **Sista numret ger mer (P4).** Det går att vinna från sista plats, men inte utan att våga. Med två lag blir det fem nummer och nio poäng i det sista: då är det nästan alltid öppet inför sista numret, och kvällen slutar aldrig lika när alla bud synas.
 - **Inga avdrag (P7).** En miss kostar bara möjligheten.
 - **Laget väljer själv vem som går upp (P10),** och regeln om de yngsta ger barnen egna nummer inför publik som är på deras sida (P3).
 - **Lagen sätter själva svårigheten (P16).** Ett nummer som är för lätt bjuds upp, och ett som är för svårt synas.
