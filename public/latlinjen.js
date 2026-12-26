@@ -6,7 +6,6 @@ import { lag, col, fmt, clock, winners, endButton } from './vy.js';
 import * as SFX from './slutstation-ljud.js';
 import { tick as tickSound } from './ljud.js';
 
-export const judge = false;
 
 const DRUM_MS = 1600; // trumvirvel innan året syns
 const CARDS_MS = 2300; // korten rör sig

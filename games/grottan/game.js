@@ -201,6 +201,7 @@ export function apply(room, ctx, msg, now = Date.now(), rng = Math.random) {
     }
     // Storbildens knapp och mellanslag: in i grottan, och vidare till nästa expedition.
     case 'lok': {
+      if (!ctx.isAdmin) return 'bara storbilden har den knappen';
       if (g.step !== 'intro' && g.step !== 'camp') return 'inte än';
       g.expedition += g.step === 'camp' ? 1 : 0;
       enter(room, now, rng);

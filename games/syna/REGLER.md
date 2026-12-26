@@ -1,110 +1,85 @@
 # Syna – regler
 
-Syna är lagutmaningar live i vardagsrummet med hemliga bud och synande. Det här är reglerna som koden ska följa. Ronderna är byggda, men inget är provspelat med människor.
+Syna är en auktion på vad lagen klarar. Ett nummer ropas ut, lagen höjer varandra tills någon synar, och den som gapade störst får visa det inför alla. Det här är reglerna som koden ska följa. Spelet är provat i webbläsare och i masstester, men inte med ett sällskap.
 
 ## Förutsättningar
 
-- 12–16 personer i tre generationer, varav några barn på 6–9 år. Den yngsta läser inte säkert.
-- 25–30 minuter. Svenska. Ingen ska behöva läsa regler: husets röst läser upp.
-- En mobil per lag. En storbild (tv eller projektor) visar scenen för alla. Mobilerna visar samma sak och räcker om storbilden saknas.
-- De som inte tävlar är publik eller kontrollant.
-- Spelet ska fungera utan jultema och med minimalt med material.
+- 2–6 lag, en mobil per lag. Två lag räcker för att allt i spelet ska finnas med.
+- En surfplatta på bordet visar scenen och går att trycka på. Mobilerna visar samma sak och räcker om surfplattan saknas.
+- 10–15 minuter. Inga regler läses före start. Klubban säger vad som gäller i varje steg, och ett nummer förklaras med en mening.
+- Ingen kontrollant behövs. Laget som synade räknar.
+- Tre nummer behöver något ur huset: en strumpa, en kudde eller en bit papper. Alla andra klarar sig utan.
 
-## En rond
+## Ett nummer
 
-1. Huset läser upp uppdraget.
-2. De två lag som duellerar lägger hemliga bud. Buden visas samtidigt.
-3. Lagen som tittar får syna ett av buden eller stå över.
-4. Lagen gör uppdraget, 45–90 sekunder. Kontrollanten räknar eller stoppar tiden.
-5. Kontrollanten bekräftar resultatet och poängen visas.
+1. **Välja.** Tre kort ligger på scenen: ett med kroppen, ett med rösten och ett med huvudet. Laget med minst poäng väljer. Vid lika väljer det lag som har fått välja minst. Tiden är 15 sekunder, sedan väljer slumpen.
+2. **Ropa ut.** Ridån går upp och numret läses.
+3. **Auktionen.** Alla lag bjuder öppet, när de vill, på hur mycket de klarar. Mobilen har två knappar: ett steg upp, eller ett hopp förbi. Efter varje bud räknar klubban första, andra, tredje på 8 sekunder.
+   - Vågar ingen börja inom 16 sekunder får ett lag det lägsta budet av klubban.
+   - Ett lag kan inte höja sig självt.
+4. **Syna.** Tror ett annat lag inte på budet trycker det på Syna. Då är auktionen slut direkt. Synar ingen går budet till den som bjöd sist.
+5. **Rösta.** Med tre lag eller fler säger de som varken bjöd eller synade om det går vägen, ja eller nej, på 9 sekunder. Svaren är hemliga till domen.
+6. **Visa.** Laget väljer själv vem eller vilka som går upp på scenen, och startar i sin mobil eller på surfplattan. Laget som synade räknar i sin mobil. Synade ingen räknar nästa lag i ordningen.
+7. **Dom.** Klarade de det eller inte. Det syns och hörs direkt. Är rummet oense med mobilen ändras domen med ett tryck på surfplattan, tills nästa nummer börjar.
 
-Vissa uppdrag görs av båda lagen samtidigt. I andra turas lagen om: då går det djärvaste budet sist, och lag två får inte upprepa något som lag ett har sagt.
-
-## Övningsronden
-
-- Kvällen börjar med en övningsrond: Masken, med två lag som duellerar och de andra som synar. Den går som en vanlig rond.
-- Den ger inga poäng och inga rekord. Poängen visas som de hade blivit, så att alla ser hur bud, djärvast bud och syn räknas.
-- I övningen duellerar två lag som inte möts i rond 1. Efter rond 1 har då alla lag både budat och synat.
-- Värden kan hoppa över övningen när som helst, eller slå av den i lobbyn. Masken spelas inte igen senare samma kväll.
+En kväll är sex nummer med två till fyra lag, och två fler än antalet lag med fem eller sex.
 
 ## Poäng
 
-- Klarat bud ger 1 poäng. Det djärvaste klarade budet i duellen ger 2 till. Missat bud ger 0.
-- Klarar båda lagen samma bud delar de på bonusen och får 2 poäng var.
-- När uppdraget mäts i tid och kortast tid är bäst är det lägsta budet djärvast. Ett lag som inte kommer i mål har missat sitt bud.
-- Syna betyder "ni klarar inte ert bud". Rätt syn ger 2 poäng. Vid fel syn får det synade laget 1 poäng. Den som synade förlorar inget. Högst en syn per lag och rond.
-- Resultat över budet ger inga poäng men skrivs i rekordboken. Bara ett klarat bud kan sätta rekord. Rekord avgör vid lika poäng.
-- Sista varvet ger dubbla poäng när antalet lag är jämnt. Det gäller allt i ronden, även syn.
-- Ingen ställning sjunker någonsin. Det finns inga avdrag.
-- Ställningen döljs under sista varvet och vinnaren avslöjas efter finalen.
-- Slutet visar vinnaren och de andra lagens poäng, utan placeringar. Ingen får höra att den kom sist.
-- Publiken satsar från egna mobiler, åt båda håll, på en egen poängtavla. Kontrollanten satsar inte.
+| Vad som händer | Poäng |
+|---|---|
+| Laget på scenen klarar sitt bud | 3 till laget |
+| Laget på scenen missar och någon synade | 2 till laget som synade |
+| Laget på scenen missar och ingen synade | ingen får något |
+| Ett lag i salongen svarade rätt | 1 till laget |
 
-## Final
+- Sista numret ger dubbelt på allt.
+- Ingen förlorar poäng, vad som än händer.
+- Slutet visar alla lag, vinnaren först. Varje lag får en utmärkelse för något det var bäst på.
 
-Ett gemensamt uppdrag för alla, utan insats. Lyckas det öppnas lådan med något till alla, och sedan avslöjas vinnaren. Misslyckas det får släkten försöka igen.
+## De yngsta
 
-Finalen är Räkna till tjugo: hela släkten räknar högt, en person i taget, utan att bestämma vem som står på tur. Säger två personer samma tal samtidigt börjar man om från ett.
+- Det andra och det fjärde numret är de yngstas, och det sjätte när det är fler än sex nummer. Då går lagets yngsta upp på scenen, oavsett ålder. Bara nummer som går att göra utan att läsa delas ut.
+- Sista numret är aldrig de yngstas, eftersom det ger dubbelt.
+- I de yngstas nummer kastas bara rosor, också när det inte går vägen.
+- Värden kan välja Bara vuxna eller Bara barn i lobbyn. Med Bara vuxna finns inga nummer för de yngsta. Med Bara barn är alla kort sådana som barn klarar.
 
-## Schema och skalning
+## Hur ett nummer mäts
 
-Servern räknar ut vilka lag som möts så att alla får lika många dueller (`schedule.js`).
+| Sort | Så går det till | Budet är |
+|---|---|---|
+| Räkna | Laget som dömer trycker +1 för varje som räknas. Budet är klarat när antalet är nått. | antal inom tiden |
+| Hålla ut | Klockan räknar ner. Laget som dömer trycker om det brister. Går tiden ut är budet klarat. | sekunder |
+| Orden | Ordet syns bara i mobilen hos den på scenen. Den trycker Rätt eller hoppar över, högst tre gånger. | antal ord inom tiden |
+| Kims lek | Tolv saker visas i 8 sekunder och försvinner. Laget som dömer bockar av dem som sägs. | antal saker inom tiden |
 
-| Lag | Ronder | Dueller per lag | Samma par möts | Dubbla poäng i sista varvet |
-|---|---|---|---|---|
-| 2 | 6 | 6 | 6 gånger | ja |
-| 3 | 6 | 4 | 2 gånger | nej |
-| 4 | 6 | 3 | 1 gång | ja |
-| 5 | 5 | 2 | högst 1 gång | nej |
-| 6 | 6 | 2 | högst 1 gång | ja |
+- Ett tryck som är på väg när tiden tar slut hinner fram i 0,7 sekunder.
+- Numren står i `tasks.js`: 31 stycken, med lägsta bud, hur mycket ett steg är och högsta bud. Att lägga till ett nummer är att lägga till en rad där.
+- Nummer, ord och ämnen som har varit framme kommer inte tillbaka förrän de andra har varit det. Det gäller också nästa kväll.
 
-- Tre eller fyra lag är grundläget. Fler spelare ger större lag (2–5 per lag), inte fler lag.
-- Syn mellan lag kräver minst tre lag. Med två lag synar bara publiken.
-- Lika många på golvet: i en duell ställer båda lagen upp lika många, det mindre lagets antal. Övriga coachar.
-- Specialrollen går till lagets yngsta, oavsett ålder. Ett lag utan barn fungerar.
-- Hoppar ett lag av räknas resten av schemat om så att kvarvarande lag slutar på lika många dueller. Går det inte räknas poängen som snitt per duell.
-- Uppdragen delas ut i tre sorter (kropp, röst, huvud) så att varje lag får så olika sorter som möjligt.
+## Rekordboken
+
+- Ett klarat bud som är högre än det gamla rekordet skrivs in med lagets namn och datum. Numrets rekord visas när det ropas ut.
+- De yngstas nummer har egna rekord.
 
 ## När något blir fel
 
-- Värden kan ångra det senaste steget. Läget före steget läggs tillbaka: bud, syn, resultat, poäng och rekord. Det går att ångra upp till sex steg i rad.
-- Under ett försök betyder det att försöket börjar om. Det får också kontrollanten göra, om tiden startades av misstag.
-- Direkt efter ett försök betyder det att försöket görs om. När lagen turas om gäller det bara laget som just tävlade.
-- Ett bytt uppdrag går att ångra. Ett avslutat spel går inte att ångra.
-- Medan buden är hemliga kan de två lagens mobiler inte byta lag eller roll, och detsamma gäller lagen som synar tills alla har synat. En mobil utan plats får alltid gå med.
-- Under spelet kan ingen ny bli kontrollant så länge det finns en. Värden kan ta bort den som sitter.
-- En tid kan inte bli längre än uppdragets tid. Stoppas klockan efter att tiden gått ut räknas det som att tiden gick ut.
+- Värden kan gå vidare i varje steg, bjuda, syna, räkna och döma åt ett lag utan mobil, och byta nummer före första budet.
+- En mobil som laddas om, somnar eller byts ut får tillbaka sin plats. Lagen får byta mobil och plats när som helst, för inga bud är hemliga.
+- Orden i mobilen följer mobilen som startade numret. Startades det på värdens sida ser alla lagets mobiler ordet.
+- Spelet går att pausa. Då står alla klockor stilla.
 
-## När tiden inte räcker
+## Varför reglerna ser ut så här
 
-- Värden kan gå till finalen i förtid. Resten av ronderna stryks.
-- En rond som pågår räknas inte. En rond som har fått sina poäng behåller dem, och rekorden som sattes står kvar.
-- Rättvist blir det när alla lag har tävlat lika många gånger. Värdsidan säger om det är så, och annars efter vilken rond det blir det. Med fem lag är det jämnt först efter sista ronden.
-- Stryks sista varvet blir det inget varv med dubbla poäng.
-- Ställningen är dold under finalen, som vanligt. Steget går att ångra.
+Principerna (P1–P17) står i `FORSKNING-sallskapsspel.md` i drift-repot.
 
-## Uppdrag
+- **Öppna bud i stället för hemliga (P1, P11).** Den gamla regeln var två hemliga bud, sedan syn, sedan dubbla försök, och åtta steg per rond. Nu är det roliga ögonblicket själva budgivningen: man hör varandra skryta. Ett val i taget på mobilen.
+- **Bara ett lag på scenen, alla andra har något att göra (P8, P9).** Laget som synade räknar, och de andra har sagt vad de tror.
+- **Fungerar med två lag (P8).** I den gamla versionen fanns ingen som kunde syna när bara två lag spelade, och det var så familjen spelade.
+- **Laget med minst poäng väljer kort (P5).** Det jämnar ut utan gåvopoäng.
+- **Sista numret ger dubbelt (P4).** Det går att vinna från sista plats, men inte utan att våga.
+- **Inga avdrag (P7).** En miss kostar bara möjligheten.
+- **Laget väljer själv vem som går upp (P10),** och regeln om de yngsta ger barnen egna nummer inför publik som är på deras sida (P3).
+- **Lagen sätter själva svårigheten (P16).** Ett nummer som är för lätt bjuds upp, och ett som är för svårt synas.
 
-- Standardurvalet kräver inget material. Uppdrag med material är märkta och väljs aktivt.
-- Väskan och Ryggen tar över fem minuter per rond och är avslagna tills värden slår på långa uppdrag i lobbyn.
-- Den minsta ser, väljer eller bestämmer, men är aldrig ensam utförare under tidspress. Den står inte först i ett led, säger inte första svaret och är aldrig den enda som får göra något. I Kedjan och Rimmet är den joker och får svara när som helst.
-- Cirka 20 uppdrag ska finnas, 6 spelas. Värden kan byta uppdrag med en knapp före budgivningen.
-- Uppdragen står i `tasks.js`. Utan material finns fem av varje sort:
-  - röst: Djuren, Nynna, Viskningen, Tungvrickaren, Sången
-  - huvud: Släkten, Kedjan, Alfabetet, Rimmet, Väskan
-  - kropp: Balansen, Tystnaden, Masken, Bokstäverna, Ryggen
-- En kväll spelar två uppdrag av varje sort. Med fem lag blir det fem ronder, och då ett av den ena sorten. Med fem att välja på blir kvällarna olika.
-- Ett uppdrag kan ha ämnen som lottas per rond och visas för alla (rimordet, tungvrickaren, ordningen i Tystnaden), eller lappar som bara kontrollanten ser (meningen i Viskningen, figurerna i Ryggen).
-- Byggda med material: Tornet (muggar), Ballongen, Blindparet (sockor och ögonbindlar).
-- Inte byggda, kräver mer av mobilen: Baklänges (ljud), Minnet (bilder), Gubben (var och en ritar en kroppsdel, mobilen syr ihop).
-
-## Simuleringar
-
-Reglerna är avstämda mot simuleringar i `sim/` (Python, används inte när spelet körs).
-
-Antaganden: utfallet sprider 10–35 % kring lagets medel, lagets egen bedömning har 10 % brus och åskådarnas 15 %.
-
-- Poäng per duell blir 1,55–1,85 beroende på hur förutsägbart uppdraget är, oberoende av enhet.
-- Ett lag som är 25 % bättre på ett uppdrag får i snitt 2,25 mot 1,25.
-- Kloka budgivare budar cirka 85 % av vad de tror sig klara och missar 13–34 % av buden.
-- Syn lönar sig om laget missar oftare än en gång på tre.
+Vad `tools/storm/balance.js` visar om poängen, och vad den inte kan visa, står i pull requesten som införde reglerna. Siffrorna bygger på antaganden om hur lag bjuder och presterar.

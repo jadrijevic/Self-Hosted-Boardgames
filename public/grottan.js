@@ -6,7 +6,6 @@ import { lag, col, fmt, clock, winners, endButton } from './vy.js';
 import { HAZ, haz, tell, speechLine } from './grottan-repliker.js';
 import * as L from './ljud.js';
 
-export const judge = false; // Grottan har ingen kontrollant
 
 const FLIP_MS = 450; // kortet vänds
 const DRUM_MS = 900; // trumvirvel innan valen vänds

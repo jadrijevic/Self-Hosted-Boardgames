@@ -185,7 +185,7 @@ Ett barn kan vara lokförare. I introt, och när ankomsten eller svaren på plat
 
 - Varje lag behöver en mobil. Värden kan dra i nödbromsen och svara åt ett lag utan mobil, både under resan, på plats och på hemresan, under Ett lag utan mobil på värdsidan.
 - Värdsidan visar att ett lag har svarat, men inte vad. Värden kan alltså spela med i ett lag.
-- Kontrollanten är konduktör: läser ledtrådarna högt och tävlar inte.
+- En mobil i publiken är konduktör när ingen högtalare är vald: den visar ledtrådarna och ber den som håller i den att läsa högt.
 - Storbilden läser upp ledtrådarna med husets röst, eller konduktören i högtalaren. Mobilen har en knapp som läser upp ledtråden.
 
 ## Resmålen

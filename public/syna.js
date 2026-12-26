@@ -7,7 +7,6 @@ import { line, units } from './syna-repliker.js';
 import * as L from './ljud.js';
 
 export const css = true; // stilmallen ligger i syna.css
-export const judge = false; // laget som synar räknar, så ingen kontrollant behövs
 const CALLS_MS = 3600; // första, andra och tredje kommer i slutet av klockan
 const KIND = { body: 'Kropp', voice: 'Röst', mind: 'Huvud' };
 
@@ -291,7 +290,7 @@ function pplay(s, g, now, mine) {
   const judges = mine && mine === g.judge;
   if (mode === 'words' && g.word) {
     return `<div class="sp-mata"><span>${g.count} av ${g.bid.value}</span>${clock}</div>
-      <div class="sp-ord${g.task.id === 'pannan' ? ' pannan' : ''}" data-k="ord:${g.w}">${g.word.pic ? `<i>${g.word.pic}</i>` : ''}<b>${esc(g.word.text)}</b>${g.word.hint ? `<small>${esc(g.word.hint)}</small>` : ''}</div>
+      <div class="sp-ord${g.task.id === 'pannan' ? ' pannan' : ''}" data-k="ord:${g.w}">${g.task.topic ? `<em>”${esc(g.task.topic)}”</em>` : ''}${g.word.pic ? `<i>${g.word.pic}</i>` : ''}<b>${esc(g.word.text)}</b>${g.word.hint ? `<small>${esc(g.word.hint)}</small>` : ''}</div>
       <button class="sp-ratt" data-do="correct" data-w="${g.w}">De gissade rätt</button>${g.skips ? `<button class="sp-hoppa" data-do="skip" data-w="${g.w}">Hoppa över (${g.skips} kvar)</button>` : ''}`;
   }
   const big = `<div class="sp-bud"><strong data-k="antal:${g.count}">${mode === 'hold' ? '' : g.count}</strong><span>${mode === 'hold' ? esc(target(g)) : `av ${g.bid.value}`}</span>${clock}</div>`;

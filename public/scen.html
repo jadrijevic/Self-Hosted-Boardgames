@@ -138,13 +138,12 @@ function draw(m, s) {
       const status = ready ? 'Redo' : t.devices.length ? 'Tappat kontakten' : 'Väntar på mobil';
       return `<div class="tile${ready ? ' ready' : ''}" style="--c:${esc(t.color)}"><div class="n">Lag ${esc(t.name)}</div><div class="s">${status}</div></div>`;
     }).join('');
-    const judge = s.judges.some((d) => d.online) ? 'klar' : 'saknas';
     // Under omröstningen tar tavlan lagens plats, och lagen sammanfattas på en rad.
     const showVote = voting(s);
     document.body.classList.toggle('voting', showVote);
     vote.innerHTML = showVote ? voteBoard(s, link.now()) : '';
     const ready = s.teams.filter((t) => t.devices.some((d) => d.online)).length;
-    others.textContent = `${showVote ? `Lag redo: ${ready} av ${s.teams.length}  ·  ` : ''}Publik: ${s.audience.filter((d) => d.online).length}${m.judge === false ? '' : `  ·  Kontrollant: ${judge}`}`;
+    others.textContent = `${showVote ? `Lag redo: ${ready} av ${s.teams.length}  ·  ` : ''}Publik: ${s.audience.filter((d) => d.online).length}`;
   }
 }
 runClocks(link.now);

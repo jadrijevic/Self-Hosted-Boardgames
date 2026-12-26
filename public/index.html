@@ -65,15 +65,14 @@ function render() {
   if (!me.role) {
     app.innerHTML = `
       <h1>Vilka är ni?</h1>
-      <p class="hint">En mobil per lag räcker. Övriga kan vara publik.</p>
+      <p class="hint">En mobil per lag räcker.</p>
       <div class="teams">${state.teams.map((t) => `
         <button class="big" style="--c:${esc(t.color)}" data-do="choose" data-role="team" data-team="${esc(t.id)}">
           Lag ${esc(t.name)}<small>${phones(t)}</small>
         </button>`).join('')}
       </div>
       <div class="others">
-        <button data-do="choose" data-role="audience">Jag är publik</button>
-        <button data-do="choose" data-role="judge">Jag är kontrollant</button>
+        <button data-do="choose" data-role="audience">Vi tittar på</button>
       </div>`;
     return;
   }
@@ -88,7 +87,7 @@ function render() {
     return;
   }
   const team = state.teams.find((t) => t.id === me.team);
-  const who = me.role === 'team' ? `Lag ${esc(team?.name)}` : me.role === 'judge' ? 'Kontrollant' : 'Publik';
+  const who = me.role === 'team' ? `Lag ${esc(team?.name)}` : 'Publik';
   app.innerHTML = `
     <section class="seat" style="--c:${esc(team?.color ?? '#1B2430')}">
       <div class="tag">Du är med som</div>

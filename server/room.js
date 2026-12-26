@@ -12,7 +12,7 @@ export const TEAM_PRESETS = [
   { id: 'lila', name: 'Lila', color: '#7A5BD1' },
   { id: 'rosa', name: 'Rosa', color: '#D14E9C' },
 ];
-export const ROLES = ['team', 'audience', 'judge'];
+export const ROLES = ['team', 'audience'];
 export const MIN_TEAMS = 2;
 export const MAX_TEAMS = TEAM_PRESETS.length;
 // Nyckeln till ett foto på servern: små bokstäver, siffror och bindestreck. Den blir en mapp på disken.
@@ -32,7 +32,7 @@ export function newRoom(teamCount = 4) {
     phase: 'lobby',
     teams: TEAM_PRESETS.slice(0, n).map((t) => ({ ...t })),
     devices: {}, // hemlig token -> { id, role, team, name }
-    settings: { material: false, long: false, practice: true, resor: 6, plats: true, hogtalare: '', lage: 'blandat', konduktor: true, ljus: false, ljusrum: [], hemresa: true, mal: 8, steal: true, tempo: 'lugn', kort: 'latar' },
+    settings: { resor: 6, plats: true, hogtalare: '', lage: 'blandat', konduktor: true, ljus: false, ljusrum: [], hemresa: true, mal: 8, steal: true, tempo: 'lugn', kort: 'latar' },
     records: {}, // rekordboken: uppdrag -> { value, team, date }. Följer med mellan kvällarna.
     gallery: [], // släktens galleri: gubbarna från Gubben. Följer med mellan kvällarna.
     spelat: {}, // det som har varit framme i varje spel, så att inget upprepas i onödan (games/kit.js)
@@ -53,7 +53,9 @@ export function newRoom(teamCount = 4) {
 export function normalize(room) {
   room.settings ??= { material: false };
   room.settings.long ??= false;
-  room.settings.practice ??= true;
+  // Den första versionen av Syna hade en kontrollant och egna inställningar. Kontrollanten blir publik.
+  for (const d of Object.values(room.devices)) if (d.role === 'judge') d.role = 'audience';
+  for (const k of ['material', 'long', 'practice']) delete room.settings[k];
   room.records ??= {};
   room.gallery ??= []; // släktens galleri: gubbarna från Gubben
   room.settings.resor ??= 6; // antal resor i Slutstation
@@ -204,15 +206,12 @@ export function apply(room, token, msg, isAdmin = false, now = Date.now(), rng =
       for (const d of Object.values(room.devices)) unseat(d);
       return null;
     }
-    case 'setMaterial':
-    case 'setLong':
-    case 'setPractice':
     case 'setPlats':
     case 'setKonduktor':
     case 'setHemresa': {
       if (!isAdmin) return 'bara värden får göra det';
       if (room.phase !== 'lobby') return 'inställningen kan bara ändras i lobbyn';
-      room.settings[{ setMaterial: 'material', setLong: 'long', setPractice: 'practice', setPlats: 'plats', setKonduktor: 'konduktor', setHemresa: 'hemresa' }[msg.t]] = Boolean(msg.on);
+      room.settings[{ setPlats: 'plats', setKonduktor: 'konduktor', setHemresa: 'hemresa' }[msg.t]] = Boolean(msg.on);
       return null;
     }
     case 'setSteal': {
@@ -350,7 +349,10 @@ export function apply(room, token, msg, isAdmin = false, now = Date.now(), rng =
       const [min, max] = GAMES[room.game].meta.teams;
       if (room.teams.length < min || room.teams.length > max) return `${GAMES[room.game].meta.name} spelas med ${min}–${max} lag`;
       const err = GAMES[room.game].start(room, now, rng);
-      if (!err) room.vote = freshVote(); // nästa omröstning börjar från noll
+      if (!err) {
+        room.vote = freshVote(); // nästa omröstning börjar från noll
+        room.prov = null; // provet av ljud och lampor är slut när spelet tar över dem
+      }
       return err;
     }
     case 'endGame': {
@@ -385,7 +387,6 @@ export function viewFor(room, token, kind, online = new Set(), skarm = null) {
       devices: entries.filter(([, d]) => d.role === 'team' && d.team === t.id).map(pub),
     })),
     audience: entries.filter(([, d]) => d.role === 'audience').map(pub),
-    judges: entries.filter(([, d]) => d.role === 'judge').map(pub),
     me: me ? { id: me.id, role: me.role, team: me.team, name: me.name } : null,
     settings: room.settings,
     games: GAME_LIST,

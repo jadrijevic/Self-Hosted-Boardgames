@@ -83,20 +83,21 @@ async function pingStats(c, n = 60, gap = 15) {
 }
 const ms = (x) => `${x.toFixed(1)} ms`;
 
-// Värden spelar en hel kväll ensam över nätet: lägger bud och synar åt lagen och är kontrollant.
-async function playEvening(admin, { until = 'end', limit = 400 } = {}) {
+// Värden spelar en hel kväll Syna ensam över nätet: bjuder, synar och dömer åt lagen.
+const STEPS = ['intro', 'choose', 'lot', 'auction', 'sold', 'vote', 'ready', 'countdown', 'look', 'play', 'verdict', 'end'];
+const progress = (s) => (s?.phase === 'game' && s.syna ? s.syna.lot * 100 + STEPS.indexOf(s.syna.step) : -1);
+async function playEvening(admin, { limit = 600 } = {}) {
   for (let i = 0; i < limit; i++) {
     const s = admin.state;
     if (!s) { await sleep(20); continue; }
+    const g = s.syna;
     if (s.phase !== 'game') admin.send({ t: 'start' });
-    else {
-      const g = s.syna;
-      if (g.step === until) return true;
-      if (g.step === 'bid') { const t = g.duel.find((id) => !g.bids[id].locked); admin.send(t ? { t: 'lockBid', team: t } : { t: 'next' }); }
-      else if (g.step === 'final') admin.send({ t: 'finalResult', success: true });
-      else if (g.step === 'end') return true;
-      else admin.send({ t: 'next' });
-    }
+    else if (g.step === 'end') return true;
+    else if (g.step === 'auction') {
+      const team = s.teams.find((t) => t.id !== g.bid?.team).id;
+      admin.send(g.bids.length < 3 ? { t: 'raise', team, value: g.next[0] } : { t: 'call', team, value: g.bid.value });
+    } else if (g.step === 'play') admin.send({ t: 'verdict', made: i % 2 === 0 });
+    else admin.send({ t: 'next' });
     const before = admin.states;
     for (let k = 0; k < 100 && admin.states === before; k++) await sleep(5);
   }
@@ -110,7 +111,7 @@ async function main() {
 
   console.log('\n1. Sidorna under tryck');
   {
-    const paths = ['/', '/scen', '/admin', '/start', '/style.css', '/syna.js', '/qr.svg', '/lage', '/inter.woff2'];
+    const paths = ['/', '/scen', '/admin', '/start', '/style.css', '/syna.js', '/syna.css', '/qr.svg', '/lage', '/inter.woff2'];
     const times = [];
     let bad = 0;
     const t0 = performance.now();
@@ -156,7 +157,7 @@ async function main() {
     row('tid tills servern svarar en ny mobil efter floden', `${((performance.now() - t0) / 1000).toFixed(1)} s`);
     if (performance.now() - t0 > 3000) finding(`efter 400 falska anslutningar från en enda klient får nästa mobil vänta ${((performance.now() - t0) / 1000).toFixed(1)} s på svar`);
     await sleep(400);
-    const seats = (st) => st.teams.reduce((n, t) => n + t.devices.length, 0) + st.audience.length + st.judges.length;
+    const seats = (st) => st.teams.reduce((n, t) => n + t.devices.length, 0) + st.audience.length;
     row('mobiler med plats efter 400 hej från en enda klient', String(seats(honest.state)));
     row('en ny mobil som kommer efteråt', answer?.t === 'welcome' ? 'släpps in' : `nekas: ${answer?.error ?? 'inget svar'}`);
     if (seats(honest.state) > 1 || answer?.t !== 'welcome') finding('en enda klient kan fylla platserna med spökmobiler, så att nya mobiler nekas tills värden nollställer kvällen');
@@ -209,7 +210,7 @@ async function main() {
     await big.wait((m) => m.t === 'welcome');
     big.send('x'.repeat(5000));
     for (const m of ['', '{', 'null', '[]', '"hej"', '{"t":{"t":"next"}}', '{"t":"choose","role":"team","team":{"__proto__":1}}', '{"__proto__":{"isAdmin":true},"t":"start"}',
-      JSON.stringify({ t: 'bid', value: '9'.repeat(400) }), '['.repeat(2000) + ']'.repeat(2000), Buffer.from([0xff, 0xfe, 0x00, 0x80])]) junk.send(m);
+      JSON.stringify({ t: 'raise', value: '9'.repeat(400) }), '['.repeat(2000) + ']'.repeat(2000), Buffer.from([0xff, 0xfe, 0x00, 0x80])]) junk.send(m);
     junk.send({ t: 'start' });
     await sleep(500);
     row('för stort meddelande (5 000 tecken)', big.ws.readyState === 1 ? 'tas emot' : 'förbindelsen stängs');
@@ -294,7 +295,7 @@ async function main() {
       await Promise.all(bullies.map((c) => c.wait((m) => m.t === 'welcome')));
       let on = true;
       const noise = (async () => {
-        const junk = [{ t: 'next' }, { t: 'choose', role: 'judge' }, { t: 'choose', role: 'team', team: 'rod' }, { t: 'leave' }, { t: 'lockBid' }, { t: 'count', team: 'rod', delta: 1 }, { t: 'stop', team: 'bla' }, { t: 'undo' }, { t: 'endGame' }, { t: 'start' }];
+        const junk = [{ t: 'next' }, { t: 'choose', role: 'audience' }, { t: 'choose', role: 'team', team: 'rod' }, { t: 'leave' }, { t: 'lok' }, { t: 'raise', value: 7 }, { t: 'call', value: 7 }, { t: 'believe', yes: true }, { t: 'count', d: 1 }, { t: 'broke' }, { t: 'verdict', made: true }, { t: 'endGame' }, { t: 'start' }];
         while (on) { for (const c of bullies) c.send(junk[Math.floor(Math.random() * junk.length)]); await sleep(2); }
       })();
       const t0 = performance.now();
@@ -315,25 +316,21 @@ async function main() {
     let broken = 0;
     let admin = client({ kind: 'admin', pin: PIN });
     await admin.wait((m) => m.t === 'state', 8000);
-    let reached = -1;
     for (let round = 0; round < 15; round++) {
       // Spela några steg, vänta ut sparandet, döda utan förvarning.
-      await playEvening(admin, { until: 'aldrig', limit: 3 + (round % 5) });
+      await playEvening(admin, { limit: 5 + (round % 7) });
       await sleep(400);
-      const g = admin.state?.syna;
-      const at = admin.state?.phase === 'game' && g ? g.round * 10 + ['intro', 'bid', 'call', 'ready', 'play', 'result', 'score', 'final', 'end'].indexOf(g.step) : -1;
+      const at = progress(admin.state);
       child.kill('SIGKILL');
       await new Promise((resolve) => child.once('exit', resolve));
       try { JSON.parse(readFileSync(path.join(dataDir, 'room.json'), 'utf8')); } catch { broken += 1; }
       await startServer();
       admin = client({ kind: 'admin', pin: PIN });
       await admin.wait((m) => m.t === 'state', 8000);
-      const g2 = admin.state?.syna;
-      const back = admin.state?.phase === 'game' && g2 ? g2.round * 10 + ['intro', 'bid', 'call', 'ready', 'play', 'result', 'score', 'final', 'end'].indexOf(g2.step) : -1;
-      // Ett försök som pågick får gärna ha gått i mål under tiden. Annars ska läget vara det som sparades.
-      if (back < at && !(g?.step === 'play')) lost += 1;
-      reached = Math.max(reached, back);
-      if (g2?.step === 'end' || admin.state?.phase !== 'game') { admin.send({ t: 'reset' }); await sleep(200); }
+      // Klockan får gärna ha gått vidare under tiden, men spelet ska aldrig ha backat.
+      const back = progress(admin.state);
+      if (back < at) lost += 1;
+      if (admin.state?.syna?.step === 'end' || admin.state?.phase !== 'game') { admin.send({ t: 'reset' }); await sleep(200); }
     }
     row('servern dödad 15 gånger mitt i spelet', `${broken} trasiga sparfiler, ${lost} gånger tappade spelet steg`);
     if (broken) finding(`${broken} av 15 gånger var det sparade läget trasigt efter att servern dödats`);

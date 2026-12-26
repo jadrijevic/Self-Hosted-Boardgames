@@ -305,6 +305,7 @@ body[data-spel=syna]{--guld:#F2C14E;--gradde:#FFF3DC;--natt:#1D0309;--vin:#3A061
 .sp-ord i{font-style:normal;font-size:112px;line-height:1.1}
 .sp-ord b{font-size:42px;font-weight:900;line-height:1.1;overflow-wrap:anywhere}
 .sp-ord small{font-size:20px;color:#5F6B7A}
+.sp-ord em{font-style:normal;font-size:28px;font-weight:800;line-height:1.15}
 .sp-ord.pannan b{font-size:54px}
 @keyframes sy-kortin2{from{opacity:0;transform:translateX(60px)}}
 .sp-ratt{--kant:#1C5A3A;width:100%;padding:26px 12px;background:#2F9A63;color:#fff;font-size:27px;font-weight:900}

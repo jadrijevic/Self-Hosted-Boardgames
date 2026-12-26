@@ -179,9 +179,10 @@ test('wifi-koden visas bara när ett gästnät är inställt, och aldrig genom e
   }
 });
 
-test('spelet startas av värden, och ett bud syns bara för det egna laget tills båda har låst', async () => {
+test('spelet startas av värden, buden når alla skärmar, och ordet når bara mobilen på scenen', async () => {
   const app = await startServer({ port: 0, dataDir: mkdtempSync(path.join(tmpdir(), 'boardgames-')), adminPin: '4321' });
   try {
+    const stage = client(app.port, { kind: 'stage' });
     const phones = {};
     for (const team of ['rod', 'bla', 'gron', 'gul']) {
       phones[team] = client(app.port, { kind: 'player' });
@@ -193,69 +194,74 @@ test('spelet startas av värden, och ett bud syns bara för det egna laget tills
     await admin.next((m) => m.t === 'state');
     phones.rod.send({ t: 'start' });
     await phones.rod.next((m) => m.t === 'error');
+    // Ett nummer med ord som bara den på scenen ser. Korten lottas, så värden delar om tills ett ligger framme.
     admin.send({ t: 'start' });
-    const started = await admin.next((m) => m.t === 'state' && m.state.syna?.step === 'intro');
-    const [a, b] = started.state.syna.duel;
+    const at = (c, step) => c.next((m) => m.t === 'state' && m.state.syna?.step === step);
+    await at(admin, 'intro');
+    let words = null;
+    for (let k = 0; k < 40 && !words; k++) {
+      const choosing = at(admin, 'choose');
+      admin.send({ t: k ? 'redeal' : 'next' });
+      const { cards } = (await choosing).state.syna;
+      words = cards.find((c) => ['charader', 'pannan', 'ljudapan', 'rumpan', 'nynna', 'skadespelaren', 'baklanges'].includes(c.id));
+      if (!words) { const lot = at(admin, 'lot'); admin.send({ t: 'card', id: cards[0].id }); await lot; }
+    }
+    assert.ok(words, 'inget nummer med ord delades ut på fyrtio försök');
+    const lot = at(admin, 'lot');
+    admin.send({ t: 'card', id: words.id });
+    await lot;
+    const open = at(phones.rod, 'auction');
     admin.send({ t: 'next' });
-    await phones[a].next((m) => m.t === 'state' && m.state.syna?.step === 'bid');
+    const [low] = (await open).state.syna.task.bid;
 
-    const { min, step } = started.state.syna.task.bid;
-    phones[a].send({ t: 'bid', value: min + step });
-    const own = await phones[a].next((m) => m.t === 'state' && m.state.syna.bids[a].value === min + step);
-    assert.equal(own.state.syna.bids[b].value, null);
-    phones[a].send({ t: 'lockBid' });
-    const other = await phones[b].next((m) => m.t === 'state' && m.state.syna.bids[a].locked);
-    assert.equal(other.state.syna.bids[a].value, null);
-    phones[b].send({ t: 'lockBid' });
-    const open = await phones[b].next((m) => m.t === 'state' && m.state.syna.step === 'call');
-    assert.equal(open.state.syna.bids[a].value, min + step);
-    for (const c of [...Object.values(phones), admin]) c.ws.close();
+    const onStage = stage.next((m) => m.t === 'state' && m.state.syna?.bid?.value === low);
+    phones.rod.send({ t: 'raise', value: low });
+    assert.equal((await onStage).state.syna.bid.team, 'rod');
+    phones.bla.send({ t: 'raise', value: low });
+    assert.equal((await phones.bla.next((m) => m.t === 'error')).error, 'någon hann före');
+    const voting = at(phones.gron, 'vote');
+    phones.bla.send({ t: 'call', value: low });
+    admin.send({ t: 'next' });
+    await voting;
+    const ready = at(phones.rod, 'ready');
+    for (const team of ['gron', 'gul']) phones[team].send({ t: 'believe', yes: true });
+    await ready;
+    const playing = Object.fromEntries([...Object.entries(phones), ['stage', stage]].map(([k, c]) => [k, at(c, 'play')]));
+    phones.rod.send({ t: 'go' });
+    await at(admin, 'countdown');
+    admin.send({ t: 'next' });
+    assert.ok((await playing.rod).state.syna.word.text, 'den på scenen ser ordet');
+    for (const who of ['bla', 'gron', 'gul', 'stage']) assert.equal((await playing[who]).state.syna.word, undefined, who);
+    for (const c of [stage, ...Object.values(phones), admin]) c.ws.close();
   } finally {
     await app.close();
   }
 });
 
-test('värden ångrar ett steg över nätet: alla skärmar får läget före, och historiken följer med över en omstart', async () => {
+test('servern startas om mitt i en auktion: budet, klockan och lagens platser finns kvar', async () => {
   const dataDir = mkdtempSync(path.join(tmpdir(), 'boardgames-'));
   let app = await startServer({ port: 0, dataDir, adminPin: '4321' });
   try {
-    const stage = client(app.port, { kind: 'stage' });
     const phone = client(app.port, { kind: 'player' });
-    await phone.next((m) => m.t === 'welcome');
+    const { token } = await phone.next((m) => m.t === 'welcome');
     phone.send({ t: 'choose', role: 'team', team: 'rod' });
     const admin = client(app.port, { kind: 'admin', pin: '4321' });
     await admin.next((m) => m.t === 'state');
-    admin.send({ t: 'start' });
-    const intro = await admin.next((m) => m.t === 'state' && m.state.syna?.step === 'intro');
-    assert.equal(intro.state.syna.back, undefined);
-    const onStage = stage.next((m) => m.t === 'state' && m.state.syna?.step === 'bid');
-    admin.send({ t: 'next' });
-    const bid = await admin.next((m) => m.t === 'state' && m.state.syna?.step === 'bid');
-    assert.deepEqual(bid.state.syna.back, { step: 'intro', round: 0 });
-    const seen = await onStage;
-    assert.equal(seen.state.syna.back, undefined, 'storbilden får inte veta något om historiken');
-
-    phone.send({ t: 'undo', step: 'bid' });
-    assert.equal((await phone.next((m) => m.t === 'error')).error, 'bara värden får ångra');
-    admin.send({ t: 'undo', step: 'intro' });
-    assert.equal((await admin.next((m) => m.t === 'error')).error, 'läget ändrades, försök igen');
-
-    // Servern startas om mitt i spelet, som vid en uppdatering. Det sparade läget före steget finns kvar.
-    for (const c of [stage, phone, admin]) c.ws.close();
+    const at = (c, step) => c.next((m) => m.t === 'state' && m.state.syna?.step === step);
+    for (const [t, step] of [['start', 'intro'], ['next', 'choose'], ['next', 'lot'], ['next', 'auction']]) { const there = at(admin, step); admin.send({ t }); await there; }
+    const low = admin.seen.at(-1).state.syna.task.bid[0];
+    const bid = admin.next((m) => m.t === 'state' && m.state.syna?.bid?.value === low);
+    phone.send({ t: 'raise', value: low });
+    const before = (await bid).state.syna;
+    for (const c of [phone, admin]) c.ws.close();
     await app.close();
-    assert.ok(JSON.parse(readFileSync(path.join(dataDir, 'room.json'), 'utf8')).syna.history.length === 1);
+
     app = await startServer({ port: 0, dataDir, adminPin: '4321' });
-    const stage2 = client(app.port, { kind: 'stage' });
-    const admin2 = client(app.port, { kind: 'admin', pin: '4321' });
-    const back = await admin2.next((m) => m.t === 'state' && m.state.syna?.step === 'bid');
-    assert.deepEqual(back.state.syna.back, { step: 'intro', round: 0 });
-    const onStage2 = stage2.next((m) => m.t === 'state' && m.state.syna?.step === 'intro');
-    admin2.send({ t: 'undo', step: 'bid' });
-    const undone = await admin2.next((m) => m.t === 'state' && m.state.syna?.step === 'intro');
-    assert.equal((await onStage2).state.syna.step, 'intro');
-    assert.equal(undone.state.syna.task.id, intro.state.syna.task.id);
-    assert.equal(undone.state.syna.back, undefined);
-    for (const c of [stage2, admin2]) c.ws.close();
+    const back = client(app.port, { kind: 'player', token });
+    const after = await back.next((m) => m.t === 'state' && m.state.syna);
+    assert.equal(after.state.me.team, 'rod');
+    assert.deepEqual([after.state.syna.step, after.state.syna.bid, after.state.syna.endsAt, after.state.syna.task.id], ['auction', before.bid, before.endsAt, before.task.id]);
+    back.ws.close();
   } finally {
     await app.close();
   }
@@ -280,14 +286,14 @@ test('servern tål en klient som bråkar: ett hej per förbindelse, och en flod 
 
     // Trehundra giltiga meddelanden i ett svep ger en handfull uppdateringar till de andra, och den sista är rätt.
     const before = stage.seen.filter((m) => m.t === 'state').length;
-    for (let i = 0; i < 300; i++) ghost.send({ t: 'choose', role: i % 2 ? 'audience' : 'judge' });
+    for (let i = 0; i < 300; i++) ghost.send({ t: 'choose', role: i % 2 ? 'audience' : 'team', team: 'rod' });
     ghost.send({ t: 'ping', c: 2 });
     await ghost.next((m) => m.t === 'pong' && m.c === 2);
     await new Promise((resolve) => setTimeout(resolve, 150));
     const states = stage.seen.filter((m) => m.t === 'state');
     assert.ok(states.length - before >= 1 && states.length - before <= 15, `${states.length - before} uppdateringar`);
     assert.equal(states.at(-1).state.audience.length, 1);
-    assert.equal(states.at(-1).state.judges.length, 0);
+    assert.equal(states.at(-1).state.teams[0].devices.length, 0);
     const adminStates = admin.seen.filter((m) => m.t === 'state');
     assert.equal(adminStates.at(-1).state.unseated, 0);
     for (const c of [admin, stage, ghost]) c.ws.close();
@@ -341,7 +347,7 @@ test('pinkoden går inte att gissa sig till: fel försök bromsar nästa, och v�
     await quick.ready;
     quick.send({ t: 'start' });
     quick.send({ t: 'next' });
-    await quick.next((m) => m.t === 'state' && m.state.syna?.step === 'bid');
+    await quick.next((m) => m.t === 'state' && m.state.syna?.step === 'choose');
     for (const c of [host, again, forged, stage, quick]) c.ws.close();
   } finally {
     await calm.close();
@@ -653,7 +659,7 @@ test('lokförarens knapp tas emot från storbilden men inte från en mobil', asy
     const phone = client(app.port, { kind: 'player' });
     await phone.next((m) => m.t === 'state');
     phone.send({ t: 'lok' });
-    assert.equal((await phone.next((m) => m.t === 'error')).error, 'bara storbilden har lokförarens knapp');
+    assert.equal((await phone.next((m) => m.t === 'error')).error, 'bara storbilden har den knappen');
     const stage = client(app.port, { kind: 'stage' });
     await stage.next((m) => m.t === 'state');
     stage.send({ t: 'lok' });
