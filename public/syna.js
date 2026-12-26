@@ -15,6 +15,14 @@ const teamOf = (s, id) => s.teams.find((t) => t.id === id);
 const lag = (s, id) => esc(teamOf(s, id)?.name ?? '');
 const col = (s, id) => esc(teamOf(s, id)?.color ?? '#8A93A5');
 const chip = (s, id, extra = '') => `<b class="sy-lag ${extra}" style="--c:${col(s, id)}">Lag ${lag(s, id)}</b>`;
+// De långa namnen får brytas på mitten, så att de ryms på korten.
+const bryt = (name) => esc(name).replace(/^(.{4,})(skrivaren|maskinen|sångaren|spelaren|ansiktet|vrickaren|jakten|kastet|golvet|gården|kvarnen|lappen|smeden|dagen)$/, '$1&shy;$2');
+// Publiken kastar rosor när det gick vägen och tomater när det inte gjorde det. De yngsta får alltid rosor.
+const kast = (g) => {
+  const what = g.made || g.young ? ['🌹', '💐', '🌹'] : ['🍅', '🍅', '🍅'];
+  return `<div class="sy-kast" data-fix="kast:${g.lot}:${g.made}" data-clip aria-hidden="true">${Array.from({ length: KAST }, (_, i) => `<i style="--fran:${(i * 37) % 90 + 5}vw;--till:${(i * 53 + 11) % 62 + 6}vw;--d:${(0.5 + i * 0.23).toFixed(2)}s"><b style="--ner:${(i * 29) % 15 + 20}">${what[i % 3]}</b></i>`).join('')}</div>`;
+};
+const KAST = 11;
 const total = (g, id) => (g.scores[id] ?? 0) + (g.points?.[id] ?? 0);
 const LENGTH = { choose: 15_000, vote: 9_000, look: 8_000 };
 const steps = (g) => (g.step === 'play' ? (g.task.mode === 'hold' ? g.bid.value * 1000 : g.task.seconds * 1000) : LENGTH[g.step] ?? 8_000);
@@ -80,36 +88,38 @@ function klubba(g, now) {
 const OPEN = { intro: 'stangd', choose: 'glipa', lot: 'oppen', auction: 'oppen', sold: 'oppen', vote: 'oppen', end: 'oppen' };
 export function stage(s, now) {
   const g = s.syna;
-  const said = line(g, s.teams)?.text ?? '';
+  const l = line(g, s.teams);
+  const said = l?.bubble ?? l?.text ?? '';
   const mitt = { intro, choose: choosing, lot, auction, sold, vote, ready, countdown, look, play, verdict, end }[g.step](s, g, now);
   const ramp = ['ready', 'countdown', 'look', 'play', 'verdict'].includes(g.step) ? 'pascen' : '';
-  return `<div class="sy s-${g.step} ${ramp} ${g.caller ? 'synad' : ''} n${s.teams.length}" data-solo style="--lead:${g.bid ? col(s, g.bid.team) : '#F2C14E'}">
+  return `<div class="sy s-${g.step} ${ramp} ${g.caller ? 'synad' : ''} n${s.teams.length}" style="--lead:${g.bid ? col(s, g.bid.team) : '#F2C14E'}">
     <div class="sy-bakgrund ${OPEN[g.step] ?? 'vidoppen'}" data-k="bakgrund" data-clip aria-hidden="true"><i class="sy-kon"></i><i class="sy-golv"></i><i class="sy-gardin v"></i><i class="sy-gardin h"></i><i class="sy-kappa"></i><i class="sy-ramp"></i></div>
-    <header class="sy-topp" data-k="topp">${g.step === 'intro' ? '' : g.step === 'end' ? '<span>Applåder!</span>' : `<span>Nummer ${g.lot + 1} av ${g.lots}</span>${g.young ? '<em>De yngstas nummer</em>' : ''}${g.double ? '<em>Dubbla poäng</em>' : ''}`}</header>
-    <main class="sy-mitt" data-k="mitt:${g.step}:${g.lot}">${mitt}</main>
-    ${g.step === 'end' ? '' : `<aside class="sy-ropare" data-k="ropare">${klubba(g, now)}${said ? `<p class="sy-pratar" data-k="prat:${esc(said)}">${esc(said)}</p>` : ''}</aside>`}
+    <div class="sy-topp" data-k="topp" data-solo>${g.step === 'intro' ? '' : g.step === 'end' ? '<span>Applåder!</span>' : `<span>Nummer ${g.lot + 1} av ${g.lots}</span>${g.young ? '<em>De yngsta!</em>' : ''}${g.double ? '<em>Dubbla poäng</em>' : ''}`}</div>
+    <div class="sy-mitt" data-k="mitt:${g.step}:${g.lot}" data-solo>${mitt}</div>
+    ${g.step === 'verdict' ? kast(g) : ''}
+    ${g.step === 'end' ? '' : `<div class="sy-ropare" data-k="ropare" data-solo>${klubba(g, now)}${said ? `<p class="sy-pratar" data-k="prat:${esc(said)}">${esc(said)}</p>` : ''}</div>`}
     ${g.step === 'end' ? '' : spadar(s, g)}</div>`;
 }
 
 // Lagens spadar längst ner: namnet, poängen och vem som har budet. De står på samma plats hela spelet.
 function spadar(s, g) {
-  return `<footer class="sy-spadar" data-k="spadar">${s.teams.map((t) => {
+  return `<div class="sy-spadar" data-k="spadar">${s.teams.map((t) => {
     const lead = g.bid?.team === t.id;
     const role = g.step === 'choose' && g.chooser === t.id ? 'väljer' : g.caller === t.id && g.step !== 'verdict' ? 'synar' : g.crowd && g.step === 'vote' && g.crowd.includes(t.id) ? (g.votes[t.id] ? 'har svarat' : 'funderar') : '';
     const plus = g.step === 'verdict' && g.points?.[t.id] ? `<i class="sy-plus" data-k="plus:${g.lot}:${g.made}">+${g.points[t.id]}</i>` : '';
     return `<div class="sy-spade${lead && g.step !== 'choose' ? ' uppe' : ''}${role ? ' roll' : ''}" data-k="spade:${esc(t.id)}" style="--c:${esc(t.color)}"><b>${esc(t.name)}</b><span>${role || `${total(g, t.id)} poäng`}</span>${plus}</div>`;
-  }).join('')}</footer>`;
+  }).join('')}</div>`;
 }
 
 const HOW = [['🙋', 'Bjud på vad ni klarar'], ['✋', 'Höj, eller syna'], ['🎭', 'Högsta budet ska bevisas']];
 const intro = () => `<h1 class="sy-titel">Syna</h1><div class="sy-hur">${HOW.map(([i, t]) => `<p><i>${i}</i><b>${t}</b></p>`).join('')}</div>
-  <p class="sy-poang">Klarar de det: 3 poäng. Annars får den som synade 2.</p><button class="sy-knapp" data-stage="go">Upp med ridån</button>`;
+  <p class="sy-poang">Klarar de det får de 3 poäng, annars får den som synade 2.</p><button class="sy-knapp" data-stage="go">Upp med ridån</button>`;
 
-const choosing = (s, g, now) => `<h2>${chip(s, g.chooser)} väljer nummer</h2>
-  <div class="sy-kort">${g.cards.map((c, i) => `<button data-stage="card:${esc(c.id)}" style="--i:${i}"><i>${c.icon}</i><b>${esc(c.name)}</b><small>${KIND[c.kind]}</small></button>`).join('')}</div>
+const choosing = (s, g, now) => `<h2>${chip(s, g.chooser)} väljer</h2>
+  <div class="sy-kort">${g.cards.map((c, i) => `<button data-stage="card:${esc(c.id)}" style="--i:${i}"><i>${c.icon}</i><b>${bryt(c.name)}</b><small>${KIND[c.kind]}</small></button>`).join('')}</div>
   ${ring(g.endsAt, steps(g), now, 'liten')}`;
 
-const lot = (s, g) => `<i class="sy-ikon">${g.task.icon}</i><h1 class="sy-namn">${esc(g.task.name)}</h1><p class="sy-fraga">${esc(g.task.ask)}</p>
+const lot = (s, g) => `<i class="sy-ikon">${g.task.icon}</i><h1 class="sy-namn">${bryt(g.task.name)}</h1><p class="sy-fraga">${esc(g.task.ask)}</p>
   ${g.best ? `<p class="sy-rekord">Rekord: ${g.best.value} (${esc(g.best.team)})</p>` : ''}`;
 
 const uppdrag = (g, extra = '') => `<p class="sy-uppdrag ${extra}"><i>${g.task.icon}</i><span>${esc(g.task.ask)}</span></p>`;
@@ -128,14 +138,14 @@ const sold = (s, g) => `<p class="sy-stampel" data-k="stampel">${g.caller ? 'Syn
   <p class="sy-vem">${g.caller ? `${chip(s, g.caller)} <span>tror inte på</span> ${chip(s, g.bid.team)}` : chip(s, g.bid.team)}</p><p class="sy-fraga">${esc(units(g.task, g.bid.value))}</p>`;
 
 const vote = (s, g, now) => `${uppdrag(g)}<p class="sy-stor">Klarar ${chip(s, g.bid.team)} ${esc(units(g.task, g.bid.value))}?</p>
-  <p class="sy-fraga">${g.crowd.map((id) => chip(s, id, g.votes[id] ? 'klar' : 'vantar')).join(' ')} svarar i mobilen</p>${ring(g.endsAt, steps(g), now, 'liten')}`;
+  <p class="sy-fraga">Tippa i mobilen. Rätt ger en poäng.</p>${ring(g.endsAt, steps(g), now, 'liten')}`;
 
 const target = (g) => (g.task.mode === 'hold' ? `Håll ut i ${units(g.task, g.bid.value)}` : `${units(g.task, g.bid.value)} på ${g.task.seconds} sekunder`);
 const counter = { count: 'räknar högt', hold: 'dömer', memory: 'bockar av', words: 'ser till att ingen fuskar' };
 function ready(s, g) {
   const words = g.task.mode === 'words' && teamOf(s, g.bid.team)?.devices.length;
   const ref = g.judge ?? s.teams.find((t) => t.id !== g.bid.team)?.id;
-  return `<h2>Upp på scenen, ${chip(s, g.bid.team)}</h2>${uppdrag(g)}<p class="sy-mal">${esc(target(g))}</p>
+  return `<h2>${chip(s, g.bid.team)} upp på scenen!</h2>${uppdrag(g)}<p class="sy-mal">${esc(target(g))}</p>
     <ul class="sy-regler"><li>${esc(g.task.how)}</li>${g.task.topicLabel ? `<li>${esc(g.task.topicLabel)} <b>${esc(g.task.topic)}</b>.</li>` : ''}${g.task.props ? `<li>Hämta: ${esc(g.task.props.toLowerCase())}.</li>` : ''}<li>Lag ${lag(s, ref)} ${counter[g.task.mode]}.</li></ul>
     ${words ? `<p class="sy-tips">Den som ska upp startar i sin mobil.</p>` : '<button class="sy-knapp" data-stage="go">Kör!</button>'}`;
 }
@@ -152,21 +162,24 @@ function play(s, g, now) {
   const n = g.bid.value;
   const pips = n <= 24 ? `<div class="sy-prickar">${Array.from({ length: n }, (_, i) => `<i class="${i < g.count ? 'pa' : ''}"></i>`).join('')}</div>` : `<div class="sy-stapel"><i style="width:${Math.min(100, (g.count / n) * 100)}%"></i></div>`;
   return `${g.task.mode === 'memory' ? '' : uppdrag(g, 'kort')}
-    <div class="sy-rakna"><strong data-k="antal:${g.count}">${g.count}</strong><span>av ${n}</span>${ring(g.endsAt, steps(g), now)}</div>
+    <div class="sy-rakna${g.task.mode === 'memory' ? ' minne' : ''}"><strong data-k="antal:${g.count}">${g.count}</strong><span>av ${n}</span>${ring(g.endsAt, steps(g), now)}</div>
     ${g.task.mode === 'memory' ? saker(g) : pips}`;
 }
 
 function verdict(s, g) {
   const words = g.guessed?.length ? `<p class="sy-ordlista">${g.guessed.map((w) => `<span class="${w.ok ? 'ratt' : 'hopp'}">${w.pic ? `${w.pic} ` : ''}${esc(w.hint ?? w.text)}</span>`).join('')}</p>` : '';
-  const got = Object.entries(g.points ?? {}).sort((a, b) => b[1] - a[1]).map(([id, p]) => `<span>${chip(s, id)} +${p}</span>`).join(' ');
+  // Lagen som tippade rätt får sin poäng på spaden. Här står bara det lag numret gällde.
+  const main = g.made ? g.bid.team : g.caller;
   return `${g.made ? konfetti(`${g.lot}`, [teamOf(s, g.bid.team)?.color ?? '#F2C14E', '#F2C14E', '#FFF3DC']) : ''}
-    <p class="sy-stampel ${g.made ? 'guld' : 'dov'}" data-k="dom:${g.made}">${g.made ? 'Bravo!' : 'Inte i kväll'}</p>
+    <p class="sy-stampel ${g.made ? 'guld' : 'dov'}${g.task.mode === 'memory' || g.guessed?.length > 5 ? ' liten' : ''}" data-k="dom:${g.made}">${g.made ? 'Bravo!' : 'Inte i kväll'}</p>
     <p class="sy-fraga">${g.task.mode === 'hold' ? (g.made ? `Höll ut i ${esc(units(g.task, g.bid.value))}` : esc(g.task.broke)) : `${g.count} av ${esc(units(g.task, g.bid.value))}`}${g.record ? ' · <b class="sy-nytt">Nytt rekord!</b>' : ''}</p>
-    ${g.task.mode === 'memory' ? saker(g) : words}<p class="sy-vem sy-fick">${got || '<span>Inga poäng den här gången</span>'}</p>
+    ${g.task.mode === 'memory' ? saker(g) : words}<p class="sy-vem sy-fick">${main ? `${chip(s, main)} <span>+${g.points[main]}</span>` : '<span>Ingen synade. Inga poäng.</span>'}</p>
     <div class="sy-rad"><button class="sy-knapp" data-stage="go">Nästa</button><button class="sy-lank" data-stage="flip">Fel dom? Ändra</button></div>`;
 }
 
-const end = (s, g) => `${konfetti('slut', s.teams.map((t) => t.color).concat('#F2C14E', '#FFF3DC'), 60)}<h1 class="sy-titel">${g.standings.filter((r) => r.place === 1).map((r) => `Lag ${lag(s, r.team)}`).join(' och ')} vinner</h1>
+// Segraren, eller att segern delas. Då står namnen på pallen.
+const segern = (s, g) => { const top = g.standings.filter((r) => r.place === 1); return top.length > 1 ? 'Delad seger!' : `Lag ${lag(s, top[0].team)} vinner!`; };
+const end = (s, g) => `${konfetti('slut', s.teams.map((t) => t.color).concat('#F2C14E', '#FFF3DC'), 60)}<h1 class="sy-titel">${segern(s, g)}</h1>
   ${pall(s, g.standings.map((r) => ({ ...r, line: g.awards[r.team] })))}`;
 
 // Det rösten på storbilden säger. Under auktionen ropar den också första, andra och tredje.
@@ -216,6 +229,7 @@ export function onStage(s, now = Date.now()) {
     if (g.count) once(`antal:${k}:${g.count}`, null, now, (t) => L.plopp(t(), g.count / g.bid.value));
   }
   if (g.step === 'verdict') once(`dom:${k}:${g.made}`, g.at, now, (t) => {
+    for (let i = 0; i < KAST; i++) L.plopp(t(500 + i * 230 + 1050), g.made || g.young ? 0.8 : 0.1);
     if (g.made) { L.fanfare(t(100)); L.applause(t(500), 3.2); } else if (g.young) { L.gasp(t(), true); L.applause(t(700), 2.4); } else { L.trombone(t(100)); L.applause(t(2300), 1.6, 0.04); }
   });
   if (g.step === 'end') once('slut', g.at, now, (t) => { L.fanfare(t(200)); L.applause(t(700), 5); });
@@ -238,9 +252,9 @@ export function player(s, now) {
 
 const pintro = () => `<div class="sp-hur">${HOW.map(([i, t]) => `<p><i>${i}</i><b>${t}</b></p>`).join('')}</div><p class="sp-text">Klarar laget med högsta budet det får de 3 poäng. Annars får den som synade 2.</p>`;
 const pchoose = (s, g, now, mine) => (mine === g.chooser
-  ? `<h2>Välj nummer</h2><div class="sp-kort">${g.cards.map((c) => `<button data-do="card" data-id="${esc(c.id)}"><i>${c.icon}</i><b>${esc(c.name)}</b></button>`).join('')}</div>`
-  : `<h2>${chip(s, g.chooser)} väljer</h2><div class="sp-kort bara">${g.cards.map((c) => `<p><i>${c.icon}</i><b>${esc(c.name)}</b></p>`).join('')}</div>`);
-const plot = (s, g) => `<i class="sp-ikon">${g.task.icon}</i><h1>${esc(g.task.name)}</h1><p class="sp-fraga">${esc(g.task.ask)}</p>${g.best ? `<p class="sp-text">Rekordet är ${g.best.value}, satt av ${esc(g.best.team)}.</p>` : ''}`;
+  ? `<h2>Välj nummer</h2><div class="sp-kort">${g.cards.map((c) => `<button data-do="card" data-id="${esc(c.id)}"><i>${c.icon}</i><b>${bryt(c.name)}</b></button>`).join('')}</div>`
+  : `<h2>${chip(s, g.chooser)} väljer</h2><div class="sp-kort bara">${g.cards.map((c) => `<p><i>${c.icon}</i><b>${bryt(c.name)}</b></p>`).join('')}</div>`);
+const plot = (s, g) => `<i class="sp-ikon">${g.task.icon}</i><h1>${bryt(g.task.name)}</h1><p class="sp-fraga">${esc(g.task.ask)}</p>${g.best ? `<p class="sp-text">Rekordet är ${g.best.value}, satt av ${esc(g.best.team)}.</p>` : ''}`;
 
 function pauction(s, g, now, mine, lead) {
   const b = g.bid;
@@ -253,7 +267,7 @@ function pauction(s, g, now, mine, lead) {
     ${b ? `<button class="syna" data-do="call" data-value="${b.value}"><b>Syna!</b><small>Det klarar de aldrig</small></button>` : ''}`;
 }
 
-const psold = (s, g, now, mine, lead) => `<p class="sp-stampel" data-k="st">${g.caller ? 'Syna!' : 'Sålt!'}</p><p class="sp-fraga">${lead ? `Ni ska upp på scenen. ${esc(target(g))}!` : mine && mine === g.caller ? `Ni synade ${esc(units(g.task, g.bid.value))}.` : `${chip(s, g.bid.team)} ska bevisa ${esc(units(g.task, g.bid.value))}.`}</p>`;
+const psold = (s, g, now, mine, lead) => `<p class="sp-stampel${g.caller ? ' rod' : ''}" data-k="st">${g.caller ? 'Syna!' : 'Sålt!'}</p><p class="sp-fraga">${lead ? `Ni ska upp på scenen. ${esc(target(g))}!` : mine && mine === g.caller ? `Ni synade ${esc(units(g.task, g.bid.value))}.` : `${chip(s, g.bid.team)} ska bevisa ${esc(units(g.task, g.bid.value))}.`}</p>`;
 
 function pvote(s, g, now, mine) {
   const mina = mine && g.crowd.includes(mine);
@@ -298,7 +312,7 @@ function pverdict(s, g, now, mine) {
 
 const pend = (s, g, now, mine) => {
   const row = g.standings.find((r) => r.team === mine);
-  return `${row?.place === 1 ? konfetti('slut', [col(s, mine), '#F2C14E', '#FFF3DC'], 36) : ''}<p class="sp-stampel guld">${g.standings.filter((r) => r.place === 1).map((r) => `Lag ${lag(s, r.team)}`).join(' och ')} vinner</p>
+  return `${row?.place === 1 ? konfetti('slut', [col(s, mine), '#F2C14E', '#FFF3DC'], 36) : ''}<p class="sp-stampel guld">${segern(s, g)}</p>
     ${row ? `<p class="sp-fraga">${esc(g.awards[mine])}</p><p class="sp-fick">${row.score} poäng</p>` : ''}${pboard(s, g)}`;
 };
 

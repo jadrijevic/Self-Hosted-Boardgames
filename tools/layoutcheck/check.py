@@ -48,12 +48,14 @@ TABLETS = STAGE_SIZES[3:]
 if os.environ.get("STORLEK"):
     STAGE_SIZES = [s for s in STAGE_SIZES if f"{s[0]}x{s[1]}" in os.environ["STORLEK"].split(",")]
 # Spelen som ännu inte är ritade för surfplattan mäts bara på de breda skärmarna.
-NOT_ON_TABLETS = ("grottan", "gubben", "rummet", "syna")
+NOT_ON_TABLETS = ("grottan", "gubben", "rummet")
 PHONE_SIZES = [(390, 844), (360, 640)]
 
 MEASURE = """
 (root, big) => {
   const vw = innerWidth, vh = innerHeight;
+  // Måtten gäller när allt har landat: rörelser som tar slut hoppar till slutet, och de som aldrig gör det tas bort.
+  for (const a of document.getAnimations()) { try { a.finish(); } catch { a.cancel(); } }
   // Minsta text räknas i storbildens enhet --u: 1 % av höjden på en bred skärm, mindre på en surfplatta (style.css).
   const unit = vh > vw ? Math.min(0.0072 * vh, 0.011 * vw) : Math.min(0.01 * vh, 0.00625 * vw);
   const min = 3.5 * unit - 0.01;
@@ -119,7 +121,8 @@ MEASURE = """
 
 STAGE = """
 async ({ state, now }) => {
-  const m = await import(`/${state.game}.js`);
+  const m = await (await import('/common.js')).loadGame(state.game);
+  document.body.dataset.spel = state.game;
   document.body.classList.add('ingame');
   const game = document.getElementById('game');
   game.hidden = false;
@@ -132,7 +135,9 @@ async ({ state, now }) => {
 
 PHONE = """
 async ({ state, now, host }) => {
-  const m = await import(`/${state.game}.js`);
+  const m = await (await import('/common.js')).loadGame(state.game);
+  document.body.dataset.spel = state.game;
+  document.body.classList.toggle('ingame', !host);
   const app = document.getElementById('app');
   app.innerHTML = host
     ? '<h1>Värd</h1>' + m.admin(state, now, false)

@@ -143,7 +143,7 @@ function close(room, now, rng) {
 const AWARDS = [
   ['Modigast på scenen', (h, id) => h.filter((x) => x.team === id && x.made).length],
   ['Skarpast i salongen', (h, id) => h.filter((x) => x.caller === id && !x.made).length],
-  ['Prisdrivarna', (h, id) => h.reduce((n, x) => n + x.bids.filter((b) => b === id).length, 0)],
+  ['Kunde inte sluta bjuda', (h, id) => h.reduce((n, x) => n + x.bids.filter((b) => b === id).length, 0)],
   ['Störst scenvana', (h, id) => h.filter((x) => x.team === id).length],
   ['Känner de andra bäst', (h, id) => h.filter((x) => x.votes[id] === x.made).length],
 ];
