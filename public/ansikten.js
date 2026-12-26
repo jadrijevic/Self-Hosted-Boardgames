@@ -15,11 +15,21 @@ export const FIGURES = WHO.length;
 export const figureName = (n) => SAKER.who[n % WHO.length].name.replace(/\u00AD/g, '');
 
 // Bildens adress, och färgen bakom en figur.
-export const faceUrl = (p) => (p.pic ? `/ansikte/${esc(p.id)}.jpg?v=${p.pic}` : figure(p.fig));
+const photo = (p) => { const url = `/ansikte/${esc(p.id)}.jpg?v=${p.pic}`; return p.pic && !broken.has(url) ? url : ''; };
+export const faceUrl = (p) => photo(p) || figure(p.fig);
+// Går fotot inte att hämta visas figuren, i stället för webbläsarens trasiga bild.
+const broken = new Set();
+if (typeof document !== 'undefined') document.addEventListener('error', (e) => {
+  const img = e.target;
+  if (!img?.dataset?.fig) return;
+  broken.add(img.getAttribute('src'));
+  img.classList.remove('foto');
+  img.src = figure(Number(img.dataset.fig));
+}, true);
 export const tint = (p) => TINT[p.fig % TINT.length];
 // Ett runt ansikte. Storleken är --a, och ringen har lagets färg (--c).
 export function face(p, cls = '') {
-  return `<span class="ans ${cls}" style="--t:${tint(p)}" data-clip><img src="${faceUrl(p)}" alt="" draggable="false"${p.pic ? ' class="foto"' : ''}></span>`;
+  return `<span class="ans ${cls}" style="--t:${tint(p)}" data-clip><img src="${faceUrl(p)}" alt="" draggable="false"${photo(p) ? ` class="foto" data-fig="${p.fig}"` : ''}></span>`;
 }
 export const inTeam = (s, team) => (s.people ?? []).filter((p) => p.team === team);
 export const person = (s, id) => (s.people ?? []).find((p) => p.id === id);
