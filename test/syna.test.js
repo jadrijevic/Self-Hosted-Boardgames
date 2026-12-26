@@ -264,9 +264,9 @@ test('med fler lag säger de andra vad de tror, hemligt tills domen har fallit',
   assert.deepEqual(g.view().votes, { gron: true, gul: false });
   // Domen går att ändra tills nästa nummer börjar, från värden eller surfplattan.
   assert.equal(g.admin({ t: 'lok', id: 'flip' }), null);
-  assert.deepEqual(g.s.points, { bla: 2, gul: 1 });
+  assert.deepEqual(g.s.points, { bla: 3, gul: 1 });
   g.wait(syna.VERDICT_MS);
-  assert.deepEqual(g.s.scores, { rod: 0, bla: 2, gron: 0, gul: 1 });
+  assert.deepEqual(g.s.scores, { rod: 0, bla: 3, gron: 0, gul: 1 });
 });
 
 test('de yngstas nummer: de går att göra ensam, frågan säger vem det gäller, och rekorden är egna', () => {

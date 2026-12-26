@@ -246,6 +246,7 @@ test('utan högtalare står låten som text från början och ingen musik efterf
 test('storbildens knapp startar och går vidare, men inte förrän svaret har synts en stund', () => {
   const g = latlinjen(2);
   const s = g.room.latlinjen;
+  assert.equal(g.as('rod', { t: 'lok' }), 'bara storbilden har den knappen');
   assert.equal(g.admin({ t: 'lok' }), null);
   assert.equal(s.step, 'listen');
   assert.equal(g.admin({ t: 'lok' }), 'inte än');
@@ -491,7 +492,7 @@ test('fortsätt eller lås: olåsta låtar försvinner vid fel svar, och det lå
   assert.match(stage(), /1 olåst\. Fortsätta eller låsa\?/);
   assert.doesNotMatch(stage(), /data-stage="lok"/, 'storbilden kan inte välja åt laget');
   g.clock.add(NEXT_AFTER_MS);
-  assert.equal(g.as('aud', { t: 'lok' }), 'laget väljer först');
+  assert.equal(g.admin({ t: 'lok' }), 'laget väljer först');
   assert.match(mobil('rod'), /data-do="more".*data-do="bank"/s);
   assert.doesNotMatch(mobil('bla'), /data-do="more"/);
   assert.equal(g.as('bla', { t: 'bank' }), 'bara laget i tur väljer');
