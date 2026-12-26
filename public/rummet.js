@@ -1,114 +1,354 @@
-// Vyerna för Rummet svarar: storbild, mobil och värd. Varje funktion tar hela läget och ger tillbaka HTML.
+// Vyerna för Rummet svarar: en serietidning på surfplattan, där varje person i rummet är en figur längst ner.
+// Varje funktion tar hela läget och ger tillbaka HTML. Berättarens text står i rummet-repliker.js.
 import { esc } from './common.js';
-import { lag, col, fmt, clock, winners, others, endButton } from './vy.js';
+import { aloud, buzz, canSpeak, konfetti, onceAt, pall, ring } from './kit.js';
+import { endButton, mute, wide } from './vy.js';
+import { KINDS, caption, line } from './rummet-repliker.js';
+import * as L from './ljud.js';
 
+export const css = true; // stilmallen ligger i rummet.css
+const GUESS_MS = 35_000;
+const TRY_MS = 12_000;
+const HAND_MS = 170; // så tätt kommer händerna när rummet har blundat och svaret visas
 
-const RULES = 'En fråga om er som är här. Varje lag gissar hur många i rummet det stämmer på. Sedan räcker alla upp handen, och barnen räknar. Närmast får 2 poäng, exakt rätt 3.';
+const teamOf = (s, id) => s.teams.find((t) => t.id === id);
+const lag = (s, id) => esc(teamOf(s, id)?.name ?? '');
+const col = (s, id) => esc(teamOf(s, id)?.color ?? '#8A93A5');
+const chip = (s, id) => `<b class="ru-lag" style="--c:${col(s, id)}">Lag ${lag(s, id)}</b>`;
+const total = (g, id) => (g.scores[id] ?? 0) + (g.points?.[id] ?? 0);
+const dark = (g) => g.kind === 'secret' && g.step === 'count';
+const counted = (g) => g.kind !== 'point';
 
 export function action(d) {
+  const team = d.team ? { team: d.team } : {};
   switch (d.do) {
-    case 'guess': case 'count': case 'setPeople': return { t: d.do, value: Number(d.v), team: d.team };
-    case 'lockGuess': return { t: 'lockGuess', team: d.team };
-    case 'next': case 'swap': case 'recount': case 'endGame': return { t: d.do };
+    case 'guess': return { t: 'guess', value: d.lag ?? Number(d.value), ...team };
+    case 'lock': return { t: 'lock', ...team };
+    case 'people': return { t: 'people', value: Number(d.value) };
+    case 'count': return { t: 'count', d: Number(d.d) };
+    case 'who': return { t: 'who', id: d.id };
+    case 'next': case 'redo': case 'swap': case 'endGame': return { t: d.do };
+    case 'setLage': return { t: 'setLage', lage: d.lage };
     default: return null;
   }
 }
+export function stageKey(k) {
+  if (k === 'go') return { t: 'lok' };
+  return k && /^(more|less|hand|unhand|redo|swap|who:.+)$/.test(k) ? { t: 'lok', id: k } : null;
+}
+export const locked = (s) => s.rummet?.step === 'guess' && s.me?.role === 'team';
 
-export function locked(s) {
-  return s.me?.role === 'team' && s.rummet?.step === 'guess';
+export function lobby(s) {
+  const on = s.settings.lage ?? 'blandat';
+  const pick = (id, text) => `<button class="btn ghost${on === id ? ' on' : ''}" data-do="setLage" data-lage="${id}">${text}</button>`;
+  return `<p class="lbl">Vilka är ni?</p><div class="gtwo">${pick('blandat', 'Stora och små')}${pick('vuxen', 'Bara vuxna')}</div>${pick('barn', 'Bara barn')}
+    <p class="muted">Alla i rummet är med och svarar, också de som inte är med i något lag. Den yngsta som kan räkna sitter vid surfplattan.</p>`;
 }
 
-const ask = (q) => `Hur många här ${esc(q.text)}`;
-const head = (g) => `Fråga ${g.round + 1} av ${g.rounds}`;
-const tryLine = (q) => (q.try ? '<p class="foot2">Prova! Den som klarar det räcker upp handen.</p>' : '');
+// ---------------- figurerna ----------------
+const SKIN = ['#FFD9B3', '#F2B98A', '#C98650', '#FFE3C7', '#8D5A35', '#E8A97A'];
+const HAIR = ['#2B1B12', '#E8B23A', '#7A4520', '#C2461F', '#9AA0A6', '#111', '#D9D4CC'];
+const SHIRT = ['#E63946', '#1FA8DC', '#FFD60A', '#2EB872', '#FF5FA2', '#7B4BD6', '#FF8C1A'];
+const CUT = [
+  'M8 33c-1-15 25-15 24 0-3-6-7-8-12-8s-9 2-12 8z',
+  'M8 47c-4-12-2-27 12-27s16 15 12 27h-4c2-7 1-12-1-15-5 0-9-2-11-5-1 3-3 4-4 5-1 4-1 9 0 15z',
+  'M9 34a5 5 0 0 1 0-9 6 6 0 0 1 10-5 6 6 0 0 1 11 5 5 5 0 0 1 1 9c-3-6-6-7-11-7s-8 1-11 7z',
+  'M8 33l1-10 4 4 2-8 5 6 5-6 2 8 4-4 1 10c-3-5-7-6-12-6s-9 1-12 6z',
+  'M16 21a4.5 4.5 0 1 1 8 0c5 1 9 5 8 12-3-6-7-8-12-8s-9 2-12 8c-1-7 3-11 8-12z',
+  'M8 31c0-15 24-15 24 0zM29 31h10v-3.5H29z',
+  'M9.5 38c1 11 20 11 21 0-3 3-6 3-10.5 3s-7.5 0-10.5-3z',
+];
+// En person. Handen kommer upp när figuren har klassen upp, och ögonen är slutna när raden blundar.
+const person = (i, cls = '', extra = '') => {
+  const [skin, hair, shirt, cut] = [SKIN[(i * 5 + 1) % SKIN.length], HAIR[(i * 3) % HAIR.length], SHIRT[(i * 2) % SHIRT.length], CUT[(i * 4 + 1) % CUT.length]];
+  return `<svg class="ru-p ${cls}" viewBox="0 0 40 66" data-k="p:${i}" ${extra} aria-hidden="true"><g class="arm"><path d="M33 60V17" stroke="#111" stroke-width="9"/><path d="M33 60V17" stroke="${shirt}" stroke-width="5"/><circle cx="33" cy="12" r="5.5" fill="${skin}" stroke="#111" stroke-width="2"/></g><path d="M4 66v-7q0-11 11-11h10q11 0 11 11v7z" fill="${shirt}" stroke="#111" stroke-width="2.2"/><g class="hu"><circle cx="20" cy="34" r="11.5" fill="${skin}" stroke="#111" stroke-width="2.2"/><path d="${cut}" fill="${hair}" stroke="#111" stroke-width="1.6" stroke-linejoin="round"/><g class="oo"><circle cx="16" cy="34.5" r="1.7"/><circle cx="24" cy="34.5" r="1.7"/></g><path class="oc" d="M13 34q3 2.5 6 0M21 34q3 2.5 6 0"/><path class="mu" d="M16 39.5q4 3.5 8 0"/></g></svg>`;
+};
 
-export function speech(g) {
-  const key = `${g.round}:${g.step}:${g.question?.id ?? ''}`;
-  let text = '';
-  if (g.step === 'intro') text = `Rummet svarar. ${RULES}`;
-  else if (g.step === 'guess') text = `Hur många här ${g.question.text}`;
-  else if (g.step === 'hands') text = `Räck upp handen nu, alla som ${g.question.text.replace(/\?$/, '')}. Barnen räknar.`;
-  else if (g.step === 'end') text = 'Rummet svarar är slut.';
-  return { key, text };
+const upright = () => typeof innerWidth !== 'undefined' && innerHeight > innerWidth;
+// Lagens gissningar som flaggor ovanför figurerna. En flagga som inte ryms bredvid den förra hamnar en våning upp.
+function flags(s, g, width) {
+  const n = g.people + 1;
+  const many = s.teams.length > 3;
+  const size = many ? 4 : 4.6;
+  const rows = [];
+  const list = s.teams.filter((t) => typeof g.guesses[t.id]?.value === 'number').map((t) => ({ t, v: g.guesses[t.id].value })).sort((a, b) => a.v - b.v);
+  const won = (id) => g.points?.[id];
+  const html = list.map(({ t, v }) => {
+    const x = ((v + 0.5) / n) * width;
+    const w = ((many ? 0 : t.name.length) + String(v).length) * size * 0.66 + size * (won(t.id) ? 3.2 : many ? 0.9 : 1.6);
+    const left = Math.min(Math.max(0, x - w / 2), Math.max(0, width - w));
+    let level = rows.findIndex((end) => end + 1 < left);
+    if (level < 0) level = rows.push(0) - 1;
+    rows[level] = left + w;
+    const state = g.step === 'result' ? (won(t.id) ? 'vann' : 'miss') : g.count > v ? 'forbi' : g.count === v ? 'pa' : '';
+    return `<div class="ru-flagga ${state}" data-k="flagga:${esc(t.id)}" style="--c:${esc(t.color)};--x:${((x / width) * 100).toFixed(2)}%;--l:${((left / width) * 100).toFixed(2)}%;--v:${level}"><i></i><b>${many ? '' : `${esc(t.name)} `}<span>${v}</span>${won(t.id) ? `<em>+${won(t.id)}</em>` : ''}</b></div>`;
+  }).join('');
+  return { html, levels: rows.length, size };
 }
 
-function rows(s, g) {
-  return `<div class="rrows tight${s.teams.length > 4 ? ' two' : ''}">${s.teams.map((t) => {
-    const x = g.guesses[t.id];
-    const p = g.points?.[t.id];
-    // Gissningen står i mitten. Till höger står bara det som räknas: poängen när de finns.
-    let mid;
-    if (g.step === 'guess') mid = x?.locked ? 'har låst' : 'gissar …';
-    else if (!x?.locked) mid = 'ingen gissning';
-    else mid = `gissade <b class="rg">${fmt(x.value)}</b>${g.step === 'score' ? ` · ${fmt(Math.abs(x.value - g.count))} ifrån` : ''}`;
-    const own = g.step === 'guess' && x?.value != null ? fmt(x.value) : '';
-    return `<div class="rrow" style="--c:${col(s, t.id)}"><div class="rn">${lag(s, t.id)}</div><div class="rd">${mid}</div><b class="pos">${p ? `+${p}` : own}</b></div>`;
-  }).join('')}</div>`;
+// Rummet: noll längst till vänster, sedan en figur per person. up är hur många som har handen uppe.
+function room(s, g, { up = 0, cls = '', flag = false, stagger = false } = {}) {
+  const n = g.people;
+  const width = Math.min(wide() - 8, (n + 1) * (s.teams.length > 3 ? 10 : 12));
+  const f = flag ? flags(s, g, width) : null;
+  return `<div class="ru-folk ${cls}" data-k="folk" data-clip style="--kol:${n + 1};--w:${width.toFixed(1)}">
+    ${f ? `<div class="ru-flaggor" data-k="flaggor" style="--v:${f.levels};--f:${f.size}">${f.html}</div>` : ''}
+    <div class="ru-rad" data-k="rad">${flag ? '<span class="ru-noll" data-k="noll">0</span>' : '<span class="ru-noll" data-k="noll"></span>'}${Array.from({ length: n }, (_, i) => person(i, i < up ? 'upp' : '', stagger ? `style="--t:${i * HAND_MS}ms"` : '')).join('')}</div></div>`;
 }
-// Ställningen. Med after räknas rondens poäng in redan innan värden går vidare.
-const board = (s, g, after = false) => `<div class="board">${s.teams.map((t) => `<div class="brow" style="--c:${col(s, t.id)}">Lag ${esc(t.name)} <b>${fmt(g.scores[t.id] + (after ? g.points?.[t.id] ?? 0 : 0))}</b></div>`).join('')}</div>`;
+
+// ---------------- storbilden ----------------
+// En stjärna med taggar, som i serierna när något smäller.
+const spikes = (n, r1, r2) => Array.from({ length: n * 2 }, (_, i) => { const a = (i * Math.PI) / n; const r = i % 2 ? r2 + (i % 3) * 2 : r1 - ((i * 7) % 5) * 1.6; return `${(100 + Math.sin(a) * r).toFixed(1)},${(70 - Math.cos(a) * r * 0.7).toFixed(1)}`; }).join(' ');
+const BURST = spikes(15, 98, 72);
+const burst = (html, cls = '', k = '') => `<div class="ru-small ${cls}" data-k="small:${k}"><svg viewBox="0 0 200 140" preserveAspectRatio="none" aria-hidden="true"><polygon points="${BURST}" transform="translate(3 4)" fill="#111"/><polygon points="${BURST}" class="fyll" stroke="#111" stroke-width="3" stroke-linejoin="round"/></svg><div>${html}</div></div>`;
 
 export function stage(s, now) {
   const g = s.rummet;
-  if (g.step === 'intro') {
-    return `<div class="ghead"><span>Rummet svarar</span><span class="tn">${g.rounds} frågor</span></div>
-      <div class="taskbig">Hur många här har …?</div><p class="tasktext">${RULES}</p>
-      <p class="foot2">Vi är ${g.people} i rummet. Värden startar.</p>`;
-  }
-  if (g.step === 'end') {
-    return `<div class="ghead"><span>Rummet svarar är slut</span></div>
-      <div class="taskbig">${winners(s, g.standings)}</div>${others(s, g.standings, 'poäng')}`;
-  }
-  const q = `<div class="rq">${ask(g.question)}</div>`;
-  if (g.step === 'guess') return `<div class="ghead"><span>${head(g)}</span><span class="pill">${g.people} i rummet</span></div>${q}${clock(g.endsAt, now)}${rows(s, g)}<p class="foot2">Gissa på mobilen. Gissningarna visas när alla har låst.</p>`;
-  if (g.step === 'hands') return `<div class="ghead"><span>${head(g)}</span></div>${q}<p class="over">Räck upp handen nu! Barnen räknar.</p>${tryLine(g.question)}${rows(s, g)}`;
-  // Med fem eller sex lag får ställningen inte plats på storbilden. Den står på mobilerna och värdsidan.
-  return `<div class="ghead"><span>${head(g)}</span></div>${q}<div class="rcount"><b>${fmt(g.count)}</b> händer</div>${rows(s, g)}${s.teams.length <= 4 ? board(s, g, true) : ''}`;
+  const mid = { intro, card, guess, try: trying, countdown, count, who, result, end }[g.step](s, g, now);
+  const head = g.step === 'intro' ? '' : g.step === 'end' ? '<span>Slut</span>' : `<span>Fråga ${g.round + 1} av ${g.rounds}</span>${g.last ? '<em>Dubbla poäng!</em>' : ''}`;
+  const left = dark(g) ? '' : ['count', 'who', 'result'].includes(g.step) ? bubble(g, 'liten') : caption(g) ? `<p class="ru-berattar" data-k="b:${g.round}:${g.step}">${esc(caption(g))}</p>` : '';
+  return `<div class="ru s-${g.step} k-${g.kind ?? 'fri'}${dark(g) ? ' morker' : ''} n${s.teams.length}">
+    <div class="ru-bakgrund" data-k="bg:${g.kind ?? g.step}" data-clip aria-hidden="true"><i class="ru-stralar"></i><i class="ru-prickar"></i></div>
+    <div class="ru-topp" data-k="topp" data-solo>${left}${head}</div>
+    <div class="ru-mitt" data-k="mitt:${g.step}:${g.round}" data-solo>${mid.main}</div>
+    ${mid.room ?? ''}${mid.teams === false ? '' : strip(s, g)}</div>`;
 }
 
-function stepper(value, action, team, max) {
-  const b = (d, label) => `<button data-do="${action}" data-v="${Math.min(max, Math.max(0, value + d))}"${team ? ` data-team="${esc(team)}"` : ''}>${label}</button>`;
-  return `<div class="stepper rstep">${b(-5, '−5')}${b(-1, '−')}<span class="num">${fmt(value)}</span>${b(1, '+')}${b(5, '+5')}</div>`;
+// Lagens rutor längst ner: namnet, poängen och om laget har låst.
+const strip = (s, g) => `<div class="ru-lagen" data-k="lagen" data-solo>${s.teams.map((t) => {
+  const x = g.guesses?.[t.id];
+  const text = g.step === 'guess' ? (x?.locked ? 'Låst!' : 'funderar …') : g.step === 'count' || (g.step === 'result' && upright() && counted(g) && s.teams.length > 3 && !g.points[t.id]) ? (x ? `gissade ${x.value}` : 'gissade inte') : `${total(g, t.id)} poäng`;
+  const plus = g.step === 'result' && g.points[t.id] ? `<i data-k="plus:${g.round}:${g.points[t.id]}">+${g.points[t.id]}</i>` : '';
+  return `<div class="ru-ruta${g.step === 'guess' && x?.locked ? ' last' : ''}" data-k="ruta:${esc(t.id)}" style="--c:${esc(t.color)}"><b>${esc(t.name)}</b><span>${text}</span>${plus}</div>`;
+}).join('')}</div>`;
+
+const intro = (s, g) => ({
+  teams: false,
+  main: `<h1 class="ru-titel">Rummet svarar</h1><p class="ru-fraga">Hur många är ni i rummet?</p>
+    <div class="ru-antal"><button data-stage="less" aria-label="En mindre">−</button><strong data-k="n:${g.people}">${g.people}</strong><button data-stage="more" aria-label="En till">+</button><button class="ru-knapp" data-stage="go">Nu kör vi!</button></div>
+    <p class="ru-tips">Räkna alla, också de som bara tittar på. Den yngsta som kan räkna sitter här vid plattan.</p>`,
+  room: room(s, g),
+});
+
+const card = (s, g) => ({
+  main: `${burst(`<i>${KINDS[g.kind].icon}</i><b>${KINDS[g.kind].name}</b>`, 'stor', `kort:${g.round}`)}<p class="ru-hur">${esc(KINDS[g.kind].how)}</p>`,
+});
+
+const bubble = (g, cls = '') => `<p class="ru-bubbla ${cls}"><i>${g.question.icon}</i><span>${esc(g.question.text)}</span></p>`;
+const guess = (s, g, now) => ({
+  main: `${bubble(g)}<div class="ru-gissa">${ring(g.endsAt, GUESS_MS, now)}<p>${g.kind === 'point' ? 'Vilket lag får flest fingrar?<br>Svara i mobilen.' : `Hur många av ${g.people}?<br>Svara i mobilen.`}</p>${g.swaps && !Object.values(g.guesses).some((x) => x.locked) ? '<button class="ru-lank" data-stage="swap">Byt fråga</button>' : ''}</div>`,
+  room: room(s, g, { cls: 'funderar' }),
+});
+
+const trying = (s, g, now) => ({
+  main: `<h2 class="ru-rop">Alla provar nu!</h2>${bubble(g, 'liten')}${ring(g.endsAt, TRY_MS, now, 'jatte')}`,
+  room: room(s, g, { cls: 'provar' }),
+});
+
+const countdown = (s, g, now) => ({
+  main: `<p class="ru-paminn">${g.kind === 'secret' ? 'Blunda, och räck upp handen om det stämmer på dig.' : g.kind === 'point' ? 'Peka på den du tänker på!' : g.kind === 'try' ? 'Klarade du det? Upp med handen!' : 'Stämmer det på dig? Upp med handen!'}</p>
+    <div class="ru-tre" data-fix="tre:${g.at}" data-clip>${['3', '2', '1', KINDS[g.kind].shout].map((t, k) => `<b class="${k === 3 ? 'sist' : ''}" style="animation-delay:${((g.at + k * 900 - now) / 1000).toFixed(2)}s">${t}</b>`).join('')}</div>`,
+  room: room(s, g, { cls: g.kind === 'secret' ? 'blundar' : '' }),
+});
+
+const count = (s, g) => ({
+  teams: !dark(g) && s.teams.length > 3, // med många lag står gissningarna i lagens rutor, och flaggorna visar bara talet
+  main: dark(g) ? `<p class="ru-viska">Räknaren: tryck en gång för varje hand.<br>Smyg, så att ingen hör!</p>
+      <div class="ru-rakna"><button class="ru-hand" data-stage="hand"><i>🙋</i><b>+1</b></button><strong data-k="c:${g.count}">${g.count}</strong><button class="ru-lank" data-stage="unhand">Ta bort en</button></div><button class="ru-knapp" data-stage="go">Klart!</button>`
+    : `<div class="ru-rakna">${burst(`<strong data-k="c:${g.count}">${g.count}</strong>`, 'tal', 'tal')}<button class="ru-hand" data-stage="hand"><i>🙋</i><b>Tryck en gång<br>för varje hand</b></button><div class="ru-sida"><button class="ru-knapp" data-stage="go">Klart!</button><button class="ru-lank" data-stage="unhand">Ta bort en</button></div></div>`,
+  room: dark(g) ? '' : room(s, g, { up: g.count, flag: true }),
+});
+
+const who = (s, g) => ({
+  main: `<h2 class="ru-rop">Fick du flest fingrar?</h2><p class="ru-tips">Kom fram och tryck på ditt lag!</p>
+    <div class="ru-val n${s.teams.length}">${s.teams.map((t) => `<button data-stage="who:${esc(t.id)}" style="--c:${esc(t.color)}">${esc(t.name)}</button>`).join('')}<button class="lika" data-stage="who:lika">Lika många</button></div>`,
+  room: room(s, g, { cls: 'pekar' }),
+  teams: false,
+});
+
+function result(s, g) {
+  const next = `<div class="ru-rad2"><button class="ru-knapp" data-stage="go">${g.last ? 'Till slutet' : 'Nästa fråga'}</button><button class="ru-lank" data-stage="redo">${counted(g) ? 'Räknade vi fel?' : 'Fel lag?'}</button></div>`;
+  const tell = `<div class="ru-beratta"><em>${counted(g) && !g.last ? 'Berätta!' : g.last ? 'Där satt den!' : 'Den som blev utpekad:'}</em><p>${esc(g.who === 'lika' || (!counted(g) && !g.who) ? 'Rummet är inte överens. Vad säger ni om det?' : g.tell)}</p></div>`;
+  if (!counted(g)) {
+    const w = g.who && g.who !== 'lika';
+    return { main: `<div class="ru-svar">${burst(w ? `<small>Någon i</small><b style="--c:${col(s, g.who)}">Lag ${lag(s, g.who)}</b>` : `<b>${g.who === 'lika' ? 'Lika!' : 'Ingen!'}</b>`, 'lagnamn', `r:${g.round}:${g.who}`)}<div>${tell}${next}</div></div>`, room: room(s, g, { cls: 'pekar' }) };
+  }
+  const wait = g.kind === 'secret' ? g.count * HAND_MS + 200 : 0;
+  return {
+    main: `<div class="ru-svar" style="--vanta:${wait}ms">${burst(`<strong>${g.count}</strong><small>av ${g.people}</small>`, 'tal', `r:${g.round}:${g.count}`)}<div>${tell}${next}</div></div>`,
+    room: room(s, g, { up: g.count, flag: true, stagger: g.kind === 'secret', cls: g.kind === 'secret' ? 'svarat vack' : 'svarat' }),
+  };
 }
+
+const factText = (s, f) => (f.kind === 'point' ? (f.who && f.who !== 'lika' ? `Lag ${teamOf(s, f.who)?.name ?? ''} har den som ${f.fact}.` : null) : f.count === 0 ? `Ingen ${f.fact}.` : f.count === f.people ? `Alla ${f.count} ${f.fact}.` : `${f.count} av ${f.people} ${f.fact}.`);
+const facts = (s, g, n, room = Infinity) => { let left = room; return g.facts.map((f) => [f.icon, factText(s, f)]).filter(([, t]) => t && (left -= t.length + 12) > -12).slice(0, n); };
+const winner = (s, g) => { const top = g.standings.filter((r) => r.place === 1); return top.length > 1 ? 'Delad seger!' : `Lag ${lag(s, top[0].team)} vinner!`; };
+// Fler än tre lag får inte plats på en pall bredvid det kvällen har visat. Då blir det en lista.
+const lista = (s, g) => `<ol class="ru-lista">${g.standings.map((r, i) => `<li data-k="plats:${esc(r.team)}" class="p${Math.min(r.place, 4)}" style="--c:${col(s, r.team)};--d:${((g.standings.length - 1 - i) * 0.9 + 0.3).toFixed(1)}s"><b>${r.place === 1 ? '👑 ' : ''}${lag(s, r.team)}</b><span>${r.score}</span><small>${esc(g.awards[r.team])}</small></li>`).join('')}</ol>`;
+const end = (s, g) => ({
+  teams: false,
+  main: `${konfetti('slut', s.teams.map((t) => t.color).concat('#FFD60A', '#fff'), 60)}<h1 class="ru-titel">${winner(s, g)}</h1>
+    <div class="ru-slut">${s.teams.length > 3 ? lista(s, g) : pall(s, g.standings.map((r) => ({ ...r, line: g.awards[r.team] })))}<div class="ru-fakta"><h2>Nu vet vi</h2>${facts(s, g, 4, upright() && s.teams.length > 3 ? 120 : 250).map(([i, t]) => `<p><i>${i}</i><span>${esc(t)}</span></p>`).join('')}</div></div>`,
+});
+
+export function speech(g, s) { return line(g, s.teams); }
+
+// ---------------- ljuden ----------------
+const once = onceAt();
+let cur = null;
+let skew = 0;
+let timer = null;
+function pulse() {
+  const g = cur;
+  if (!g?.endsAt || !['guess', 'try'].includes(g.step)) return;
+  const sec = Math.ceil((g.endsAt - Date.now() - skew) / 1000);
+  if (sec >= 1 && sec <= (g.step === 'try' ? 12 : 5)) once(`tick:${g.round}:${g.step}:${g.endsAt}:${sec}`, null, 0, () => L.tick(0, sec === 1));
+}
+export function onStage(s, now = Date.now()) {
+  const g = s.rummet;
+  if (!g || typeof window === 'undefined') return;
+  cur = s.paus ? null : g;
+  skew = now - Date.now();
+  timer ??= setInterval(pulse, 100);
+  const k = `${g.round}`;
+  if (g.step === 'intro') once(`folk:${g.people}`, null, now, (t) => L.pop(t(), g.people));
+  if (g.step === 'card') once(`kort:${k}`, g.at, now, (t) => { L.pow(t()); if (g.kind === 'secret') L.gong(t(300)); else L.boing(t(260)); });
+  if (g.step === 'guess') for (const [id, x] of Object.entries(g.guesses)) if (x.locked) once(`last:${k}:${id}`, null, now, (t) => L.clack(t()));
+  if (g.step === 'countdown') once(`tre:${k}`, g.at, now, (t) => { for (let i = 0; i < 3; i++) L.beep(t(i * 900)); if (g.kind === 'secret') L.gong(t(2700)); else L.pow(t(2700)); });
+  // Medan alla blundar är plattan tyst. Annars går det att höra hur många händer som räknas.
+  if (g.step === 'count' && !dark(g) && g.count) once(`hand:${k}:${g.count}`, null, now, (t) => L.pop(t(), g.count));
+  if (g.step === 'who') once(`vem:${k}`, g.at, now, (t) => L.drumroll(t(100), 1.4));
+  if (g.step === 'result') once(`svar:${k}:${g.at}`, g.at, now, (t) => {
+    const wait = g.kind === 'secret' ? 700 + g.count * HAND_MS : 0;
+    if (g.kind === 'secret') { L.wake(t()); for (let i = 0; i < g.count; i++) L.pop(t(700 + i * HAND_MS), i + 1); }
+    L.pow(t(wait));
+    const best = Math.max(0, ...Object.values(g.points)) / g.stake;
+    if (best >= 3) { L.fanfare(t(wait + 300)); L.applause(t(wait + 700), 2.4); } else if (best) L.applause(t(wait + 400), 1.6); else L.gasp(t(wait + 300), true);
+  }, 4000);
+  if (g.step === 'end') once('slut', g.at, now, (t) => { L.fanfare(t(200)); L.applause(t(700), 5); });
+}
+
+// ---------------- mobilen ----------------
+const pboard = (s, g) => `<div class="rp-tavla">${[...s.teams].sort((a, b) => total(g, b.id) - total(g, a.id)).map((t) => `<p data-k="rad:${esc(t.id)}" style="--c:${esc(t.color)}"><b>${esc(t.name)}</b><span>${total(g, t.id)}</span></p>`).join('')}</div>`;
+const ask = (g, cls = '') => `<p class="rp-bubbla ${cls}"><i>${g.question.icon}</i><span>${esc(g.question.text)}</span></p>`;
+// Laget kan höra frågan i stället för att läsa den.
+const listen = (g) => (canSpeak() ? `<button class="rp-las" data-las="${esc(g.question.text)}">🔊 Läs upp</button>` : '');
 
 export function player(s, now) {
   const g = s.rummet;
   const mine = s.me.role === 'team' ? s.me.team : null;
-  const top = `<div class="phead" style="--c:${mine ? col(s, mine) : '#1B2430'}"><b>${mine ? lag(s, mine) : 'Publik'}</b><span>Rummet svarar · ${['intro', 'end'].includes(g.step) ? (g.step === 'end' ? 'slut' : 'snart börjar det') : head(g)}</span></div>`;
-  if (g.step === 'intro') return `${top}<section class="card2"><p class="lbl">Hur många här har …?</p><p class="txt">${RULES}</p></section>`;
-  if (g.step === 'end') {
-    const row = mine ? g.standings.find((r) => r.team === mine) : null;
-    return `${top}<section class="card2"><p class="lbl">${winners(s, g.standings)}</p>${row?.score ? `<p class="txt">Ni fick ${fmt(row.score)} poäng.</p>` : ''}</section>${others(s, g.standings, 'poäng')}`;
-  }
-  const q = `<section class="card2"><p class="lbl">${ask(g.question)}</p>${g.step === 'guess' ? clock(g.endsAt, now) : ''}`;
-  if (g.step === 'guess' && mine) {
-    const x = g.guesses[mine];
-    return `${top}${q}${x.locked
-      ? `<p class="txt">Ni gissade</p><div class="num">${fmt(x.value)}</div><p class="txt">Väntar på de andra lagen.</p>`
-      : `<p class="txt">Vi är ${g.people} i rummet. Hur många?</p>${stepper(x.value, 'guess', null, g.people)}<button class="go" data-do="lockGuess">Lås gissningen</button><p class="txt">Låser ni inte i tid är ni utan gissning.</p>`}</section>`;
-  }
-  if (g.step === 'hands') return `${top}${q}<p class="txt">Räck upp handen nu! Barnen räknar.</p></section>${rows(s, g)}`;
-  return `${top}${q}${g.step === 'score' ? `<div class="num">${fmt(g.count)}</div><p class="txt">händer</p>` : ''}</section>${rows(s, g)}${g.step === 'score' ? board(s, g, true) : ''}`;
+  const mid = { intro: pintro, card: pcard, guess: pguess, try: ptry, countdown: (a, b, c) => countdown(a, b, c).main, count: pcount, who: pwho, result: presult, end: pend }[g.step](s, g, now, mine);
+  const sub = g.step === 'intro' ? 'Snart börjar det' : g.step === 'end' ? 'Slut' : `Fråga ${g.round + 1} av ${g.rounds}${g.last ? ' · dubbelt' : ''}`;
+  return `<div class="rp s-${g.step} k-${g.kind ?? 'fri'}${dark(g) ? ' morker' : ''}" style="--c:${mine ? col(s, mine) : '#111'}">
+    <header class="rp-topp" data-k="topp"><b>${mine ? `Lag ${lag(s, mine)}` : 'Publik'}</b><span>${sub}</span></header>
+    <section class="rp-mitt" data-k="m:${g.step}:${g.round}">${mid}</section>${g.step === 'end' || dark(g) ? '' : pboard(s, g)}</div>`;
 }
 
+const pintro = (s, g) => `<h1 class="rp-titel">Rummet svarar</h1><p class="rp-text">Frågorna handlar om er som är här. Alla i rummet svarar på samma gång, med kroppen. Ni gissar hur det blir.</p><p class="rp-text"><b>${g.people}</b> är med i rummet. Ändra det på surfplattan.</p>`;
+const pcard = (s, g) => `${burst(`<i>${KINDS[g.kind].icon}</i><b>${KINDS[g.kind].name}</b>`, 'stor', `kort:${g.round}`)}<p class="rp-text">${esc(KINDS[g.kind].how)}</p>`;
+
+// Gissningen: dra fingret över figurerna. Talet som dras men inte är skickat än finns i draft.
+let draft = null;
+const mineNow = (g, mine) => (draft && draft.key === `${g.round}:${g.question.id}` ? draft.value : g.guesses[mine]?.value ?? null);
+function pguess(s, g, now, mine) {
+  const x = g.guesses[mine];
+  const clock = ring(g.endsAt, GUESS_MS, now);
+  if (!mine) return `${ask(g)}<div class="rp-rad">${clock}<p class="rp-text">Lagen gissar. Snart ska du också svara.</p></div>`;
+  const wait = s.teams.filter((t) => t.id !== mine && !g.guesses[t.id]?.locked).map((t) => t.name);
+  if (x?.locked) return `${ask(g, 'liten')}<p class="rp-stort">${g.kind === 'point' ? `Lag ${lag(s, x.value)}` : x.value}</p><p class="rp-text">Så gissade ni. ${wait.length ? `Väntar på ${esc(wait.join(', '))}.` : ''}</p>${g.kind === 'point' ? '<p class="rp-tips">Bestäm tyst i laget vem ni ska peka på.</p>' : ''}`;
+  if (g.kind === 'point') return `${ask(g)}<div class="rp-rad">${clock}<p class="rp-text">Vilket lag får flest fingrar?</p>${listen(g)}</div><div class="rp-lagen">${s.teams.map((t) => `<button data-do="guess" data-lag="${esc(t.id)}" style="--c:${esc(t.color)}">Lag ${esc(t.name)}</button>`).join('')}</div>`;
+  const v = mineNow(g, mine);
+  return `${ask(g)}<div class="rp-rad">${clock}<p class="rp-antal"><strong>${v ?? '?'}</strong><span>av ${g.people}</span></p>${listen(g)}</div>
+    <div class="rp-folk" data-dra style="--k:${g.people <= 12 ? 6 : g.people <= 24 ? 8 : 10}">${Array.from({ length: g.people }, (_, i) => `<span data-i="${i + 1}" class="${v != null && i < v ? 'pa' : ''}">${person(i, v != null && i < v ? 'upp' : '')}</span>`).join('')}</div>
+    <div class="rp-steg"><button data-do="guess" data-value="0" class="${v === 0 ? 'vald' : ''}">Ingen</button><button data-do="guess" data-value="${Math.max(0, (v ?? 1) - 1)}" aria-label="En mindre">−</button><button data-do="guess" data-value="${Math.min(g.people, (v ?? 0) + 1)}" aria-label="En till">+</button></div>
+    <button class="rp-las-fast" data-do="lock"${v == null ? ' disabled' : ''}>${v == null ? 'Dra fingret över figurerna' : `Lås ${v}!`}</button>`;
+}
+const ptry = (s, g, now) => `<h2 class="rp-rop">Prova nu!</h2>${ask(g)}${ring(g.endsAt, TRY_MS, now)}`;
+const pcount = (s, g) => (dark(g) ? '<p class="rp-blunda">😌</p><h2 class="rp-rop">Blunda!</h2><p class="rp-text">Räck upp handen om det stämmer på dig. Fuska inte.</p>'
+  : `${ask(g, 'liten')}<h2 class="rp-rop">Upp med handen!</h2>${burst(`<strong data-k="c:${g.count}">${g.count}</strong>`, 'tal', 'tal')}<p class="rp-text">Håll upp handen tills du är räknad.</p>`);
+const pwho = (s, g) => `${ask(g, 'liten')}<h2 class="rp-rop">Peka!</h2><p class="rp-text">Håll kvar fingret. Den som fick flest går fram till surfplattan.</p>`;
+function presult(s, g, now, mine) {
+  const got = mine ? g.points[mine] : 0;
+  const mineWas = mine && g.guesses[mine] ? (counted(g) ? `Ni gissade ${g.guesses[mine].value}.` : `Ni gissade på Lag ${lag(s, g.guesses[mine].value)}.`) : '';
+  const answer = counted(g) ? `<strong>${g.count}</strong><small>av ${g.people}</small>` : `<b>${g.who === 'lika' ? 'Lika!' : g.who ? `Lag ${lag(s, g.who)}` : 'Ingen!'}</b>`;
+  return `${ask(g, 'liten')}${burst(answer, counted(g) ? 'tal' : 'lagnamn', `r:${g.round}:${g.count ?? g.who}`)}
+    ${got ? `<p class="rp-fick" data-k="fick">+${got}</p>` : ''}<p class="rp-text">${mineWas} ${got ? '' : Object.entries(g.points).map(([id, p]) => `${chip(s, id)} +${p}`).join(' ') || 'Ingen fick poäng.'}</p><p class="rp-beratta">${esc(g.tell)}</p>`;
+}
+const pend = (s, g, now, mine) => {
+  const row = g.standings.find((r) => r.team === mine);
+  return `${row?.place === 1 ? konfetti('slut', [col(s, mine), '#FFD60A', '#fff'], 36) : ''}<h1 class="rp-titel">${winner(s, g)}</h1>${row ? `<p class="rp-text"><b>${esc(g.awards[mine])}</b></p><p class="rp-fick">${row.score} poäng</p>` : ''}
+    <div class="rp-fakta"><h2>Nu vet vi</h2>${facts(s, g, 6).map(([i, t]) => `<p><i>${i}</i><span>${esc(t)}</span></p>`).join('')}</div>${pboard(s, g)}`;
+};
+
+// Fingret över figurerna: talet följer med medan man drar och skickas när fingret lyfts.
+const bound = new WeakSet();
+const felt = onceAt();
+export function after(app, s, link) {
+  const g = s.rummet;
+  latest = s;
+  if (!bound.has(app)) {
+    bound.add(app);
+    let dragging = false;
+    const at = (e) => {
+      const box = app.querySelector('[data-dra]');
+      const g0 = latest?.rummet;
+      if (!box || g0?.step !== 'guess') return;
+      const cell = document.elementFromPoint(e.clientX, e.clientY)?.closest?.('[data-dra] [data-i]');
+      if (!cell) return;
+      const value = Number(cell.dataset.i);
+      if (draft?.value === value && draft.key === `${g0.round}:${g0.question.id}`) return;
+      draft = { key: `${g0.round}:${g0.question.id}`, value };
+      show(app, value);
+      buzz(8);
+    };
+    app.addEventListener('pointerdown', (e) => { if (e.target.closest?.('[data-dra]')) { dragging = true; at(e); } });
+    app.addEventListener('pointermove', (e) => { if (dragging) at(e); });
+    const stop = () => { if (dragging && draft) link.send({ t: 'guess', value: draft.value }); dragging = false; };
+    window.addEventListener('pointerup', stop);
+    window.addEventListener('pointercancel', stop);
+    app.addEventListener('click', (e) => {
+      const b = e.target.closest?.('[data-las]');
+      if (b) aloud(b.dataset.las);
+      if (e.target.closest?.('[data-do=guess]')) draft = null;
+    }, true);
+  }
+  if (g?.step !== 'guess') draft = null;
+  const mine = s.me?.role === 'team' ? s.me.team : null;
+  if (!g || s.phase !== 'game') return;
+  const now = link.now();
+  if (g.step === 'countdown') felt(`n:${g.round}`, g.at, now, () => buzz([60, 840, 60, 840, 60, 840, 400]));
+  if (g.step === 'result' && mine && g.points[mine]) felt(`r:${g.round}:${g.at}`, g.at, now, () => buzz([80, 60, 80, 60, 200]));
+}
+let latest = null;
+function show(app, v) {
+  app.querySelectorAll('[data-dra] [data-i]').forEach((c) => { const on = Number(c.dataset.i) <= v; c.classList.toggle('pa', on); c.firstElementChild.classList.toggle('upp', on); });
+  const n = app.querySelector('.rp-antal strong');
+  if (n) n.textContent = v;
+  const b = app.querySelector('.rp-las-fast');
+  if (b) { b.disabled = false; b.textContent = `Lås ${v}!`; }
+}
+
+// ---------------- värden ----------------
 export function admin(s, now, armed) {
   const g = s.rummet;
-  let main = '';
-  if (g.step === 'intro') {
-    main = `<p class="muted">Hur många är ni i rummet? Gissningarna går upp till det antalet.</p>${stepper(g.people, 'setPeople', null, 40)}<button class="btn big2" data-do="next">Första frågan</button>`;
-  } else if (g.step === 'guess') {
-    main = `<p class="muted">${ask(g.question)}</p><button class="btn big2" data-do="next">Visa gissningarna nu</button>
-      <button class="btn ghost" data-do="swap"${g.spare ? '' : ' disabled'}>Byt fråga</button><p class="muted">Frågan byts innan något lag har låst. Lag som inte har låst när tiden är ute är utan gissning.</p>`;
-  } else if (g.step === 'hands') {
-    main = `<p class="muted">${ask(g.question)} Räkna händerna och skriv in.</p>${stepper(g.count ?? 0, 'count', null, g.people)}<button class="btn big2" data-do="next">Godkänn ${fmt(g.count)}</button>`;
-  } else if (g.step === 'score') {
-    main = `<button class="btn big2" data-do="next">${g.round + 1 === g.rounds ? 'Till resultatet' : 'Nästa fråga'}</button><button class="btn ghost" data-do="recount">Räknade fel? Ändra antalet</button>`;
-  } else main = `<p class="muted">${winners(s, g.standings)}</p>`;
-  const proxy = g.step === 'guess' ? `<section class="card"><h2>Gissa åt ett lag</h2>${s.teams.filter((t) => !g.guesses[t.id].locked).map((t) => `
-    <div class="gproxy"><div class="rowx" style="--c:${col(s, t.id)}"><div class="dot"></div><div class="grow">${lag(s, t.id)}</div></div>
-    ${stepper(g.guesses[t.id].value, 'guess', t.id, g.people)}<button class="btn ghost" data-do="lockGuess" data-team="${esc(t.id)}">Lås ${fmt(g.guesses[t.id].value)}</button></div>`).join('') || '<p class="muted">Alla har låst.</p>'}<p class="muted">För lag utan mobil.</p></section>` : '';
-  return `<section class="card"><h2>${['intro', 'end'].includes(g.step) ? 'Rummet svarar' : head(g)}</h2>${main}</section>
-    ${proxy}
-    ${g.step === 'intro' ? '' : `<section class="card"><h2>Ställning</h2>${board(s, g)}</section>`}
-    ${endButton(armed)}`;
+  const NEXT = { intro: 'Börja', card: 'Till frågan', guess: 'Gissa klart nu', try: 'Räkna händerna', countdown: 'Vidare', count: 'Klart, visa svaret', who: 'Ingen utpekad', result: g.last ? 'Till slutet' : 'Nästa fråga' };
+  const head = g.step === 'intro' ? 'Hur många är ni i rummet?' : g.step === 'end' ? 'Slut' : `Fråga ${g.round + 1} av ${g.rounds}: ${KINDS[g.kind].name}`;
+  const step = (v, act, minus, plus) => `<div class="step"><button class="btn" ${act(minus)}>−</button><span>${v}</span><button class="btn" ${act(plus)}>+</button></div>`;
+  const tools = g.step === 'intro' ? step(g.people, (v) => `data-do="people" data-value="${v}"`, g.people - 1, g.people + 1)
+    : g.step === 'count' ? step(g.count, (d) => `data-do="count" data-d="${d}"`, -1, 1)
+      : g.step === 'who' ? `<div class="gtwo">${s.teams.map((t) => `<button class="btn" data-do="who" data-id="${esc(t.id)}">Lag ${esc(t.name)}</button>`).join('')}<button class="btn ghost" data-do="who" data-id="lika">Lika många</button></div>`
+        : g.step === 'result' ? `<button class="btn ghost" data-do="redo">${counted(g) ? 'Räkna om' : 'Fel lag'}</button>`
+          : g.step === 'guess' && g.swaps && !Object.values(g.guesses).some((x) => x.locked) ? '<button class="btn ghost" data-do="swap">Passar inte. Byt fråga</button>' : '';
+  // Lag utan mobil: värden gissar åt dem.
+  const silent = g.step === 'guess' ? s.teams.filter((t) => mute(t) && !g.guesses[t.id]?.locked) : [];
+  const help = silent.map((t) => {
+    const v = g.guesses[t.id]?.value;
+    const body = g.kind === 'point' ? `<div class="gtwo">${s.teams.map((o) => `<button class="btn" data-do="guess" data-team="${esc(t.id)}" data-lag="${esc(o.id)}">Lag ${esc(o.name)}</button>`).join('')}</div>`
+      : `${step(v ?? '?', (x) => `data-do="guess" data-team="${esc(t.id)}" data-value="${x}"`, Math.max(0, (v ?? Math.round(g.people / 2)) - 1), Math.min(g.people, (v ?? Math.round(g.people / 2)) + 1))}${v == null ? '' : `<button class="btn" data-do="lock" data-team="${esc(t.id)}">Lås ${v}</button>`}`;
+    return `<p class="lbl">Lag ${esc(t.name)}</p>${body}`;
+  }).join('');
+  return `<section class="card"><h2>${head}</h2>${g.question ? `<p class="txt">${g.question.icon} ${esc(g.question.text)}</p>` : ''}${g.step === 'result' ? `<p>Svar: <b>${counted(g) ? `${g.count} av ${g.people}` : g.who === 'lika' ? 'lika många' : g.who ? `Lag ${lag(s, g.who)}` : 'ingen'}</b></p>` : ''}
+      ${NEXT[g.step] ? `<button class="btn big2" data-do="next">${NEXT[g.step]}</button>` : ''}${tools}</section>
+    ${help ? `<section class="card"><h2>Lag utan mobil</h2>${help}</section>` : ''}
+    <section class="card"><h2>Ställningen</h2>${s.teams.map((t) => `<p><b>Lag ${esc(t.name)}</b> ${total(g, t.id)} poäng</p>`).join('')}</section>${endButton(armed)}`;
 }

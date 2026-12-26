@@ -177,28 +177,54 @@ for (const teams of [2, 6]) {
   snap(g, 'end');
 }
 
-// 6. Rummet svarar med sex lag och långa namn, och den längsta frågan.
+// 6. Rummet svarar: varje steg och varje sätt att svara, med två lag, och med sex lag med långa namn och fullt hus.
+// Frågorna är de längsta som finns av varje sort, och i sista omgången de med längst uppmaning efteråt.
 {
-  const g = setup(6, 2);
-  longNames(g);
-  g.admin({ t: 'setGame', game: 'rummet' });
-  g.admin({ t: 'start' });
-  g.admin({ t: 'setPeople', value: 40 });
-  snap(g, 'intro');
-  g.admin({ t: 'next' });
-  const s = g.room.rummet;
-  s.questions[0] = 'ettben';
-  g.as(g.room.teams[1].id, { t: 'guess', value: 38 }); g.as(g.room.teams[1].id, { t: 'lockGuess' });
-  snap(g, 'guess');
-  for (const t of g.room.teams) { g.as(t.id, { t: 'guess', value: 30 + t.id.length }); g.as(t.id, { t: 'lockGuess' }); }
-  snap(g, 'hands');
-  g.admin({ t: 'count', value: 33 });
-  g.admin({ t: 'next' });
-  snap(g, 'score');
-  s.scores = Object.fromEntries(g.room.teams.map((t, i) => [t.id, [24, 24, 11, 5, 2, 0][i]]));
-  s.round = s.questions.length - 1;
-  g.admin({ t: 'next' });
-  snap(g, 'end');
+  const { QUESTIONS } = await import('../../games/rummet/questions.js');
+  const longest = (kind, field) => QUESTIONS.filter((q) => q.kind === kind).sort((a, b) => b[field].length - a[field].length)[0].id;
+  for (const [name, teams, people] of [['två', 2, 14], ['fyra', 4, 9], ['sex', 6, 24]]) {
+    const g = setup(teams, 2);
+    if (teams === 6) longNames(g);
+    g.admin({ t: 'setGame', game: 'rummet' });
+    g.room.settings.people = people;
+    g.admin({ t: 'start' });
+    snap(g, `${name}-intro`);
+    const s = g.room.rummet;
+    const ids = g.room.teams.map((t) => t.id);
+    s.questions = s.questions.map((id, i) => (i === s.questions.length - 1 ? id : longest(['hands', 'point', 'try', 'secret', 'point', 'hands', 'secret'][i], i > 3 ? 'tell' : 'text')));
+    g.admin({ t: 'next' });
+    while (s.step !== 'end') {
+      const last = s.round === s.questions.length - 1;
+      const kind = last ? 'sista' : ['händer', 'peka', 'prova', 'blunda', 'peka-lika', 'händer-prick'][s.round];
+      const show = (step) => { if (s.round < 4 || ['result', 'card'].includes(step)) snap(g, `${name}-${kind}-${step}`); };
+      g.clock.add(1200);
+      show('card');
+      g.admin({ t: 'next' });
+      const point = [1, 4].includes(s.round);
+      // Lagen gissar nära varandra, så att flaggorna trängs.
+      const value = (i) => (point ? ids[i % 2] : Math.min(people, Math.max(0, Math.round(people * 0.4) + [0, 1, 1, 3, -2, 2][i])));
+      g.as(ids[0], { t: 'guess', value: value(0) });
+      if (!point) show('guess'); // laget har dragit men inte låst
+      g.as(ids[0], { t: 'lock' });
+      if (point) show('guess');
+      for (const [i, id] of ids.entries()) if (i) { g.as(id, { t: 'guess', value: value(i) }); g.as(id, { t: 'lock' }); }
+      if (s.step === 'try') { g.clock.add(3000); show('try'); g.admin({ t: 'next' }); }
+      g.clock.add(1100);
+      show('countdown');
+      g.admin({ t: 'next' });
+      if (point) { show('who'); g.admin({ t: 'who', id: s.round === 4 ? 'lika' : ids[1] }); } else {
+        const n = s.round === 5 ? value(1) : last ? people - 1 : Math.round(people * 0.4) + 2;
+        for (let i = 0; i < n; i++) g.admin({ t: 'count', d: 1 });
+        show('count');
+        g.admin({ t: 'next' });
+      }
+      g.clock.add(6000);
+      show('result');
+      g.admin({ t: 'next' });
+    }
+    g.clock.add(8000);
+    snap(g, `${name}-slut`);
+  }
 }
 
 // 7. Gubben med sex lag och långa namn, med teckningar i alla delar och de längsta orden.

@@ -159,3 +159,43 @@ export function disco(at = 0, seconds = 20) {
     if (k % 4 === 0) for (const m of [4, 4.8, 6]) tone(f * m, t, beat * 1.6, { type: 'sawtooth', gain: 0.022, attack: 0.02, filter: { freq: 2400 } });
   }
 }
+
+// ---- serierutorna ----
+
+// En smäll, när en stjärna med text slår upp: trumma, cymbal och en kort blåsstöt.
+export function pow(at = 0, gain = 0.5) {
+  if (!running()) return;
+  tone(165, at, 0.3, { gain, to: 46, attack: 0.002 });
+  hiss(at, 0.55, { gain: gain * 0.3, type: 'highpass', freq: 3200, attack: 0.002 });
+  for (const f of [233, 294, 349, 466]) tone(f, at + 0.01, 0.34, { type: 'sawtooth', gain: gain * 0.15, attack: 0.008, filter: { freq: 2300 } });
+}
+
+// En fjäder som svänger ut.
+export function boing(at = 0) {
+  if (!running()) return;
+  tone(130, at, 0.12, { type: 'triangle', gain: 0.24, attack: 0.004, to: 420 });
+  for (let k = 0; k < 8; k++) tone(k % 2 ? 250 : 420, at + 0.12 + k * 0.065, 0.075, { type: 'triangle', gain: 0.2 * (1 - k / 9), attack: 0.008, to: k % 2 ? 420 : 250 });
+}
+
+// Ett pop för varje person som räcker upp handen. Tonen går uppåt i en glad skala.
+const HAPPY = [0, 2, 4, 7, 9];
+export function pop(at = 0, n = 1) {
+  if (!running()) return;
+  const k = Math.max(0, n - 1);
+  const f = 330 * 2 ** ((HAPPY[k % 5] + 12 * Math.min(2, Math.floor(k / 5))) / 12);
+  tone(f * 0.6, at, 0.05, { gain: 0.3, attack: 0.002, to: f });
+  tone(f, at + 0.035, 0.22, { type: 'triangle', gain: 0.24, attack: 0.003 });
+}
+
+// En gonggong: det blir mörkt.
+export function gong(at = 0) {
+  if (!running()) return;
+  for (const [f, g, d] of [[92, 0.34, 3.2], [138, 0.2, 2.6], [197, 0.13, 2.1], [276, 0.08, 1.6], [391, 0.04, 1.1]]) tone(f, at, d, { gain: g, attack: 0.02, to: f * 0.985 });
+  hiss(at, 0.9, { gain: 0.05, type: 'bandpass', freq: 900, q: 0.8, attack: 0.01 });
+}
+
+// Det ljusnar igen: en harpa uppåt.
+export function wake(at = 0) {
+  if (!running()) return;
+  [392, 494, 587, 784, 988, 1175, 1568].forEach((f, k) => tone(f, at + k * 0.075, 0.7, { type: 'triangle', gain: 0.1, attack: 0.004 }));
+}
