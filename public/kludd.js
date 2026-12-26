@@ -79,7 +79,7 @@ export function stage(s, now) {
     <div class="kl-block" data-k="block" aria-hidden="true"></div>${head}
     <div class="kl-mitt" data-k="mitt:${g.step}:${g.round}" data-solo>${body.main}</div>${body.foot ?? ''}</div>`;
 }
-const tavla = (s, g, plus = {}) => `<div class="kl-tavla" data-k="tavla" data-solo>${s.teams.map((t) => `<div data-k="p:${esc(t.id)}" style="--c:${esc(t.color)}"><b>${esc(t.name)}</b><span>${g.scores[t.id] ?? 0}</span>${plus[t.id] ? `<i data-k="plus:${g.round}:${plus[t.id]}">+${plus[t.id]}</i>` : ''}</div>`).join('')}</div>`;
+const tavla = (s, g, plus = {}) => `<div class="kl-tavla" data-k="tavla">${s.teams.map((t) => `<div data-k="p:${esc(t.id)}" style="--c:${esc(t.color)}"><b>${esc(t.name)}</b><span>${g.scores[t.id] ?? 0}</span>${plus[t.id] ? `<i data-k="plus:${g.round}:${plus[t.id]}">+${plus[t.id]}</i>` : ''}</div>`).join('')}</div>`;
 
 // Spelet förklaras av en kedja som redan har gått fel: bilden, och tre teckningar som ritas upp i tur och ordning.
 const HOW = ['Titta i fem sekunder', 'Rita ur minnet', 'Skicka vidare', 'Vad är det här?'];
@@ -98,7 +98,7 @@ const card = (s, g) => ({
   main: `<h1 class="kl-rop">${TAL[g.cats.length]} saker att minnas</h1><div class="kl-lappar n${g.cats.length}">${g.cats.map((c, i) => `<b style="--i:${i}">${NOTES[c]}</b>`).join('')}</div><p class="kl-tips stor">Den som ritar först tar lagets mobil. Ni andra: titta bort!</p>`,
 });
 
-const STATE = { wait: 'Vem ritar nu?', look: 'Tittar!', draw: 'Ritar …', done: 'Klar!' };
+const STATE = { wait: 'Vem ritar?', look: 'Tittar!', draw: 'Ritar …', done: 'Klar!' };
 const TOTAL = { wait: OPEN_MS, look: LOOK_MS, draw: DRAW_MS };
 const ORDINAL = ['Första', 'Andra', 'Tredje', 'Fjärde'];
 function draw(s, g, now) {
@@ -116,10 +116,11 @@ const PENCIL = '<svg viewBox="0 0 60 140" aria-hidden="true"><path d="M16 104L30
 
 // Plumpen: en fläck med stänk. Den ritas en gång och färgas i lagets färg.
 const FLACK = '<svg class="kl-flack" viewBox="0 0 400 300" preserveAspectRatio="none" aria-hidden="true"><path d="M70 60C96 14 150 40 184 26C230 6 262 26 296 34C352 40 372 84 356 122C392 146 392 206 346 214C338 262 286 268 252 254C222 290 166 286 146 256C100 276 46 262 48 212C8 196 8 142 44 126C24 98 42 66 70 60Z"/><ellipse cx="24" cy="72" rx="13" ry="12"/><ellipse cx="382" cy="244" rx="12" ry="11"/><ellipse cx="366" cy="42" rx="9" ry="8"/><ellipse cx="38" cy="266" rx="8" ry="8"/><ellipse cx="204" cy="294" rx="8" ry="5"/></svg>';
+const PIL = '<svg class="kl-pil" viewBox="0 0 150 60" fill="none" stroke="#221E2B" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 34C24 18 38 46 54 32"/><path d="M96 30C108 26 120 28 138 30M120 14L140 30L122 46"/><path d="M58 22C62 8 78 14 84 10C98 8 98 22 94 28C104 38 92 48 82 44C74 54 60 48 62 38C50 36 50 26 58 22Z" fill="#221E2B"/><circle cx="70" cy="56" r="2"/></svg>';
 const blot = (s, g, now) => ({
   title: 'Dags för en plump!', clock: ring(g.endsAt, BLOT_MS, now),
   main: `<p class="kl-tips stor">Hur ska ${s.teams.length > 2 ? 'det andra laget' : 'motståndarna'} få rita nu? Välj i mobilen.</p>
-    <div class="kl-ger">${Object.entries(g.blots).map(([id, b]) => `<p data-k="ger:${esc(id)}" class="${b.done ? 'klar' : ''}"><b style="--c:${col(s, id)}">${lag(s, id)}</b><i>${b.done ? 'har valt en plump till' : 'väljer en plump till'}</i><b style="--c:${col(s, b.to)}">${lag(s, b.to)}</b></p>`).join('')}</div>`,
+    <div class="kl-ger">${Object.entries(g.blots).map(([id, b]) => `<p data-k="ger:${esc(id)}" class="${b.done ? 'klar' : ''}"><b style="--c:${col(s, id)}">${lag(s, id)}</b><i><span>${b.done ? 'har valt en plump till' : 'väljer en plump till'}</span>${PIL}</i><b style="--c:${col(s, b.to)}">${lag(s, b.to)}</b></p>`).join('')}</div>`,
 });
 const splat = (s, g) => ({
   main: `<div class="kl-plumpar n${s.teams.length}">${s.teams.filter((t) => g.splat[t.id]).map((t, i) => { const b = blotById(g.splat[t.id].blot); return `<div style="--c:${esc(t.color)};--i:${i}">${FLACK}<section>${blotIcon(b.id)}<em>Lag ${esc(t.name)}</em><b>${esc(b.name)}</b><span>${esc(b.how)}</span></section></div>`; }).join('')}</div>`,
@@ -127,7 +128,7 @@ const splat = (s, g) => ({
 
 const guess = (s, g, now) => ({
   title: 'Vad är det här?', clock: ring(g.endsAt, GUESS_MS, now),
-  main: `<div class="kl-vagg n${g.papers.length}">${g.papers.map((p, i) => `<figure data-k="g:${p.id}" style="--c:${col(s, p.team)};--i:${i}">${paper(drawing(p.sheet), 'tejp')}<figcaption><b>${lag(s, p.team)}</b><span>${p.done === g.cats.length ? 'Klart!' : `${'●'.repeat(p.done)}${'○'.repeat(g.cats.length - p.done)}`}</span></figcaption></figure>`).join('')}</div>`,
+  main: `<div class="kl-vagg n${g.papers.length}">${g.papers.map((p, i) => `<figure data-k="g:${p.id}" style="--c:${col(s, p.team)};--i:${i}">${paper(drawing(p.sheet), 'tejp')}<figcaption><b>${lag(s, p.team)}</b><span${p.done === g.cats.length ? '' : ' class="antal"'}>${p.done === g.cats.length ? '✓' : `${p.done} av ${g.cats.length}`}</span></figcaption></figure>`).join('')}</div>`,
   foot: '<p class="kl-tips fot" data-k="fot" data-solo>Säg högt vad ni ser, och svara i mobilen. Den som ritade först håller tyst!</p>',
 });
 
@@ -165,7 +166,7 @@ function show(s, g) {
 const ram = (html, name, tech, color, style = '') => `<figure class="kl-ram" style="--c:${color}${style}"><div>${html}</div><figcaption><b>${esc(name)}</b>${tech ? `<small>${esc(tech)}</small>` : ''}</figcaption></figure>`;
 const score = (s, g) => ({
   title: g.favs.length > 1 ? 'Rundans tavlor' : g.favs.length ? 'Rundans tavla' : 'Ställningen',
-  main: g.favs.length ? `<div class="kl-ramar">${g.favs.slice(0, 2).map((f, i) => ram(`${drawing(f.sheet, { replay: true })}${hearts(f.hearts, 'fav')}`, `Lag ${teamOf(s, f.team)?.name} +1`, plaque(f.picture, f.sheet.blot).tech, col(s, f.team), `;--i:${i}`)).join('')}</div>` : '<p class="kl-tips stor">Ingen teckning fick något hjärta. Ge hjärtan i mobilen medan kedjan visas!</p>',
+  main: g.favs.length ? `<div class="kl-ramar n${Math.min(2, g.favs.length)}">${g.favs.slice(0, 2).map((f, i) => ram(`${drawing(f.sheet, { replay: true })}${hearts(f.hearts, 'fav')}`, `${s.teams.length > 4 ? '' : 'Lag '}${teamOf(s, f.team)?.name} +1`, plaque(f.picture, f.sheet.blot).tech, col(s, f.team), `;--i:${i}`)).join('')}</div>` : '<p class="kl-tips stor">Ingen teckning fick något hjärta. Ge hjärtan i mobilen medan kedjan visas!</p>',
   foot: `<div class="kl-fot2" data-k="fot2" data-solo>${tavla(s, g, g.points)}<button class="kl-knapp" data-stage="go">${g.round < g.rounds - 1 ? 'Nästa runda' : 'Vem vann?'}</button></div>`,
 });
 

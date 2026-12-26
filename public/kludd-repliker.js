@@ -26,7 +26,8 @@ export const BLOTS = [
 export const blotById = (id) => BLOTS.find((b) => b.id === id) ?? null;
 
 // Skylten under en tavla: vad den föreställer, och hur den är gjord.
-export const plaque = (picture, blot, year = '') => ({ title: describe({ who: picture.who, ride: picture.ride }), tech: [blotById(blot)?.tech ?? 'Finger på glas', year].filter(Boolean).join(', ') });
+const titled = (text) => text.replace(/^(En|Ett) (.)/, (_, art, first) => first.toUpperCase());
+export const plaque = (picture, blot, year = '') => ({ title: titled(describe({ who: picture.who, ride: picture.ride })), tech: [blotById(blot)?.tech ?? 'Finger på glas', year].filter(Boolean).join(', ') });
 
 // Konstkritikern säger en sak om varje teckning. Det handlar om bilden och aldrig om den som har ritat, för det kan
 // vara en sexåring. Med en plump gäller plumpens egna rader.
