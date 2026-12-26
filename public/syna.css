@@ -308,7 +308,7 @@ body[data-spel=syna]{--guld:#F2C14E;--gradde:#FFF3DC;--natt:#1D0309;--vin:#3A061
 .sp-stampel.guld{color:var(--vin);border-color:#7A4A10;background:linear-gradient(180deg,#FFE9AE,#F2C14E 46%,#CB9126)}
 .sp-stampel.dov{color:#FFF3DC;font-size:38px}
 .sp-stampel.rod{color:#fff;border-color:#fff;background:#D92B3A}
-.s-end .sp-stampel{font-size:34px;line-height:1.15}
+.s-end .sp-stampel{max-width:calc(100% - 28px);font-size:34px;line-height:1.15;text-wrap:balance} /* den lutar och behöver luft åt sidorna */
 .sp-janej{display:grid;grid-template-columns:1fr 1fr;gap:14px;width:100%}
 .sp-janej button{padding:34px 0;border:5px solid transparent;border-radius:24px;color:#fff;font:400 50px/1 var(--titel)}
 .sp-janej .ja{background:#2F8A5B}
