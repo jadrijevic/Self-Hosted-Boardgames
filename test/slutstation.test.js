@@ -560,11 +560,11 @@ test('fyra resor går att välja i lobbyn, och resedagboken följer med till nä
   assert.ok(plan.every((id) => !first.includes(id)));
 });
 
-test('vyerna går att rita i varje steg för lag, publik, konduktör och värd', () => {
+test('vyerna går att rita i varje steg för lag, publik och värd', () => {
   const g = game(6, 9);
   const { s } = g;
   const draw = () => {
-    for (const tok of ['tok-rod', 'tok-aud', 'tok-judge']) assert.ok(V.player(viewFor(g.room, tok, 'player'), g.clock.now).length > 100);
+    for (const tok of ['tok-rod', 'tok-aud']) assert.ok(V.player(viewFor(g.room, tok, 'player'), g.clock.now).length > 100);
     assert.ok(V.stage(viewFor(g.room, null, 'stage'), g.clock.now).includes('ss'));
     assert.ok(V.admin(viewFor(g.room, null, 'admin'), g.clock.now, '').length > 100);
     assert.ok(V.speech(viewFor(g.room, null, 'stage').slutstation).text);
@@ -1094,7 +1094,7 @@ test('huset: konduktören läser det storbilden visar, lamporna följer resan oc
 test('lokföraren: storbildens knapp får tåget att gå i introt, och efter en stund vid ankomsten och svaren', () => {
   const g = game();
   const { s } = g;
-  assert.equal(g.as('rod', { t: 'lok' }), 'bara storbilden har lokförarens knapp');
+  assert.equal(g.as('rod', { t: 'lok' }), 'bara storbilden har den knappen');
   assert.equal(g.admin({ t: 'lok' }), null);
   assert.equal(s.step, 'ride');
   assert.equal(g.admin({ t: 'lok' }), 'vänta lite', 'inte under resan');

@@ -75,7 +75,7 @@ test('valen är hemliga tills alla har valt, och mobilen kan inte byta lag medan
   // Laget kan ändra sig tills alla har valt.
   g.as('rod', { t: 'stay' });
   assert.equal(viewFor(g.room, 'tok-rod', 'player').grottan.choices.rod, 'stanna');
-  assert.equal(g.as('judge', { t: 'stay' }), 'bara ett lag kan välja');
+  assert.equal(g.as('aud', { t: 'stay' }), 'bara ett lag kan välja');
   assert.equal(g.as('aud', { t: 'next' }), 'bara värden går vidare');
 });
 

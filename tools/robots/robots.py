@@ -2,8 +2,9 @@
 """Robotspelare: hela kvällar i alla spel, spelade genom sidorna i riktiga webbläsare mot en riktig server.
 
 Varje mobil är en egen webbläsare med en roll: den snabba, den långsamma, sexåringen som trycker
-på allt, den som tappar kontakten och laddar om, en kontrollant och publiken. Värden spelar från
-värdsidan och storbilden står på. Robotarna trycker bara på det som syns på skärmen.
+på allt, den som tappar kontakten och laddar om, och publiken. Värden spelar från värdsidan, och
+storbilden är en surfplatta som någon vid bordet trycker på då och då. Robotarna trycker bara på
+det som syns på skärmen.
 
 Kontrolleras hela tiden:
 - inga fel i sidornas skript
@@ -11,8 +12,10 @@ Kontrolleras hela tiden:
 - kvällen står inte still: något händer inom 40 sekunder
 - en mobil som laddas om, somnar eller tappar nätet får tillbaka sin plats
 - mobilens sida ryms i bredd
+- en knapp som syns går att trycka på, och inget ligger framför den
 - varje kväll kommer i mål
 
+Sidorna visas med mindre rörelse, för en robot väntar på att knappen ska stå stilla innan den trycker.
 Skärmbilder sparas för varje steg och roll, en per steg, till granskning.
 
     python3 tools/robots/robots.py [spel ...]          (standard: alla)
@@ -70,6 +73,31 @@ def usable(page, sel="button[data-do], button[data-ui]"):
     return out
 
 
+def press(page, button, rep, who, finger=False):
+    """Trycker som en människa: på det som ligger överst på skärmen. Ligger något annat framför knappen
+    provas en gång till efter en stund, för en blink eller en skakning går över. Sedan är det ett fel."""
+    step = "document.documentElement.dataset.step || ''"
+    before = page.evaluate(step)
+    for attempt in (1, 2):
+        try:
+            button.tap(timeout=1500) if finger else button.click(timeout=1500)
+            return True
+        except Exception as e:
+            if "intercepts pointer events" not in str(e):
+                raise
+            over = next((line.strip() for line in str(e).splitlines() if "intercepts pointer events" in line), "")
+            page.wait_for_timeout(700)
+            # Sidan har gått vidare, eller så ligger pausen över allt.
+            if page.evaluate(step) != before or page.evaluate("document.body.classList.contains('paus')"):
+                return False
+    try:
+        name = (button.inner_text() or button.get_attribute("data-do") or "").strip()[:40]
+    except Exception:
+        return False  # knappen hann försvinna
+    rep.fail("något ligger framför en knapp", f"{who} i {before}: {name}: {over[:90]}")
+    return False
+
+
 def lage():
     with urllib.request.urlopen(URL + "/lage", timeout=2) as r:
         return json.loads(r.read())
@@ -96,7 +124,7 @@ class Phone:
         self.open()
 
     def open(self):
-        self.ctx = self.browser.new_context(viewport={"width": 390, "height": 844}, has_touch=True)
+        self.ctx = self.browser.new_context(viewport={"width": 390, "height": 844}, has_touch=True, reduced_motion="reduce")
         self.page = self.ctx.new_page()
         self.page.on("pageerror", lambda e: self.rep.fail("fel i sidans skript", f"{self.name}: {e}"))
         self.page.goto(URL + "/")
@@ -150,8 +178,9 @@ class Phone:
             # Sexåringen trycker på länken längst ner. Spelet ska antingen låsa platsen eller låta laget välja igen.
             link = self.page.query_selector("button.link[data-do=leave]")
             if link and link.is_visible():
+                if not press(self.page, link, self.rep, self.name):
+                    return
                 self.rep.counts["bytte plats"] += 1
-                link.click()
                 self.page.wait_for_timeout(300)
                 if RNG.random() < 0.3 and self.role == "team":
                     other = RNG.choice(TEAMS)
@@ -184,8 +213,7 @@ class Phone:
                 self.rep.counts["spaken"] += 1
                 return
         bs = self.buttons()
-        if bs:
-            RNG.choice(bs).click(timeout=1500)
+        if bs and press(self.page, RNG.choice(bs), self.rep, self.name):
             self.rep.counts["tryck"] += 1
         toast = self.page.query_selector("#toast:not([hidden])")
         if toast:
@@ -246,9 +274,10 @@ def main():
             host.fill("#pinform input", "1234")
             host.click("#pinform button")
             host.wait_for_selector("button[data-do=setGame]")
-            stage = browser.new_context(viewport={"width": 1280, "height": 720}).new_page()
+            stage = browser.new_context(viewport={"width": 1180, "height": 820}, has_touch=True, reduced_motion="reduce").new_page()
             stage.on("pageerror", lambda e: rep.fail("fel i sidans skript", f"storbild: {e}"))
             stage.goto(URL + "/scen")
+            stage.tap("#borja")  # första trycket på en surfplatta: då släpps ljudet fram och skärmen hålls tänd
             # Lagen: en snabb, en långsam, en sexåring och en som tappar kontakten, sedan om igen.
             want = len(TEAMS)
             while host.inner_text(".step span") != str(want):
@@ -257,7 +286,6 @@ def main():
             personas = ["snabb", "långsam", "barn", "tappar"]
             phones = [Phone(browser, f"Lag {t} ({personas[i % 4]})", personas[i % 4], "team", t, rep) for i, t in enumerate(TEAMS)]
             phones.append(Phone(browser, "Lag rod, andra mobilen (barn)", "barn", "team", TEAMS[0], rep))
-            phones.append(Phone(browser, "kontrollant", "snabb", "judge", None, rep))
             phones.append(Phone(browser, "publik (tappar)", "tappar", "audience", None, rep))
             pages = {"storbild": stage, "värd": host, **{ph.name: ph.page for ph in phones}}
 
@@ -280,6 +308,12 @@ def main():
                     foton["antal"] = int(host.inner_text("#ss-fotolage").split()[1])  # "Alla 4 foton är hämtade."
                 except Exception:
                     rep.fail("fotona hämtades inte", host.inner_text("#ss-fotolage"))
+
+            def table():
+                # Någon vid bordet trycker på en av knapparna på surfplattan.
+                bs = usable(stage, "button[data-stage]")
+                if bs and press(stage, RNG.choice(bs), rep, "surfplattan", finger=True):
+                    rep.counts["tryck på surfplattan"] += 1
 
             def shoot(game):
                 step = host.evaluate("document.documentElement.dataset.step || ''")
@@ -386,7 +420,7 @@ def main():
                     patient = time.time() - step_since > RNG.uniform(4, 12)
                     if RNG.random() < 0.35 and (patient or RNG.random() < 0.1):
                         big = next(iter(usable(host, "button.big2[data-do]")), None)
-                        others = [b for b in usable(host) if b.get_attribute("data-do") != "toFinal"]
+                        others = usable(host)
                         target = big if big and RNG.random() < 0.75 else (RNG.choice(others) if others else None)
                         if target:
                             try:
@@ -394,10 +428,10 @@ def main():
                                 clicks += 1
                             except Exception:
                                 pass
-                    for ph in phones:
+                    for act in [*(ph.act for ph in phones), *([table] if RNG.random() < 0.15 else [])]:
                         try:
-                            ph.act()
-                        except Exception as e:
+                            act()
+                        except Exception:
                             rep.counts["tryck som missade"] += 1
                     shoot(game)
                     photo_check()
@@ -431,7 +465,7 @@ def main():
     finally:
         server.terminate()
 
-    print(f"Robotspelare: {len(TEAMS)} lag, {len(TEAMS) + 3} mobiler, värd och storbild. Skärmbilder i {SHOTS}")
+    print(f"Robotspelare: {len(TEAMS)} lag, {len(TEAMS) + 2} mobiler, värd och storbild. Skärmbilder i {SHOTS}")
     for game, r in results.items():
         print(f"  {game:8} {'i mål' if r['klar'] else 'INTE i mål'} på {r['sekunder']} s, värden tryckte {r['värdens tryck']} gånger")
     print("  " + ", ".join(f"{k} {v}" for k, v in rep.counts.most_common()))

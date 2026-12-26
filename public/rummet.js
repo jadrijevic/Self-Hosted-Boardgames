@@ -2,7 +2,6 @@
 import { esc } from './common.js';
 import { lag, col, fmt, clock, winners, others, endButton } from './vy.js';
 
-export const judge = false;
 
 const RULES = 'En fråga om er som är här. Varje lag gissar hur många i rummet det stämmer på. Sedan räcker alla upp handen, och barnen räknar. Närmast får 2 poäng, exakt rätt 3.';
 

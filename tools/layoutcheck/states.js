@@ -3,9 +3,8 @@
 // Lägena kommer ur den riktiga spellogiken, så sidorna ritar exakt det servern skulle skicka.
 
 import { viewFor } from '../../server/room.js';
-import { beginRound } from '../../games/syna/game.js';
-import { TASKS, taskById } from '../../games/syna/tasks.js';
-import { setup, playRound, seeded } from '../../test/helpers.js';
+import { TASKS, taskById, phrase } from '../../games/syna/tasks.js';
+import { setup, seeded } from '../../test/helpers.js';
 import { platsQuestion, adultLadder, drawable } from '../../games/slutstation/game.js';
 import { RESMAL } from '../../games/slutstation/resmal.js';
 import { insertAt } from '../../games/latlinjen/game.js';
@@ -16,132 +15,127 @@ import { STEG } from '../../public/foto.js';
 const LONG = ['Mormors gänget', 'Kusinerna Berg', 'Farfars pojkar', 'Tomtenissarna', 'Glöggmästarna', 'Pepparkakorna'];
 const cases = [];
 
+// Storbild, värd, ett lag och publiken. Spelen har dessutom egna roller som ser något annat.
 function snap(g, name) {
   const { room, clock } = g;
-  if (room.game !== 'syna') {
-    // De andra spelen: storbild, värd, ett lag och publiken.
-    const phones = { publik: viewFor(room, 'tok-aud', 'player'), lag: viewFor(room, `tok-${room.teams[0].id}`, 'player') };
-    // Låtlinjen en i taget: också ett lag som inte står i tur, och ett som står utan pollett.
-    if (room.latlinjen?.steal) { phones.rival = viewFor(room, `tok-${room.teams[1].id}`, 'player'); if (room.teams[2]) phones.pank = viewFor(room, `tok-${room.teams[2].id}`, 'player'); }
-    // Slutstation vid en nödbroms: också ett lag som svarar medan tåget står stilla.
-    const answering = room.slutstation?.stop ? room.teams.map((t) => t.id).find((id) => room.slutstation.locked[id]?.done === false) : null;
-    if (answering) phones.svarar = viewFor(room, `tok-${answering}`, 'player');
-    cases.push({ name: `${room.game}-${name}`, now: clock.now, stage: viewFor(room, null, 'stage'), phones, admin: viewFor(room, null, 'admin') });
-    return;
+  const online = new Set(Object.keys(room.devices));
+  const as = (id) => viewFor(room, `tok-${id}`, 'player', online);
+  const phones = { publik: viewFor(room, 'tok-aud', 'player', online), lag: as(room.teams[0].id) };
+  // Låtlinjen en i taget: också ett lag som inte står i tur, och ett som står utan pollett.
+  if (room.latlinjen?.steal) { phones.rival = as(room.teams[1].id); if (room.teams[2]) phones.pank = as(room.teams[2].id); }
+  // Slutstation vid en nödbroms: också ett lag som svarar medan tåget står stilla.
+  const answering = room.slutstation?.stop ? room.teams.map((t) => t.id).find((id) => room.slutstation.locked[id]?.done === false) : null;
+  if (answering) phones.svarar = as(answering);
+  // Syna: laget som har budet och går upp på scenen, laget som synade och dömer, och ett som tittar på.
+  if (room.syna?.bid) {
+    const { bid, caller } = room.syna;
+    const rest = room.teams.map((t) => t.id).filter((id) => id !== bid.team && id !== caller);
+    delete phones.lag;
+    phones.scen = as(bid.team);
+    if (caller) phones.synar = as(caller);
+    if (rest[0]) phones.ovrig = as(rest[0]);
+  } else if (room.syna?.chooser) {
+    phones.lag = as(room.syna.chooser);
+    phones.ovrig = as(room.teams.map((t) => t.id).find((id) => id !== room.syna.chooser));
   }
-  const s = room.syna;
-  const duel = s ? s.practice?.duel ?? s.schedule[s.round] : [];
-  const watcher = room.teams.map((t) => t.id).find((id) => !duel.includes(id));
-  const phones = { publik: viewFor(room, 'tok-aud', 'player'), kontrollant: viewFor(room, 'tok-judge', 'player') };
-  if (duel[0]) phones.tavlar = viewFor(room, `tok-${duel[0]}`, 'player');
-  if (watcher) phones.tittar = viewFor(room, `tok-${watcher}`, 'player');
-  cases.push({ name, now: clock.now, stage: viewFor(room, null, 'stage'), phones, admin: viewFor(room, null, 'admin') });
-}
-
-// Bud och resultat som ger de bredaste siffrorna. Lag a klarar sitt bud, lag b missar.
-function wide(g, r) {
-  const s = g.room.syna;
-  const task = taskById(s.tasks[r]);
-  const [a, b] = s.schedule[r];
-  const watchers = g.room.teams.map((t) => t.id).filter((id) => id !== a && id !== b);
-  const low = task.direction === 'low';
-  return {
-    a, b, watchers,
-    bids: { [a]: low ? task.bid.max : task.bid.max - task.bid.step, [b]: low ? task.bid.min : task.bid.max },
-    results: low ? { [a]: task.bid.max - 1, [b]: null } : { [a]: task.bid.max - task.bid.step, [b]: task.bid.min },
-  };
+  // Värdsidan mäts utan en enda uppkopplad mobil. Då hjälper värden alla lag, och sidan är som längst.
+  cases.push({ name: `${room.game}-${name}`, now: clock.now, stage: viewFor(room, null, 'stage', online), phones, admin: viewFor(room, null, 'admin') });
 }
 
 function longNames(g) {
   g.room.teams.forEach((t, i) => g.admin({ t: 'renameTeam', team: t.id, name: LONG[i] }));
 }
 
-// 1. Varje uppdrag, fyra lag, båda lagen som tittar synar samma lag.
+// 1. Syna. Ett nummer spelas från korten till domen. look anropas i varje steg med stegets namn.
+// value är budet (annars det högsta), made om det går vägen, och den längsta texten av ämnena används.
+function nummer(g, id, look, { value, made = false, called = true, at = 0.4 } = {}) {
+  const s = g.room.syna;
+  const task = taskById(id);
+  const ids = g.room.teams.map((t) => t.id);
+  if (s.step === 'intro') { look('intro'); g.admin({ t: 'next' }); }
+  look('choose');
+  s.cards[0] = id;
+  g.admin({ t: 'card', id });
+  if (task.topics) s.topic = [...task.topics].sort((a, b) => phrase(task.ask, { topic: b }).length - phrase(task.ask, { topic: a }).length || b.length - a.length)[0];
+  look('lot');
+  g.admin({ t: 'next' });
+  look('auction-tom');
+  g.as(ids[0], { t: 'raise', value: task.bid[0] });
+  g.clock.add(1500);
+  look('auction');
+  s.bid = { team: ids[1], value: value ?? task.bid[2], at: g.clock.now };
+  s.bids.push({ team: ids[1], value: s.bid.value });
+  s.endsAt = g.clock.now + 8000;
+  g.clock.add(2200);
+  look('auction-hog');
+  if (called) g.as(ids[0], { t: 'call', value: s.bid.value }); else g.admin({ t: 'next' });
+  g.clock.add(900);
+  look('sold');
+  g.admin({ t: 'next' });
+  if (s.step === 'vote') {
+    look('vote');
+    if (ids[2]) g.as(ids[2], { t: 'believe', yes: true });
+    if (s.step === 'vote') look('vote-en');
+    for (const w of ids.slice(3)) g.as(w, { t: 'believe', yes: false });
+  }
+  look('ready');
+  g.as(ids[1], { t: 'go' });
+  g.clock.add(1100);
+  look('countdown');
+  g.admin({ t: 'next' });
+  if (s.step === 'look') { g.clock.add(2000); look('look'); g.admin({ t: 'next' }); }
+  const n = s.bid.value;
+  const half = Math.max(1, Math.floor(n * at));
+  if (task.mode === 'count') for (let i = 0; i < half; i++) g.as(ids[0], { t: 'count', d: 1 });
+  if (task.mode === 'memory') for (let i = 0; i < Math.min(half, 11); i++) g.as(ids[0], { t: 'check', i });
+  if (task.mode === 'words') {
+    // Det längsta ordet står framme i mobilen.
+    const text = (w) => (Array.isArray(w) ? w[1] : w);
+    for (let i = 0; i < half; i++) g.as(ids[1], { t: i % 4 === 3 && s.skips ? 'skip' : 'correct', w: s.w });
+    s.words[s.w] = [...task.words].sort((a, b) => text(b).length - text(a).length)[0];
+  }
+  g.clock.add(3000);
+  look('play');
+  g.admin({ t: 'verdict', made });
+  g.clock.add(1500);
+  look('verdict');
+}
+
+// Varje nummer med fyra lag: på bordet, i auktionen, på scenen och efter domen.
 for (const task of TASKS) {
   const g = setup(4, 11);
-  g.room.settings.material = true;
   g.admin({ t: 'start' });
-  g.room.syna.tasks[0] = task.id;
-  beginRound(g.room, g.rng);
-  const { b, watchers, bids, results } = wide(g, 0);
-  const seen = new Set();
-  playRound(g, { bids, results, calls: Object.fromEntries(watchers.map((w) => [w, b])) }, (step) => {
-    if (seen.has(step)) return;
-    seen.add(step);
-    snap(g, `${task.id}-${step}`);
-  });
+  nummer(g, task.id, (step) => { if (['lot', 'auction-hog', 'ready', 'play', 'verdict'].includes(step)) snap(g, `${task.id}-${step}`); });
 }
-
-// 2. Sex lag med långa namn. Alla fyra lag som tittar synar samma lag.
-for (const id of ['viskningen', 'alfabetet', 'tystnaden']) {
-  const g = setup(6, 5);
-  longNames(g);
+// Alla steg med två lag, med sex lag och långa namn, och ett av de yngstas nummer.
+for (const [name, teams, id, opt] of [['två', 2, 'grodhopp', { value: 14, made: true }], ['två-såld', 2, 'operan', { value: 24, made: true, called: false }], ['sex', 6, 'tungan', {}], ['sex-kims', 6, 'kims', { made: true }], ['fyra', 4, 'charader', { value: 9, made: true }]]) {
+  const g = setup(teams, 5);
+  if (teams === 6) longNames(g);
+  g.room.records['syna:grodhopp'] = { value: 13, team: 'Kusinerna Berg', date: '2026-12-24' };
   g.admin({ t: 'start' });
-  g.room.syna.tasks[0] = id;
-  beginRound(g.room, g.rng);
-  const { b, watchers, bids, results } = wide(g, 0);
-  const seen = new Set();
-  playRound(g, { bids, results, calls: Object.fromEntries(watchers.map((w) => [w, b])) }, (step) => {
-    if (seen.has(step)) return;
-    seen.add(step);
-    snap(g, `sex-lag-${id}-${step}`);
-  });
+  nummer(g, id, (step) => snap(g, `${name}-${step}`), opt);
 }
-
-// 3. Sex lag: sista varvet med dubbla poäng och dold ställning, finalen och ett slut med delad seger.
-{
-  const g = setup(6, 5);
-  longNames(g);
+// De yngstas nummer, det sista numret som ger mest, och slutet: en segrare med långt namn, och delad seger.
+for (const teams of [2, 6]) {
+  const g = setup(teams, 5);
+  if (teams === 6) longNames(g);
   g.admin({ t: 'start' });
   const s = g.room.syna;
-  for (let r = 0; r < s.schedule.length; r++) {
-    const { b, watchers, bids, results } = wide(g, r);
-    const seen = new Set();
-    const look = r === s.doubleFrom ? (step) => {
-      if (seen.has(step) || !['intro', 'ready', 'score'].includes(step)) return;
-      seen.add(step);
-      snap(g, `sex-lag-dubbelt-${step}`);
-    } : undefined;
-    playRound(g, { bids, results, calls: Object.fromEntries(watchers.map((w) => [w, b])) }, look);
-    g.admin({ t: 'next' });
-  }
-  snap(g, 'sex-lag-final');
-  g.admin({ t: 'finalResult', success: false });
-  snap(g, 'sex-lag-final-igen');
-  const top = Math.max(...Object.values(s.scores));
-  const ids = g.room.teams.map((t) => t.id);
-  s.scores[ids[0]] = top;
-  s.scores[ids[1]] = top;
-  s.recordsSet[ids[0]] = 0;
-  s.recordsSet[ids[1]] = 0;
-  g.admin({ t: 'finalResult', success: true });
-  snap(g, 'sex-lag-slut-delad-seger');
-}
-
-// 4. Lobbyn med sex lag och långa namn. Mobilerna finns men är inte anslutna, vilket ger den längsta statustexten.
-// Övningsronden med sex lag och långa namn: den har egna rubriker och en egen rad om poängen.
-{
-  const g = setup(6, 3);
-  g.room.settings.practice = true;
-  longNames(g);
-  g.admin({ t: 'start' });
-  const [a, b] = g.room.syna.practice.duel;
-  snap(g, 'övning-intro');
   g.admin({ t: 'next' });
-  snap(g, 'övning-bid');
-  for (const [t, value] of [[a, 55], [b, 60]]) { g.as(t, { t: 'bid', value }); g.as(t, { t: 'lockBid' }); }
-  snap(g, 'övning-call');
-  for (const w of g.room.teams.map((t) => t.id).filter((id) => id !== a && id !== b)) g.as(w, { t: 'call', target: b });
-  snap(g, 'övning-ready');
-  g.as('judge', { t: 'next' });
-  snap(g, 'övning-play');
-  g.clock.add(58_000);
-  g.as('judge', { t: 'stop', team: b });
-  g.clock.add(1_000);
-  g.as('judge', { t: 'stop', team: a });
-  snap(g, 'övning-result');
-  g.as('judge', { t: 'next' });
-  snap(g, 'övning-score');
+  s.lot = 0; g.room.syna.step = 'verdict'; Object.assign(s, { bid: { team: s.chooser, value: 6, at: 0 }, points: {}, made: false, task: 'kims' });
+  g.admin({ t: 'next' });
+  nummer(g, 'skattjakten', (step) => { if (['choose', 'lot', 'ready'].includes(step)) snap(g, `yngsta-${teams}-${step}`); }, { made: true });
+  s.lot = s.lots - 2;
+  g.admin({ t: 'next' });
+  nummer(g, 'stenansiktet', (step) => { if (['choose', 'auction', 'verdict'].includes(step)) snap(g, `sista-${teams}-${step}`); }, { value: 35, made: true });
+  const ids = g.room.teams.map((t) => t.id);
+  const top = 21;
+  if (teams === 2) g.admin({ t: 'renameTeam', team: ids[0], name: LONG[0] });
+  ids.forEach((id, i) => { s.scores[id] = [top, teams === 2 ? 17 : top, 14, 9, 5, 2][i]; });
+  s.points = {};
+  g.admin({ t: 'next' });
+  g.clock.add(9000);
+  snap(g, `slut-${teams}`);
 }
 
 // 5. Grottan med sex lag, långa namn och den längsta stigen: alla skatter och fem faror, en av varje.

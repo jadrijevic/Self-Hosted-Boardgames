@@ -3,11 +3,11 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Egna sällskapsspel som körs hemma och spelas i mobilens webbläsare. Första spelet: Syna.",
+  "description": "Egna sällskapsspel som körs hemma och spelas i mobilens webbläsare, med en surfplatta på bordet.",
   "scripts": {
     "start": "node server/index.js",
     "test": "node --test test/*.test.js",
-    "storm": "node tools/storm/scenarios.js 3000 && node tools/storm/others.js 1000 && node tools/storm/load.js && node tools/storm/balance.js && node tools/storm/grottan.js && node tools/storm/latlinjen.js && node tools/storm/slutstation.js && node tools/storm/platsfragor.js"
+    "storm": "node tools/storm/scenarios.js 1000 && node tools/storm/load.js && node tools/storm/balance.js && node tools/storm/grottan.js && node tools/storm/latlinjen.js && node tools/storm/slutstation.js && node tools/storm/platsfragor.js"
   },
   "engines": {
     "node": ">=20"

@@ -80,12 +80,18 @@ export function popups() {
   }
 }
 
-// Vyerna för ett spel ligger i /<spelets id>.js och hämtas första gången spelet behövs.
+// Vyerna för ett spel ligger i /<spelets id>.js och hämtas första gången spelet behövs. Ett spel som
+// exporterar css har sin egen stilmall i /<spelets id>.css, och ritas först när den är hämtad.
 const modules = {};
 export function loadGame(id) {
   if (!/^[a-z]+$/.test(String(id))) return Promise.reject(new Error('okänt spel'));
-  return (modules[id] ??= import(`/${id}.js`));
+  return (modules[id] ??= import(`/${id}.js`).then((m) => (m.css ? sheet(`/${id}.css`).then(() => m) : m)));
 }
+const sheet = (href) => new Promise((resolve) => {
+  const l = Object.assign(document.createElement('link'), { rel: 'stylesheet', href });
+  l.onload = l.onerror = resolve; // utan stilmall går spelet ändå att spela
+  document.head.append(l);
+});
 
 // Nedräkningar: element med data-ends räknar ner mot serverns sluttid.
 export function runClocks(now) {

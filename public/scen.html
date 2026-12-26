@@ -41,6 +41,7 @@
 import { connect, esc, popups, runClocks, loadGame } from '/common.js';
 import { voteBoard, voting } from '/rosta.js';
 import { platta } from '/platta.js';
+import { paint } from '/kit.js';
 
 const teams = document.getElementById('teams');
 const others = document.getElementById('others');
@@ -126,7 +127,7 @@ function draw(m, s) {
     document.body.classList.toggle('ingame', inGame);
     game.hidden = !inGame;
     if (inGame) {
-      game.innerHTML = m.stage(s, link.now());
+      if (m.css) paint(game, m.stage(s, link.now())); else game.innerHTML = m.stage(s, link.now());
       announce(m, s);
       m.onStage?.(s, link.now()); // ljud som spelet spelar på storbilden, till exempel en melodi
       return;
@@ -137,13 +138,12 @@ function draw(m, s) {
       const status = ready ? 'Redo' : t.devices.length ? 'Tappat kontakten' : 'Väntar på mobil';
       return `<div class="tile${ready ? ' ready' : ''}" style="--c:${esc(t.color)}"><div class="n">Lag ${esc(t.name)}</div><div class="s">${status}</div></div>`;
     }).join('');
-    const judge = s.judges.some((d) => d.online) ? 'klar' : 'saknas';
     // Under omröstningen tar tavlan lagens plats, och lagen sammanfattas på en rad.
     const showVote = voting(s);
     document.body.classList.toggle('voting', showVote);
     vote.innerHTML = showVote ? voteBoard(s, link.now()) : '';
     const ready = s.teams.filter((t) => t.devices.some((d) => d.online)).length;
-    others.textContent = `${showVote ? `Lag redo: ${ready} av ${s.teams.length}  ·  ` : ''}Publik: ${s.audience.filter((d) => d.online).length}${m.judge === false ? '' : `  ·  Kontrollant: ${judge}`}`;
+    others.textContent = `${showVote ? `Lag redo: ${ready} av ${s.teams.length}  ·  ` : ''}Publik: ${s.audience.filter((d) => d.online).length}`;
   }
 }
 runClocks(link.now);

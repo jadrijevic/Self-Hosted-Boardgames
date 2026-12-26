@@ -12,7 +12,7 @@ export const TEAM_PRESETS = [
   { id: 'lila', name: 'Lila', color: '#7A5BD1' },
   { id: 'rosa', name: 'Rosa', color: '#D14E9C' },
 ];
-export const ROLES = ['team', 'audience', 'judge'];
+export const ROLES = ['team', 'audience'];
 export const MIN_TEAMS = 2;
 export const MAX_TEAMS = TEAM_PRESETS.length;
 // Nyckeln till ett foto på servern: små bokstäver, siffror och bindestreck. Den blir en mapp på disken.
@@ -32,9 +32,10 @@ export function newRoom(teamCount = 4) {
     phase: 'lobby',
     teams: TEAM_PRESETS.slice(0, n).map((t) => ({ ...t })),
     devices: {}, // hemlig token -> { id, role, team, name }
-    settings: { material: false, long: false, practice: true, resor: 6, plats: true, hogtalare: '', lage: 'blandat', konduktor: true, ljus: false, ljusrum: [], hemresa: true, mal: 8, steal: true, tempo: 'lugn', kort: 'latar' },
+    settings: { resor: 6, plats: true, hogtalare: '', lage: 'blandat', konduktor: true, ljus: false, ljusrum: [], hemresa: true, mal: 8, steal: true, tempo: 'lugn', kort: 'latar' },
     records: {}, // rekordboken: uppdrag -> { value, team, date }. Följer med mellan kvällarna.
     gallery: [], // släktens galleri: gubbarna från Gubben. Följer med mellan kvällarna.
+    spelat: {}, // det som har varit framme i varje spel, så att inget upprepas i onödan (games/kit.js)
     travelled: [], // resedagboken: resmålen i Slutstation, så att samma resmål inte kommer för ofta
     speakers: [], // högtalarna som Home Assistant har, hämtade av servern
     rum: [], // rummen med lampor att styra, hämtade av servern
@@ -52,7 +53,9 @@ export function newRoom(teamCount = 4) {
 export function normalize(room) {
   room.settings ??= { material: false };
   room.settings.long ??= false;
-  room.settings.practice ??= true;
+  // Den första versionen av Syna hade en kontrollant och egna inställningar. Kontrollanten blir publik.
+  for (const d of Object.values(room.devices)) if (d.role === 'judge') d.role = 'audience';
+  for (const k of ['material', 'long', 'practice']) delete room.settings[k];
   room.records ??= {};
   room.gallery ??= []; // släktens galleri: gubbarna från Gubben
   room.settings.resor ??= 6; // antal resor i Slutstation
@@ -75,9 +78,11 @@ export function normalize(room) {
   room.ljudskarm = null; // surfplattan som låter anmäler sig på nytt när den ansluter
   room.prov = null;
   room.travelled ??= []; // resedagboken i Slutstation
+  room.spelat ??= {}; // det som har varit framme i Syna och de andra spelen, senast sist (games/kit.js)
   room.vote ??= freshVote(); // omröstningen om nästa spel
   // Ett spel som inte finns längre, eller ett läge från före valet av spel, får förvalt spel.
   if (!Object.hasOwn(GAMES, room.game)) { room.phase = 'lobby'; room.game = DEFAULT_GAME; }
+  if (room.syna && room.syna.v !== 2) room.syna = null; // Syna från före auktionen går inte att spela vidare
   if (room.phase !== 'game' || !room[room.game]) room.phase = 'lobby';
   if (room.phase !== 'game') room.paus = null;
   return room;
@@ -125,7 +130,6 @@ export function apply(room, token, msg, isAdmin = false, now = Date.now(), rng =
       if (locked) return locked;
       dev.role = msg.role;
       dev.team = msg.role === 'team' ? msg.team : null;
-      if (dev.team === dev.removedFrom) delete dev.removedFrom; // tillbaka i laget värden tog bort den ur
       if (msg.name !== undefined) dev.name = clean(msg.name, 20);
       return null;
     }
@@ -169,7 +173,6 @@ export function apply(room, token, msg, isAdmin = false, now = Date.now(), rng =
       if (!isAdmin) return 'bara värden får göra det';
       const target = Object.values(room.devices).find((d) => d.id === msg.device);
       if (!target) return 'okänd enhet';
-      if (target.team) target.removedFrom = target.team; // spelet kan behöva veta vad mobilen redan har sett
       unseat(target);
       return null;
     }
@@ -203,15 +206,12 @@ export function apply(room, token, msg, isAdmin = false, now = Date.now(), rng =
       for (const d of Object.values(room.devices)) unseat(d);
       return null;
     }
-    case 'setMaterial':
-    case 'setLong':
-    case 'setPractice':
     case 'setPlats':
     case 'setKonduktor':
     case 'setHemresa': {
       if (!isAdmin) return 'bara värden får göra det';
       if (room.phase !== 'lobby') return 'inställningen kan bara ändras i lobbyn';
-      room.settings[{ setMaterial: 'material', setLong: 'long', setPractice: 'practice', setPlats: 'plats', setKonduktor: 'konduktor', setHemresa: 'hemresa' }[msg.t]] = Boolean(msg.on);
+      room.settings[{ setPlats: 'plats', setKonduktor: 'konduktor', setHemresa: 'hemresa' }[msg.t]] = Boolean(msg.on);
       return null;
     }
     case 'setSteal': {
@@ -387,7 +387,6 @@ export function viewFor(room, token, kind, online = new Set(), skarm = null) {
       devices: entries.filter(([, d]) => d.role === 'team' && d.team === t.id).map(pub),
     })),
     audience: entries.filter(([, d]) => d.role === 'audience').map(pub),
-    judges: entries.filter(([, d]) => d.role === 'judge').map(pub),
     me: me ? { id: me.id, role: me.role, team: me.team, name: me.name } : null,
     settings: room.settings,
     games: GAME_LIST,
@@ -441,7 +440,7 @@ export function tick(room, now = Date.now(), rng = Math.random) {
     if (klar) room.prov = null;
     return decideVote(room, now, rng) || klar;
   }
-  return room.phase === 'game' && !room.paus ? GAMES[room.game].tick(room, now) : false;
+  return room.phase === 'game' && !room.paus ? GAMES[room.game].tick(room, now, rng) : false;
 }
 
 // Rösterna som räknas: bara från mobiler som finns kvar. Spelen i samma ordning som i listan.

@@ -640,7 +640,7 @@ export function apply(room, ctx, msg, now = Date.now(), rng = Math.random) {
     // Lokföraren: ett barn trycker på storbilden för att tåget ska gå. Det går före introt är slut,
     // och när ankomsten och svaren på plats har hunnit visas en stund.
     case 'lok': {
-      if (!ctx.isAdmin) return 'bara storbilden har lokförarens knapp';
+      if (!ctx.isAdmin) return 'bara storbilden har den knappen';
       if (g.paused != null) return 'tåget är stoppat av värden'; // bara värden släpper tåget igen
       if (!lokReady(g, now)) return 'vänta lite';
       step(room, now, rng);

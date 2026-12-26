@@ -13,7 +13,6 @@ import { scene, GLIDE_MS, NEAR_MS } from './slutstation-landskap.js';
 import { revealOrder, revealEnd, whyPlan, threadPlan } from './slutstation-tider.js';
 import { clock, wide } from './vy.js';
 
-export const judge = true; // kontrollanten är konduktör: läser ledtrådarna högt
 // Kvällens program som går att välja i lobbyn. Bara namnen står här: resmålen finns bara på servern.
 export const PROGRAMS = { jul2026: 'Julafton 2026' };
 const HOME = { name: 'Säffle', lat: 59.133, lon: 12.933 };
@@ -573,12 +572,12 @@ export function player(s, now) {
   const g = { ...s.slutstation, now };
   const me = s.me;
   const mine = me.role === 'team' ? me.team : null;
-  const role = mine ? lag(s, mine) : me.role === 'judge' ? 'Konduktör' : 'Publik';
+  const role = mine ? lag(s, mine) : 'Publik';
   const sub = g.step === 'intro' ? 'snart går tåget' : g.step === 'end' ? 'slutstation' : g.step === 'hem' || g.step === 'hemma' ? 'hemresan' : `${head(g)} · ${kindName(g.kind)}`;
   const top = `<div class="phead" style="--c:${mine ? col(s, mine) : '#1B2430'}"><b>${role}</b><span>Slutstation · ${sub}</span></div>`;
   if (g.step === 'intro') {
     return `${top}<section class="card2"><p class="lbl">Vart är vi på väg?</p><p class="txt">Vid varje station kommer en ledtråd, och den blir lättare och lättare. Håll in nödbromsen när ni tror att ni vet. Då stannar tåget, och ni väljer resmål. Ju tidigare, desto fler poäng. Fel svar ger noll.</p><p class="txt">${{ blandat: 'Varannan resa är en barnresa. Då svarar barnen, och de vuxna får bara peka.', vuxen: 'Alla resor är vuxenresor.', barn: 'Alla resor är barnresor. Barnen svarar, och de vuxna får bara peka.' }[g.lage ?? 'blandat']}</p></section>
-      ${me.role === 'judge' ? '<section class="card2"><p class="lbl">Du är konduktör</p><p class="txt">Läs varje ledtråd högt för alla. Du tävlar inte.</p></section>' : ''}`;
+      ${!mine && !g.konduktor ? '<section class="card2"><p class="lbl">Ni är konduktörer</p><p class="txt">Läs varje ledtråd högt för alla. Ni tävlar inte.</p></section>' : ''}`;
   }
   if (g.step === 'end') {
     const row = mine ? g.standings.find((r) => r.team === mine) : null;
@@ -647,7 +646,7 @@ export function player(s, now) {
     act = `<section class="card2">${tickets(t, null, false)}</section>`;
   }
   const win = `<div class="ss-pwin">${t.circle ? mapSvg({ points: [HOME], circle: t.circle, ring: t.ring, aspect: 1.6, minKm: 900 }) : rideScene(g, { id: 'ssp', withSign: false })}${photo(g, t.circle ? `card ${awayFrom([HOME, t.circle], t.circle)}` : 'win')}<span>${t.circle ? (t.ring ? `${milText(t.ring.km)} från Säffle` : 'Någonstans i ringen') : skyText(t.sky)}</span></div>`;
-  const konduktor = me.role === 'judge' ? '<p class="ss-note">Läs ledtråden högt för alla.</p>' : '';
+  const konduktor = !mine && !g.konduktor ? '<p class="ss-note">Läs ledtråden högt för alla.</p>' : '';
   // Ledtråden först och nödbromsen direkt under, så att den syns utan att rulla också när ledtråden
   // är lång. Sedan fönstret (eller kartan), och äldre ledtrådar sist.
   // Laget som svarar har sitt svar överst, så att det inte behöver leta medan tåget väntar.

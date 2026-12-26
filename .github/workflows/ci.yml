@@ -31,12 +31,10 @@ jobs:
         run: |
           shellcheck -x deploy/*.sh test/stubs/*
           ! grep -rlI $'\r' deploy test/stubs
-      # Masstesterna: 1 500 kvällar där allt krånglar genom spellogiken, och en laststorm mot en riktig server.
+      # Masstesterna: 300 kvällar per spel där allt krånglar genom spellogiken, och en laststorm mot en riktig server.
       # Båda avslutar med fel om något inte håller.
       - name: Masstest av spellogiken
-        run: |
-          node tools/storm/scenarios.js 1500
-          node tools/storm/others.js 300
+        run: ls games | grep -v '\.js$' | xargs -P 4 -I{} node tools/storm/scenarios.js 300 1 {}
       - name: Laststorm mot servern
         run: node tools/storm/load.js
 

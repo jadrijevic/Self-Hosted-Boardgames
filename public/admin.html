@@ -23,7 +23,7 @@ let state = null;
 let mod = null; // vyerna för spelet som är valt
 let modFor = '';
 let denied = false;
-let armed = ''; // det som kräver två tryck och väntar på det andra: reset, endGame eller undo
+let armed = ''; // det som kräver två tryck och väntar på det andra: reset eller endGame
 let armedFor = ''; // läget som knappen gällde när den trycktes första gången
 const stepOf = (s) => { const g = s?.[s?.game]; return JSON.stringify([s?.phase, s?.game, g?.round, g?.step, g?.turn, g?.back]); };
 let error = '';
@@ -43,9 +43,9 @@ const link = connect('admin', {
 });
 runClocks(link.now);
 
-const devices = (list, label = '') => list.map((d) => `
+const devices = (list) => list.map((d) => `
   <div class="rowx">
-    <div class="grow">${esc(d.name || 'Mobil ' + d.id)} <span class="muted">${label}${d.online ? 'ansluten' : 'ej ansluten'}</span></div>
+    <div class="grow">${esc(d.name || 'Mobil ' + d.id)} <span class="muted">${d.online ? 'ansluten' : 'ej ansluten'}</span></div>
     <button class="btn ghost" data-do="kick" data-device="${esc(d.id)}">Ta bort</button>
   </div>`).join('');
 
@@ -117,8 +117,8 @@ function render() {
         ${devices(t.devices) || '<p class="muted">Ingen mobil ansluten.</p>'}
       </section>`).join('')}
     <section class="card">
-      <h2>Publik och kontrollant</h2>
-      ${devices(state.judges, 'kontrollant, ') + devices(state.audience, 'publik, ') || '<p class="muted">Ingen ännu.</p>'}
+      <h2>Publik</h2>
+      ${devices(state.audience) || '<p class="muted">Ingen ännu.</p>'}
       <p class="muted">Anslutna utan roll: ${state.unseated ?? 0}</p>
     </section>
     <section class="card">
@@ -143,7 +143,7 @@ app.addEventListener('click', (e) => {
   error = '';
   const act = b.dataset.do;
   // Två tryck på samma knapp krävs för det som inte går att ta tillbaka. Ett tryck på något annat avbryter.
-  const twice = act === 'reset' || act === 'endGame' || act === 'toFinal' || (act === 'undo' && b.dataset.arm);
+  const twice = act === 'reset' || act === 'endGame';
   const confirmed = twice && armed === act;
   armed = twice && !confirmed ? act : '';
   armedFor = stepOf(state);
@@ -153,7 +153,7 @@ app.addEventListener('click', (e) => {
   else if (act === 'voteClose' || act === 'voteReset') link.send({ t: act });
   else if (act === 'kick') link.send({ t: 'kick', device: b.dataset.device });
   else if (twice) {
-    if (confirmed) link.send(act === 'undo' ? mod.action(b.dataset) : { t: act });
+    if (confirmed) link.send({ t: act });
     render();
   } else {
     const msg = husetAction(b.dataset) ?? mod?.action(b.dataset);

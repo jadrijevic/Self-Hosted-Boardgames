@@ -2,7 +2,6 @@
 import { esc } from './common.js';
 import { lag, col, fmt, clock, winners, others, endButton } from './vy.js';
 
-export const judge = false;
 
 const RULES = 'Varje lag ritar en gubbe i tre delar: huvud, kropp och ben. Den som ritar får ett hemligt ord och ser bara kanten av delen innan. Sedan visas gubbarna, och de andra lagen gissar orden. Rätt gissning ger en poäng till laget som gissade och en till laget som ritade.';
 const W = 1000;

@@ -48,12 +48,24 @@ TABLETS = STAGE_SIZES[3:]
 if os.environ.get("STORLEK"):
     STAGE_SIZES = [s for s in STAGE_SIZES if f"{s[0]}x{s[1]}" in os.environ["STORLEK"].split(",")]
 # Spelen som ännu inte är ritade för surfplattan mäts bara på de breda skärmarna.
-NOT_ON_TABLETS = ("grottan", "gubben", "rummet", "syna")
+NOT_ON_TABLETS = ("grottan", "gubben", "rummet")
 PHONE_SIZES = [(390, 844), (360, 640)]
 
 MEASURE = """
 (root, big) => {
   const vw = innerWidth, vh = innerHeight;
+  // Måtten gäller när allt har landat: rörelser som tar slut hoppar till slutet, och de som aldrig gör det tas bort.
+  // Webbläsaren minns ändå hur mycket som stack ut när rörelsen började. Den räknar om det när rutan runt omkring
+  // ändras, och därför får den en pixel till och sedan tillbaka.
+  const boxes = new Map();
+  for (const a of document.getAnimations()) {
+    const box = a.effect?.target?.parentElement;
+    if (box) boxes.set(box, box.style.paddingBottom);
+    try { a.finish(); } catch { a.cancel(); }
+  }
+  for (const box of boxes.keys()) box.style.paddingBottom = `${parseFloat(getComputedStyle(box).paddingBottom) + 1}px`;
+  root.getBoundingClientRect();
+  for (const [box, was] of boxes) box.style.paddingBottom = was;
   // Minsta text räknas i storbildens enhet --u: 1 % av höjden på en bred skärm, mindre på en surfplatta (style.css).
   const unit = vh > vw ? Math.min(0.0072 * vh, 0.011 * vw) : Math.min(0.01 * vh, 0.00625 * vw);
   const min = 3.5 * unit - 0.01;
@@ -91,6 +103,39 @@ MEASURE = """
       if (wide > 1 && high > 1) bad.add(`${label(a)} och ${label(b)} ligger över varandra`);
     }
   }
+  const fast = (el) => { for (let e = el; e; e = e.parentElement) if (['sticky', 'fixed'].includes(getComputedStyle(e).position)) return true; return false; };
+  // En knapp som syns ska gå att trycka på. Inget får ligga framför mitten av den, inte heller något genomskinligt.
+  for (const b of root.querySelectorAll('button, [data-stage]')) {
+    const r = b.getBoundingClientRect();
+    const [x, y] = [r.left + r.width / 2, r.top + r.height / 2];
+    if (!r.width || !r.height || x < 0 || y < 0 || x >= vw || y >= vh) continue;
+    const top = document.elementFromPoint(x, y);
+    if (!big && fast(top)) continue; // på en sida som rullar går det att rulla fram knappen
+    if (top && !b.contains(top)) bad.add(`${label(b)} (${b.textContent.trim().slice(0, 20)}): ${label(top)} ligger framför knappen`);
+  }
+  // Text på storbilden ska gå att läsa hela. Varje rad provas på fem ställen, och inget annat får ligga framför två av dem.
+  const seen = (el) => { let o = 1; for (let e = el; e && o > 0.2; e = e.parentElement) o *= getComputedStyle(e).opacity; return o > 0.2; };
+  for (const el of big ? root.querySelectorAll('*') : []) {
+    if (el.ownerSVGElement || el.closest('[aria-hidden=true], [data-clip]') || getComputedStyle(el).pointerEvents === 'none' || !seen(el)) continue;
+    for (const n of el.childNodes) {
+      if (n.nodeType !== 3 || !n.textContent.trim()) continue;
+      const range = document.createRange();
+      range.selectNodeContents(n);
+      for (const r of range.getClientRects()) {
+        if (r.width < 4 || r.height < 4 || r.top < 0 || r.bottom > vh || r.left < 0 || r.right > vw) continue;
+        const over = [0.1, 0.3, 0.5, 0.7, 0.9].map((k) => {
+          const [x, y] = [r.left + r.width * k, r.top + r.height / 2];
+          const top = document.elementFromPoint(x, y);
+          // data-over är en ruta som med flit läggs över resten när det andra har lästs, som tågracet i Slutstation.
+          if (!top || el.contains(top) || top.contains(el) || !seen(top) || top.closest('[data-over]')) return null;
+          // Stora siffror tar emot tryck en bit utanför sin egen ruta. Där finns inget att se.
+          const t = top.getBoundingClientRect();
+          return x < t.left || x > t.right || y < t.top || y > t.bottom ? null : top;
+        }).filter(Boolean);
+        if (over.length > 1) bad.add(`${label(el)} (${n.textContent.trim().slice(0, 20)}): ${label(over[0])} ligger framför texten`);
+      }
+    }
+  }
   // Kartor: namn, målpunkt och lagens nålar ska synas hela. Kartan klipper det som hamnar utanför dess ruta,
   // och rutans form ändras med antalet lag och med skärmen. På kartan som laget pekar på räcker det att
   // nålens spets syns: den står där laget tryckte, också vid kartans kant.
@@ -119,7 +164,8 @@ MEASURE = """
 
 STAGE = """
 async ({ state, now }) => {
-  const m = await import(`/${state.game}.js`);
+  const m = await (await import('/common.js')).loadGame(state.game);
+  document.body.dataset.spel = state.game;
   document.body.classList.add('ingame');
   const game = document.getElementById('game');
   game.hidden = false;
@@ -132,7 +178,9 @@ async ({ state, now }) => {
 
 PHONE = """
 async ({ state, now, host }) => {
-  const m = await import(`/${state.game}.js`);
+  const m = await (await import('/common.js')).loadGame(state.game);
+  document.body.dataset.spel = state.game;
+  document.body.classList.toggle('ingame', !host);
   const app = document.getElementById('app');
   app.innerHTML = host
     ? '<h1>Värd</h1>' + m.admin(state, now, false)
@@ -367,7 +415,7 @@ def main():
                         page.screenshot(path=str(SHOTS / f"{label.replace(' ', '-')}-{w}x{h}.png"), full_page=True)
                     page.context.close()
 
-            # Sist, eftersom det startar ett spel: värden ångrar ett steg med två tryck på riktiga knappar.
+            # Sist, eftersom det startar spel.
             host = open_page("/admin", 390, 844, "#pinform")
             host.fill("#pinform input", "1234")
             host.click("#pinform button")
@@ -439,46 +487,52 @@ def main():
             host.click("button[data-do=setGame][data-game=syna]")
             host.wait_for_selector("button.game.on[data-game=syna]")
 
+            # Syna med fingret på surfplattan: ridån upp, ett kort och en ändrad dom. Ingen har en mobil, så värden
+            # byter numret, bjuder och synar åt lagen.
             host.click("button[data-do=start]")
-            host.wait_for_selector("button[data-do=swapTask]")
-            undo = "button[data-do=undo]"
-            if host.query_selector(undo):
-                failures.append("värdsidan: ångra visas i spelets första steg")
+            # Knappar som andas utan slut blir aldrig stilla, och webbläsarstyrningen väntar på att de ska bli det.
+            table = browser.new_context(viewport={"width": 1180, "height": 820}, has_touch=True, reduced_motion="reduce").new_page()
+            table.on("pageerror", lambda e: errors.append(f"/scen (Syna): {e}"))
+            table.goto(URL + "/scen")
+            table.tap("#borja")
+            table.tap("[data-stage=go]")
+            table.wait_for_selector(".sy-kort button")
+            table.wait_for_timeout(1200)  # korten delas ut
+            table.tap(".sy-kort button >> nth=1")
+            table.wait_for_selector(".sy-namn")
+            first = table.inner_text(".sy-namn")
+            host.click("button[data-do=redeal]")  # då väljer laget om, bland tre nya kort
+            table.wait_for_selector(".sy-kort button")
+            table.wait_for_timeout(1200)
+            table.tap(".sy-kort button >> nth=0")
+            table.wait_for_function("n => document.querySelector('.sy-namn') && document.querySelector('.sy-namn').innerText !== n", arg=first)
             host.click("button[data-do=next]")
-            host.wait_for_selector(undo)
-            want = "Ångra: tillbaka till uppdraget"
-            if host.inner_text(undo) != want:
-                failures.append(f"värdsidan: knappen säger {host.inner_text(undo)!r}")
-            host.click(undo)
-            if host.inner_text(undo) != "Säker? Tryck igen":
-                failures.append("värdsidan: första trycket på ångra ber inte om ett till")
-            host.click("button[data-do=bid] >> nth=0")
-            host.wait_for_function(f"document.querySelector('{undo}')?.textContent === '{want}'")
-            if host.query_selector("button[data-do=swapTask]"):
-                failures.append("värdsidan: ett tryck på ångra räckte")
-            host.click(undo)
-            host.click(undo)
-            host.wait_for_selector("button[data-do=swapTask]")
-            if host.query_selector(undo):
-                failures.append("värdsidan: ångra finns kvar efter att steget är ångrat")
+            host.click("button[data-do=raise][data-team=rod]")
+            host.click("button[data-do=call][data-team=bla]")
+            table.wait_for_selector(".sy.synad")
+            for _ in range(12):
+                if host.query_selector("button[data-do=verdict]"):
+                    break
+                host.click("button[data-do=next]")
+                host.wait_for_timeout(250)
+            host.click("button[data-do=verdict][data-made='1']")
+            table.wait_for_selector(".sy-stampel.guld")
+            table.wait_for_timeout(600)
+            table.tap("[data-stage=flip]")
+            table.wait_for_selector(".sy-stampel.dov")
+            if "+3" not in table.inner_text(".sy-fick") or "Kusinerna Berg" not in table.inner_text(".sy-fick"):
+                failures.append(f"surfplattan: den ändrade domen säger {table.inner_text('.sy-fick')!r}")
+            if SHOTS:
+                table.screenshot(path=str(SHOTS / "platta-syna-dom.png"))
+            table.context.close()
 
-            # Nödutgången till finalen kräver också två tryck, och ett tryck på något annat avbryter.
-            early = "button[data-do=toFinal]"
-            if SHOTS:
-                host.screenshot(path=str(SHOTS / "vard-ont-om-tid.png"), full_page=True)
-            host.click(early)
-            if host.inner_text(early) != "Säker? Tryck igen":
-                failures.append("värdsidan: första trycket på Gå till finalen nu ber inte om ett till")
-            host.click("button[data-do=swapTask]")
-            host.wait_for_function(f"document.querySelector('{early}')?.textContent === 'Gå till finalen nu'")
-            host.click(early)
-            host.click(early)
-            host.wait_for_selector("button[data-do=finalResult]")
-            if host.query_selector(early):
-                failures.append("värdsidan: nödutgången finns kvar under finalen")
-            failures += [f"värdsidan under finalen efter nödutgången: {b}" for b in host.evaluate(PAGE)["bad"]]
-            if SHOTS:
-                host.screenshot(path=str(SHOTS / "vard-finalen-i-fortid.png"), full_page=True)
+            # Att avsluta kräver två tryck, och ett tryck på något annat avbryter.
+            quit = "button[data-do=endGame]"
+            host.click(quit)
+            if host.inner_text(quit) != "Säker? Tryck igen":
+                failures.append("värdsidan: första trycket på Avsluta spelet ber inte om ett till")
+            host.click("button[data-do=verdict][data-made='1']")
+            host.wait_for_function(f"document.querySelector('{quit}')?.textContent === 'Avsluta spelet'")
 
             # Valet av spel och ritytan i Gubben, med riktiga knappar och ett riktigt finger.
             host.click("button[data-do=endGame]")
@@ -486,7 +540,7 @@ def main():
             host.wait_for_selector("button[data-do=setGame][data-game=gubben]")
             host.click("button[data-do=setGame][data-game=gubben]")
             host.wait_for_selector("button.game.on[data-game=gubben]")
-            phone = browser.new_context(viewport={"width": 390, "height": 844}, has_touch=True).new_page()
+            phone = browser.new_context(viewport={"width": 390, "height": 844}, has_touch=True, reduced_motion="reduce").new_page()
             phone.on("pageerror", lambda e: errors.append(f"/ (Gubben): {e}"))
             phone.goto(URL + "/")
             phone.click("button[data-role=team][data-team=rod]")

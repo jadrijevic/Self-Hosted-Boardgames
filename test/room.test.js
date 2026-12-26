@@ -48,7 +48,7 @@ test('vyn läcker aldrig andras token', () => {
 test('värden kan byta lagnamn, ta bort en mobil och nollställa', () => {
   const room = roomWith('a', 'b');
   apply(room, 'a', { t: 'choose', role: 'team', team: 'bla' });
-  apply(room, 'b', { t: 'choose', role: 'judge' });
+  apply(room, 'b', { t: 'choose', role: 'audience' });
   assert.equal(apply(room, null, { t: 'renameTeam', team: 'bla', name: '  Tomtarna  ' }, true), null);
   assert.equal(room.teams[1].name, 'Tomtarna');
   assert.equal(apply(room, null, { t: 'kick', device: 'id0' }, true), null);

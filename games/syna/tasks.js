@@ -1,160 +1,216 @@
-// Uppdragen i Syna.
+// Numren på auktionen i Syna. Allt går att göra i ett vanligt vardagsrum, utan förberedelser.
 //
-// kind      kropp | röst | huvud – styr spridningen mellan lagen
-// mode      together: båda lagen gör uppdraget samtidigt
-//           turns:    ett lag i taget, det djärvaste budet sist. Lag två får inte upprepa lag ett.
-// measure   count: kontrollanten räknar godkända   time: kontrollanten stoppar en klocka
-// direction high: fler eller längre är bättre      low: kortare tid är bättre
-// bid       gränser för budet, i uppdragets enhet
-// text      läses upp av husets röst
-// role      vad lagets yngsta gör. Den yngsta ser, väljer eller bestämmer,
-//           men är aldrig ensam utförare under tidspress: ingen roll gör att laget faller om barnet tvekar.
-// long      en rond som tar över fem minuter. Sådana uppdrag är avslagna tills värden slår på dem.
-// topics    ett av dem lottas per rond och visas för alla, med rubriken topicLabel (annars Ämne)
-// prompts   lagen får var sitt, och bara kontrollanten ser dem
-// needs     materialet, för uppdrag med material: true
+// kind     body | voice | mind. Av de tre korten att välja på är det ett av varje.
+// mode     count:  de andra räknar högt, och den som synade trycker en gång för varje
+//          hold:   det gäller att hålla ut lika många sekunder som budet
+//          words:  en i laget har ord i mobilen, och resten av laget gissar dem
+//          memory: alla får se saker en stund, sedan ska laget minnas dem
+// ask      frågan. {en}, {två} och {laget} blir "en av er" eller "lagets yngsta", {ämne} blir det lottade ämnet.
+// how      en rad till om vad som gäller
+// seconds  tiden i count, words och memory. I hold är tiden budet.
+// bid      [lägsta bud, steg, högsta bud]
+// unit     vad budet räknar, i ental och flertal
+// broke    det som står på knappen för den som dömer i hold
+// young    lagets yngsta kan göra det ensam. Sådana nummer är de yngstas egna.
+// kids     passar när bara barn spelar, fast hela laget gör det
+// topics   ett lottas per nummer
+// words    orden till words: [bild, ord] eller bara ordet
+// props    något som brukar finnas i huset
+// sound    disco: surfplattan spelar en takt medan numret pågår
 
-export const TASKS = [
-  {
-    id: 'djuren', name: 'Djuren', kind: 'röst', material: false, mode: 'turns', measure: 'count', direction: 'high',
-    seconds: 45, unit: 'läten', bid: { min: 2, max: 20, step: 1, start: 6 },
-    text: 'Gör djurläten, ett djur i taget. Hur många känner kontrollanten igen på 45 sekunder?',
-    role: 'Lagets yngsta bestämmer vilket djur som står på tur.',
-  },
-  {
-    id: 'nynna', name: 'Nynna', kind: 'röst', material: false, mode: 'turns', measure: 'count', direction: 'high',
-    seconds: 60, unit: 'låtar', bid: { min: 1, max: 12, step: 1, start: 4 },
-    text: 'Nynna låtar utan ord. Hur många känner kontrollanten igen på en minut?',
-    role: 'Lagets yngsta väljer första låten.',
-  },
-  {
-    id: 'viskningen', name: 'Viskningen', kind: 'röst', material: false, mode: 'turns', measure: 'count', direction: 'high',
-    seconds: 60, unit: 'ord', bid: { min: 1, max: 10, step: 1, start: 6 },
-    text: 'Kontrollanten viskar en mening på tio ord till den första i laget. Meningen viskas vidare genom hela laget. Den sista säger den högt. Hur många ord blir rätt?',
-    role: 'Lagets yngsta bestämmer i vilken ordning laget står.',
-    prompts: [
-      'Farfars gröna cykel rullade själv nerför backen till förvånade grannen',
-      'Tre trötta älgar åt upp alla äpplen i mormors trädgård',
-      'Katten gömde sju strumpor under soffan innan gästerna kom hem',
-      'En sjungande brevbärare tappade paketet i den djupa vattenpölen igår',
-      'Lilla hunden skällde ilsket på månen tills hela byn vaknade',
-      'Moster bakade tjugo bullar men åt själv upp nästan alla',
-    ],
-  },
-  {
-    id: 'tungvrickaren', name: 'Tungvrickaren', kind: 'röst', material: false, mode: 'turns', measure: 'count', direction: 'high',
-    seconds: 45, unit: 'gånger', bid: { min: 2, max: 25, step: 1, start: 8 },
-    text: 'Säg rondens tungvrickare felfritt, en person i taget. Kontrollanten räknar varje gång det blir rätt. Hur många gånger hinner ni på 45 sekunder?',
-    role: 'Lagets yngsta pekar ut vem som står på tur.',
-    topicLabel: 'Tungvrickare',
-    topics: ['Sex laxar i en laxask', 'Packa pappas kappsäck', 'Flyg, fula fluga, flyg', 'Sju sjösjuka sjömän', 'Kvistfritt kvastskaft', 'Typiskt västkustskt'],
-  },
-  {
-    id: 'sangen', name: 'Sången', kind: 'röst', material: false, mode: 'turns', measure: 'count', direction: 'high',
-    seconds: 60, unit: 'sånger', bid: { min: 1, max: 10, step: 1, start: 3 },
-    text: 'Sjung en rad ur en sång där rondens ord finns med. Kontrollanten godkänner varje ny sång. Hur många sånger hinner ni på en minut?',
-    role: 'Lagets yngsta bestämmer vem som sjunger först.',
-    topicLabel: 'Ord',
-    topics: ['Sol', 'Hjärta', 'Natt', 'Sommar', 'Regn', 'Vän', 'Dans', 'Stjärna'],
-  },
-  {
-    id: 'slakten', name: 'Släkten', kind: 'huvud', material: false, mode: 'turns', measure: 'count', direction: 'high',
-    seconds: 45, unit: 'namn', bid: { min: 2, max: 25, step: 1, start: 8 },
-    text: 'Säg namn på släktingar som inte är i rummet. Den äldsta i rummet godkänner. Hur många hinner ni på 45 sekunder?',
-    role: 'Lagets yngsta väljer vem som börjar.',
-  },
-  {
-    id: 'kedjan', name: 'Kedjan', kind: 'huvud', material: false, mode: 'turns', measure: 'count', direction: 'high',
-    seconds: 45, unit: 'ord', bid: { min: 3, max: 30, step: 1, start: 10 },
-    text: 'Säg saker som hör till rondens ämne, en person i taget, utan att upprepa. Hur många hinner ni på 45 sekunder?',
-    role: 'Lagets yngsta är joker och får säga ord när som helst.',
-    topics: ['Saker i ett kök', 'Djur', 'Länder', 'Saker som är röda', 'Mat på ett kalas', 'Saker i en verktygslåda', 'Idrotter', 'Saker man tar med till stranden'],
-  },
-  {
-    id: 'alfabetet', name: 'Alfabetet', kind: 'huvud', material: false, mode: 'turns', measure: 'count', direction: 'high',
-    seconds: 60, unit: 'bokstäver', bid: { min: 3, max: 28, step: 1, start: 10 },
-    text: 'Säg ett ord på varje bokstav i alfabetet, i ordning, inom rondens ämne. Hur många bokstäver hinner ni på en minut?',
-    role: 'Lagets yngsta pekar ut vem som tar nästa bokstav.',
-    topics: ['Djur', 'Mat och dryck', 'Förnamn', 'Länder och städer'],
-  },
-  {
-    id: 'rimmet', name: 'Rimmet', kind: 'huvud', material: false, mode: 'turns', measure: 'count', direction: 'high',
-    seconds: 45, unit: 'rim', bid: { min: 1, max: 15, step: 1, start: 5 },
-    text: 'Säg ord som rimmar på rondens ord, en person i taget, utan att upprepa. Hur många rim hinner ni på 45 sekunder?',
-    role: 'Lagets yngsta är joker och får rimma när som helst.',
-    topicLabel: 'Rimord',
-    topics: ['Hatt', 'Mus', 'Sko', 'Bil', 'Sol', 'Kväll', 'Gran', 'Hand'],
-  },
-  {
-    id: 'vaskan', name: 'Väskan', kind: 'huvud', material: false, long: true, mode: 'turns', measure: 'count', direction: 'high',
-    seconds: 90, unit: 'saker', bid: { min: 2, max: 12, step: 1, start: 5 },
-    text: 'Packa en väska i huvudet. Varje person räknar upp allt som ligger i väskan och lägger till en sak. Kontrollanten avbryter när någon glömmer. Hur många saker får ni med på 90 sekunder?',
-    role: 'Lagets yngsta lägger första saken i väskan.',
-  },
-  {
-    id: 'balansen', name: 'Balansen', kind: 'kropp', material: false, mode: 'together', measure: 'time', direction: 'high',
-    seconds: 60, unit: 'sekunder', bid: { min: 5, max: 60, step: 5, start: 20 },
-    text: 'Alla som tävlar står på ett ben. Tiden stannar när första foten nuddar golvet. Hur många sekunder klarar ni?',
-    role: 'Lagets yngsta väljer ben och säger kör.',
-  },
-  {
-    id: 'tystnaden', name: 'Tystnaden', kind: 'kropp', material: false, mode: 'together', measure: 'time', direction: 'low',
-    seconds: 90, unit: 'sekunder', bid: { min: 10, max: 90, step: 5, start: 45 },
-    text: 'Ställ er i rondens ordning utan att prata. Kontrollanten stoppar tiden när ni står rätt. Hur snabbt klarar ni det?',
-    role: 'Lagets yngsta får flytta på de andra. Ingen pratar.',
-    topicLabel: 'Ordning',
-    topics: ['Födelsedag, januari först', 'Skostorlek, minst först', 'Förnamn i bokstavsordning', 'Handens storlek, minst först'],
-  },
-  {
-    id: 'masken', name: 'Masken', kind: 'kropp', material: false, mode: 'together', measure: 'time', direction: 'high',
-    seconds: 60, unit: 'sekunder', bid: { min: 5, max: 60, step: 5, start: 20 },
-    text: 'Lagen står mitt emot varandra och håller masken. Miner och ljud är tillåtna, men ingen rör någon. Tiden stannar när första i laget ler eller skrattar. Hur många sekunder klarar ni?',
-    role: 'Lagets yngsta får skratta fritt och gör miner mot motståndarna.',
-  },
-  {
-    id: 'bokstaverna', name: 'Bokstäverna', kind: 'kropp', material: false, mode: 'turns', measure: 'count', direction: 'high',
-    seconds: 60, unit: 'bokstäver', bid: { min: 1, max: 15, step: 1, start: 5 },
-    text: 'Forma bokstäver med kropparna, en bokstav i taget och minst två personer per bokstav. Kontrollanten godkänner varje bokstav som går att läsa. Hur många hinner ni på en minut?',
-    role: 'Lagets yngsta väljer bokstav och bestämmer vem som gör vad.',
-  },
-  {
-    id: 'ryggen', name: 'Ryggen', kind: 'kropp', material: false, long: true, mode: 'turns', measure: 'count', direction: 'high',
-    seconds: 90, unit: 'figurer', bid: { min: 1, max: 6, step: 1, start: 2 },
-    text: 'Kontrollanten viskar en figur till den första i laget. Figuren ritas vidare med fingret på ryggen genom hela laget, och den sista säger vad det är. Hur många figurer kommer rätt fram på 90 sekunder?',
-    role: 'Lagets yngsta bestämmer ordningen i ledet.',
-    prompts: [
-      'Hjärta · Sol · Hus · Fisk · Stjärna · Båt',
-      'Blomma · Måne · Träd · Kopp · Nyckel · Bil',
-      'Äpple · Moln · Stol · Orm · Krona · Flagga',
-      'Glass · Paraply · Kors · Ballong · Katt · Trappa',
-    ],
-  },
-  {
-    id: 'tornet', name: 'Tornet', kind: 'kropp', material: true, mode: 'together', measure: 'count', direction: 'high',
-    seconds: 60, unit: 'muggar', bid: { min: 3, max: 30, step: 1, start: 10 },
-    text: 'Stapla muggar på höjden. Hur många står kvar när en minut har gått?',
-    role: 'Lagets yngsta bestämmer vem som staplar.', needs: 'Muggar',
-  },
-  {
-    id: 'ballongen', name: 'Ballongen', kind: 'kropp', material: true, mode: 'together', measure: 'time', direction: 'high',
-    seconds: 60, unit: 'sekunder', bid: { min: 5, max: 60, step: 5, start: 20 },
-    text: 'Håll ballongen i luften utan händer. Tiden stannar när den nuddar golvet. Hur många sekunder klarar ni?',
-    role: 'Lagets yngsta får använda händerna en gång.', needs: 'En ballong per lag',
-  },
-  {
-    id: 'blindparet', name: 'Blindparet', kind: 'kropp', material: true, mode: 'together', measure: 'count', direction: 'high',
-    seconds: 60, unit: 'par', bid: { min: 1, max: 15, step: 1, start: 5 },
-    text: 'Para ihop sockor med förbundna ögon. Hur många par hinner ni på en minut?',
-    role: 'Lagets yngsta och en vuxen ser, och säger vad de andra ska göra.', needs: 'Sockor och ögonbindlar',
-  },
+const SEK = ['sekund', 'sekunder'];
+const SVAR = ['gissat ord', 'gissade ord'];
+
+const LJUD = [
+  ['🚂', 'Tåg'], ['🚑', 'Ambulans'], ['⏰', 'Väckarklocka'], ['🐴', 'Häst'], ['🐸', 'Groda'], ['👶', 'Bebis'], ['🚁', 'Helikopter'], ['🔔', 'Kyrkklocka'], ['🍿', 'Popcorn'],
+  ['🐶', 'Hund'], ['🐷', 'Gris'], ['😴', 'Någon som snarkar'], ['🏎️', 'Racerbil'], ['🚿', 'Dusch'], ['🤖', 'Robot'], ['👻', 'Spöke'], ['🐱', 'Katt'], ['🐓', 'Tupp'], ['🐑', 'Får'], ['🐄', 'Ko'],
+  ['🚽', 'Toalett'], ['🚀', 'Raket'], ['🐍', 'Orm'], ['🦁', 'Lejon'], ['🐒', 'Apa'], ['🎺', 'Trumpet'], ['🥁', 'Trummor'], ['🔨', 'Hammare'], ['🏍️', 'Motorcykel'], ['⚡', 'Åska'], ['🐝', 'Bi'],
+  ['🎻', 'Fiol'], ['🚒', 'Brandbil'], ['📱', 'Telefon'], ['🤧', 'Någon som nyser'], ['🦆', 'Anka'], ['🐺', 'Varg'], ['🌬️', 'Blåst'], ['🎈', 'Ballong som går sönder'], ['🥤', 'Sugrör i ett tomt glas'],
+];
+const CHARADER = [
+  ['🎾', 'Tennis'], ['🐧', 'Pingvin'], ['⛷️', 'Åka skidor'], ['🐘', 'Elefant'], ['😴', 'Sova'], ['🎣', 'Fiska'], ['🧗', 'Klättra'], ['🥊', 'Boxas'], ['🍝', 'Äta spagetti'], ['🐊', 'Krokodil'],
+  ['🏊', 'Simma'], ['🎹', 'Spela piano'], ['🐄', 'Mjölka en ko'], ['🏇', 'Rida'], ['🩰', 'Dansa balett'], ['🎢', 'Åka berg- och dalbana'], ['💄', 'Sminka sig'], ['🚿', 'Duscha'], ['🏋️', 'Lyfta skivstång'],
+  ['🎸', 'Spela gitarr'], ['🚲', 'Cykla'], ['🐒', 'Apa'], ['🤖', 'Robot'], ['🦀', 'Krabba'], ['⛄', 'Bygga en snögubbe'], ['🎳', 'Bowla'], ['🐍', 'Orm'], ['👶', 'Bebis'], ['🧟', 'Zombie'], ['🏹', 'Skjuta pilbåge'],
+  ['🎻', 'Spela fiol'], ['🦘', 'Känguru'], ['🍦', 'Äta glass'], ['💇', 'Klippa håret'], ['🛶', 'Paddla kanot'], ['🎂', 'Blåsa ut ljus'], ['👻', 'Spöke'], ['🏌️', 'Spela golf'], ['🐔', 'Höna'], ['🚗', 'Köra bil'],
+  ['🦷', 'Borsta tänderna'], ['🤹', 'Jonglera'], ['🐕', 'Gå ut med hunden'], ['📷', 'Fotografera'], ['🧦', 'Ta på sig strumpor'],
+];
+const PANNAN = [
+  ['🎅', 'Tomten'], ['👑', 'Kungen'], ['👮', 'Polis'], ['🦷', 'Tandläkare'], ['🚒', 'Brandbil'], ['⛄', 'Snögubbe'], ['🦒', 'Giraff'], ['🦖', 'Dinosaurie'], ['👩‍🚀', 'Astronaut'], ['🏴‍☠️', 'Pirat'], ['🧙', 'Trollkarl'],
+  ['🍕', 'Pizza'], ['🐨', 'Koala'], ['🚁', 'Helikopter'], ['🎻', 'Fiol'], ['🌋', 'Vulkan'], ['🍯', 'Honung'], ['🧛', 'Vampyr'], ['🐙', 'Bläckfisk'], ['☂️', 'Paraply'], ['🕷️', 'Spindel'], ['🌈', 'Regnbåge'],
+  ['🧊', 'Is'], ['🍌', 'Banan'], ['🐌', 'Snigel'], ['🎡', 'Pariserhjul'], ['🧜‍♀️', 'Sjöjungfru'], ['🦔', 'Igelkott'], ['🥕', 'Morot'], ['🏰', 'Slott'], ['💍', 'Ring'], ['🐳', 'Val'], ['🎈', 'Ballong'], ['🌵', 'Kaktus'],
+  ['👓', 'Glasögon'], ['🧸', 'Nalle'], ['🥨', 'Kringla'], ['🦉', 'Uggla'], ['🍄', 'Svamp'], ['🛁', 'Badkar'], ['🎤', 'Mikrofon'], ['🐢', 'Sköldpadda'], ['🚜', 'Traktor'], ['🧀', 'Ost'], ['🪂', 'Fallskärm'], ['🏒', 'Hockeyklubba'],
+];
+const LATAR = [
+  'Blinka lilla stjärna', 'Små grodorna', 'Idas sommarvisa', 'Du gamla, du fria', 'Ja, må den leva', 'Waterloo', 'Dancing Queen', 'Mamma Mia', 'Sommartider', 'Öppna landskap', 'Bjällerklang', 'Nu är det jul igen',
+  'Vi sätter in, vi dansar', 'Här kommer Pippi Långstrump', 'Fångad av en stormvind', 'Främling', 'En kväll i juni', 'Den blomstertid nu kommer', 'Byssan lull', 'Bä, bä, vita lamm', 'Imse vimse spindel', 'Björnen sover',
+  'Tre pepparkaksgubbar', 'Natten går tunga fjät', 'Nu tändas tusen juleljus', 'The Final Countdown', 'It Must Have Been Love', 'Euphoria', 'Tattoo', 'We Will Rock You', 'Baby Shark', 'Diggi-loo diggi-ley', 'Kalle Ankas sång',
+  'Räven raskar över isen', 'Raska fötter springa tripp, tripp, tripp', 'Hej tomtegubbar', 'Uti vår hage', 'Stad i ljus', 'Vill ha dig', 'Ooa hela natten', 'Last Christmas', 'Thriller', 'Jingle Bells', 'Broder Jakob', 'Ekorrn satt i granen',
+];
+const BAKLANGES = ['katt', 'hus', 'mamma', 'korv', 'glass', 'banan', 'snor', 'fisk', 'prutt', 'bulle', 'tomte', 'kaka', 'moln', 'ost', 'pappa', 'strumpa', 'gris', 'cykel', 'stol', 'gurka', 'apa', 'buss', 'pinne', 'troll', 'lampa', 'smör', 'docka', 'sallad', 'bajs', 'soffa', 'penna', 'groda', 'spik', 'hatt'];
+const KANSLOR = [['😡', 'Arg'], ['😍', 'Kär'], ['😱', 'Livrädd'], ['😴', 'Trött'], ['🤣', 'Full i skratt'], ['😭', 'Ledsen'], ['🤫', 'Hemlig'], ['😲', 'Förvånad'], ['😎', 'Skrytsam'], ['🤢', 'Äcklad'], ['😰', 'Stressad'], ['🧐', 'Misstänksam'], ['☺️', 'Blyg'], ['🤩', 'Överlycklig'], ['🥶', 'Iskall'], ['🤠', 'Tuff'], ['🤒', 'Sjuk'], ['😇', 'Oskyldig']];
+const RUMPAN = [...'ABCDEFGHIJKLMNOPRSTUVXYZÅÄÖ234567890'];
+// Kims lek: tolv av dem visas.
+export const KIMS = [
+  ['🍎', 'äpple'], ['🚲', 'cykel'], ['🔑', 'nyckel'], ['🐟', 'fisk'], ['🎩', 'hatt'], ['☂️', 'paraply'], ['🐘', 'elefant'], ['🧸', 'nalle'], ['🍌', 'banan'], ['✂️', 'sax'], ['🥕', 'morot'], ['⏰', 'klocka'],
+  ['📞', 'telefon'], ['🎸', 'gitarr'], ['🐄', 'ko'], ['🚗', 'bil'], ['🌙', 'måne'], ['🍦', 'glass'], ['🥄', 'sked'], ['🐸', 'groda'], ['📚', 'böcker'], ['👑', 'krona'], ['🎈', 'ballong'], ['🧀', 'ost'],
+  ['🔨', 'hammare'], ['🦋', 'fjäril'], ['🍄', 'svamp'], ['⚽', 'boll'], ['🥚', 'ägg'], ['🚀', 'raket'], ['🌵', 'kaktus'], ['🎁', 'paket'], ['🐝', 'bi'], ['🍕', 'pizza'], ['💡', 'lampa'], ['👓', 'glasögon'],
 ];
 
-export const FINALS = [
+export const TASKS = [
+  // ---- kropp ----
   {
-    id: 'tjugo', name: 'Räkna till tjugo', seconds: 180,
-    text: 'Hela släkten räknar högt till tjugo, en person i taget, utan att bestämma vem som står på tur. Säger två personer samma tal samtidigt börjar ni om från ett.',
+    id: 'stenansiktet', icon: '😐', name: 'Stenansiktet', kind: 'body', mode: 'hold', young: true,
+    ask: 'Hur många sekunder kan {en} hålla sig för skratt?', how: 'De andra försöker få hen att skratta. Ingen rör någon.', broke: 'Skrattade!',
+    bid: [10, 5, 60], unit: SEK, topicLabel: 'De andra får bara',
+    topics: ['låta som djur', 'göra miner', 'dansa', 'viska', 'prata som robotar', 'sjunga opera', 'låtsas nysa', 'berätta vad de åt till frukost', 'låtsas vara hönor', 'säga ordet korv'],
+  },
+  {
+    id: 'flamingon', icon: '🦵', name: 'Flamingon', kind: 'body', mode: 'hold', young: true,
+    ask: 'Hur många sekunder kan {två} stå på ett ben och blunda?', how: 'Nuddar en fot golvet är det slut.', broke: 'Nuddade golvet!', bid: [5, 5, 60], unit: SEK,
+  },
+  {
+    id: 'grodhopp', icon: '🐸', name: 'Grodhopp', kind: 'body', mode: 'count', young: true, seconds: 15,
+    ask: 'Hur många grodhopp gör {en} på 15 sekunder?', how: 'Båda händerna i golvet varje gång.', bid: [6, 1, 40], unit: ['grodhopp', 'grodhopp'],
+  },
+  {
+    id: 'stirra', icon: '👀', name: 'Stirra', kind: 'body', mode: 'hold', young: true,
+    ask: 'Hur många sekunder klarar sig {en} utan att blinka?', how: 'De andra tittar på nära håll. Ingen blåser.', broke: 'Blinkade!', bid: [10, 5, 90], unit: SEK,
+  },
+  {
+    id: 'skattjakten', icon: '🏃', name: 'Skattjakten', kind: 'body', mode: 'count', young: true, seconds: 40,
+    ask: 'Hur många {ämne} hinner {laget} hämta på 40 sekunder?', how: 'Lägg dem i en hög på golvet.', bid: [5, 1, 40], unit: ['sak', 'saker'],
+    topics: ['röda saker', 'blå saker', 'mjuka saker', 'runda saker', 'gröna saker', 'saker av trä', 'saker som låter', 'saker som luktar gott', 'vita saker', 'saker med text på'],
+  },
+  {
+    id: 'dansgolvet', icon: '💃', name: 'Dansgolvet', kind: 'body', mode: 'count', young: true, seconds: 20, sound: 'disco',
+    ask: 'Hur många olika danssteg visar {en} på 20 sekunder?', how: 'Ett nytt steg varje gång.', bid: [4, 1, 25], unit: ['danssteg', 'danssteg'],
+  },
+  {
+    id: 'bokstaverna', icon: '🤸', name: 'Levande bokstäver', kind: 'body', mode: 'count', kids: true, seconds: 40,
+    ask: 'Hur många bokstäver formar två av er med kropparna på 40 sekunder?', how: 'Ropa bokstaven när den är klar.', bid: [3, 1, 20], unit: ['bokstav', 'bokstäver'],
+  },
+  {
+    id: 'rumpan', icon: '🍑', name: 'Rumpskrivaren', kind: 'body', mode: 'words', young: true, seconds: 45, words: RUMPAN,
+    ask: '{En} skriver tecken i luften med rumpan. Hur många gissar laget på 45 sekunder?', how: 'Tecknen står i mobilen. Inga ord, inga händer.', bid: [3, 1, 20], unit: ['tecken', 'tecken'],
+  },
+  {
+    id: 'strumpan', icon: '🧦', name: 'Strumpkastet', kind: 'body', mode: 'count', young: true, seconds: 20, props: 'En hoprullad strumpa',
+    ask: 'Hur många gånger fångar {två} en hoprullad strumpa på 20 sekunder?', how: 'Två stora steg isär. Tappar ni räknar ni vidare.', bid: [6, 1, 40], unit: ['fångst', 'fångster'],
+  },
+  {
+    id: 'kudden', icon: '👑', name: 'Kronan', kind: 'body', mode: 'hold', young: true, props: 'En kudde',
+    ask: 'Hur många sekunder kan {en} dansa med en kudde på huvudet?', how: 'Utan händer. Faller den är det slut.', broke: 'Föll!', bid: [10, 5, 60], unit: SEK, sound: 'disco',
+  },
+  {
+    id: 'servetten', icon: '💨', name: 'Blåset', kind: 'body', mode: 'hold', young: true, props: 'En pappersnäsduk eller lite hushållspapper',
+    ask: 'Hur många sekunder kan {laget} hålla en pappersnäsduk i luften genom att blåsa?', how: 'Kasta upp den och blås. Landar den är det slut.', broke: 'Landade!', bid: [5, 5, 60], unit: SEK,
+  },
+  // ---- röst ----
+  {
+    id: 'bondgarden', icon: '🐮', name: 'Bondgården', kind: 'voice', mode: 'count', young: true, seconds: 20,
+    ask: 'Hur många olika djurläten gör {en} på 20 sekunder?', how: 'Ett nytt djur varje gång.', bid: [5, 1, 30], unit: ['läte', 'läten'],
+  },
+  {
+    id: 'ljudapan', icon: '🔊', name: 'Ljudapan', kind: 'voice', mode: 'words', young: true, seconds: 40, words: LJUD,
+    ask: '{En} låter som det som står i mobilen. Hur mycket gissar laget på 40 sekunder?', how: 'Bara ljud. Inga ord och inga gester.', bid: [3, 1, 20], unit: SVAR,
+  },
+  {
+    id: 'nynna', icon: '🎵', name: 'Nynna', kind: 'voice', mode: 'words', seconds: 45, words: LATAR,
+    ask: 'En av er nynnar låtar. Hur många gissar laget på 45 sekunder?', how: 'Låtarna står i mobilen. Inga ord.', bid: [3, 1, 15], unit: ['låt', 'låtar'],
+  },
+  {
+    id: 'operan', icon: '🎤', name: 'Operasångaren', kind: 'voice', mode: 'hold', young: true,
+    ask: 'Hur många sekunder håller {en} en ton i ett enda andetag?', how: 'Tystnar tonen är det slut.', broke: 'Tystnade!', bid: [6, 2, 50], unit: SEK,
+  },
+  {
+    id: 'skrattet', icon: '😂', name: 'Skrattmaskinen', kind: 'voice', mode: 'hold', kids: true,
+    ask: 'Hur många sekunder kan hela laget skratta utan uppehåll?', how: 'Alla skrattar högt. Tystnar någon är det slut.', broke: 'Tystnade!', bid: [10, 5, 60], unit: SEK,
+  },
+  {
+    id: 'tungan', icon: '👅', name: 'Tungvrickaren', kind: 'voice', mode: 'count', seconds: 15,
+    ask: 'Hur många gånger säger en av er ”{ämne}” rätt på 15 sekunder?', how: 'Varje gång det blir fel räknas inte.', bid: [3, 1, 20], unit: ['gång', 'gånger'],
+    topics: ['sex laxar i en laxask', 'packa pappas kappsäck', 'sju sjösjuka sjömän', 'flyg, fula fluga, flyg', 'kvistfritt kvastskaft', 'typiskt västkustskt', 'Barbros bror badade bara i Barsebäck'],
+  },
+  {
+    id: 'smicker', icon: '💐', name: 'Smickraren', kind: 'voice', mode: 'count', kids: true, seconds: 20,
+    ask: 'Hur många komplimanger ger ni ett annat lag på 20 sekunder?', how: 'Titta dem i ögonen. Ingen komplimang två gånger.', bid: [4, 1, 25], unit: ['komplimang', 'komplimanger'],
+  },
+  {
+    id: 'sangordet', icon: '🎶', name: 'Sångordet', kind: 'voice', mode: 'count', seconds: 40,
+    ask: 'Hur många sånger med ordet ”{ämne}” sjunger ni en bit ur på 40 sekunder?', how: 'Ordet ska vara med i biten ni sjunger.', bid: [2, 1, 12], unit: ['sång', 'sånger'],
+    topics: ['sol', 'natt', 'hjärta', 'jul', 'dansa', 'regn', 'sommar', 'du', 'kärlek', 'hem'],
+  },
+  {
+    id: 'pratkvarnen', icon: '💬', name: 'Pratkvarnen', kind: 'voice', mode: 'hold', young: true,
+    ask: 'Hur många sekunder pratar {en} om {ämne} utan att komma av sig?', how: 'En lång tystnad är slutet. ”Öh” också.', broke: 'Kom av sig!', bid: [10, 5, 60], unit: SEK,
+    topics: ['potatis', 'strumpor', 'moln', 'ostmackor', 'toalettpapper', 'grannens bil', 'dammråttor', 'knappar', 'tandkräm', 'grus', 'kuddar', 'pannkakor'],
+  },
+  {
+    id: 'skadespelaren', icon: '🎭', name: 'Skådespelaren', kind: 'voice', mode: 'words', young: true, seconds: 40, words: KANSLOR,
+    ask: '{En} säger ”{ämne}” med känslan i mobilen. Hur många gissar laget på 40 sekunder?', how: 'Inga andra ord.', bid: [3, 1, 14], unit: ['känsla', 'känslor'],
+    topics: ['Var är smöret?', 'Det är fisk i dag', 'Mamma ringde', 'Bussen har gått', 'Jag har köpt en gräsklippare', 'Nu är det min tur'],
+  },
+  // ---- huvud ----
+  {
+    id: 'listan', icon: '📝', name: 'Listan', kind: 'mind', mode: 'count', seconds: 20,
+    ask: 'Nämn {ämne}. Hur många hinner ni på 20 sekunder?', how: 'Inget två gånger.', bid: [5, 1, 30], unit: ['svar', 'svar'],
+    topics: [
+      'saker som luktar illa', 'ursäkter för att komma för sent', 'saker man inte säger till sin svärmor', 'saker i en mormors handväska', 'skäl att gå hem från en fest', 'saker man hittar under soffan',
+      'saker som pappor säger', 'saker som mammor säger', 'saker man tappar bort', 'saker som gör ont att trampa på', 'sätt att väcka någon', 'saker man bara gör när man är ensam', 'saker i ett badrumsskåp',
+      'huvudstäder', 'saker man köper på en bensinmack', 'saker som blir bättre med ost', 'yrken med uniform', 'saker man ångrar', 'saker på ett julbord', 'saker som är svåra att slå in',
+    ],
+  },
+  {
+    id: 'snabbordet', icon: '🍭', name: 'Snabbordet', kind: 'mind', mode: 'count', young: true, seconds: 20,
+    ask: 'Nämn {ämne}. Hur många hinner {laget} på 20 sekunder?', how: 'Inget två gånger.', bid: [4, 1, 25], unit: ['svar', 'svar'],
+    topics: ['djur med fyra ben', 'gula saker', 'saker som kan flyga', 'glassmaker', 'saker i en lekpark', 'kläder', 'leksaker', 'frukter och grönsaker', 'saker i ett kök', 'saker som är kalla', 'saker som är större än en bil', 'djur som bor i vatten'],
+  },
+  {
+    id: 'rimmet', icon: '🎩', name: 'Rimsmeden', kind: 'mind', mode: 'count', kids: true, seconds: 20,
+    ask: 'Hur många ord som rimmar på ”{ämne}” säger ni på 20 sekunder?', how: 'De andra avgör om det rimmar.', bid: [4, 1, 20], unit: ['rim', 'rim'],
+    topics: ['hus', 'sko', 'katt', 'sol', 'tår', 'bil', 'gran', 'mat', 'säng', 'hand', 'kaka', 'nej'],
+  },
+  {
+    id: 'kims', icon: '🧠', name: 'Kims lek', kind: 'mind', mode: 'memory', young: true, seconds: 30,
+    ask: 'Alla får se tolv saker i åtta sekunder. Hur många minns {laget}?', how: 'Säg dem högt. De andra bockar av.', bid: [5, 1, 12], unit: ['sak', 'saker'],
+  },
+  {
+    id: 'baklanges', icon: '🔁', name: 'Baklänges', kind: 'mind', mode: 'words', seconds: 45, words: BAKLANGES,
+    ask: 'En av er säger ord baklänges. Hur många gissar laget på 45 sekunder?', how: 'Orden står i mobilen, redan bakvända.', bid: [3, 1, 15], unit: SVAR,
+  },
+  {
+    id: 'pannan', icon: '🤳', name: 'Pannlappen', kind: 'mind', mode: 'words', young: true, seconds: 45, words: PANNAN,
+    ask: '{En} håller mobilen mot pannan. Hur många ord får laget hen att gissa på 45 sekunder?', how: 'Laget förklarar, men får inte säga ordet. Den som gissar får inte titta.', bid: [4, 1, 20], unit: SVAR,
+  },
+  {
+    id: 'charader', icon: '🙊', name: 'Charader', kind: 'body', mode: 'words', young: true, seconds: 45, words: CHARADER,
+    ask: '{En} visar det som står i mobilen, helt tyst. Hur många gissar laget på 45 sekunder?', how: 'Inga ljud. Inga läppar.', bid: [3, 1, 15], unit: SVAR,
+  },
+  {
+    id: 'janej', icon: '🙅', name: 'Ja och nej', kind: 'mind', mode: 'hold', young: true,
+    ask: 'Hur många sekunder svarar {en} på frågor utan att säga ja eller nej?', how: 'De andra frågar i ett kör. Tystnad är också slut.', broke: 'Sa ja eller nej!', bid: [10, 5, 60], unit: SEK,
+  },
+  {
+    id: 'namnen', icon: '📛', name: 'Namnsdagen', kind: 'mind', mode: 'count', kids: true, seconds: 15,
+    ask: 'Hur många förnamn på {ämne} säger ni på 15 sekunder?', how: 'Inget två gånger.', bid: [4, 1, 20], unit: ['namn', 'namn'],
+    topics: ['A', 'E', 'M', 'S', 'L', 'K', 'J', 'H', 'B', 'T'],
+  },
+  {
+    id: 'alfabetet', icon: '🔤', name: 'Alfabetet', kind: 'mind', mode: 'count', seconds: 40,
+    ask: 'Säg {ämne} på A, B, C och så vidare. Hur många bokstäver hinner ni på 40 sekunder?', how: 'Kör ni fast får ni hoppa, men då räknas inte den.', bid: [5, 1, 28], unit: ['bokstav', 'bokstäver'],
+    topics: ['djur', 'mat', 'saker i ett hus', 'förnamn'],
   },
 ];
 
 export const taskById = (id) => TASKS.find((t) => t.id === id);
-export const finalById = (id) => FINALS.find((t) => t.id === id);
+
+// Frågan som den läses: vem det gäller och det lottade ämnet insatt.
+export function phrase(text, { young = false, topic = '' } = {}) {
+  const who = young ? { en: 'lagets yngsta', två: 'lagets yngsta och en till', laget: 'lagets yngsta' } : { en: 'en av er', två: 'två av er', laget: 'laget' };
+  return text.replace(/\{(En|en|två|laget|ämne)\}/g, (_, k) => {
+    if (k === 'ämne') return topic;
+    const v = who[k.toLowerCase()];
+    return k === 'En' ? v[0].toUpperCase() + v.slice(1) : v;
+  });
+}
+export const units = (task, n) => `${n} ${task.unit[n === 1 ? 0 : 1]}`;

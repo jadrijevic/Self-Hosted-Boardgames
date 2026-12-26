@@ -2,6 +2,8 @@
 import { esc } from './common.js';
 
 export const team = (s, id) => s.teams.find((t) => t.id === id);
+// Ingen mobil i laget svarar: ingen har satt sig där, eller så sover den eller har dött. Då hjälper värden till.
+export const mute = (t) => !t?.devices.some((d) => d.online);
 export const lag = (s, id) => `Lag ${esc(team(s, id)?.name)}`;
 export const col = (s, id) => esc(team(s, id)?.color ?? '#1B2430');
 export const fmt = (n) => (n == null ? '–' : String(n).replace('.', ',').replace('-', '−'));
