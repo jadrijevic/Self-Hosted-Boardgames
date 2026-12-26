@@ -11,7 +11,7 @@ import * as SFX from './slutstation-ljud.js';
 import { speechLine, platsAnswerText } from './slutstation-repliker.js';
 import { scene, GLIDE_MS, NEAR_MS } from './slutstation-landskap.js';
 import { revealOrder, revealEnd, whyPlan, threadPlan } from './slutstation-tider.js';
-import { clock } from './vy.js';
+import { clock, wide } from './vy.js';
 
 // Kvällens program som går att välja i lobbyn. Bara namnen står här: resmålen finns bara på servern.
 export const PROGRAMS = { jul2026: 'Julafton 2026' };
@@ -30,26 +30,27 @@ const milText = (km) => {
 
 // Linjen: stationerna med poäng, tåget som klocka och flaggor där lagen har dragit i spaken.
 // Flaggorna på storbildens linje läggs i rader, så att ingen flagga täcker en annan: varje flagga tar
-// den lägsta rad där den får plats bredvid dem som redan ligger där. Måtten är i procent av bildhöjden
-// och räknas på den smalaste bilden (16:10), där stationerna står tätast. En flagga står mitt över sin
-// station, utom vid den första stationen där den börjar vid linjens början.
-const FLAG = { step: (92 * 1.6 - 14) / 5, char: 0.62 * 3.5, pad: 2 * 1.6 + 1.2, lead: 5 };
-export function flagRows(g, names) {
+// den lägsta rad där den får plats bredvid dem som redan ligger där. Allt räknas i enheten --u, och w är
+// bildens bredd: på en stående platta står stationerna nästan dubbelt så tätt som på en liggande. En flagga
+// står mitt över sin station, utom vid den första stationen där den börjar vid linjens början.
+const FLAG = { char: 0.62 * 3.5, pad: 1.2, lead: 5 };
+export function flagRows(g, names, w = 160) {
+  const step = (0.92 * w - 2 * Math.max(7, 0.047 * w)) / 5;
   const rows = []; // per rad: var den senast lagda flaggan slutar
   const out = {};
   for (const [id, st] of Object.entries(g.braked ?? {}).filter(([, st]) => st != null).sort((a, b) => a[1] - b[1])) {
-    const w = String(names[id] ?? '').length * FLAG.char + FLAG.pad;
-    const from = st === 0 ? -FLAG.lead : st * FLAG.step - w / 2;
+    const long = String(names[id] ?? '').length * FLAG.char + 0.02 * w + FLAG.pad;
+    const from = st === 0 ? -FLAG.lead : st * step - long / 2;
     let r = 0;
     while (rows[r] != null && rows[r] > from) r++;
-    rows[r] = from + w;
+    rows[r] = from + long;
     out[id] = r;
   }
   return out;
 }
 
 function line(s, g, small) {
-  const row = small ? {} : flagRows(g, Object.fromEntries(s.teams.map((t) => [t.id, t.name])));
+  const row = small ? {} : flagRows(g, Object.fromEntries(s.teams.map((t) => [t.id, t.name])), wide());
   const nodes = g.points.map((p, i) => {
     // Flaggorna för de lag som svarar just nu blinkar, så att rummet ser vilka tåget väntar på.
     const flags = Object.entries(g.braked).filter(([, st]) => st === i).map(([id]) => `<span class="ss-flag${g.stop?.teams.includes(id) ? ' answering' : ''}" style="--c:${col(s, id)}${small ? '' : `;--row:${row[id] ?? 0}`}">${small ? '' : esc(team(s, id)?.name)}</span>`).join('');
