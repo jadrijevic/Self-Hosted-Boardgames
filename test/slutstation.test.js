@@ -1401,6 +1401,10 @@ test('flaggorna på storbildens linje läggs i rader så att ingen täcker en an
   assert.deepEqual(V.flagRows({ braked: { a: 3, b: 3, c: 3, d: null } }, names), { a: 0, b: 1, c: 2 });
   assert.deepEqual(V.flagRows({ braked: {} }, names), {});
   assert.deepEqual(V.flagRows({}, names), {});
+  // På en stående platta står stationerna tätare. Det som ryms bredvid varandra på bredden får två rader där.
+  const near = { x: 'Kusinerna', y: 'Tomtarna' };
+  assert.deepEqual(V.flagRows({ braked: { x: 1, y: 2 } }, near), { x: 0, y: 0 });
+  assert.deepEqual(V.flagRows({ braked: { x: 1, y: 2 } }, near, 91), { x: 0, y: 1 });
   // På storbilden står raden på varje flagga, och i mobilens lilla linje finns inga namn.
   const g = setup(4, 2);
   g.admin({ t: 'setGame', game: 'slutstation' });
