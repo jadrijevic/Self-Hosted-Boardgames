@@ -2,7 +2,7 @@
 // Varje funktion tar hela läget och ger tillbaka HTML. Berättarens text står i rummet-repliker.js.
 import { esc } from './common.js';
 import { aloud, buzz, canSpeak, konfetti, onceAt, pall, ring } from './kit.js';
-import { endButton, mute } from './vy.js';
+import { endButton, mute, wide } from './vy.js';
 import { KINDS, caption, line } from './rummet-repliker.js';
 import * as L from './ljud.js';
 
@@ -64,12 +64,6 @@ const person = (i, cls = '', extra = '') => {
   return `<svg class="ru-p ${cls}" viewBox="0 0 40 66" data-k="p:${i}" ${extra} aria-hidden="true"><g class="arm"><path d="M33 60V17" stroke="#111" stroke-width="9"/><path d="M33 60V17" stroke="${shirt}" stroke-width="5"/><circle cx="33" cy="12" r="5.5" fill="${skin}" stroke="#111" stroke-width="2"/></g><path d="M4 66v-7q0-11 11-11h10q11 0 11 11v7z" fill="${shirt}" stroke="#111" stroke-width="2.2"/><g class="hu"><circle cx="20" cy="34" r="11.5" fill="${skin}" stroke="#111" stroke-width="2.2"/><path d="${cut}" fill="${hair}" stroke="#111" stroke-width="1.6" stroke-linejoin="round"/><g class="oo"><circle cx="16" cy="34.5" r="1.7"/><circle cx="24" cy="34.5" r="1.7"/></g><path class="oc" d="M13 34q3 2.5 6 0M21 34q3 2.5 6 0"/><path class="mu" d="M16 39.5q4 3.5 8 0"/></g></svg>`;
 };
 
-// Så bred är storbilden i enheten --u, för att veta vilka flaggor som får plats bredvid varandra.
-const wide = () => {
-  if (typeof innerWidth === 'undefined') return 150;
-  const [w, h] = [innerWidth, innerHeight];
-  return w / (w > h ? Math.min(h / 100, w / 160) : Math.min(h * 0.0072, w * 0.011));
-};
 const upright = () => typeof innerWidth !== 'undefined' && innerHeight > innerWidth;
 // Lagens gissningar som flaggor ovanför figurerna. En flagga som inte ryms bredvid den förra hamnar en våning upp.
 function flags(s, g, width) {
