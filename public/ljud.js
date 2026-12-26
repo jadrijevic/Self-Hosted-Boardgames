@@ -199,3 +199,43 @@ export function wake(at = 0) {
   if (!running()) return;
   [392, 494, 587, 784, 988, 1175, 1568].forEach((f, k) => tone(f, at + k * 0.075, 0.7, { type: 'triangle', gain: 0.1, attack: 0.004 }));
 }
+
+// ---- ritblocket ----
+
+// En penna mot papper: några snabba streck fram och tillbaka. n varierar tonen, så att inget streck låter lika.
+export function scribble(at = 0, n = 0) {
+  if (!running()) return;
+  for (let k = 0; k < 4; k++) hiss(at + k * 0.07, 0.065, { gain: 0.07 + (k % 2) * 0.03, type: 'bandpass', freq: 2300 + ((n * 7 + k * 5) % 6) * 320, q: 2.4, attack: 0.012 });
+}
+
+// Ett blad som vänds.
+export function flip(at = 0) {
+  if (!running()) return;
+  hiss(at, 0.16, { gain: 0.12, type: 'bandpass', freq: 2100, q: 0.7, attack: 0.09 });
+  hiss(at + 0.14, 0.12, { gain: 0.16, type: 'bandpass', freq: 900, q: 0.8, attack: 0.004 });
+}
+
+// En plump som landar: blött och tungt, med stänk efteråt.
+export function splat(at = 0) {
+  if (!running()) return;
+  tone(240, at, 0.2, { gain: 0.5, to: 48, attack: 0.002 });
+  hiss(at, 0.26, { gain: 0.34, freq: 900, attack: 0.003 });
+  hiss(at + 0.03, 0.18, { gain: 0.14, type: 'bandpass', freq: 1700, q: 2.5, attack: 0.01 });
+  [[620, 0.2], [820, 0.29], [540, 0.4]].forEach(([f, d]) => tone(f, at + d, 0.06, { gain: 0.12, attack: 0.002, to: f * 1.7 }));
+}
+
+// En stämpel i bordet. ok ger en ljus klang efter slaget.
+export function stamp(at = 0, ok = false) {
+  if (!running()) return;
+  tone(150, at, 0.11, { gain: 0.5, to: 70, attack: 0.002 });
+  hiss(at, 0.05, { gain: 0.22, type: 'bandpass', freq: 1300, q: 1, attack: 0.002 });
+  if (ok) { tone(880, at + 0.05, 0.3, { type: 'triangle', gain: 0.16, attack: 0.004 }); tone(1319, at + 0.12, 0.4, { type: 'triangle', gain: 0.13, attack: 0.004 }); }
+}
+
+// Ett hjärta: två ljusa plingar, högre ju fler hjärtan.
+export function heart(at = 0, n = 1) {
+  if (!running()) return;
+  const f = 784 * 2 ** (Math.min(8, n) / 12);
+  tone(f, at, 0.16, { type: 'triangle', gain: 0.16, attack: 0.004 });
+  tone(f * 1.5, at + 0.09, 0.3, { type: 'triangle', gain: 0.14, attack: 0.004 });
+}

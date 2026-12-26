@@ -97,23 +97,23 @@ test('omröstningen: en röst per mobil, värden stänger, flest röster vinner 
   assert.equal(apply(room, 'okänd', { t: 'vote', game: 'syna' }), 'okänd enhet');
   apply(room, 'a', { t: 'vote', game: 'grottan' });
   apply(room, 'a', { t: 'vote', game: 'slutstation' }); // ändrad röst
-  apply(room, 'b', { t: 'vote', game: 'gubben' });
+  apply(room, 'b', { t: 'vote', game: 'kludd' });
   apply(room, 'c', { t: 'vote', game: 'slutstation' });
-  apply(room, 'd', { t: 'vote', game: 'gubben' });
+  apply(room, 'd', { t: 'vote', game: 'kludd' });
   const seen = viewFor(room, 'a', 'player').vote;
   assert.equal(seen.counts.slutstation, 2);
-  assert.equal(seen.counts.gubben, 2);
+  assert.equal(seen.counts.kludd, 2);
   assert.equal(seen.counts.grottan, 0);
   assert.equal(seen.mine, 'slutstation');
-  assert.deepEqual(seen.dots.gubben, ['#9AA3AE', '#E4572E'], 'en prick per röst i lagets färg, grå för publik');
+  assert.deepEqual(seen.dots.kludd, ['#9AA3AE', '#E4572E'], 'en prick per röst i lagets färg, grå för publik');
   assert.ok(!JSON.stringify(viewFor(room, null, 'stage').vote).includes('id-'), 'vem som röstade syns inte');
   assert.equal(apply(room, 'a', { t: 'voteClose' }), 'bara värden får göra det');
   assert.equal(apply(room, null, { t: 'voteClose' }, true, 1000), null);
   assert.equal(apply(room, null, { t: 'voteClose' }, true, 1000), 'omröstningen stänger redan');
   assert.equal(tick(room, 1000 + VOTE_MS - 1), false);
-  // Lika: servern lottar mellan gubben och slutstation, i spellistans ordning.
+  // Lika: servern lottar mellan kludd och slutstation, i spellistans ordning.
   assert.equal(tick(room, 1000 + VOTE_MS, () => 0.99), true);
-  assert.deepEqual(room.vote.result.tied, ['gubben', 'slutstation']);
+  assert.deepEqual(room.vote.result.tied, ['kludd', 'slutstation']);
   assert.equal(room.vote.result.game, 'slutstation');
   assert.equal(room.game, 'slutstation');
   assert.equal(apply(room, 'b', { t: 'vote', game: 'syna' }), 'omröstningen är avgjord');
