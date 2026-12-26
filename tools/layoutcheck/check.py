@@ -113,7 +113,7 @@ MEASURE = """
     if (!big && fast(top)) continue; // på en sida som rullar går det att rulla fram knappen
     if (top && !b.contains(top)) bad.add(`${label(b)} (${b.textContent.trim().slice(0, 20)}): ${label(top)} ligger framför knappen`);
   }
-  // Text på storbilden ska gå att läsa hela. Varje rad provas på tre ställen, och inget annat får ligga framför två av dem.
+  // Text på storbilden ska gå att läsa hela. Varje rad provas på fem ställen, och inget annat får ligga framför två av dem.
   const seen = (el) => { let o = 1; for (let e = el; e && o > 0.2; e = e.parentElement) o *= getComputedStyle(e).opacity; return o > 0.2; };
   for (const el of big ? root.querySelectorAll('*') : []) {
     if (el.ownerSVGElement || el.closest('[aria-hidden=true], [data-clip]') || getComputedStyle(el).pointerEvents === 'none' || !seen(el)) continue;
@@ -123,7 +123,7 @@ MEASURE = """
       range.selectNodeContents(n);
       for (const r of range.getClientRects()) {
         if (r.width < 4 || r.height < 4 || r.top < 0 || r.bottom > vh || r.left < 0 || r.right > vw) continue;
-        const over = [0.2, 0.5, 0.8].map((k) => {
+        const over = [0.1, 0.3, 0.5, 0.7, 0.9].map((k) => {
           const [x, y] = [r.left + r.width * k, r.top + r.height / 2];
           const top = document.elementFromPoint(x, y);
           // data-over är en ruta som med flit läggs över resten när det andra har lästs, som tågracet i Slutstation.
