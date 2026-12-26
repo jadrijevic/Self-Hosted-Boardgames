@@ -10,10 +10,12 @@ body[data-spel=syna]{--guld:#F2C14E;--gradde:#FFF3DC;--natt:#1D0309;--vin:#3A061
 .sy-bakgrund i{position:absolute;display:block}
 .sy-golv{left:-20%;right:-20%;bottom:calc(16*var(--u));height:calc(24*var(--u));background:linear-gradient(180deg,rgba(29,3,9,.9),rgba(29,3,9,0) 70%),repeating-linear-gradient(90deg,#7C4220 0,#6A3418 calc(7*var(--u)),#3A1A0C calc(7.1*var(--u)),#3A1A0C calc(7.4*var(--u)));transform:perspective(calc(46*var(--u))) rotateX(46deg);transform-origin:50% 100%}
 /* Strålkastaren söker över salongen under auktionen och står still på den som är på scenen. */
-.sy-kon{left:-12%;top:-14%;width:108%;height:112%;background:linear-gradient(180deg,rgba(255,238,196,.55),rgba(255,226,160,.13) 72%,rgba(255,226,160,0) 92%);-webkit-clip-path:polygon(48% 0,52% 0,84% 100%,16% 100%);clip-path:polygon(48% 0,52% 0,84% 100%,16% 100%);transform-origin:50% 0;opacity:.42;transition:opacity 1s;animation:sy-sok 11s ease-in-out infinite alternate}
-.pascen .sy-kon{opacity:1;animation-duration:26s}
+.sy-kon{left:-12%;top:-14%;width:108%;height:112%;background:linear-gradient(180deg,rgba(255,238,196,.55),rgba(255,226,160,.13) 72%,rgba(255,226,160,0) 92%);-webkit-clip-path:polygon(48% 0,52% 0,84% 100%,16% 100%);clip-path:polygon(48% 0,52% 0,84% 100%,16% 100%);transform-origin:50% 0;opacity:.42;transition:opacity 1s}
+.pascen .sy-kon{opacity:1}
 .s-sold .sy-kon,.s-vote .sy-kon,.s-countdown .sy-kon{opacity:.8}
-@keyframes sy-sok{from{transform:rotate(7deg)}to{transform:rotate(-7deg)}}
+@keyframes sy-sok{0%,100%{transform:none}25%{transform:rotate(8deg)}65%{transform:rotate(-7deg)}}
+/* Strålkastaren letar när något nytt händer och står sedan still. En yta som rör sig hela tiden gör en gammal surfplatta varm och seg. */
+.s-intro .sy-kon,.s-choose .sy-kon,.s-lot .sy-kon,.s-ready .sy-kon,.s-end .sy-kon{animation:sy-sok 5s ease-in-out}
 .sy-gardin{top:0;bottom:calc(17*var(--u));width:52%;background:linear-gradient(180deg,rgba(20,0,6,.62),rgba(20,0,6,0) 26%,rgba(20,0,6,0) 66%,rgba(20,0,6,.55)),repeating-linear-gradient(90deg,#4A0716 0,#8E1430 calc(1.7*var(--u)),#C62C50 calc(2.9*var(--u)),#97173A calc(4.2*var(--u)),#4A0716 calc(6*var(--u)));transition:transform 1.5s cubic-bezier(.6,.02,.2,1),clip-path 1.5s cubic-bezier(.6,.02,.2,1);-webkit-clip-path:polygon(0 0,100% 0,100% 34%,100% 62%,100% 100%,0 100%);clip-path:polygon(0 0,100% 0,100% 34%,100% 62%,100% 100%,0 100%)}
 .sy-gardin::after{content:"";position:absolute;left:0;right:0;bottom:0;height:calc(3*var(--u));background:repeating-linear-gradient(90deg,#F2C14E 0,#F2C14E calc(.8*var(--u)),#9C6B1C calc(1.1*var(--u)),#F2C14E calc(1.3*var(--u)))}
 .sy-gardin.v{left:0;transform-origin:0 0}
@@ -42,8 +44,9 @@ body[data-spel=syna]{--guld:#F2C14E;--gradde:#FFF3DC;--natt:#1D0309;--vin:#3A061
 .sy-fraga{font-size:calc(5.6*var(--u));line-height:1.2;text-wrap:balance}
 .sy-knapp{padding:calc(1.5*var(--u)) calc(6*var(--u)) calc(1.3*var(--u));border-radius:calc(2*var(--u));background:linear-gradient(180deg,#FFE9AE,#F2C14E 46%,#CB9126);color:var(--vin);font:400 calc(6.6*var(--u))/1.1 var(--titel);box-shadow:0 calc(1*var(--u)) 0 #7A4A10,0 calc(2*var(--u)) calc(3*var(--u)) rgba(0,0,0,.5);animation:sy-andas 1.6s ease-in-out infinite alternate}
 .sy-knapp:active{transform:translateY(calc(.8*var(--u)))}
-.sy-lank{padding:calc(1.4*var(--u)) calc(2*var(--u));color:var(--gradde);font-size:calc(4*var(--u));font-weight:700;text-decoration:underline;text-underline-offset:.2em}
 .sy-rad{display:flex;align-items:center;justify-content:center;gap:calc(3*var(--u))}
+.sy-rad>*{min-width:0;margin:0}
+.sy-lank{padding:calc(1.4*var(--u)) calc(2*var(--u));color:var(--gradde);font-size:calc(4*var(--u));font-weight:700;text-decoration:underline;text-underline-offset:.2em}
 .sy .ring{--ring:calc(18*var(--u));--ringc:var(--guld);color:var(--gradde);flex:none}
 .sy .ring.liten{--ring:calc(11*var(--u))}
 @keyframes sy-andas{to{transform:scale(1.035)}}
@@ -79,6 +82,7 @@ body[data-spel=syna]{--guld:#F2C14E;--gradde:#FFF3DC;--natt:#1D0309;--vin:#3A061
 
 /* auktionen */
 .sy-uppdrag{display:flex;align-items:center;gap:calc(2*var(--u));padding:calc(1.2*var(--u)) calc(2.6*var(--u));border-radius:calc(2*var(--u));background:rgba(29,3,9,.66);text-align:left;font-size:calc(4.6*var(--u));line-height:1.16}
+.s-play .sy-uppdrag{font-size:calc(4.3*var(--u))}
 .sy-uppdrag i{font-style:normal;font-size:calc(9*var(--u));line-height:1}
 .sy-bud{position:relative;display:flex;align-items:center;justify-content:center;gap:calc(4*var(--u));height:calc(32*var(--u))}
 .sy-bud strong{min-width:1.2em;font:400 calc(37*var(--u))/.86 var(--titel);color:#FFD978;text-shadow:0 calc(.8*var(--u)) 0 #7A4A10,0 0 calc(7*var(--u)) rgba(255,200,80,.55);animation:sy-budin .38s cubic-bezier(.2,1.5,.4,1)}
@@ -97,20 +101,23 @@ body[data-spel=syna]{--guld:#F2C14E;--gradde:#FFF3DC;--natt:#1D0309;--vin:#3A061
 .sy-stor{font-size:calc(7.6*var(--u));font-weight:900;line-height:1.2;text-wrap:balance}
 
 /* på scenen */
-.sy-mal{padding:calc(1*var(--u)) calc(3*var(--u));border-radius:calc(1.8*var(--u));background:var(--guld);color:var(--vin);font-size:calc(7*var(--u));font-weight:900;line-height:1.15}
+.sy-mal{padding:calc(1*var(--u)) calc(3*var(--u));border-radius:calc(1.8*var(--u));background:var(--guld);color:var(--vin);font-size:calc(7*var(--u));font-weight:900;line-height:1.15;text-wrap:balance}
+.sy-mal.lang{font-size:calc(5.8*var(--u))}
+.s-ready .sy-mitt,.s-verdict .sy-mitt,.s-play .sy-mitt{gap:calc(1.4*var(--u))}
+.sy-regler li{text-wrap:balance}
 .sy-regler{display:grid;gap:calc(.6*var(--u));margin:0;padding:0;list-style:none;font-size:calc(4.6*var(--u));line-height:1.16}
 .sy-tips{font-size:calc(4.6*var(--u));color:var(--guld)}
 .sy-tre{position:relative;width:100%;height:100%}
 .sy-tre b{position:absolute;left:0;right:0;top:50%;margin-top:calc(-24*var(--u));font:400 calc(48*var(--u))/1 var(--titel);color:#FFD978;text-shadow:0 calc(1*var(--u)) 0 #7A4A10;opacity:0;animation:sy-tre .9s both}
 .sy-tre b:last-child{color:#fff;font-size:calc(34*var(--u))}
 @keyframes sy-tre{0%{opacity:0;transform:scale(2.4)}22%{opacity:1;transform:none}80%{opacity:1;transform:scale(.94)}100%{opacity:0;transform:scale(.6)}}
-.sy .ring.jatte{--ring:calc(50*var(--u));color:#fff;--ringc:var(--lead);background:radial-gradient(circle,rgba(29,3,9,.7) 62%,rgba(29,3,9,0) 63%);animation:sy-hjarta 1s ease-in-out infinite}
+.sy .ring.jatte{--ring:calc(40*var(--u));color:#fff;--ringc:var(--lead);background:radial-gradient(circle,rgba(29,3,9,.7) 62%,rgba(29,3,9,0) 63%);animation:sy-hjarta 1s ease-in-out infinite}
 @keyframes sy-hjarta{0%,40%,100%{transform:none}12%{transform:scale(1.045)}24%{transform:scale(.995)}}
 .sy-rakna{display:flex;align-items:center;justify-content:center;gap:calc(3*var(--u))}
-.sy-rakna strong{min-width:1em;font:400 calc(36*var(--u))/.9 var(--titel);color:#FFD978;text-shadow:0 calc(.8*var(--u)) 0 #7A4A10;animation:sy-budin .25s cubic-bezier(.2,1.5,.4,1)}
+.sy-rakna strong{min-width:1em;font:400 calc(33*var(--u))/.9 var(--titel);color:#FFD978;text-shadow:0 calc(.8*var(--u)) 0 #7A4A10;animation:sy-budin .25s cubic-bezier(.2,1.5,.4,1)}
 .sy-rakna span:not(.ring){font-size:calc(9*var(--u));font-weight:900}
-.sy-prickar{display:flex;flex-wrap:wrap;justify-content:center;gap:calc(1.5*var(--u));max-width:calc(92*var(--u))}
-.sy-prickar i{width:calc(6*var(--u));height:calc(6*var(--u));border:calc(.5*var(--u)) solid #6A4A24;border-radius:50%;background:radial-gradient(circle at 40% 34%,#6E5236,#2C1810)}
+.sy-prickar{display:flex;justify-content:center;gap:calc(1.2*var(--u));width:100%}
+.sy-prickar i{flex:0 1 calc(6*var(--u));aspect-ratio:1;min-width:0;border:calc(.5*var(--u)) solid #6A4A24;border-radius:50%;background:radial-gradient(circle at 40% 34%,#6E5236,#2C1810)}
 .sy-prickar .pa{border-color:#FFE9AE;background:radial-gradient(circle at 42% 36%,#FFFDF2,#FFD968 48%,#F29B1E);box-shadow:0 0 calc(2.6*var(--u)) calc(.8*var(--u)) rgba(255,205,90,.6);animation:sy-pop .3s cubic-bezier(.2,1.7,.4,1)}
 .sy-stapel{width:100%;height:calc(7*var(--u));border:calc(.6*var(--u)) solid #7A4A10;border-radius:calc(4*var(--u));background:#2C1810;overflow:hidden}
 .sy-stapel i{display:block;height:100%;background:linear-gradient(180deg,#FFF0BE,#F2B02E);transition:width .25s}
@@ -148,6 +155,13 @@ body[data-spel=syna]{--guld:#F2C14E;--gradde:#FFF3DC;--natt:#1D0309;--vin:#3A061
 @keyframes sy-prat{from{opacity:0;transform:scale(.4)}}
 @keyframes sy-hopp{0%,100%{transform:none}30%{transform:translateY(-9px) rotate(-5deg)}65%{transform:translateY(0) rotate(3deg)}}
 @keyframes sy-slag{0%{transform:none}35%{transform:rotate(-24deg)}62%{transform:rotate(9deg) translateY(6px)}100%{transform:none}}
+
+/* Knappen är klossen som Klubban slår mot. */
+.sy-sagt{display:contents}
+.sy-gor{order:3;flex:none;display:flex;flex-direction:column;align-items:center;gap:calc(.6*var(--u));margin:calc(-1.6*var(--u)) 0 calc(1*var(--u));text-align:center}
+.sy-gor .sy-knapp{min-width:calc(30*var(--u))}
+.sy-gor .sy-lank{padding:calc(1*var(--u)) calc(2*var(--u))}
+.sy-gor .sy-tips{margin:calc(2*var(--u)) 0 calc(1*var(--u));line-height:1.2}
 
 /* spadarna i salongen */
 .sy-spadar{grid-area:spadar;position:relative;z-index:4;display:flex;justify-content:center;align-items:flex-start;gap:calc(2*var(--u));padding:0 calc(3*var(--u))}
@@ -195,13 +209,18 @@ body[data-spel=syna]{--guld:#F2C14E;--gradde:#FFF3DC;--natt:#1D0309;--vin:#3A061
   .sy-rakna strong{font-size:calc(28*var(--u))}
   .sy-ropare{flex-direction:row;align-items:center;justify-content:center;gap:calc(4*var(--u));padding:0 calc(5*var(--u)) calc(3*var(--u))}
   .sy-klubba{order:1;flex:none;width:calc(24*var(--u));height:calc(24.6*var(--u))}
-  .sy-pratar{order:2;flex:0 1 auto;font-size:calc(5*var(--u))}
+  .sy-sagt{order:2;flex:0 1 auto;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:calc(1.6*var(--u))}
+  .sy-pratar{font-size:calc(5*var(--u))}
+  .sy-gor{flex-direction:row;margin:0}
+  .sy-gor .sy-tips{margin:0}
+  .s-ready .sy-pratar{display:none}
   .sy-pratar::after{left:calc(-2.4*var(--u));top:50%;margin:calc(-2*var(--u)) 0 0;border:calc(2*var(--u)) solid transparent;border-right:calc(2.6*var(--u)) solid var(--gradde);border-left:0}
   .sy-kort{grid-template-columns:minmax(0,1fr);gap:calc(1.6*var(--u))}
   .sy-kort button,.sy-kort button:nth-child(n){grid-template:none;grid-template-columns:auto minmax(0,1fr) auto;gap:calc(3*var(--u));height:calc(16*var(--u));padding:0 calc(3*var(--u));text-align:left;justify-items:start;transform:none}
   .sy-kort i{font-size:calc(11*var(--u))}
   .sy-kort b{font-size:calc(6.4*var(--u))}
   .sy-saker{grid-template-columns:repeat(4,minmax(0,1fr));width:calc(80*var(--u))}
+  .s-verdict .sy-saker{grid-template-columns:repeat(6,minmax(0,1fr))}
   /* Fem och sex lag: spadarna i två rader, och Klubban lite mindre. */
   .sy.n5,.sy.n6{--spade:calc(13*var(--u));grid-template-rows:calc(14*var(--u)) minmax(0,1fr) auto calc(32*var(--u))}
   .sy.n5 .sy-spadar,.sy.n6 .sy-spadar{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-content:start;gap:calc(1.8*var(--u)) calc(1.6*var(--u))}
@@ -215,6 +234,13 @@ body[data-spel=syna]{--guld:#F2C14E;--gradde:#FFF3DC;--natt:#1D0309;--vin:#3A061
   .sy.n5 .sy-mal,.sy.n6 .sy-mal{font-size:calc(5.6*var(--u))}
   .sy.n5 .sy-uppdrag,.sy.n6 .sy-uppdrag{font-size:calc(4.2*var(--u))}
   .sy.n5 .sy-mitt,.sy.n6 .sy-mitt{gap:calc(1.4*var(--u))}
+  .sy.n5 .sy-plus,.sy.n6 .sy-plus{top:calc(-4.6*var(--u));font-size:calc(4.6*var(--u))}
+  .sy.n5 .sy-kort,.sy.n6 .sy-kort{gap:calc(1.2*var(--u))}
+  .sy.n5 .sy-kort button,.sy.n6 .sy-kort button{height:calc(14*var(--u))}
+  .sy.n5 .sy-pratar,.sy.n6 .sy-pratar{padding:calc(1.4*var(--u)) calc(2.2*var(--u));font-size:calc(4.4*var(--u))}
+  .sy-prickar{flex-wrap:wrap}
+  .sy-prickar i{flex:none;width:calc(6*var(--u))}
+  .sy-plus{right:0;top:calc(-8.6*var(--u));font-size:calc(6*var(--u))}
   .sy.s-end{grid-template-rows:calc(14*var(--u)) minmax(0,1fr);grid-template-areas:"topp" "mitt"}
   .sy.s-end .sy-ramp{height:calc(5*var(--u))}
   .s-end .sy-mitt{padding:0 calc(3*var(--u))}
@@ -229,7 +255,8 @@ body[data-spel=syna]{--guld:#F2C14E;--gradde:#FFF3DC;--natt:#1D0309;--vin:#3A061
 /* ---- mobilen ---- */
 .player.ingame[data-spel=syna]{background:#2A0410;background:linear-gradient(180deg,#7A1230 0,#3A0614 46%,#1D0309 100%) fixed;color:#FFF3DC}
 .player.ingame[data-spel=syna] main{gap:8px;padding:44px 14px calc(10px + env(safe-area-inset-bottom))}
-.player.ingame[data-spel=syna] .link{color:#E3B9C2;font-size:.95rem}
+/* Länken ligger framför ridån och lagets färg, som täcker hela skärmen. */
+.player.ingame[data-spel=syna] .link{position:relative;color:#E3B9C2;font-size:.95rem}
 .sp{position:relative;z-index:0;flex:1;display:flex;flex-direction:column;gap:14px}
 .sp::before{content:"";position:fixed;z-index:-1;top:0;right:0;bottom:0;left:0;background:var(--c);opacity:0;transition:opacity .25s}
 .sp.ledare.s-auction::before{opacity:1}

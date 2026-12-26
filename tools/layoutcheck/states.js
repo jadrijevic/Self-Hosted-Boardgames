@@ -18,8 +18,9 @@ const cases = [];
 // Storbild, värd, ett lag och publiken. Spelen har dessutom egna roller som ser något annat.
 function snap(g, name) {
   const { room, clock } = g;
-  const as = (id) => viewFor(room, `tok-${id}`, 'player');
-  const phones = { publik: viewFor(room, 'tok-aud', 'player'), lag: as(room.teams[0].id) };
+  const online = new Set(Object.keys(room.devices));
+  const as = (id) => viewFor(room, `tok-${id}`, 'player', online);
+  const phones = { publik: viewFor(room, 'tok-aud', 'player', online), lag: as(room.teams[0].id) };
   // Låtlinjen en i taget: också ett lag som inte står i tur, och ett som står utan pollett.
   if (room.latlinjen?.steal) { phones.rival = as(room.teams[1].id); if (room.teams[2]) phones.pank = as(room.teams[2].id); }
   // Slutstation vid en nödbroms: också ett lag som svarar medan tåget står stilla.
@@ -37,7 +38,8 @@ function snap(g, name) {
     phones.lag = as(room.syna.chooser);
     phones.ovrig = as(room.teams.map((t) => t.id).find((id) => id !== room.syna.chooser));
   }
-  cases.push({ name: `${room.game}-${name}`, now: clock.now, stage: viewFor(room, null, 'stage'), phones, admin: viewFor(room, null, 'admin') });
+  // Värdsidan mäts utan en enda uppkopplad mobil. Då hjälper värden alla lag, och sidan är som längst.
+  cases.push({ name: `${room.game}-${name}`, now: clock.now, stage: viewFor(room, null, 'stage', online), phones, admin: viewFor(room, null, 'admin') });
 }
 
 function longNames(g) {

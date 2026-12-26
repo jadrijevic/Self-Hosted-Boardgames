@@ -9,6 +9,8 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 h1{margin:0;font-size:2rem;font-weight:800;letter-spacing:-.02em}
 
 /* ---- mobil ---- */
+/* En stämpel som växer fram får inte göra sidan bredare än mobilen för ett ögonblick: då zoomar webbläsaren ut. */
+.player.ingame{overflow-x:hidden}
 .player main{min-height:100dvh;display:flex;flex-direction:column;gap:14px;padding:24px 18px calc(24px + env(safe-area-inset-bottom));max-width:520px;margin:0 auto}
 .hint{margin:0 0 6px;color:var(--muted);font-size:1.05rem}
 .wait{margin:auto;color:var(--muted);font-size:1.2rem}
@@ -362,7 +364,7 @@ input{font:inherit;padding:10px 12px;border-radius:12px;border:2px solid var(--l
 .ss-frame svg{display:block;width:100%;height:100%}
 .ss-cap{margin:0;font-size:calc(4*var(--u));font-weight:800;text-align:right;color:var(--muted)}
 /* Linjen */
-.ss-line{grid-area:line;position:relative;height:calc(21*var(--u));--in:calc(7*var(--u))}
+.ss-line{grid-area:line;position:relative;height:calc(21*var(--u));--in:max(calc(7*var(--u)),4.7vw)}
 .ss-line.small{--in:22px}
 .ss-rail{position:absolute;left:var(--in);right:var(--in);top:calc(13*var(--u));height:calc(1*var(--u));border-radius:calc(1*var(--u));background:repeating-linear-gradient(90deg,#55647D 0 1.4vw,transparent 1.4vw 2.2vw)}
 .ss-kids .ss-rail{background:repeating-linear-gradient(90deg,#C9B89C 0 1.4vw,transparent 1.4vw 2.2vw)}
@@ -902,7 +904,7 @@ input{font:inherit;padding:10px 12px;border-radius:12px;border:2px solid var(--l
 .ll-fteam span{min-width:0;color:#D8CCF7;overflow-wrap:anywhere}
 .ll-fteam b{color:#fff}
 .ll-first.many{display:grid;grid-template-columns:repeat(3,1fr);gap:calc(1*var(--u)) 1.5vw}
-.ll-first.many .ll-card{flex-basis:calc(9*var(--u));height:calc(6*var(--u))}
+.ll-first.many .ll-card{flex-basis:calc(11*var(--u));height:calc(6*var(--u))}
 .ll-starts{font-size:calc(5*var(--u));font-weight:900;color:#F5C342}
 .ll-end{justify-content:center}
 .ll-winner{font-size:calc(7*var(--u));font-weight:900;line-height:1.1;text-align:center}
@@ -1107,7 +1109,8 @@ body.paus #game *,body.paus #app *{animation-play-state:paused!important}
 .pall .p4{min-height:calc(19*var(--u))}
 .pall.n4 li,.pall.n5 li,.pall.n6 li{flex-basis:calc(25*var(--u))}
 @keyframes pall-upp{from{transform:translateY(120%);opacity:0}}
-@media (prefers-reduced-motion:reduce){.konfetti{display:none}}
+/* Den som har valt mindre rörelse i sin telefon slipper det som rör sig utan slut. */
+@media (prefers-reduced-motion:reduce){.konfetti{display:none}*,*::before,*::after{animation-iteration-count:1!important}}
 
 /* ---- surfplattan ---- */
 /* Stående: en spalt i stället för två. Allt räknas i --u, som här följer både bredden och höjden. */
@@ -1143,7 +1146,7 @@ body.paus #game *,body.paus #app *{animation-play-state:paused!important}
   .ss-arrive{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:"text" "map" "cards"}
   .ss-aname{font-size:min(calc(14*var(--u)),13vw)}
   .ss-arrive .ss-cards.n4,.ss-arrive .ss-cards.n5,.ss-arrive .ss-cards.n6,.ss-cards.many{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .ss-fotoby{grid-area:map;align-self:start}
+  .ss-fotoby{grid-area:map;align-self:start;z-index:5}
   .ss-opt .pic{font-size:calc(12*var(--u))}
   .ss-sicon{width:calc(7*var(--u));height:calc(7*var(--u));font-size:calc(3.8*var(--u))}
   .ss-plats,.ss-plats.ar,.ss-plats.ar.tal{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);grid-template-areas:"text" "map"}
@@ -1169,11 +1172,15 @@ body.paus #game *,body.paus #app *{animation-play-state:paused!important}
   .ll-row{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"team st" "line line"}
   .ll-row .ll-team{grid-area:team}
   .ll-row .ll-st{grid-area:st}
-  .ll-row .ll-line{grid-area:line}
+  .ll-row .ll-line,.ll-end .ll-award{grid-area:line}
+  .ll-crowd.ll-tur .ll-top:not(.ll-ans) .ll-now{flex:1 0 100%;order:3}
+  .ll-crowd.ll-tur .ll-bigline{--w:min(16vw,max(11vw,calc(80vw/var(--n) - 1.6vw)));row-gap:calc(2.4*var(--u))}
   .ll-rows.many .ll-line{height:calc(5.6*var(--u))}
   .ll-photo{--ph:calc(34*var(--u))}
   .ll-tur .ll-photo{--ph:calc(48*var(--u))}
   .ll-crowd .ll-photo,.ll-tur.ll-crowd .ll-photo{--ph:calc(28*var(--u))}
+  .ll-tur.ll-crowd.ll-reveal .ll-photo{--ph:calc(20*var(--u))}
+  .ll-tur.ll-crowd.ll-reveal .ll-top{padding-top:calc(5*var(--u))}
   .ll-ans .ll-photo,.ll-tur .ll-ans .ll-photo{--ph:calc(24*var(--u))}
   .ll-spothead{flex-wrap:wrap;gap:calc(.4*var(--u)) 1.4vw}
   .ll-spothead .ll-rmark{flex-basis:100%}
