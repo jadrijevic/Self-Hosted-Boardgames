@@ -521,7 +521,12 @@ export async function startServer({ port = 8080, dataDir = './data', adminPin, p
           else if (m.on) room.ljudskarm = c.skarm;
           else if (room.ljudskarm === c.skarm) room.ljudskarm = null;
         } else if (m.t === 'paus' && c.kind === 'stage') err = logic.apply(room, null, { t: 'paus', on: m.on }, true, Date.now());
-        else if (m.t === 'lok') err = c.kind === 'stage' || c.isAdmin ? logic.apply(room, null, { t: 'lok', ...(typeof m.id === 'string' ? { id: m.id.slice(0, 40) } : {}) }, true, Date.now()) : 'bara storbilden har den knappen';
+        else if (m.t === 'lok') {
+          // Spelets egna knappar. De gäller från plattan och värden, och från en mobil bara när spelet säger det:
+          // i Slutstation har lokföraren knappen i sin egen mobil.
+          const trusted = c.kind === 'stage' || c.isAdmin;
+          err = logic.apply(room, trusted ? null : c.token, { t: 'lok', ...(typeof m.id === 'string' ? { id: m.id.slice(0, 40) } : {}) }, trusted, Date.now());
+        }
         else {
           const may = c.isAdmin || (c.kind === 'stage' && STAGE_MAY.has(m.t));
           if (may && (['start', 'again', 'setKort'].includes(m.t))) loadFotokort();

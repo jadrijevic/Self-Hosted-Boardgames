@@ -117,7 +117,8 @@ export function start(room, now = Date.now(), rng = Math.random) {
 // ---- uppdragen ----
 // Inför varje resa får någon köra tåget, och i varje lag håller någon i bromsen och någon annan i stämpeln. Den som har
 // haft uppdraget minst antal gånger kommer först, och sedan den som har haft minst att göra över huvud taget. I barnens
-// resa är det barnen som bromsar och de vuxna som stämplar, och då nämns inga namn.
+// resa är det barnen som bromsar och de vuxna som stämplar, och då nämns inga namn. Är sällskapet blandat är det barnen
+// som stämplar i de andra resorna, och då nämns bara den som bromsar: spelet vet inte vilka som är barn.
 function assignCrew(room, rng) {
   const g = room.slutstation;
   const taken = new Set();
@@ -134,7 +135,7 @@ function assignCrew(room, rng) {
     return p.id;
   };
   const crew = { driver: next('driver', (room.people ?? []).filter((p) => p.team)), brake: {}, stamp: {} };
-  if (g.kinds[g.journey] === 'vuxen') for (const t of room.teams) { const folk = seatedIn(room, t.id); crew.brake[t.id] = next('brake', folk); crew.stamp[t.id] = next('stamp', folk); }
+  if (g.kinds[g.journey] === 'vuxen') for (const t of room.teams) { const folk = seatedIn(room, t.id); crew.brake[t.id] = next('brake', folk); crew.stamp[t.id] = g.lage === 'blandat' ? null : next('stamp', folk); }
   g.crew = crew;
 }
 // Lokföraren får trycka på plattan, eller i sin egen mobil.

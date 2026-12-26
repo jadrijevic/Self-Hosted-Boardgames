@@ -160,6 +160,86 @@ export function chime(at = 0) {
   tone(2637, at + 0.02, 0.4, { gain: 0.03 });
 }
 
+// Stämpeln slår i bordet.
+export function thud(at = 0) {
+  if (!running()) return;
+  tone(130, at, 0.18, { gain: 0.5, attack: 0.004, to: 52 });
+  hiss(at, 0.07, { gain: 0.24, freq: 900 });
+}
+
+// En sak hoppar upp ur väskan.
+export function pop(at = 0) {
+  if (!running()) return;
+  tone(240, at, 0.15, { gain: 0.26, attack: 0.005, to: 760 });
+  hiss(at + 0.02, 0.04, { gain: 0.05, type: 'highpass', freq: 3000 });
+}
+
+// Telegrammet kommer: bokstäverna S och Ä i morse, som i Säffle.
+export function morse(at = 0) {
+  if (!running()) return;
+  let t = at;
+  for (const c of '... .-.-') {
+    if (c === ' ') { t += 0.14; continue; }
+    const len = c === '-' ? 0.17 : 0.06;
+    tone(880, t, len + 0.03, { gain: 0.1, attack: 0.004 });
+    t += len + 0.06;
+  }
+}
+
+// Klockan när det är bråttom.
+export function tick(at = 0) {
+  if (!running()) return;
+  tone(1050, at, 0.05, { type: 'square', gain: 0.05, attack: 0.003, filter: { freq: 3000 } });
+}
+
+// Tullhunden, och väskan som skakas.
+export function woof(at = 0) {
+  if (!running()) return;
+  for (const d of [0, 0.24]) {
+    tone(320, at + d, 0.14, { type: 'sawtooth', gain: 0.24, attack: 0.008, to: 120, filter: { freq: 900, q: 2 } });
+    hiss(at + d, 0.09, { gain: 0.12, type: 'bandpass', freq: 700, q: 1 });
+  }
+}
+export function rattle(at = 0) {
+  if (!running()) return;
+  for (let i = 0; i < 7; i++) hiss(at + i * 0.11, 0.05, { gain: 0.12, type: 'bandpass', freq: i % 2 ? 1400 : 900, q: 2 });
+}
+
+// Någon smyger förbi: laget som kom undan med en falsk biljett.
+export function sneak(at = 0) {
+  if (!running()) return;
+  [196, 0, 233.1, 207.7, 0, 246.9, 261.6].forEach((f, i) => { if (f) tone(f, at + i * 0.13, 0.12, { type: 'triangle', gain: 0.32, attack: 0.004 }); });
+}
+
+// En falsk biljett. Två korta tutningar nedåt.
+export function wrong(at = 0) {
+  if (!running()) return;
+  tone(196, at, 0.2, { type: 'sawtooth', gain: 0.12, filter: { freq: 900 } });
+  tone(147, at + 0.24, 0.42, { type: 'sawtooth', gain: 0.13, filter: { freq: 800 } });
+}
+
+// Tunneln: luften trycks ihop och släpper.
+export function tunnel(at = 0) {
+  if (!running()) return;
+  hiss(at, 1.3, { gain: 0.24, freq: 260, attack: 0.25 });
+  hiss(at + 0.7, 0.9, { gain: 0.07, type: 'bandpass', freq: 1500, q: 0.8, attack: 0.2 });
+}
+
+// En melodi, ton för ton: "C4 D4:2" är ett C i fyran och ett dubbelt så långt D. tempo är slag i minuten.
+export function playMelody(notes, tempo, at = 0) {
+  let t = at;
+  for (const tok of String(notes ?? '').trim().split(/\s+/)) {
+    const [n, len = '1'] = tok.split(':');
+    const dur = (Number(len) * 60) / tempo;
+    const m = /^([A-G])(#?)(\d)$/.exec(n);
+    if (m) {
+      const semis = { C: -9, D: -7, E: -5, F: -4, G: -2, A: 0, B: 2 }[m[1]] + (m[2] ? 1 : 0) + (Number(m[3]) - 4) * 12;
+      tone(440 * 2 ** (semis / 12), t, dur * 0.95, { type: 'triangle', gain: 0.5, attack: 0.02 });
+    }
+    t += dur;
+  }
+}
+
 // Tågens tut i ställningen.
 export function toot(at = 0) {
   if (!running()) return;
