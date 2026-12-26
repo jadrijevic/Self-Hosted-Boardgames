@@ -123,6 +123,14 @@ body[data-spel=slutstation]{--natt:#0E1B2E;--vin:#6B1D2A;--massing:#E0B25A;--lju
 .tg-brev p .in{animation:tg-in .5s var(--d) both}
 @keyframes tg-brev{from{opacity:0;transform:translateY(calc(-30*var(--u))) rotate(-9deg)}}
 
+/* En låg och bred platta (16:10): en lång ledtråd börjar bredvid poststämpeln i stället för under rubriken. */
+@media (orientation:landscape) and (min-aspect-ratio:3/2){
+.tg-brev.xs header{float:right;width:calc(17*var(--u));height:calc(9*var(--u));min-height:0;padding:0;border:0}
+.tg-brev.xs header b{display:none}
+.tg-brev.xs p{padding-top:0;text-wrap:wrap}
+.tg-brev.l p{--f:calc(7.2*var(--u))}
+}
+
 /* Vid sidan: kartan eller barnens biljetter, och lagen längst ner. */
 .tg-sida{position:absolute;z-index:2;right:calc(8*var(--u));top:calc(22*var(--u));bottom:calc(37% + calc(2*var(--u)));width:calc(59*var(--u));display:flex;flex-direction:column;justify-content:flex-end;gap:calc(1.4*var(--u))}
 .tg-sida.bara{top:auto} /* bara lagen: rutan är inte högre än de */

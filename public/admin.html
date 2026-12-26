@@ -20,6 +20,7 @@
 import { connect, esc, store, runClocks, loadGame } from '/common.js';
 import { huset, husetISpel, husetAction } from '/huset.js';
 import { affisch } from '/affischer.js';
+import { paint } from '/kit.js';
 import { face, faces } from '/ansikten.js';
 import { smiley } from '/slut.js';
 
@@ -90,7 +91,8 @@ function render() {
   if (!state) return;
   const ready = mod && modFor === state.game;
   if (state.phase === 'game') {
-    app.innerHTML = `<h1>Värd</h1><div class="err">${esc(error)}</div>${husetISpel(state)}${ready ? mod.admin(state, link.now(), armed) : '<p class="muted">Laddar …</p>'}`;
+    const html = `<h1>Värd</h1><div class="err">${esc(error)}</div>${husetISpel(state)}${ready ? mod.admin(state, link.now(), armed) : '<p class="muted">Laddar …</p>'}`;
+    if (ready && mod.css) paint(app, html); else app.innerHTML = html;
     if (ready) mod.adminAfter?.(app, state, link);
     return;
   }
