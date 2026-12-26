@@ -41,6 +41,7 @@
 import { connect, esc, popups, runClocks, loadGame } from '/common.js';
 import { voteBoard, voting } from '/rosta.js';
 import { platta } from '/platta.js';
+import { paint } from '/kit.js';
 
 const teams = document.getElementById('teams');
 const others = document.getElementById('others');
@@ -126,7 +127,7 @@ function draw(m, s) {
     document.body.classList.toggle('ingame', inGame);
     game.hidden = !inGame;
     if (inGame) {
-      game.innerHTML = m.stage(s, link.now());
+      if (m.css) paint(game, m.stage(s, link.now())); else game.innerHTML = m.stage(s, link.now());
       announce(m, s);
       m.onStage?.(s, link.now()); // ljud som spelet spelar på storbilden, till exempel en melodi
       return;

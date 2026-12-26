@@ -49,6 +49,16 @@ export const MOODS = {
   arrive: { brightness_pct: 100, rgb_color: [255, 205, 60] },
   plats: { brightness_pct: 70, rgb_color: [90, 140, 255] },
   end: { brightness_pct: 100, rgb_color: [255, 205, 60] },
+  // Syna: salongen, mörkare för varje bud, och scenen
+  salong: { brightness_pct: 45, rgb_color: [255, 150, 70] },
+  bud0: { brightness_pct: 40, rgb_color: [255, 140, 60], transition: 1 },
+  bud1: { brightness_pct: 32, rgb_color: [255, 130, 55], mork: true, transition: 1 },
+  bud2: { brightness_pct: 24, rgb_color: [255, 115, 50], mork: true, transition: 1 },
+  bud3: { brightness_pct: 17, rgb_color: [255, 95, 45], mork: true, transition: 1 },
+  bud4: { brightness_pct: 11, rgb_color: [255, 75, 40], mork: true, transition: 1 },
+  bud5: { brightness_pct: 7, rgb_color: [255, 55, 35], mork: true, transition: 1 },
+  mork: { brightness_pct: 6, rgb_color: [255, 60, 40], mork: true, transition: 1 },
+  scen: { brightness_pct: 90, rgb_color: [255, 225, 180], transition: 1 },
   // Låtlinjen: dansgolvet medan låten spelas, och när ett annat lag kan sno den
   dansgolv: { brightness_pct: 30, rgb_color: [170, 70, 255], transition: 1 },
   stold: { brightness_pct: 14, rgb_color: [255, 60, 40], mork: true, transition: 2 },
@@ -68,6 +78,8 @@ const RED = [255, 30, 15];
 const GOLD = [255, 200, 60];
 export const CUES = {
   prov: [[100, 0, 900, GOLD], [5, 1, 1500], [100, 0, 800, GOLD]], // lobbyn: prova lamporna
+  syna: [[100, 0, 350, RED], [5, 0, 300], [100, 0, 350, RED], [6, 0.5, 1200, RED]], // Syna: någon synar
+  klubba: [[100, 0, 400, GOLD], [6, 1, 1000]], // Syna: klubban faller
   tunnel: [[3, 0.3, 1000]], // Slutstation: tunneln före varje station
   framme: [[4, 0.5, 1700], [100, 0, 2500, GOLD]], // Slutstation: mörkt medan skylten slår om, sedan ljust
   virvel: [[4, 1.4, 1600], [100, 0, 2400, GOLD]], // Låtlinjen: mörkare under trumvirveln, ljust när året syns

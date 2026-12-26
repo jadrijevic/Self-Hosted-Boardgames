@@ -1,0 +1,43 @@
+// Det spelens motorer delar: lottning och minnet av vad som redan har spelats. Ren logik utan nätverk.
+
+export const pick = (list, rng = Math.random) => list[Math.floor(rng() * list.length)];
+
+export function shuffle(list, rng = Math.random) {
+  const out = [...list];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+
+// Spelens minne: room.spelat[bok] är det som har spelats, senast sist. Det följer med mellan kvällarna,
+// så att inget kommer tillbaka förrän det andra har varit framme.
+const book = (room, name) => {
+  room.spelat ??= {};
+  return (room.spelat[name] ??= []);
+};
+export function remember(room, name, id) {
+  const b = book(room, name);
+  const at = b.indexOf(id);
+  if (at >= 0) b.splice(at, 1);
+  b.push(id);
+  if (b.length > 2000) b.splice(0, b.length - 2000);
+}
+
+// n saker ur list: först de som aldrig har spelats, i lottad ordning, sedan de som spelades för längst sedan.
+// id säger vad en sak heter i boken.
+export function draw(room, name, list, n, rng = Math.random, id = (x) => x.id) {
+  const seen = new Map(book(room, name).map((k, i) => [k, i]));
+  const fresh = shuffle(list.filter((x) => !seen.has(id(x))), rng);
+  if (fresh.length >= n) return fresh.slice(0, n);
+  const old = list.filter((x) => seen.has(id(x))).sort((a, b) => seen.get(id(a)) - seen.get(id(b)));
+  return [...fresh, ...old].slice(0, n);
+}
+
+// Placeringarna ur poängen, bäst först. Lika poäng ger samma plats.
+export function ranking(room, scores) {
+  const rows = room.teams.map((t) => ({ team: t.id, score: scores[t.id] ?? 0 })).sort((a, b) => b.score - a.score);
+  rows.forEach((r, i) => { r.place = i && rows[i - 1].score === r.score ? rows[i - 1].place : i + 1; });
+  return rows;
+}

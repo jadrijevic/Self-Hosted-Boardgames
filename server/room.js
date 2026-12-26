@@ -35,6 +35,7 @@ export function newRoom(teamCount = 4) {
     settings: { material: false, long: false, practice: true, resor: 6, plats: true, hogtalare: '', lage: 'blandat', konduktor: true, ljus: false, ljusrum: [], hemresa: true, mal: 8, steal: true, tempo: 'lugn', kort: 'latar' },
     records: {}, // rekordboken: uppdrag -> { value, team, date }. Följer med mellan kvällarna.
     gallery: [], // släktens galleri: gubbarna från Gubben. Följer med mellan kvällarna.
+    spelat: {}, // det som har varit framme i varje spel, så att inget upprepas i onödan (games/kit.js)
     travelled: [], // resedagboken: resmålen i Slutstation, så att samma resmål inte kommer för ofta
     speakers: [], // högtalarna som Home Assistant har, hämtade av servern
     rum: [], // rummen med lampor att styra, hämtade av servern
@@ -75,9 +76,11 @@ export function normalize(room) {
   room.ljudskarm = null; // surfplattan som låter anmäler sig på nytt när den ansluter
   room.prov = null;
   room.travelled ??= []; // resedagboken i Slutstation
+  room.spelat ??= {}; // det som har varit framme i Syna och de andra spelen, senast sist (games/kit.js)
   room.vote ??= freshVote(); // omröstningen om nästa spel
   // Ett spel som inte finns längre, eller ett läge från före valet av spel, får förvalt spel.
   if (!Object.hasOwn(GAMES, room.game)) { room.phase = 'lobby'; room.game = DEFAULT_GAME; }
+  if (room.syna && room.syna.v !== 2) room.syna = null; // Syna från före auktionen går inte att spela vidare
   if (room.phase !== 'game' || !room[room.game]) room.phase = 'lobby';
   if (room.phase !== 'game') room.paus = null;
   return room;
@@ -436,7 +439,7 @@ export function tick(room, now = Date.now(), rng = Math.random) {
     if (klar) room.prov = null;
     return decideVote(room, now, rng) || klar;
   }
-  return room.phase === 'game' && !room.paus ? GAMES[room.game].tick(room, now) : false;
+  return room.phase === 'game' && !room.paus ? GAMES[room.game].tick(room, now, rng) : false;
 }
 
 // Rösterna som räknas: bara från mobiler som finns kvar. Spelen i samma ordning som i listan.

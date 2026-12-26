@@ -470,14 +470,15 @@ export async function startServer({ port = 8080, dataDir = './data', adminPin, p
       // Ett fel i spellogiken får inte fälla servern mitt i en kväll. Felet loggas och spelet går vidare.
       let err;
       try {
-        // Storbilden får bara skicka tre saker: vilken platta som ska låta, paus, och lokförarens tryck, som
-        // spelet bara släpper fram när en paus ändå är på väg att ta slut.
+        // Storbilden får bara skicka tre saker: vilken platta som ska låta, paus, och ett tryck på en av spelets
+        // egna knappar (lok). Spelet avgör vad trycket betyder, och släpper bara fram det som vem som helst i
+        // rummet får göra: gå vidare, eller välja det kort som ligger på bordet.
         if (m.t === 'ljudskarm' && c.kind === 'stage') {
           if (!c.skarm) err = 'okänd skärm';
           else if (m.on) room.ljudskarm = c.skarm;
           else if (room.ljudskarm === c.skarm) room.ljudskarm = null;
         } else if (m.t === 'paus' && c.kind === 'stage') err = logic.apply(room, null, { t: 'paus', on: m.on }, true, Date.now());
-        else if (m.t === 'lok') err = c.kind === 'stage' || c.isAdmin ? logic.apply(room, null, { t: 'lok' }, true, Date.now()) : 'bara storbilden har lokförarens knapp';
+        else if (m.t === 'lok') err = c.kind === 'stage' || c.isAdmin ? logic.apply(room, null, { t: 'lok', ...(typeof m.id === 'string' ? { id: m.id.slice(0, 40) } : {}) }, true, Date.now()) : 'bara storbilden har den knappen';
         else {
           if (c.isAdmin && (m.t === 'start' || m.t === 'setKort') && room.phase === 'lobby') loadFotokort();
           err = logic.apply(room, c.token, m, c.isAdmin, Date.now());

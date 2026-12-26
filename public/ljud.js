@@ -72,3 +72,90 @@ export function coins(at = 0, n = 5) {
   if (!running()) return;
   for (let k = 0; k < Math.min(8, n); k++) tone(2200 + (k % 3) * 400, at + k * 0.06, 0.12, { type: 'triangle', gain: 0.06, attack: 0.003 });
 }
+
+// ---- auktionen, scenen och publiken ----
+
+// En klubba mot en träplatta. Ett hårdare slag har mer botten.
+export function gavel(at = 0, gain = 0.6) {
+  if (!running()) return;
+  hiss(at, 0.05, { gain: gain * 0.7, type: 'bandpass', freq: 1800, q: 1.2, attack: 0.002 });
+  tone(210, at, 0.13, { gain, to: 95, attack: 0.002 });
+  tone(98, at, 0.22, { gain: gain * 0.6, to: 60, attack: 0.002 });
+}
+
+// En klocka för varje bud. Den stiger för varje bud i rad.
+export function bell(at = 0, n = 0) {
+  if (!running()) return;
+  const f = 523 * 2 ** (Math.min(14, n) / 12);
+  for (const [k, g] of [[1, 0.16], [2.01, 0.07], [3.02, 0.03]]) tone(f * k, at, 0.7 / k + 0.1, { gain: g, attack: 0.003 });
+}
+
+// Tre mörka blåsackord: någon synar.
+export function dundundun(at = 0) {
+  if (!running()) return;
+  [[196, 0, 0.32], [185, 0.36, 0.32], [139, 0.74, 1.3]].forEach(([f, d, len]) => {
+    for (const k of [1, 1.19, 1.5]) tone(f * k, at + d, len, { type: 'sawtooth', gain: 0.13, attack: 0.02, filter: { freq: 1500 } });
+    tone(f / 2, at + d, len, { gain: 0.3, attack: 0.01 });
+  });
+}
+
+// Publiken drar efter andan, eller suckar.
+export function gasp(at = 0, down = false) {
+  if (!running()) return;
+  for (const [f, q, g] of [[620, 5, 0.22], [1150, 7, 0.12], [2500, 6, 0.05]]) hiss(at, down ? 1.1 : 0.7, { gain: g, type: 'bandpass', freq: down ? f * 0.8 : f, q, attack: down ? 0.18 : 0.32 });
+}
+
+// Applåder: många händer, tätast i början.
+export function applause(at = 0, seconds = 2.5, gain = 0.09) {
+  if (!running()) return;
+  const n = Math.round(seconds * 34);
+  for (let k = 0; k < n; k++) {
+    const t = seconds * (k / n) ** 1.25;
+    hiss(at + t + Math.random() * 0.05, 0.045, { gain: gain * (0.5 + Math.random() * 0.7) * (1 - (t / seconds) * 0.6), type: 'bandpass', freq: 900 + Math.random() * 1500, q: 1.4, attack: 0.002 });
+  }
+  hiss(at, seconds, { gain: 0.03, type: 'bandpass', freq: 1500, q: 0.5, attack: 0.1 });
+}
+
+// Den ledsna trombonen, för ett försök som inte räckte.
+export function trombone(at = 0) {
+  if (!running()) return;
+  [[233, 0, 0.36], [220, 0.4, 0.36], [208, 0.8, 0.36], [196, 1.2, 1.2]].forEach(([f, d, len], i) => {
+    tone(f, at + d, len, { type: 'sawtooth', gain: 0.17, attack: 0.05, to: i === 3 ? f * 0.86 : f * 0.99, filter: { freq: 900 } });
+  });
+}
+
+// Nedräkningens pip. Det sista är ljusare och längre.
+export function beep(at = 0, last = false) {
+  if (!running()) return;
+  tone(last ? 1047 : 523, at, last ? 0.6 : 0.16, { type: 'square', gain: 0.08, filter: { freq: 2600 } });
+}
+
+// Ett plupp för varje som räknas. Tonen stiger mot budet.
+export function plopp(at = 0, share = 0) {
+  if (!running()) return;
+  tone(392 * 2 ** share, at, 0.18, { type: 'triangle', gain: 0.22, attack: 0.003, to: 392 * 2 ** share * 1.12 });
+}
+
+// Pukor och cymbal när ridån går upp.
+export function curtain(at = 0) {
+  if (!running()) return;
+  drumroll(at, 0.8);
+  tone(98, at + 0.85, 0.9, { gain: 0.5, to: 62, attack: 0.004 });
+  hiss(at + 0.85, 1.6, { gain: 0.12, type: 'highpass', freq: 5000, attack: 0.004 });
+}
+
+// En enkel discotakt i 118 slag i minuten, så länge som sägs.
+export function disco(at = 0, seconds = 20) {
+  if (!running()) return;
+  const beat = 60 / 118;
+  const bass = [110, 110, 131, 98, 110, 110, 147, 131];
+  for (let k = 0; k * beat < seconds; k++) {
+    const t = at + k * beat;
+    tone(150, t, 0.16, { gain: 0.5, to: 45, attack: 0.002 });
+    hiss(t + beat / 2, 0.06, { gain: 0.09, type: 'highpass', freq: 7000 });
+    if (k % 2) hiss(t, 0.14, { gain: 0.16, type: 'bandpass', freq: 1700, q: 0.8 });
+    const f = bass[Math.floor(k / 2) % bass.length];
+    for (const d of [0, 0.5, 0.75]) tone(f * (d ? 2 : 1), t + beat * d, beat * 0.22, { type: 'square', gain: 0.1, filter: { freq: 700 } });
+    if (k % 4 === 0) for (const m of [4, 4.8, 6]) tone(f * m, t, beat * 1.6, { type: 'sawtooth', gain: 0.022, attack: 0.02, filter: { freq: 2400 } });
+  }
+}

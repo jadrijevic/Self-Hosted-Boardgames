@@ -20,6 +20,7 @@
 <div id="pausad" hidden><b>Paus</b><span>Spelet väntar på er.</span></div>
 <script type="module">
 import { connect, esc, runClocks, loadGame } from '/common.js';
+import { paint } from '/kit.js';
 import { keepAwake } from '/vaken.js';
 import { voteBoard } from '/rosta.js';
 
@@ -80,7 +81,8 @@ function render() {
     if (!mod || modFor !== state.game) { app.innerHTML = '<p class="wait">Laddar …</p>'; return; }
     // Medan lagets val är hemligt går det inte att byta plats. Då visas inte länken heller.
     const locked = mod.locked?.(state);
-    app.innerHTML = `${mod.player(state, link.now())}${locked ? '' : '<button class="link" data-do="leave">Byt lag eller roll</button>'}`;
+    const html = `${mod.player(state, link.now())}${locked ? '' : '<button class="link" data-do="leave">Byt lag eller roll</button>'}`;
+    if (mod.css) paint(app, html); else app.innerHTML = html;
     // Spel som ritar behöver hålla reda på ett drag som pågår när sidan ritas om.
     mod.after?.(app, state, link);
     return;
