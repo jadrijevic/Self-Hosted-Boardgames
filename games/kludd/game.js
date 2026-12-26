@@ -10,7 +10,7 @@
 //   wait (vem ritar?) -> look (fem sekunder) -> draw -> done
 
 import { CATS, SAKER } from '../../public/kludd-bilder.js';
-import { BLOTS, blotById, line } from '../../public/kludd-repliker.js';
+import { BLOTS, QUIPS, blotById, line } from '../../public/kludd-repliker.js';
 import { draw as lottery, pick, ranking, remember, shuffle } from '../kit.js';
 import { ljus } from '../ljus.js';
 
@@ -31,7 +31,7 @@ export const SPLAT_MS = 5_000;
 export const GUESS_MS = 45_000;
 export const REGRET_MS = 3_000; // när allt är svarat finns det tid att ändra sig
 export const FIRST_MS = 4_500; // bilden som kedjan började med
-export const FRAME_MS = 5_500; // varje teckning
+export const FRAME_MS = 7_000; // varje teckning: den ritas upp, och sedan säger konstkritikern sitt
 export const ANSWER_MS = 25_000; // svaret står kvar så länge, om ingen trycker sig vidare
 export const SCORE_MS = 14_000;
 export const OPTIONS = 6; // svar att välja bland för varje del
@@ -208,10 +208,16 @@ const right = (s, p) => cats(s).filter((c) => p.answers[c] === p.picture[c]).len
 // Kedjan på plattan: bilden, teckningarna en i taget, och sist det laget såg.
 const framesOf = (p) => ['start', ...p.drawings.map((d, i) => (d ? i : null)).filter((i) => i != null), 'answer'];
 const shown = (s) => drawn(s)[s.show.paper];
-function beginFrame(s, paper, frame, now) {
+function beginFrame(room, paper, frame, now, rng) {
+  const s = room.kludd;
   s.show = { paper, frame };
   const p = shown(s);
   const kind = framesOf(p)[frame];
+  const d = p.drawings[kind];
+  if (d) { // kritikern säger något som inte har sagts på länge
+    [{ id: d.quip }] = lottery(room, 'kludd-kritik', QUIPS.filter((q) => (q.blot ?? null) === d.blot), 1, rng);
+    remember(room, 'kludd-kritik', d.quip);
+  }
   enter(s, 'show', now, kind === 'start' ? FIRST_MS : kind === 'answer' ? ANSWER_MS : FRAME_MS);
   if (kind !== 'answer') return;
   const n = right(s, p);
@@ -289,11 +295,11 @@ function advance(room, now, rng) {
       return null;
     case 'blot': closeBlots(room, now, rng); return null;
     case 'splat': beginLink(room, 1, now); return null;
-    case 'guess': beginFrame(s, 0, 0, now); return null;
+    case 'guess': beginFrame(room, 0, 0, now, rng); return null;
     case 'show': {
       const { paper, frame } = s.show;
-      if (frame < framesOf(shown(s)).length - 1) beginFrame(s, paper, frame + 1, now);
-      else if (paper < drawn(s).length - 1) beginFrame(s, paper + 1, 0, now);
+      if (frame < framesOf(shown(s)).length - 1) beginFrame(room, paper, frame + 1, now, rng);
+      else if (paper < drawn(s).length - 1) beginFrame(room, paper + 1, 0, now, rng);
       else score(room, now);
       return null;
     }
@@ -407,13 +413,13 @@ export function view(room, ctx) {
     out.show = {
       paper: s.show.paper, papers: drawn(s).length, round: s.round, frame: s.show.frame, frames: frames.length, kind: kind === 'answer' || kind === 'start' ? kind : 'sheet',
       team: p.team, picture: p.picture, cats: cats(s),
-      sheets: seen.map((i) => ({ i, ...sheet(p.drawings[i]), hearts: p.drawings[i].hearts.length, mine: ctx.device ? p.drawings[i].hearts.includes(ctx.device.id) : false })),
+      sheets: seen.map((i) => ({ i, ...sheet(p.drawings[i]), quip: p.drawings[i].quip, hearts: p.drawings[i].hearts.length, mine: ctx.device ? p.drawings[i].hearts.includes(ctx.device.id) : false })),
       ...(kind === 'answer' ? { answers: p.answers, right: right(s, p) } : {}),
     };
   }
   if (s.step === 'score') {
     out.points = s.points;
-    out.favs = s.favs.map((f) => { const d = s.papers.find((p) => p.id === f.paper).drawings[f.i]; return { ...f, sheet: sheet(d), hearts: d.hearts.length }; });
+    out.favs = s.favs.map((f) => { const p = s.papers.find((x) => x.id === f.paper); const d = p.drawings[f.i]; return { ...f, picture: p.picture, sheet: sheet(d), hearts: d.hearts.length }; });
   }
   return out;
 }

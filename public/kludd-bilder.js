@@ -4,6 +4,7 @@
 //
 // Allt ritas på en yta av 400 gånger 400, med plats för höga hattar ovanför. Den som åker sitter mitt i bilden med
 // huvudet kring (200, 128) och högra handen vid (292, 178). hat säger var hatten sitter när huvudet har en annan form.
+// Långa namn har ett mjukt bindestreck (\\u00AD) där de får delas.
 
 const INK = '#221E2B';
 const f = (d, fill, w = 6) => `<path d="${d}" fill="${fill}" stroke="${INK}" stroke-width="${w}"/>`;
@@ -65,10 +66,10 @@ const WHO = [
     art: tube('M156 222Q130 230 124 252', '#4A4452') + f('M200 168c14-10 34-2 36 14c18 2 24 22 14 34c14 12 8 34-8 38c0 18-18 28-32 20c-8 14-32 14-40 0c-16 6-34-4-32-20c-16-6-20-28-6-38c-8-14 0-32 16-34c4-16 24-24 52-14Z', '#FFF9EF') + tube('M244 214Q274 214 290 184', '#4A4452')
       + f('M160 118C138 112 126 120 126 130C136 144 152 142 162 134ZM240 118C262 112 274 120 274 130C264 144 248 142 238 134Z', '#4A4452') + f('M200 86C234 86 242 108 238 132C234 162 222 178 200 178C178 178 166 162 162 132C158 108 166 86 200 86Z', '#4A4452')
       + f('M160 108c-14-6-14-26 2-30c0-14 20-20 30-10c8-8 26-6 30 6c16 0 24 18 16 28c-2 12-18 16-26 8c-8 8-22 6-26-2c-8 8-22 8-26 0Z', '#FFF9EF') + dot(183, 126, 11, '#fff') + dot(217, 126, 11, '#fff') + dot(185, 128, 6) + dot(215, 128, 6) + e(193, 153, 3, 4, '#fff', 0) + e(207, 153, 3, 4, '#fff', 0) + l('M190 164Q200 170 210 164', 4, '#fff') },
-  { id: 'blackfisk', name: 'Bläckfisk', say: 'en bläckfisk', leg: '#B065D6', hat: [200, 62, 1.05],
+  { id: 'blackfisk', name: 'Bläck\u00ADfisk', say: 'en bläckfisk', leg: '#B065D6', hat: [200, 62, 1.05],
     art: tube('M150 216C112 220 100 252 122 262', '#B065D6', 18) + tube('M160 236C140 262 128 284 142 298', '#B065D6', 18) + tube('M240 236C262 262 272 284 258 298', '#B065D6', 18) + tube('M182 244C176 268 170 286 176 302', '#B065D6', 18) + tube('M218 244C224 268 230 286 224 302', '#B065D6', 18) + tube('M246 212C276 220 290 206 292 184', '#B065D6', 18)
       + f('M200 54C262 54 272 112 260 162C254 196 256 240 200 240C144 240 146 196 140 162C128 112 138 54 200 54Z', '#B065D6') + e(158, 92, 9, 7, '#C98BE6', 0) + e(246, 108, 7, 6, '#C98BE6', 0) + e(236, 84, 6, 5, '#C98BE6', 0) + eyes(138, 24, 10) + cheeks(162, 44, '#FF8FC2') + e(200, 172, 10, 11, '#6D2F8F', 5) },
-  { id: 'snogubbe', name: 'Snögubbe', say: 'en snögubbe', leg: '#FFFFFF', hat: [200, 82, 1],
+  { id: 'snogubbe', name: 'Snö\u00ADgubbe', say: 'en snögubbe', leg: '#FFFFFF', hat: [200, 82, 1],
     art: l('M150 214L112 236M126 228l-12-10M124 230l-4 14', 7) + e(200, 238, 62, 62, '#fff') + l('M250 214L292 182M282 190l2-16', 7) + e(200, 128, 50, 48, '#fff') + dot(200, 208, 6) + dot(200, 232, 6) + dot(200, 256, 6)
       + eye(182, 116) + eye(218, 116) + f('M200 126L246 138L200 144Z', '#FF8A2B', 5) + dot(178, 150, 3.5) + dot(188, 157, 3.5) + dot(200, 160, 3.5) + dot(212, 157, 3.5) + dot(222, 150, 3.5) + tube('M158 170Q200 190 242 170', '#E5483B', 13) + tube('M228 178L236 214', '#E5483B', 13) },
   { id: 'robot', name: 'Robot', say: 'en robot', leg: '#9FB4C7', hat: [200, 80, 1.04],
@@ -92,7 +93,7 @@ const RIDE = [
   { id: 'bat', name: 'Båt', say: 'i en båt',
     art: l('M92 262V128', 9) + f('M88 130L88 236L34 236Z', '#fff') + f('M96 126L118 136L96 146Z', '#E5483B', 4) + f('M48 262H352Q338 338 282 338H116Q62 338 48 262Z', '#E5483B') + l('M60 290H340', 8, '#fff') + e(140, 312, 9, 9, '#BFE9FF', 4) + e(200, 312, 9, 9, '#BFE9FF', 4) + e(260, 312, 9, 9, '#BFE9FF', 4)
       + f('M16 334q23-18 46 0t46 0t46 0t46 0t46 0t46 0t46 0t46 0V372H16Z', '#59B6EC') },
-  { id: 'skateboard', name: 'Skateboard', say: 'på skateboard', back: true,
+  { id: 'skateboard', name: 'Skate\u00ADboard', say: 'på skateboard', back: true,
     art: wheel(130, 354, 16, '#FFC531', 4) + wheel(270, 354, 16, '#FFC531', 4) + f('M62 312Q74 334 104 334H296Q326 334 338 312L350 320Q336 348 300 348H100Q64 348 50 320Z', '#B065D6') + l('M30 330H8M34 348H14M40 312H20', 5) },
   { id: 'traktor', name: 'Traktor', say: 'på en traktor',
     art: l('M282 236V186', 14) + l('M282 236V188', 5, '#9AA3B5') + f('M150 254H330Q338 254 338 264V326H132V286Z', '#E5483B') + l('M292 270H326M292 284H326M292 298H326', 5) + f('M178 254L186 232H238L246 254Z', '#E5483B') + wheel(112, 302, 64, '#FFC531', 12) + l('M112 260V274M112 330V344M70 302H84M140 302H154', 5) + wheel(304, 334, 34, '#FFC531', 7) + e(334, 262, 8, 8, '#FFF3B0', 5) },
@@ -113,14 +114,14 @@ const RIDE = [
 // Det på huvudet: nederkanten ligger i (0, 0).
 const HAT = [
   { id: 'krona', name: 'Krona', say: 'med krona', art: f('M-46 6L-54 -50L-26 -26L0 -62L26 -26L54 -50L46 6Q0 18 -46 6Z', '#FFC531') + dot(-54, -52, 7, '#E5483B') + dot(0, -64, 7, '#59B6EC') + dot(54, -52, 7, '#E5483B') + l('M-46 -6Q0 6 46 -6', 4) },
-  { id: 'kock', name: 'Kockmössa', say: 'med kockmössa', art: f('M-40 -24C-74 -30 -70 -72 -40 -70C-34 -94 34 -94 40 -70C70 -72 74 -30 40 -24Z', '#fff') + f('M-42 -30Q0 -18 42 -30V6Q0 18 -42 6Z', '#fff') + l('M-16 -52V-30M16 -52V-30', 4, '#B9C2D4') },
-  { id: 'cowboy', name: 'Cowboyhatt', say: 'med cowboyhatt', art: f('M-84 -16C-60 20 60 20 84 -16C60 -6 44 -6 40 -8C44 -60 28 -76 14 -70Q0 -62 -14 -70C-28 -76 -44 -60 -40 -8C-44 -6 -60 -6 -84 -16Z', '#B5702B') + l('M-40 -18Q0 -6 40 -18', 9, '#6B3F14') },
-  { id: 'tomte', name: 'Tomteluva', say: 'med tomteluva', art: f('M-46 0C-44 -50 -6 -84 40 -76C66 -72 78 -52 76 -34C58 -54 44 -44 46 0Z', '#E5483B') + e(76, -30, 13, 13, '#fff') + f('M-50 -12Q-56 12 -44 14Q0 26 44 14Q56 12 50 -12Q0 2 -50 -12Z', '#fff') },
+  { id: 'kock', name: 'Kock\u00ADmössa', say: 'med kockmössa', art: f('M-40 -24C-74 -30 -70 -72 -40 -70C-34 -94 34 -94 40 -70C70 -72 74 -30 40 -24Z', '#fff') + f('M-42 -30Q0 -18 42 -30V6Q0 18 -42 6Z', '#fff') + l('M-16 -52V-30M16 -52V-30', 4, '#B9C2D4') },
+  { id: 'cowboy', name: 'Cowboy\u00ADhatt', say: 'med cowboyhatt', art: f('M-84 -16C-60 20 60 20 84 -16C60 -6 44 -6 40 -8C44 -60 28 -76 14 -70Q0 -62 -14 -70C-28 -76 -44 -60 -40 -8C-44 -6 -60 -6 -84 -16Z', '#B5702B') + l('M-40 -18Q0 -6 40 -18', 9, '#6B3F14') },
+  { id: 'tomte', name: 'Tomte\u00ADluva', say: 'med tomteluva', art: f('M-46 0C-44 -50 -6 -84 40 -76C66 -72 78 -52 76 -34C58 -54 44 -44 46 0Z', '#E5483B') + e(76, -30, 13, 13, '#fff') + f('M-50 -12Q-56 12 -44 14Q0 26 44 14Q56 12 50 -12Q0 2 -50 -12Z', '#fff') },
   { id: 'cylinder', name: 'Hög hatt', say: 'med hög hatt', art: f('M-36 -4L-40 -86Q0 -96 40 -86L36 -4Z', '#3A3440') + l('M-37 -22Q0 -12 37 -22', 12, '#E5483B') + f('M-70 -8Q0 -22 70 -8Q74 8 0 14Q-74 8 -70 -8Z', '#3A3440') + l('M-36 -9Q0 -2 36 -9', 4) },
-  { id: 'party', name: 'Partyhatt', say: 'med partyhatt', art: f('M-36 6L0 -88L36 6Q0 18 -36 6Z', '#59B6EC') + l('M-28 -14Q-4 -6 20 -34M-18 -42Q0 -38 10 -58', 7, '#FFC531') + e(0, -90, 13, 13, '#FF7EB6') },
-  { id: 'propeller', name: 'Propellermössa', say: 'med propellermössa', art: l('M0 -56V-78', 7) + f('M0 -78C-20 -96 -62 -94 -64 -82C-60 -70 -22 -68 0 -78C22 -88 60 -90 64 -78C60 -66 20 -62 0 -78Z', '#57B26A', 5) + f('M-48 6C-48 -78 48 -78 48 6Q0 18 -48 6Z', '#FFC531') + p('M0 -54C22 -54 42 -34 45 3Q22 9 14 10C18 -20 12 -46 0 -54Z', '#E5483B') + l('M0 -56C-14 -40 -18 -14 -14 10M0 -56C14 -40 18 -14 14 10', 4) + e(0, -58, 7, 7, '#57B26A', 5) },
-  { id: 'viking', name: 'Vikingahjälm', say: 'med vikingahjälm', art: f('M-42 -20C-76 -22 -90 -52 -76 -80C-68 -58 -56 -52 -38 -48ZM42 -20C76 -22 90 -52 76 -80C68 -58 56 -52 38 -48Z', '#FFF1CF') + f('M-48 6C-48 -72 48 -72 48 6Q0 18 -48 6Z', '#AEB9CB') + f('M-50 -8Q0 4 50 -8V8Q0 22 -50 8Z', '#F2B134', 5) + l('M0 -54V0', 8, '#F2B134') },
-  { id: 'kruka', name: 'Blomkruka', say: 'med en blomkruka på huvudet', art: l('M0 -44V-82', 7, '#3F9A4B') + f('M0 -58C-20 -76 -34 -68 -32 -58C-22 -48 -8 -50 0 -58Z', '#57B26A', 4) + e(-12, -92, 10, 10, '#FF7EB6', 4) + e(12, -92, 10, 10, '#FF7EB6', 4) + e(-8, -108, 10, 10, '#FF7EB6', 4) + e(10, -106, 10, 10, '#FF7EB6', 4) + dot(1, -98, 7, '#FFC531') + f('M-34 -34H34L26 8Q0 16 -26 8Z', '#D9722A') + f('M-42 -48H42V-30H-42Z', '#D9722A') },
+  { id: 'party', name: 'Party\u00ADhatt', say: 'med partyhatt', art: f('M-36 6L0 -88L36 6Q0 18 -36 6Z', '#59B6EC') + l('M-28 -14Q-4 -6 20 -34M-18 -42Q0 -38 10 -58', 7, '#FFC531') + e(0, -90, 13, 13, '#FF7EB6') },
+  { id: 'propeller', name: 'Propeller\u00ADmössa', say: 'med propellermössa', art: l('M0 -56V-78', 7) + f('M0 -78C-20 -96 -62 -94 -64 -82C-60 -70 -22 -68 0 -78C22 -88 60 -90 64 -78C60 -66 20 -62 0 -78Z', '#57B26A', 5) + f('M-48 6C-48 -78 48 -78 48 6Q0 18 -48 6Z', '#FFC531') + p('M0 -54C22 -54 42 -34 45 3Q22 9 14 10C18 -20 12 -46 0 -54Z', '#E5483B') + l('M0 -56C-14 -40 -18 -14 -14 10M0 -56C14 -40 18 -14 14 10', 4) + e(0, -58, 7, 7, '#57B26A', 5) },
+  { id: 'viking', name: 'Vikinga\u00ADhjälm', say: 'med vikingahjälm', art: f('M-42 -20C-76 -22 -90 -52 -76 -80C-68 -58 -56 -52 -38 -48ZM42 -20C76 -22 90 -52 76 -80C68 -58 56 -52 38 -48Z', '#FFF1CF') + f('M-48 6C-48 -72 48 -72 48 6Q0 18 -48 6Z', '#AEB9CB') + f('M-50 -8Q0 4 50 -8V8Q0 22 -50 8Z', '#F2B134', 5) + l('M0 -54V0', 8, '#F2B134') },
+  { id: 'kruka', name: 'Blom\u00ADkruka', say: 'med en blomkruka på huvudet', art: l('M0 -44V-82', 7, '#3F9A4B') + f('M0 -58C-20 -76 -34 -68 -32 -58C-22 -48 -8 -50 0 -58Z', '#57B26A', 4) + e(-12, -92, 10, 10, '#FF7EB6', 4) + e(12, -92, 10, 10, '#FF7EB6', 4) + e(-8, -108, 10, 10, '#FF7EB6', 4) + e(10, -106, 10, 10, '#FF7EB6', 4) + dot(1, -98, 7, '#FFC531') + f('M-34 -34H34L26 8Q0 16 -26 8Z', '#D9722A') + f('M-42 -48H42V-30H-42Z', '#D9722A') },
   { id: 'kastrull', name: 'Kastrull', say: 'med en kastrull på huvudet', art: l('M44 -38H112', 17) + l('M46 -38H110', 6, '#6B4A34') + f('M-48 6V-58Q0 -70 48 -58V6Q0 18 -48 6Z', '#AEB9CB') + e(0, -58, 48, 10, '#C9D3E2') + p('M-36 -38Q-34 -8 -26 4L-38 2Q-42 -20 -36 -38Z', '#E4EBF5') },
 ];
 
@@ -135,7 +136,7 @@ const THING = [
   { id: 'trumpet', name: 'Trumpet', say: 'en trumpet', art: `<g transform="rotate(-24)">${f('M-22 -10H46L74 -34V30L46 8H-22Z', '#FFC531')}${f('M6 8H34V26Q34 32 28 32H12Q6 32 6 26Z', '#FFC531', 5)}${l('M8 -10V-24M20 -10V-24M32 -10V-24', 7)}${f('M-32 -10H-20V8H-32Z', '#FFE9A8', 4)}</g>` + l('M84 -58l14-10M88 -36h18M78 -78l6-16', 5) },
   { id: 'pizza', name: 'Pizza', say: 'en pizzabit', art: f('M0 24L-42 -72Q0 -98 44 -70Z', '#FFD257') + f('M-50 -74Q0 -112 52 -72Q56 -54 42 -58Q0 -84 -40 -60Q-56 -58 -50 -74Z', '#D98E3F') + e(-10, -48, 11, 11, '#E5483B', 4) + e(18, -42, 11, 11, '#E5483B', 4) + e(2, -16, 9, 9, '#E5483B', 4) + l('M-24 -34v18M16 -14v18', 6, '#FFD257') },
   { id: 'blomma', name: 'Blomma', say: 'en blomma', art: l('M0 26C-6 -20 8 -50 6 -84', 7, '#3F9A4B') + f('M2 -14C22 -38 40 -34 42 -26C38 -8 18 -4 2 -14Z', '#57B26A', 4) + [0, 60, 120, 180, 240, 300].map((a) => `<g transform="translate(6 -102) rotate(${a})">${e(0, -24, 12, 17, '#fff', 5)}</g>`).join('') + e(6, -102, 13, 13, '#FFC531', 5) },
-  { id: 'borste', name: 'Tandborste', say: 'en tandborste', art: `<g transform="rotate(14)">${f('M-8 34L-6 -84Q-6 -128 6 -128Q14 -128 14 -116L8 34Q0 42 -8 34Z', '#4FC3B5')}${f('M12 -122H36V-80H12Z', '#fff', 5)}${l('M14 -108H34M14 -94H34', 3)}</g>` + e(56, -120, 9, 9, '#DFF4FF', 4) + e(70, -98, 6, 6, '#DFF4FF', 4) },
+  { id: 'borste', name: 'Tand\u00ADborste', say: 'en tandborste', art: `<g transform="rotate(14)">${f('M-8 34L-6 -84Q-6 -128 6 -128Q14 -128 14 -116L8 34Q0 42 -8 34Z', '#4FC3B5')}${f('M12 -122H36V-80H12Z', '#fff', 5)}${l('M14 -108H34M14 -94H34', 3)}</g>` + e(56, -120, 9, 9, '#DFF4FF', 4) + e(70, -98, 6, 6, '#DFF4FF', 4) },
 ];
 
 // Platsen: det bakom figuren, uppe till vänster eller över hela bilden.
@@ -235,9 +236,16 @@ export function artist(i, mode, color) {
   return svg('20 0 160 146', `<g class="kl-huvud">${i % 4 === 1 ? FRISYR[1](har) : ''}${e(100, 96, 46, 46, hy)}${i % 4 === 1 ? FRISYR[0](har) : FRISYR[i % 4](har)}${i % 5 === 3 ? SKAGG(har) : ''}${e(66, 110, 8, 5, '#FF8FA3', 0)}${e(134, 110, 8, 5, '#FF8FA3', 0)}${see}${glas && mode !== 'look' ? l('M98 92h4', 4) + `<circle cx="82" cy="92" r="16" fill="none" stroke="${INK}" stroke-width="4"/><circle cx="118" cy="92" r="16" fill="none" stroke="${INK}" stroke-width="4"/>` : ''}${mun}${l('M112 22l8-14', 9)}${f('M50 64C28 40 78 8 122 18C166 26 172 58 150 66C120 54 82 54 50 64Z', color)}</g>`, `kl-artist m-${mode}`);
 }
 
-// Figurerna i förklaringen: ögonen som tittar, pennan som ritar och mobilen som går vidare.
-export const STEPS = [
-  { text: 'Titta i fem sekunder', art: svg('0 0 200 150', e(62, 72, 48, 56, '#fff') + e(140, 72, 48, 56, '#fff') + `<g class="kl-pupill">${dot(66, 78, 20)}${dot(136, 78, 20)}${dot(74, 70, 7, '#fff')}${dot(144, 70, 7, '#fff')}</g>`) },
-  { text: 'Rita ur minnet', art: svg('0 0 200 150', l('M16 118C30 74 52 74 48 104C44 130 66 128 72 98C78 70 98 76 92 104C88 126 108 126 116 106', 8, '#E5483B') + `<g class="kl-penna" transform="translate(116 104) rotate(38)">${f('M-12 -22L0 0L12 -22V-104H-12Z', '#FFD83D')}${f('M-12 -22L0 0L12 -22Z', '#FFE3C7', 5)}${p('M-4 -8L0 0L4 -8Z', INK)}${f('M-12 -104V-120Q0 -128 12 -120V-104Z', '#FF7EB6', 5)}</g>`) },
-  { text: 'Skicka vidare', art: svg('0 0 200 150', `<g transform="rotate(-8 70 76)">${f('M44 14H96Q104 14 104 22V130Q104 138 96 138H44Q36 138 36 130V22Q36 14 44 14Z', '#3A3440')}${f('M44 26H96V122H44Z', '#fff', 4)}${l('M56 92C60 56 72 60 70 84C70 100 82 98 86 60', 5, '#2F86D6')}</g>` + l('M122 76H180M160 52L186 76L160 100', 11, '#57B26A')) },
-];
+// Konstkritikern: en katt med monokel som har sett allt förut.
+export const critic = (cls = '') => svg('6 4 188 190', [
+  f('M42 82L32 16L88 48ZM158 82L168 16L112 48Z', '#8B84A6'), p('M50 68L44 36L74 50ZM150 68L156 36L126 50Z', '#FFB3BF'),
+  f('M100 40C150 40 172 72 170 106C168 144 138 162 100 162C62 162 32 144 30 106C28 72 50 40 100 40Z', '#A7A0C0'),
+  p('M100 112C126 102 146 118 142 136C136 154 116 158 100 158C84 158 64 154 58 136C54 118 74 102 100 112Z', '#fff'),
+  e(68, 100, 19, 16, '#fff', 5) + dot(72, 105, 7.5) + f('M48 101C48 78 88 78 88 101Q68 94 48 101Z', '#8B84A6', 5),
+  e(132, 100, 19, 18, '#fff', 5) + dot(129, 104, 8) + f('M112 98C112 78 152 78 152 98Q132 88 112 98Z', '#8B84A6', 5),
+  `<circle cx="132" cy="100" r="30" fill="#BFE9FF" fill-opacity=".3" stroke="#D9A520" stroke-width="8"/>` + l('M160 112Q176 142 158 176', 4, '#D9A520'),
+  l('M50 68Q66 62 80 70', 7) + `<g class="kl-bryn">${l('M112 58Q132 44 154 58', 8)}</g>`,
+  f('M91 120h18l-9 11Z', '#FF7E9B', 4) + l('M100 131v7M100 138Q88 150 76 142M100 138Q112 146 124 138', 5),
+  l('M50 126L18 119M50 136L18 141M150 128L184 121M150 138L182 144', 4),
+  f('M100 172L62 154V192L100 178L138 192V154Z', '#E5342B', 5) + e(100, 173, 9, 10, '#B7221C', 5),
+].join(''), cls);
