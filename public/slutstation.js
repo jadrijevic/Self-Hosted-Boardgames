@@ -415,7 +415,7 @@ function race(s, g, at, small = false) {
     return `<div class="ss-lane" style="--c:${col(s, t.id)};--x0:${b0 / max};--x1:${b1 / max};--n0:${b0};--n1:${b1};--i:${i}">
       <span class="ss-ln">${lag(s, t.id)}</span><div class="ss-track"><div class="ss-rt">${top > 0 && b1 === top ? '<em>👑</em>' : ''}${TRAIN_C}</div></div><b class="ss-rn"></b></div>`;
   }).join('');
-  return `<div class="ss-race${small ? ' small' : ''}" style="--p:${small ? 0 : at - g.now}ms"><p class="ss-kicker">Ställningen</p>${lanes}</div>`;
+  return `<div class="ss-race${small ? ' small' : ''}" data-over style="--p:${small ? 0 : at - g.now}ms"><p class="ss-kicker">Ställningen</p>${lanes}</div>`;
 }
 
 // ---- Passet och hemresan ----
