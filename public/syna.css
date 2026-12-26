@@ -1,7 +1,7 @@
 /* Syna: en auktion på en gammal teater. Storbilden mäts i --u, mobilen i px.
    Rörelserna använder bara transform och opacity, så att de går jämnt också på en gammal surfplatta. */
-@font-face{font-family:Limelight;src:url(/limelight.woff2) format("woff2");font-display:block}
-body[data-spel=syna]{--guld:#F2C14E;--gradde:#FFF3DC;--natt:#1D0309;--vin:#3A0614;--titel:Limelight,Georgia,serif}
+@font-face{font-family:"Syna Titel";src:url(/syna.woff2) format("woff2");font-display:block}
+body[data-spel=syna]{--guld:#F2C14E;--gradde:#FFF3DC;--natt:#1D0309;--vin:#3A0614;--titel:"Syna Titel",Georgia,serif}
 .stage.ingame[data-spel=syna]{background:#1D0309}
 
 /* ---- scenen ---- */

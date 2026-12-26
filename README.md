@@ -1,43 +1,32 @@
 # Self-Hosted-Boardgames
 
-Egna sällskapsspel som körs på en server hemma och spelas i mobilens webbläsare. Man skannar en QR-kod och är med, utan app och utan konto. Första spelet är Syna.
+Egna sällskapsspel som körs på en server hemma och spelas i mobilens webbläsare, med en surfplatta på bordet. Man skannar en QR-kod och är med, utan app och utan konto.
 
 ## Läget just nu
 
-Syna går att spela från start till slut: lobby, sex ronder, final och resultat. Spelet är installerat på Unraid, och installationens kontroll går igenom. Inget är provspelat med människor ännu, och ingen riktig mobil har anslutit över wifi.
+Spelen är installerade på Unraid och spelas av familjen. Slutstation och Låtlinjen är spelade flera gånger. Syna är omgjort från grunden till en öppen auktion och är inte provspelat med människor i den formen.
 
 Det här fungerar:
 
 - Startsida som länkar till allt och visar hur kvällen startas (`/start`). Det är den enda adressen att minnas.
 - Värden väljer spel överst på värdsidan. Storbilden visar det valda spelets namn i lobbyn.
 - Omröstning om spelet: i lobbyn röstar varje mobil på ett spel, och storbilden visar en prick per röst i lagets färg. Värden stänger röstningen med tio sekunders nedräkning. Flest röster vinner; vid lika lottar servern och ett lyckohjul landar på det lottade spelet. Vem som röstade på vad syns inte.
+- Syna: en auktion på vad lagen klarar. Ett nummer ropas ut, lagen höjer varandra tills någon synar, och den som gapade störst får visa det på scenen. 31 nummer med kroppen, rösten och huvudet, varav flera för de yngsta. Två lag räcker. Reglerna står i `games/syna/REGLER.md`.
 - Grottan: alla lag samtidigt, gå djupare eller spring hem efter varje kort. Storbilden är en grotta i fackelsken med ljud, Hasse berättar vad som händer i stället för regeltext, och lagens val vänds samtidigt. Från andra expeditionen finns en guldstaty som bara går till ett lag som går hem ensamt. Hasse i husets högtalare och lamporna via Home Assistant. Reglerna står i `games/grottan/REGLER.md`.
 - Rummet svarar: lagen gissar hur många i rummet som har gjort något, sedan räcker alla upp handen. Reglerna står i `games/rummet/REGLER.md`.
 - Gubben: varje lag ritar en gubbe i tre delar med hemliga ord, och de andra lagen gissar orden. Gubbarna sparas i galleriet på `/galleri`. Reglerna står i `games/gubben/REGLER.md`.
 - Slutstation: ett tåg mot ett hemligt resmål, ledtrådar för 10, 8, 6, 4 och 2 poäng, och lagen drar i nödbromsen när de tror att de vet: tåget stannar medan laget svarar. Barnresor med bildbiljetter och vuxenresor med ledtrådar i tre trådar att resonera om, fakta om platsen och en uppgift som räknas ut för dagen. Kvällens program (Julafton 2026) har fyra bestämda resor med egna ledtrådar. Trådarna kommer en i taget i takt med rösten, och förklaras när tåget är framme. Efter varje resa i programmet kommer tre frågor på plats: en bild, ett tal och kartan. Blandat, bara vuxna eller bara barn. På storbilden rullar landskapet förbi över hela bilden, tåget bromsar in vid en nödbroms, och framme visas lagens svar ett i taget på en perrong med flipptavla. Ljud, och ställningen som tågrace. Konduktören i husets högtalare och lamporna i rummet via Home Assistant. Hemresan till familjens egna resmål efter slutställningen, och ett pass med en utmärkelse till varje lag. Efter varje resa en fråga på plats: peka på kartan, gissa året eller en låt (riktig musik via Home Assistant, annars en inbyggd melodi). Kvällens program har ett foto per resa som klarnar station för station och fyller storbilden när tåget är framme. Övriga resor får foton ur Wikipedia via Kiwix. Reglerna står i `games/slutstation/REGLER.md`.
 - Låtlinjen: en låt spelas i husets högtalare och lagen lägger den på rätt plats i en tidslinje, som i Hitster. Två sätt att spela: alla lag samtidigt i var sin linje, eller ett lag i taget medan de andra kan lägga en pollett på en annan plats och sno låten. Rätt artist bland fyra ger en pollett, och tre polletter köper en låt. 560 låtar från 1950-talet till 2025. Blandat, bara vuxna eller bara barn, och först till 6, 8 eller 10. Tempot är lugnt, snabbt eller hets, där laget i tur får kortare tid för varje låt i rad. En låt som har spelats kommer inte tillbaka förrän de andra har spelats. Utan högtalare står låten som text och lagen gissar året. Med familjens foton i stället för låtar gissar lagen året fotot togs och var. Reglerna står i `games/latlinjen/REGLER.md`.
 - Storbild med QR-kod och lagens status (`/scen`), för en eller flera surfplattor, tv eller projektor. Med ett gästnät inställt visar den två koder: först wifi, sedan spelet.
-- Mobilvy där man väljer lag, publik eller kontrollant (`/`). I lobbyn väljer varje lag sitt eget namn.
+- Mobilvy där man väljer lag eller publik (`/`). I lobbyn väljer varje lag sitt eget namn.
 - Värdvy bakom pinkod: antal lag (2–6), rätta ett lagnamn, ta bort mobiler, nollställ (`/admin`).
 - En mobil som tappar kontakten eller laddas om får tillbaka sin plats.
 - Läget sparas på disk och överlever en omstart.
-- Schemaläggaren för Syna: vilka lag som möts vid 2–6 lag.
-- Ronderna: uppdrag, hemliga bud, syn, nedräkning, resultat och poäng.
-- 18 uppdrag. 15 kräver inget material: fem var av sorterna kropp, röst och huvud. Svårigheten och budens spann är inte provade med människor.
-- Kontrollanten räknar godkända eller stoppar tiden från sin mobil.
-- Värden går vidare mellan stegen, kan byta uppdrag och kan lägga bud eller syna åt ett lag som saknar mobil.
-- Kvällen börjar med en övningsrond utan poäng och rekord, som lär ut bud och syn. Värden kan hoppa över den eller slå av den i lobbyn.
-- Värden kan ångra de senaste stegen och göra om ett försök. Kontrollanten kan börja om ett försök som startades av misstag.
-- Räcker inte tiden går värden till finalen i förtid. Spelade ronder räknas, och värdsidan säger om lagen har tävlat lika många gånger.
-- Servern för en händelselogg: en rad per steg med tid, uppdrag, bud, syn och resultat. `/logg` visar den som text, med tid per steg och bud mot resultat för varje kväll.
-- Medan ett lags bud eller syn är hemligt kan dess mobiler inte byta lag. Under spelet kan ingen ny bli kontrollant så länge det finns en.
-- Dubbla poäng och dold ställning i sista varvet, gemensam final och slutresultat.
-- Rekordboken: bästa resultat per uppdrag sparas mellan kvällarna.
-- Husets röst på storbilden läser upp uppdraget med webbläsarens talsyntes. Den slås på med knappen i lobbyn.
-- Mobilen visar allt som storbilden visar: uppdrag, ämne, bud, syn, klocka, rondens poäng och ställning. Spelet går att spela utan storbild, och då läser värden upp uppdraget från sin sida.
+- Servern för en händelselogg: en rad per steg med tid, bud, syn och resultat. `/logg` visar den som text, med tid per steg för varje kväll.
+- Rekordboken: högsta klarade bud per nummer i Syna sparas mellan kvällarna.
+- Husets röst läser upp det som händer, i webbläsaren där den har talsyntes och annars i husets högtalare.
+- Mobilen visar allt som storbilden visar. Spelen går att spela utan storbild, och då läser värden upp från sin sida.
 - Installation på Unraid med en rad, och uppdatering varje timme som aldrig startar om mitt i ett spel.
-
-Inte byggt ännu: publikens satsningar, omplanering när ett lag hoppar av mitt i spelet, uppdragen Baklänges, Minnet och Gubben, en egen vy för rekordboken och https. Reglerna står i [games/syna/REGLER.md](games/syna/REGLER.md).
 
 ## Så hänger det ihop
 
@@ -46,7 +35,7 @@ Servern äger hela spelläget. Mobilerna skickar avsikter över en WebSocket ("v
 | Mapp | Innehåll |
 |---|---|
 | `server/` | Webbserver, WebSocket-synk och spelläget för kvällen (`room.js`). Delas av alla spel. |
-| `games/syna/` | Det som bara gäller Syna: regler, spelmotor, uppdrag, schemaläggare, simuleringar. |
+| `games/<spel>/` | Det som bara gäller ett spel: reglerna, spelmotorn och innehållet. `games/kit.js` är det spelen delar. |
 | `public/` | Sidorna för mobil, storbild och värd. Ren HTML och JavaScript, inget byggsteg. |
 | `deploy/` | Det som behövs på Unraid: compose-filen, installations- och uppdateringsskriptet och kontrollen. Följer med avbilden. |
 | `test/` | Tester som körs med `npm test`. `test/stubs/` är en låtsas-docker för skripten. |
@@ -69,7 +58,7 @@ Startsidan `/start` är den enda adressen att minnas. På Unraid öppnas den ock
 
 1. Öppna `/scen` på surfplattan och tryck på skärmen. Då blir den helskärm, hålls tänd och får spela ljud. Fler plattor går bra: den första låter, de andra är tysta.
 2. Öppna värdpanelen från surfplattans meny (tryck på strecket längst upp), eller skanna startsidans kod och styr från en mobil. Med en dator öppnas värdsidan i ett eget fönster.
-3. Lagen skannar koden på storbilden och väljer lag. En person väljer kontrollant.
+3. Lagen skannar koden på storbilden och väljer lag. Den som inte vill spela väljer att titta på.
 4. Värden trycker Starta spelet.
 
 Efter kvällen, eller efter ett provspel, finns händelseloggen på `/logg`, med en länk från startsidan. Den visar hur lång tid varje steg tog, vad lagen budade och vad de klarade. Texten går att markera och klistra in där den ska läsas.
@@ -165,7 +154,7 @@ Skärmlåset i mobilen kräver https. Det löses med en omvänd proxy framför c
 npm test
 ```
 
-Testerna täcker spelläget, schemaläggaren, spelmotorn för Syna (poäng, hemliga bud, en hel kväll), vad mobilen och värden ser i varje steg och prov med riktiga WebSocket-klienter mot en riktig server. Varje uppdrag kontrolleras för sig: budets gränser, tiden i texten och att ämnen och kontrollantens lappar når rätt skärmar. Ett slumpprov skickar 39 000 trasiga och giltiga meddelanden genom alla steg, övningsronden inräknad och med ångrade steg emellan, och kräver att spellogiken aldrig kastar ett undantag. Händelseloggen provas för sig: att en rad skrivs per steg, att inget hemligt står i den, att sammanfattningen räknar tiderna rätt också efter ett ångrande, och att servern fortsätter i samma fil efter en omstart.
+Testerna täcker spelläget, spelmotorerna, vad mobilen, storbilden och värden ser i varje steg, och prov med riktiga WebSocket-klienter mot en riktig server. Varje nummer i Syna kontrolleras för sig: buden, tiden i texten och att ord och ämnen når rätt skärmar. Ett slumpprov skickar tusentals trasiga och giltiga meddelanden genom alla spel och alla steg, och kräver att spellogiken aldrig kastar ett undantag. Händelseloggen provas för sig: att en rad skrivs per steg, att inget hemligt står i den, att sammanfattningen räknar tiderna rätt och att servern fortsätter i samma fil efter en omstart.
 
 Installations- och uppdateringsskripten körs i testerna mot en låtsas-docker som startar den riktiga servern. Docker och Unraid själva provas inte där. Avbilden byggs och provas som i drift av CI på varje pull request: 99:100, skrivskyddat filsystem, sidorna, WebSocket, läget på disk och att ett startat spel finns kvar efter en omstart. CI kör också installationsskriptet mot riktig Docker och Compose, med ett wifi-lösenord fullt av specialtecken, och kräver att det kommer fram oförändrat till containern. Unraid och Compose Manager provas inte.
 
@@ -173,11 +162,11 @@ Installations- och uppdateringsskripten körs i testerna mot en låtsas-docker s
 
 Skripten i `tools/storm/` provar spelen hårdare än testerna, från var sitt håll. `npm run storm` kör dem.
 
-- `scenarios.js` spelar tusentals kvällar genom spellogiken där allt krånglar: lag som inte svarar, mobiler som lämnar och byter lag, någon som tjuvkikar på motståndarens bud, en obehörig kontrollant, en värd som trycker fel och ångrar eller går till finalen i förtid, omstarter mitt i ett steg och klockor som hoppar. Efter varje meddelande kontrolleras att hemligheter är hemliga, också i händelseloggen, att ställningen är summan av rondernas poäng, att det sparade läget går att läsa tillbaka och att värden ensam kan ta kvällen i mål.
+- `scenarios.js` spelar tusentals kvällar genom spellogiken i alla spel, där allt krånglar: lag som inte svarar, mobiler som lämnar och byter lag, någon som tjuvkikar, en värd som trycker fel, omstarter mitt i ett steg, pauser och klockor som hoppar. Varje spel har en förare i `tools/storm/drivers/` som vet hur det spelas och vad som alltid ska gälla. Efter varje meddelande kontrolleras att hemligheter är hemliga, också i händelseloggen, att poängen stämmer, att det sparade läget går att läsa tillbaka och att värden ensam kan ta kvällen i mål. Ett spel i taget: `node tools/storm/scenarios.js 500 1 syna`.
 - `load.js` stormar en riktig server: tusentals hämtningar, 500 anslutningar på en gång, en flod av meddelanden, trasiga och för stora meddelanden, gissning av pinkoden, en hel kväll medan andra bråkar, och servern dödad femton gånger mitt i spelet.
 - `latlinjen.js` spelar Låtlinjen på båda sätten och visar hur många låtar och minuter en kväll tar, hur ofta det slutar lika i topp, hur ofta en låt blir snodd, om polletterna räcker och om platsen i turordningen spelar någon roll. Lagens kunnande där är antaganden, inte mätningar.
 - `slutstation.js` kör resor i Slutstation med nödbromsen och jämför med en modell av den gamla ordningen, där laget valde resmål först och bromsade sedan: resans längd, hur länge tåget står stilla, hur ofta ett lag tappar poäng på att knappa in svaret och hur länge det tittar i mobilen medan ledtrådar pågår. Lagens kunnande och fart där är antaganden, inte mätningar.
-- `balance.js` spelar kvällar med lag som budar och synar på olika sätt och visar om något sätt att spela vinner för lätt, hur ofta kvällen är avgjord i förväg, om schemat är rättvist, hur lång kvällen blir och vad som ändras om värden går till finalen i förtid. Lagens prestationer där är antaganden, inte mätningar.
+- `balance.js` spelar kvällar i Syna med lag som bjuder och synar på olika sätt och visar hur ofta någon synar, hur ofta det går vägen, om något knep vinner för lätt, hur ofta kvällen är öppen inför sista numret och hur lång den blir. Lagens prestationer där är antaganden, inte mätningar.
 
 De två första körs av CI på varje pull request och avslutar med fel om något inte håller. Fynden de har gett finns som tester i `test/storm.test.js`.
 
@@ -189,7 +178,7 @@ Servern skyddar sig mot en klient som bråkar: en förbindelse kan bara säga he
 
 ### Layout
 
-Layouten provas för sig i en riktig webbläsare, och av CI på varje pull request. Kontrollen ritar varje uppdrag i varje steg, plus de trängsta fallen med sex lag, och mäter att inget hamnar utanför bilden, att ingen text på storbilden är för liten och att typsnittet som följer med appen är laddat. Lobbyn provas med fyra och sex lag, med wifi-kod och utan, och startsidan provas på mobil och dator. Lokalt kräver den Python med Playwright och Chrome eller Chromium:
+Layouten provas för sig i en riktig webbläsare, och av CI på varje pull request. Kontrollen ritar varje spel i varje steg, plus de trängsta fallen med sex lag, och mäter att inget hamnar utanför bilden, att ingen text på storbilden är för liten och att typsnittet som följer med appen är laddat. Lobbyn provas med fyra och sex lag, med wifi-kod och utan, och startsidan provas på mobil och dator. Lokalt kräver den Python med Playwright och Chrome eller Chromium:
 
 ```
 python3 tools/layoutcheck/check.py

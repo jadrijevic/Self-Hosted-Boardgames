@@ -3,6 +3,7 @@
 // syna-repliker.js, som servern också läser när husets högtalare är vald.
 import { esc } from './common.js';
 import { buzz, konfetti, onceAt, pall, ring } from './kit.js';
+import { endButton } from './vy.js';
 import { line, units } from './syna-repliker.js';
 import * as L from './ljud.js';
 
@@ -330,7 +331,7 @@ export function after(app, s, link) {
 }
 
 // ---------------- värden ----------------
-export function admin(s, now) {
+export function admin(s, now, armed) {
   const g = s.syna;
   const NEXT = { intro: 'Upp med ridån', choose: 'Låt klubban välja', lot: 'Öppna auktionen', auction: g.bid ? 'Sälj nu' : 'Peka ut ett lag', sold: 'Vidare', vote: 'Vidare', ready: 'Kör!', countdown: 'Vidare', look: 'Göm sakerna', verdict: 'Nästa nummer' };
   const judged = ['play', 'verdict'].includes(g.step);
@@ -350,6 +351,5 @@ export function admin(s, now) {
       ${judged ? `<p class="lbl">Domen</p><div class="gtwo"><button class="btn ghost${g.made === true ? ' on' : ''}" data-do="verdict" data-made="1">De klarade det</button><button class="btn ghost${g.made === false ? ' on' : ''}" data-do="verdict" data-made="0">De klarade det inte</button></div>` : ''}
       ${['lot', 'auction'].includes(g.step) && !g.bid ? '<button class="btn ghost" data-do="redeal">Passar inte. Byt nummer</button>' : ''}</section>
     ${help ? `<section class="card"><h2>Lag utan mobil</h2>${help}</section>` : ''}
-    <section class="card"><h2>Ställningen</h2>${s.teams.map((t) => `<p><b>Lag ${esc(t.name)}</b> ${total(g, t.id)} poäng</p>`).join('')}
-      <button class="btn warn" data-do="endGame">Avsluta spelet</button></section>`;
+    <section class="card"><h2>Ställningen</h2>${s.teams.map((t) => `<p><b>Lag ${esc(t.name)}</b> ${total(g, t.id)} poäng</p>`).join('')}</section>${endButton(armed)}`;
 }

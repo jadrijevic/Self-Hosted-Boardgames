@@ -372,7 +372,7 @@ def main():
                         page.screenshot(path=str(SHOTS / f"{label.replace(' ', '-')}-{w}x{h}.png"), full_page=True)
                     page.context.close()
 
-            # Sist, eftersom det startar ett spel: värden ångrar ett steg med två tryck på riktiga knappar.
+            # Sist, eftersom det startar spel.
             host = open_page("/admin", 390, 844, "#pinform")
             host.fill("#pinform input", "1234")
             host.click("#pinform button")
@@ -444,46 +444,47 @@ def main():
             host.click("button[data-do=setGame][data-game=syna]")
             host.wait_for_selector("button.game.on[data-game=syna]")
 
+            # Syna med fingret på surfplattan: ridån upp, ett kort och en ändrad dom. Ingen har en mobil, så värden
+            # byter numret, bjuder och synar åt lagen.
             host.click("button[data-do=start]")
-            host.wait_for_selector("button[data-do=swapTask]")
-            undo = "button[data-do=undo]"
-            if host.query_selector(undo):
-                failures.append("värdsidan: ångra visas i spelets första steg")
+            table = browser.new_context(viewport={"width": 1180, "height": 820}, has_touch=True).new_page()
+            table.on("pageerror", lambda e: errors.append(f"/scen (Syna): {e}"))
+            table.goto(URL + "/scen")
+            table.tap("[data-stage=go]")
+            table.wait_for_selector(".sy-kort button")
+            table.wait_for_timeout(1200)  # korten delas ut
+            table.tap(".sy-kort button >> nth=1")
+            table.wait_for_selector(".sy-namn")
+            first = table.inner_text(".sy-namn")
+            host.click("button[data-do=redeal]")
+            table.wait_for_function("n => document.querySelector('.sy-namn') && document.querySelector('.sy-namn').innerText !== n", arg=first)
             host.click("button[data-do=next]")
-            host.wait_for_selector(undo)
-            want = "Ångra: tillbaka till uppdraget"
-            if host.inner_text(undo) != want:
-                failures.append(f"värdsidan: knappen säger {host.inner_text(undo)!r}")
-            host.click(undo)
-            if host.inner_text(undo) != "Säker? Tryck igen":
-                failures.append("värdsidan: första trycket på ångra ber inte om ett till")
-            host.click("button[data-do=bid] >> nth=0")
-            host.wait_for_function(f"document.querySelector('{undo}')?.textContent === '{want}'")
-            if host.query_selector("button[data-do=swapTask]"):
-                failures.append("värdsidan: ett tryck på ångra räckte")
-            host.click(undo)
-            host.click(undo)
-            host.wait_for_selector("button[data-do=swapTask]")
-            if host.query_selector(undo):
-                failures.append("värdsidan: ångra finns kvar efter att steget är ångrat")
+            host.click("button[data-do=raise][data-team=rod]")
+            host.click("button[data-do=call][data-team=bla]")
+            table.wait_for_selector(".sy.synad")
+            for _ in range(12):
+                if host.query_selector("button[data-do=verdict]"):
+                    break
+                host.click("button[data-do=next]")
+                host.wait_for_timeout(250)
+            host.click("button[data-do=verdict][data-made='1']")
+            table.wait_for_selector(".sy-stampel.guld")
+            table.wait_for_timeout(600)
+            table.tap("[data-stage=flip]")
+            table.wait_for_selector(".sy-stampel.dov")
+            if "+3" not in table.inner_text(".sy-fick") or "Blå" not in table.inner_text(".sy-fick"):
+                failures.append(f"surfplattan: den ändrade domen säger {table.inner_text('.sy-fick')!r}")
+            if SHOTS:
+                table.screenshot(path=str(SHOTS / "platta-syna-dom.png"))
+            table.context.close()
 
-            # Nödutgången till finalen kräver också två tryck, och ett tryck på något annat avbryter.
-            early = "button[data-do=toFinal]"
-            if SHOTS:
-                host.screenshot(path=str(SHOTS / "vard-ont-om-tid.png"), full_page=True)
-            host.click(early)
-            if host.inner_text(early) != "Säker? Tryck igen":
-                failures.append("värdsidan: första trycket på Gå till finalen nu ber inte om ett till")
-            host.click("button[data-do=swapTask]")
-            host.wait_for_function(f"document.querySelector('{early}')?.textContent === 'Gå till finalen nu'")
-            host.click(early)
-            host.click(early)
-            host.wait_for_selector("button[data-do=finalResult]")
-            if host.query_selector(early):
-                failures.append("värdsidan: nödutgången finns kvar under finalen")
-            failures += [f"värdsidan under finalen efter nödutgången: {b}" for b in host.evaluate(PAGE)["bad"]]
-            if SHOTS:
-                host.screenshot(path=str(SHOTS / "vard-finalen-i-fortid.png"), full_page=True)
+            # Att avsluta kräver två tryck, och ett tryck på något annat avbryter.
+            quit = "button[data-do=endGame]"
+            host.click(quit)
+            if host.inner_text(quit) != "Säker? Tryck igen":
+                failures.append("värdsidan: första trycket på Avsluta spelet ber inte om ett till")
+            host.click("button[data-do=verdict][data-made='1']")
+            host.wait_for_function(f"document.querySelector('{quit}')?.textContent === 'Avsluta spelet'")
 
             # Valet av spel och ritytan i Gubben, med riktiga knappar och ett riktigt finger.
             host.click("button[data-do=endGame]")

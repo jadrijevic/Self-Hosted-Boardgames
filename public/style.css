@@ -90,19 +90,8 @@ input{font:inherit;padding:10px 12px;border-radius:12px;border:2px solid var(--l
 .pill.role{background:#FFE7A3}
 .taskbig{font-size:calc(13*var(--u));font-weight:900;letter-spacing:-.02em;line-height:1}
 .tasktext{margin:0;font-size:calc(4.4*var(--u));font-weight:600;line-height:1.25;max-width:82vw}
-.taskline{margin:0;font-size:var(--min);font-weight:600;color:var(--muted);line-height:1.25;max-width:88vw;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .topic{margin:0;font-size:calc(4.4*var(--u));font-weight:800;color:var(--red)}
-.pills{display:flex;flex-wrap:wrap;gap:calc(1.4*var(--u)) 1vw}
 .vs{margin:0;font-size:calc(4*var(--u));font-weight:800}
-.rec{margin:0;font-size:var(--min);font-weight:600;color:var(--muted)}
-.duel{display:grid;grid-template-columns:1fr 1fr;gap:3vw}
-.dt{padding:calc(3*var(--u)) 2.4vw;border-radius:calc(3*var(--u));background:#fff;border-top:calc(1.6*var(--u)) solid var(--c);box-shadow:0 calc(1.6*var(--u)) calc(4*var(--u)) rgba(27,36,48,.08);text-align:center}
-.dt.dim{opacity:.45}
-.dn{font-size:calc(4*var(--u));font-weight:800;color:var(--c)}
-.dv{font-size:calc(17*var(--u));font-weight:900;line-height:1.05}
-.dv.small{font-size:calc(8*var(--u));padding:calc(3*var(--u)) 0}
-.ds{font-size:var(--min);font-weight:700;color:var(--muted)}
-.stamp{display:inline-block;margin-top:calc(1.6*var(--u));padding:calc(.4*var(--u)) 1.4vw;border:calc(.6*var(--u)) solid var(--red);border-radius:calc(1.4*var(--u));color:var(--red);font-size:var(--min);font-weight:900;letter-spacing:.04em;text-transform:uppercase;transform:rotate(-3deg)}
 .foot2{margin:0;font-size:var(--min);font-weight:700;color:var(--muted)}
 .clockw{display:grid;justify-items:center;align-self:center;gap:2px}
 .clockw small{font-weight:700;color:var(--muted)}
@@ -118,39 +107,31 @@ input{font:inherit;padding:10px 12px;border-radius:12px;border:2px solid var(--l
 .rd{font-weight:600;color:var(--muted)}
 .rrow>b{font-weight:900}
 .pos{color:var(--green)}
-.neg{color:var(--red)}
-.newrec{background:#FFE7A3;font-weight:800;text-align:center}
 .brow{background:#fff;border-left:solid var(--c);font-weight:800}
 .brow b{font-weight:900}
-.hiddenscore{margin:0;font-weight:700;color:var(--muted)}
 
 .stage .rrows{gap:calc(1.4*var(--u))}
 .stage .rrow{display:flex;align-items:center;gap:2vw;padding:calc(2*var(--u)) 2.4vw;border-radius:calc(2.4*var(--u));border-left-width:1.2vw;box-shadow:0 calc(1.2*var(--u)) calc(3*var(--u)) rgba(27,36,48,.08)}
 .stage .rn{font-size:calc(4*var(--u));width:24vw}
 .stage .rd{flex:1;font-size:var(--min)}
 .stage .rrow>b{font-size:calc(6*var(--u))}
-.stage .newrec{padding:calc(1.6*var(--u)) 2vw;border-radius:calc(2*var(--u));font-size:var(--min)}
 .stage .board{display:flex;flex-wrap:wrap;gap:calc(1.4*var(--u)) 1.4vw}
 .stage .brow{display:flex;align-items:baseline;gap:1.2vw;padding:calc(1.2*var(--u)) 1.8vw;border-radius:calc(2*var(--u));border-left-width:.9vw;font-size:var(--min)}
 .stage .brow b{font-size:calc(4.4*var(--u))}
-.stage .hiddenscore{font-size:var(--min)}
 /* Många syningar i samma rond: raderna dras ihop så att allt får plats. */
 .stage .rrows.tight{gap:calc(1*var(--u))}
 .stage .rrows.tight .rrow{padding:calc(.9*var(--u)) 2.4vw}
 .stage .rrows.tight .rn{font-size:calc(3.6*var(--u))}
 .stage .rrows.tight .rrow>b{font-size:calc(4.6*var(--u))}
-.stage .rrows.tight .newrec{padding:calc(.9*var(--u)) 2vw}
 
 .player .rrows,.admin .rrows{gap:8px}
 .player .rrow,.admin .rrow{display:grid;grid-template-columns:1fr auto;grid-template-areas:"n p" "d p";align-items:center;gap:2px 12px;padding:12px 14px;border-radius:16px;border-left-width:8px;box-shadow:0 6px 16px rgba(27,36,48,.08)}
 .player .rn,.admin .rn{grid-area:n;font-size:1.1rem}
 .player .rd,.admin .rd{grid-area:d;font-size:.95rem}
 .player .rrow>b,.admin .rrow>b{grid-area:p;font-size:1.7rem}
-.player .newrec,.admin .newrec{padding:10px 12px;border-radius:14px}
 .player .board,.admin .board{display:grid;gap:6px}
 .player .brow,.admin .brow{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;border-radius:14px;border-left-width:8px;font-size:1.05rem}
 .player .brow b,.admin .brow b{font-size:1.4rem}
-.player .hiddenscore,.admin .hiddenscore{text-align:center}
 .admin .card .rrow{box-shadow:none;outline:2px solid var(--line)}
 
 /* ---- spelet: mobil, kontrollant och värd ---- */
@@ -161,7 +142,6 @@ input{font:inherit;padding:10px 12px;border-radius:12px;border:2px solid var(--l
 .card .card2{box-shadow:none;border:2px solid var(--line);margin-top:10px}
 .lbl{margin:0;font-size:1.25rem;font-weight:800}
 .txt{margin:0;font-size:1.05rem;line-height:1.4;color:#35414F}
-.ptopic{margin:0;font-size:1.15rem;font-weight:800;color:var(--red);text-align:center}
 .unit{margin:0;color:var(--muted);font-weight:600}
 .num{font-size:4.6rem;font-weight:900;line-height:1}
 .stepper{display:grid;grid-template-columns:72px 1fr 72px;align-items:center;gap:10px}
@@ -175,15 +155,7 @@ input{font:inherit;padding:10px 12px;border-radius:12px;border:2px solid var(--l
 .opt.on{background:var(--ink);color:#fff}
 .opt.on small{color:#fff;opacity:.85}
 .player .clock,.admin .clock{font-size:3rem;font-weight:900;line-height:1;text-align:center}
-.jbox{display:grid;gap:14px;padding:18px;border-radius:22px;background:#fff;box-shadow:0 10px 24px rgba(27,36,48,.10)}
-.jteam{display:grid;gap:10px;padding:14px;border-radius:18px;border:3px solid var(--c)}
-.jn{font-weight:800;font-size:1.15rem;color:var(--c)}
-.jcount{display:grid;grid-template-columns:76px 1fr 1.4fr;align-items:center;gap:10px;text-align:center}
-.jcount span{font-size:2.6rem;font-weight:900}
 .minus{height:64px;border-radius:18px;border:3px solid var(--ink);font-size:1.2rem;font-weight:800}
-.plus1{height:96px;border-radius:22px;background:var(--c);color:#fff;font-size:2.2rem;font-weight:900}
-.plus1.wide{width:100%;font-size:1.4rem}
-.ghostbtn{padding:12px;border-radius:14px;border:2px solid var(--line);color:var(--muted);font-weight:700}
 .note{margin:0;padding:12px;border-radius:14px;background:#FFE7A3;font-size:1.05rem;line-height:1.35}
 #toast{position:fixed;left:12px;right:12px;top:12px;padding:12px 16px;border-radius:14px;background:var(--red);color:#fff;font-weight:700;text-align:center}
 .btn.big2{display:block;width:100%;padding:16px;font-size:1.2rem;margin:10px 0}
@@ -199,33 +171,12 @@ input{font:inherit;padding:10px 12px;border-radius:12px;border:2px solid var(--l
 .start summary{cursor:pointer;font-weight:700}
 .start ul{padding-left:20px;display:grid;gap:8px}
 /* Grottan */
-.gcard{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border-radius:12px;background:#FFF8E6;box-shadow:0 4px 10px rgba(27,36,48,.12);font-weight:900;color:#13756A;min-width:0}
-.gcard.fara{background:#3A2620;color:#fff}
-.gcard.more{background:none;box-shadow:none;border:2px dashed #C9BDA8;color:var(--muted)}
-.gcard.hot{outline:3px solid var(--red)}
-.gcard small{font-weight:700;color:var(--muted)}
-.gcard.fara small{color:#fff}
 .warn{display:block}
-.gpath{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
-.gpath .gcard{height:64px;font-size:1.2rem}
-.gpath .gcard small{font-size:.7rem}
-.gcard .hz{line-height:1}
 .pill.hz{color:#fff}
-.gnews{margin:0;font-weight:800}
 .gproxy{display:grid;gap:6px;padding:6px 0}
 .gtwo{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .gthree{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:8px}
-.gboard .rn{min-width:0;overflow-wrap:anywhere}
 .bad{color:var(--red)}
-.gopt{display:flex;align-items:center;justify-content:center;gap:14px;min-height:88px;font-size:1.5rem}
-.gopt .gico{width:44px;height:44px}
-.stage .gpath{grid-template-columns:repeat(10,minmax(0,1fr));gap:1vw}
-.stage .gpath .gcard{height:calc(13*var(--u));font-size:calc(6*var(--u));border-radius:calc(2*var(--u))}
-.stage .gpath .gcard small{font-size:var(--min)}
-.stage .gpath .hz{font-size:calc(6*var(--u))}
-.stage .gmid{display:flex;align-items:center;justify-content:space-between;gap:3vw}
-.stage .gnews{font-size:calc(5*var(--u))}
-.stage .gmid .clock{font-size:calc(8*var(--u))}
 .stage .rrows.two{grid-template-columns:1fr 1fr;column-gap:2vw}
 .stage .rrows.two .rn{width:auto;flex:1}
 .stage .rrows.two .rd{flex:0 1 auto;min-width:0;overflow-wrap:anywhere}

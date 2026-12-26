@@ -2,8 +2,9 @@
 """Robotspelare: hela kvällar i alla spel, spelade genom sidorna i riktiga webbläsare mot en riktig server.
 
 Varje mobil är en egen webbläsare med en roll: den snabba, den långsamma, sexåringen som trycker
-på allt, den som tappar kontakten och laddar om, en kontrollant och publiken. Värden spelar från
-värdsidan och storbilden står på. Robotarna trycker bara på det som syns på skärmen.
+på allt, den som tappar kontakten och laddar om, och publiken. Värden spelar från värdsidan, och
+storbilden är en surfplatta som någon vid bordet trycker på då och då. Robotarna trycker bara på
+det som syns på skärmen.
 
 Kontrolleras hela tiden:
 - inga fel i sidornas skript
@@ -246,7 +247,7 @@ def main():
             host.fill("#pinform input", "1234")
             host.click("#pinform button")
             host.wait_for_selector("button[data-do=setGame]")
-            stage = browser.new_context(viewport={"width": 1280, "height": 720}).new_page()
+            stage = browser.new_context(viewport={"width": 1180, "height": 820}, has_touch=True).new_page()
             stage.on("pageerror", lambda e: rep.fail("fel i sidans skript", f"storbild: {e}"))
             stage.goto(URL + "/scen")
             # Lagen: en snabb, en långsam, en sexåring och en som tappar kontakten, sedan om igen.
@@ -257,7 +258,6 @@ def main():
             personas = ["snabb", "långsam", "barn", "tappar"]
             phones = [Phone(browser, f"Lag {t} ({personas[i % 4]})", personas[i % 4], "team", t, rep) for i, t in enumerate(TEAMS)]
             phones.append(Phone(browser, "Lag rod, andra mobilen (barn)", "barn", "team", TEAMS[0], rep))
-            phones.append(Phone(browser, "kontrollant", "snabb", "judge", None, rep))
             phones.append(Phone(browser, "publik (tappar)", "tappar", "audience", None, rep))
             pages = {"storbild": stage, "värd": host, **{ph.name: ph.page for ph in phones}}
 
@@ -280,6 +280,13 @@ def main():
                     foton["antal"] = int(host.inner_text("#ss-fotolage").split()[1])  # "Alla 4 foton är hämtade."
                 except Exception:
                     rep.fail("fotona hämtades inte", host.inner_text("#ss-fotolage"))
+
+            def table():
+                # Någon vid bordet trycker på en av knapparna på surfplattan.
+                bs = usable(stage, "button[data-stage]")
+                if bs:
+                    RNG.choice(bs).tap(timeout=1500)
+                    rep.counts["tryck på surfplattan"] += 1
 
             def shoot(game):
                 step = host.evaluate("document.documentElement.dataset.step || ''")
@@ -386,7 +393,7 @@ def main():
                     patient = time.time() - step_since > RNG.uniform(4, 12)
                     if RNG.random() < 0.35 and (patient or RNG.random() < 0.1):
                         big = next(iter(usable(host, "button.big2[data-do]")), None)
-                        others = [b for b in usable(host) if b.get_attribute("data-do") != "toFinal"]
+                        others = usable(host)
                         target = big if big and RNG.random() < 0.75 else (RNG.choice(others) if others else None)
                         if target:
                             try:
@@ -394,10 +401,10 @@ def main():
                                 clicks += 1
                             except Exception:
                                 pass
-                    for ph in phones:
+                    for act in [*(ph.act for ph in phones), *([table] if RNG.random() < 0.15 else [])]:
                         try:
-                            ph.act()
-                        except Exception as e:
+                            act()
+                        except Exception:
                             rep.counts["tryck som missade"] += 1
                     shoot(game)
                     photo_check()
@@ -431,7 +438,7 @@ def main():
     finally:
         server.terminate()
 
-    print(f"Robotspelare: {len(TEAMS)} lag, {len(TEAMS) + 3} mobiler, värd och storbild. Skärmbilder i {SHOTS}")
+    print(f"Robotspelare: {len(TEAMS)} lag, {len(TEAMS) + 2} mobiler, värd och storbild. Skärmbilder i {SHOTS}")
     for game, r in results.items():
         print(f"  {game:8} {'i mål' if r['klar'] else 'INTE i mål'} på {r['sekunder']} s, värden tryckte {r['värdens tryck']} gånger")
     print("  " + ", ".join(f"{k} {v}" for k, v in rep.counts.most_common()))
