@@ -520,7 +520,7 @@ test('saker, ledtrådar, landskap och resmål syns först när det är dags', ()
       const text = JSON.stringify(v);
       assert.equal(v.trip.things.length, st + 1);
       assert.equal(v.trip.clues.length, st + 1);
-      assert.ok(v.trip.things.every((x) => Object.keys(x).join() === 'id,name'), 'skälet till saken kommer först vid ankomsten');
+      assert.ok(v.trip.things.every((x) => Object.keys(x).join() === 'id,name,label'), 'skälet till saken kommer först vid ankomsten');
       assert.ok(!text.includes(`"${id}"`) && !text.includes(place.wiki) && !('plan' in v), `station ${st}`);
       assert.equal(v.trip.landskap != null, st >= S.PHOTO_STATION.vuxen);
       assert.equal(v.trip.circle != null, st >= 3);

@@ -11,7 +11,7 @@ import { draw, elected, holder, pick, ranking, remember, seatedIn, shuffle } fro
 import { RESMAL } from './resmal.js';
 import { BARNMAL } from './barn.js';
 import { PROGRAM } from './program.js';
-import { BAGS, JUNK, thingName } from './vaska.js';
+import { BAGS, JUNK, label, thingName } from './vaska.js';
 import { POINTS, STATIONS, choose, crossedAt, destination, drawable, makeTrip, nameOf, spot } from './ledtradar.js';
 import { QUIZ_MS, drawnQuestion, judge, readAnswer, writtenQuestion } from './plats.js';
 import { HIDE_MS, SEARCH_MS, STARE_MS, closeBags, contents, outcome, pack } from './tull.js';
@@ -573,7 +573,7 @@ export function view(room, ctx) {
   const ids = Object.keys(g.scores);
   const each = (f) => Object.fromEntries(ids.map((id) => [id, f(id)]));
   const who = (dev) => { const d = Object.values(room.devices).find((x) => x.id === dev && x.role === 'team'); return d ? holder(room, d) : { ids: [], name: dev === 'host' ? 'Värden' : '' }; };
-  const thing = (x) => ({ id: x.id, name: thingName(x.id) });
+  const thing = (x) => ({ id: x.id, name: thingName(x.id), label: label(x.id) }); // rösten säger name, och på lappen står label
   const out = {
     step: g.step,
     since: g.since,
@@ -654,7 +654,7 @@ export function view(room, ctx) {
     const shown = g.step === 'bags';
     const bagName = (id) => BAGS.find((b) => b.id === id)?.name ?? null;
     out.bags = Object.fromEntries(Object.entries(g.bags).map(([id, b]) => [id, {
-      thing: { id: b.thing, name: thingName(b.thing) }, by: b.by, hidden: Boolean(b.hid), chosen: Boolean(b.opened),
+      thing: thing({ id: b.thing }), by: b.by, hidden: Boolean(b.hid), chosen: Boolean(b.opened),
       ...(shown ? { opened: b.opened, hid: b.hid, found: b.found, bag: bagName(b.hid), in: b.opened ? contents(b)[b.opened] : null, junk: b.opened && !b.found ? JUNK[contents(b)[b.opened]] : null } : {}),
     }]));
     if (out.mine) {
