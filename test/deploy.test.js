@@ -269,7 +269,7 @@ test('installation och uppdatering från början till slut', async (t) => {
     assert.match(await read(u.env.CRONFIL), new RegExp(`^40 \\* \\* \\* \\* /bin/bash ${u.SKRIPTKATALOG}/boardgames-uppdatera-v1\\.sh > /dev/null 2>&1$`, 'm'));
 
     assert.match(r.out, /^Start: {4}http:\/\/.+\/start /m);
-    for (const line of ['servern svarar på port', 'sidan /scen svarar genom porten', 'sidan /start svarar genom porten', 'startsidan', 'WebSocket går fram genom porten', 'containern kör som 99:100', 'WebSocket: läget kom fram (4 lag, lobby)', `läget sparas i ${u.POOL_APPDATA}/boardgames/data`, 'värdens pinkod är fast']) {
+    for (const line of ['servern svarar på port', 'sidan /scen svarar genom porten', 'sidan /start svarar genom porten', 'startsidan', 'WebSocket går fram genom porten', 'containern kör som 99:100', 'WebSocket: läget kom fram (2 lag, lobby)', `läget sparas i ${u.POOL_APPDATA}/boardgames/data`, 'värdens pinkod är fast']) {
       assert.ok(r.out.includes(`  OK      ${line}`), `saknar: ${line}\n${r.out}`);
     }
     assert.equal((await u.lage()).phase, 'lobby');

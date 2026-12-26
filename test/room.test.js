@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { newRoom, addDevice, apply, viewFor, prune } from '../server/room.js';
 
 function roomWith(...tokens) {
-  const room = newRoom();
+  const room = newRoom(4);
   tokens.forEach((t, i) => addDevice(room, t, `id${i}`));
   return room;
 }
@@ -111,11 +111,11 @@ test('omröstningen: en röst per mobil, värden stänger, flest röster vinner 
   assert.equal(apply(room, null, { t: 'voteClose' }, true, 1000), null);
   assert.equal(apply(room, null, { t: 'voteClose' }, true, 1000), 'omröstningen stänger redan');
   assert.equal(tick(room, 1000 + VOTE_MS - 1), false);
-  // Lika: servern lottar mellan kludd och slutstation, i spellistans ordning.
+  // Lika: servern lottar mellan slutstation och kludd, i spellistans ordning.
   assert.equal(tick(room, 1000 + VOTE_MS, () => 0.99), true);
-  assert.deepEqual(room.vote.result.tied, ['kludd', 'slutstation']);
-  assert.equal(room.vote.result.game, 'slutstation');
-  assert.equal(room.game, 'slutstation');
+  assert.deepEqual(room.vote.result.tied, ['slutstation', 'kludd']);
+  assert.equal(room.vote.result.game, 'kludd');
+  assert.equal(room.game, 'kludd');
   assert.equal(apply(room, 'b', { t: 'vote', game: 'syna' }), 'omröstningen är avgjord');
   // Spelet startar och omröstningen börjar om. I spelet går det inte att rösta.
   assert.equal(apply(room, null, { t: 'start' }, true), null);

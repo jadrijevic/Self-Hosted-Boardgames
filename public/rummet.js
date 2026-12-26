@@ -188,7 +188,7 @@ const lista = (s, g) => `<ol class="ru-lista">${g.standings.map((r, i) => `<li d
 const end = (s, g) => ({
   teams: false,
   main: `${konfetti('slut', s.teams.map((t) => t.color).concat('#FFD60A', '#fff'), 60)}<h1 class="ru-titel">${winner(s, g)}</h1>
-    <div class="ru-slut">${s.teams.length > 3 ? lista(s, g) : pall(s, g.standings.map((r) => ({ ...r, line: g.awards[r.team] })))}<div class="ru-fakta"><h2>Nu vet vi</h2>${facts(s, g, 4, upright() && s.teams.length > 3 ? 120 : 250).map(([i, t]) => `<p><i>${i}</i><span>${esc(t)}</span></p>`).join('')}</div></div>`,
+    <div class="ru-slut">${s.teams.length > 3 ? lista(s, g) : pall(s, g.standings.map((r) => ({ ...r, line: g.awards[r.team] })))}<div class="ru-fakta"><h2>Nu vet vi</h2>${facts(s, g, 4, upright() ? (s.teams.length > 3 ? 120 : 180) : 200).map(([i, t]) => `<p><i>${i}</i><span>${esc(t)}</span></p>`).join('')}</div></div>`,
 });
 
 export function speech(g, s) { return line(g, s.teams); }

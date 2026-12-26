@@ -1,6 +1,7 @@
 // Verktyg som de nya spelens sidor delar: att rita om utan att störa det som rör sig, en ringklocka,
 // konfetti, prispallen, vibration och uppläsning i mobilen.
 import { esc } from './common.js';
+import { faces } from './ansikten.js';
 
 // Ritar om innehållet i root till html, men behåller det som redan står där. Ett element som finns kvar
 // fortsätter sin rörelse, ett nytt börjar sin, och en klassändring glider över med CSS transition.
@@ -57,10 +58,10 @@ export function konfetti(id, colors, n = 46) {
 export function pall(s, rows, { unit = 'poäng' } = {}) {
   const team = (id) => s.teams.find((t) => t.id === id);
   const n = rows.length;
-  return `<ol class="pall n${n}">${rows.map((r, i) => {
+  return `<ol class="pall n${n}${(s.people ?? []).some((p) => p.team) ? ' folk' : ''}">${rows.map((r, i) => {
     const t = team(r.team);
     if (!t) return '';
-    return `<li data-k="pall:${esc(r.team)}" class="p${Math.min(r.place, 4)}" style="--c:${esc(t.color)};--d:${((n - 1 - i) * 0.9 + 0.3).toFixed(1)}s"><b>${r.place === 1 ? '👑' : ''}${esc(t.name)}</b><span>${esc(String(r.score).replace('.', ','))} ${esc(unit)}</span>${r.line ? `<small>${esc(r.line)}</small>` : ''}</li>`;
+    return `<li data-k="pall:${esc(r.team)}" class="p${Math.min(r.place, 4)}" style="--c:${esc(t.color)};--d:${((n - 1 - i) * 0.9 + 0.3).toFixed(1)}s">${faces(s, r.team, { max: 5 })}<b>${r.place === 1 ? '<i class="krona">👑</i>' : ''}${esc(t.name)}</b><span>${esc(String(r.score).replace('.', ','))} ${esc(unit)}</span>${r.line ? `<small>${esc(r.line)}</small>` : ''}</li>`;
   }).join('')}</ol>`;
 }
 

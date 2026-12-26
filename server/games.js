@@ -7,7 +7,8 @@ import * as kludd from '../games/kludd/game.js';
 import * as slutstation from '../games/slutstation/game.js';
 import * as latlinjen from '../games/latlinjen/game.js';
 
-export const GAMES = { syna, grottan, rummet, kludd, slutstation, latlinjen };
+// I den ordning affischerna hänger i foajén.
+export const GAMES = { latlinjen, slutstation, kludd, syna, rummet, grottan };
 
 // Det sidorna behöver för att visa valet: namn, en rad om spelet och hur många lag det tar.
 export const GAME_LIST = Object.entries(GAMES).map(([id, g]) => ({ id, ...g.meta }));

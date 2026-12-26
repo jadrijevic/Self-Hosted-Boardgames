@@ -6,13 +6,14 @@
 // och efter sista numret kommer end. vote finns bara med tre lag eller fler, och look bara i Kims lek.
 
 import { TASKS, KIMS, taskById, phrase } from './tasks.js';
-import { draw, pick, ranking, remember, shuffle } from '../kit.js';
+import { draw, pick, ranking, remember, seatedIn, shuffle } from '../kit.js';
 import { ljus } from '../ljus.js';
 import { line } from '../../public/syna-repliker.js';
 
 export const meta = {
   icon: '🔨', name: 'Syna', tagline: 'Höj eller syna!',
-  about: 'En auktion på vad ni klarar: flest grodhopp, längst utan att skratta. De andra höjer, eller synar er. 10–15 minuter.', teams: [2, 6],
+  about: 'En auktion på vad ni klarar: flest grodhopp, längst utan att skratta. De andra höjer, eller synar er. 10–15 minuter.', facts: ['Våga', '10–15 minuter', 'Från fyra personer'],
+  teams: [2, 6],
 };
 
 export const INTRO_MS = 25_000; // går vidare av sig självt, eller med ett tryck
@@ -26,6 +27,7 @@ export const COUNTDOWN_MS = 3_600;
 export const LOOK_MS = 8_000;
 export const VERDICT_MS = 12_000;
 export const LATE_MS = 700; // ett tryck i sista sekunden hinner fram över nätet
+export const STARS = 4; // så många ansikten får plats i strålkastaren
 export const SKIPS = 3; // så många ord får den på scenen hoppa över
 export const POINTS = { made: 3, caller: 3, right: 1 }; // klarat bud, den som synade ett missat bud, rätt svar i salongen
 // Antal nummer, och hur många gånger mer det sista ger. Med två lag gör ett udda antal och tre gånger pengarna
@@ -53,7 +55,7 @@ export function start(room, now = Date.now()) {
   const [lots, finale] = PROGRAM[ids.length];
   const lage = room.settings?.lage ?? 'blandat';
   room.syna = {
-    v: 2, // spelet före auktionen sparade sitt läge på samma plats. Se normalize i server/room.js
+    v: 3, // ett nytt nummer när det sparade läget ändrar form. Se normalize i server/room.js
     lot: -1,
     lots,
     finale,
@@ -64,6 +66,7 @@ export function start(room, now = Date.now()) {
     chosen: Object.fromEntries(ids.map((id) => [id, 0])), // hur många gånger laget har fått välja
     history: [],
     bids: [],
+    stars: [],
   };
   enter(room.syna, 'intro', now, INTRO_MS);
   room.phase = 'game';
@@ -87,6 +90,7 @@ function deal(room, now, rng) {
     cards: shuffle(cards, rng), chooser, task: null, topic: null,
     bid: null, bids: [], caller: null, votes: {},
     judge: null, actor: null, // laget som räknar, och mobilen som är med på scenen
+    stars: [], // de i sällskapet som går upp på scenen
     count: 0, words: null, w: 0, guessed: [], skips: SKIPS, items: null, found: [],
     made: null, points: null, record: false,
   });
@@ -142,7 +146,7 @@ function close(room, now, rng) {
   if (s.record) room.records[recordKey(s)] = { value: s.bid.value, team: room.teams.find((t) => t.id === s.bid.team)?.name ?? '', date: new Date(now).toISOString().slice(0, 10) };
   // Orden som har varit framme kommer inte tillbaka förrän de andra har varit det.
   if (s.words) for (let i = 0; i <= Math.min(s.guessed.length, s.words.length - 1); i++) remember(room, `syna:${s.task}`, String(s.words[i]));
-  s.history.push({ task: s.task, team: s.bid.team, value: s.bid.value, made: s.made, caller: s.caller, bids: s.bids.map((b) => b.team), votes: { ...s.votes } });
+  s.history.push({ task: s.task, team: s.bid.team, value: s.bid.value, made: s.made, caller: s.caller, bids: s.bids.map((b) => b.team), votes: { ...s.votes }, stars: [...s.stars] });
   deal(room, now, rng);
 }
 
@@ -164,6 +168,9 @@ function finish(room, now) {
     if (best && best[0] > 0) { s.awards[best[1]] = title; left.delete(best[1]); }
   }
   for (const id of left) s.awards[id] = 'Publikens favoriter';
+  // Kvällens stjärna: den som klarade flest nummer, och vid lika den som var uppe oftast.
+  const up = (id) => s.history.filter((h) => h.stars?.includes(id));
+  s.star = (room.people ?? []).map((x) => ({ id: x.id, made: up(x.id).filter((h) => h.made).length, up: up(x.id).length })).filter((x) => x.made).sort((a, b) => b.made - a.made || b.up - a.up)[0] ?? null;
   enter(s, 'end', now);
 }
 
@@ -254,6 +261,16 @@ export function apply(room, ctx, msg, now = Date.now(), rng = Math.random) {
       if (team !== s.bid.team && !ctx.isAdmin) return 'laget på scenen börjar';
       s.actor = own === s.bid.team ? ctx.device.id : null;
       return advance(room, now, rng);
+    // Laget säger vilka som går upp på scenen, så att surfplattan kan visa dem. Ett tryck till tar bort dem igen.
+    case 'star': {
+      if (s.step !== 'ready') return 'det går inte att välja nu';
+      if (team !== s.bid.team) return 'laget på scenen väljer själv';
+      if (!seatedIn(room, team).some((p) => p.id === msg.id)) return 'välj någon i laget';
+      if (s.stars.includes(msg.id)) s.stars = s.stars.filter((id) => id !== msg.id);
+      else if (s.stars.length >= STARS) return `högst ${STARS} kan stå i strålkastaren`;
+      else s.stars = [...s.stars, msg.id];
+      return null;
+    }
     // Laget som dömer trycker en gång för varje som räknas, eller bockar av sakerna i Kims lek en för en.
     case 'count':
       if (s.step !== 'play' || task.mode !== 'count') return 'det finns inget att räkna';
@@ -328,9 +345,9 @@ export function view(room, ctx) {
     young: s.youngLots.includes(s.lot), last: s.lot === s.lots - 1, stake: POINTS.made * weight(s),
   };
   if (s.step === 'intro') return out;
-  if (s.step === 'end') return { ...out, standings: s.standings, awards: s.awards };
+  if (s.step === 'end') return { ...out, standings: s.standings, awards: s.awards, star: s.star };
   Object.assign(out, {
-    chooser: s.chooser, bid: s.bid, bids: s.bids, caller: s.caller, judge: s.judge, count: s.count, made: s.made, points: s.points, record: s.record,
+    chooser: s.chooser, bid: s.bid, bids: s.bids, caller: s.caller, judge: s.judge, count: s.count, made: s.made, points: s.points, record: s.record, stars: s.stars,
   });
   if (s.step === 'choose') {
     out.cards = s.cards.map((id) => { const t = taskById(id); return { id, icon: t.icon, name: t.name, kind: t.kind }; });

@@ -11,43 +11,25 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/affischer.css">
+<link rel="stylesheet" href="/foaje.css">
 </head>
 <body class="stage">
-<header><div class="brand" id="brand">SÄLLSKAPSSPEL</div><div class="sub" id="sub"></div>
-  <nav class="ctls"><a class="ctl" href="/start" target="syna-start">Kom igång</a><a class="ctl" href="/admin" target="syna-vard" data-popup>Värd</a><button class="ctl" id="voice">Slå på ljud och röst</button></nav>
-</header>
-<main id="lobby">
-  <section class="join">
-    <div class="code" id="wificode" hidden>
-      <img id="wifiqr" alt="QR-kod till wifi">
-      <div class="how">1. Wifi</div>
-      <div class="url" id="ssid"></div>
-    </div>
-    <div class="code">
-      <img src="/qr.svg" alt="QR-kod till spelet">
-      <div class="how" id="how">Skanna med mobilkameran</div>
-      <div class="url" id="url"></div>
-    </div>
-  </section>
-  <section>
-    <div class="tiles" id="teams"></div>
-    <div id="vote"></div>
-    <div class="others" id="others"></div>
-    <div class="foot">Väntar på att värden startar.</div>
-  </section>
-</main>
+<main id="lobby"></main>
 <section id="game" hidden></section>
+<div id="slut"></div>
+<div id="conn" hidden>Ingen kontakt med servern. Försöker igen …</div>
 <script type="module">
-import { connect, esc, popups, runClocks, loadGame } from '/common.js';
-import { voteBoard, voting } from '/rosta.js';
+import { connect, runClocks, loadGame } from '/common.js';
+import { foaje, framme, lottas } from '/foaje.js';
 import { platta } from '/platta.js';
-import { paint } from '/kit.js';
+import { paint, onceAt } from '/kit.js';
+import { signature, klick, vann } from '/signatur.js';
+import { slutrad } from '/slut.js';
 
-const teams = document.getElementById('teams');
-const others = document.getElementById('others');
+const lobby = document.getElementById('lobby');
 const game = document.getElementById('game');
-const voice = document.getElementById('voice');
-const vote = document.getElementById('vote');
+const slut = document.getElementById('slut');
 
 // Husets röst: webbläsarens talsyntes läser upp uppdraget, på den skärm som har ljudet (platta.js).
 let voiceOn = false;
@@ -60,7 +42,6 @@ function say(text) {
   speechSynthesis.cancel();
   speechSynthesis.speak(u);
 }
-voice.addEventListener('click', () => skarm.sound(!voiceOn));
 // Spelets vyer säger vad rösten ska läsa. Nyckeln ändras när det finns något nytt att säga.
 // En replik kan ha fler som sägs en stund senare (then), om inget annat har sagts under tiden.
 let later = [];
@@ -74,19 +55,10 @@ function announce(m, s) {
   later = [].concat(line.then ?? []).filter((t) => t?.text).map((t) => setTimeout(() => { if (spoken === key) say(t.text); }, t.delay));
 }
 
-fetch('/adress').then((r) => r.text()).then((u) => {
-  document.getElementById('url').textContent = u.replace(/^https?:\/\//, '');
-});
-popups();
-// Med ett gästnät inställt visas två koder: först wifi, sedan spelet.
-fetch('/wifi').then((r) => r.json()).then(({ ssid }) => {
-  if (!ssid) return;
-  document.body.classList.add('wifi');
-  document.getElementById('wifiqr').src = '/wifi.svg';
-  document.getElementById('ssid').textContent = ssid;
-  document.getElementById('how').textContent = '2. Spelet';
-  document.getElementById('wificode').hidden = false;
-}).catch(() => {});
+// Adressen under koden, och gästnätet om det finns ett: då visas två koder, först wifi och sedan spelet.
+const net = { url: location.host, ssid: null };
+fetch('/adress').then((r) => r.text()).then((u) => { net.url = u.replace(/^https?:\/\//, ''); redraw(); });
+fetch('/wifi').then((r) => r.json()).then(({ ssid }) => { net.ssid = ssid || null; redraw(); }).catch(() => {});
 
 let last = null;
 let current = null; // spelets vyer som ritade storbilden senast
@@ -101,18 +73,25 @@ game.addEventListener('click', (e) => {
   const msg = b && last?.phase === 'game' ? current?.stageKey?.(b.dataset.stage, last) : null;
   if (msg) link.send(msg);
 });
+// Foajén: välja affisch, antal lag, räkna röster och starta. Servern släpper bara fram det som plattan får göra.
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-rum]');
+  if (!b || b.disabled) return;
+  const { rum, game: id, n } = b.dataset;
+  link.send({ t: rum, ...(id ? { game: id } : {}), ...(n ? { count: Number(n) } : {}) });
+});
 const link = connect('stage', {
   onState(s) {
     last = s;
     skarm.state(s);
     loadGame(s.game).then((m) => { if (s === last) draw(m, s); }, () => {});
   },
+  onStatus(ok) { document.getElementById('conn').hidden = ok; },
 });
 const skarm = platta(link, {
   onSound(on) {
     if (on === voiceOn) return;
     voiceOn = on;
-    voice.textContent = on ? 'Ljud och röst är på' : 'Slå på ljud och röst';
     if (!on && 'speechSynthesis' in window) speechSynthesis.cancel();
   },
 });
@@ -120,32 +99,34 @@ function draw(m, s) {
   current = m;
   document.body.dataset.spel = s.game; // spelets egna färger och typsnitt
   const inGame = s.phase === 'game';
-  const chosen = s.games.find((g) => g.id === s.game);
-  document.getElementById('brand').textContent = (chosen?.name ?? 'Sällskapsspel').toUpperCase();
-  document.getElementById('sub').textContent = chosen?.tagline ?? '';
-  {
-    document.body.classList.toggle('ingame', inGame);
-    game.hidden = !inGame;
-    if (inGame) {
-      if (m.css) paint(game, m.stage(s, link.now())); else game.innerHTML = m.stage(s, link.now());
-      announce(m, s);
-      m.onStage?.(s, link.now()); // ljud som spelet spelar på storbilden, till exempel en melodi
-      return;
-    }
-    document.body.classList.toggle('few', s.teams.length <= 4); // få lag: lagen i en kolumn, mer plats åt koderna
-    teams.innerHTML = s.teams.map((t) => {
-      const ready = t.devices.some((d) => d.online);
-      const status = ready ? 'Redo' : t.devices.length ? 'Tappat kontakten' : 'Väntar på mobil';
-      return `<div class="tile${ready ? ' ready' : ''}" style="--c:${esc(t.color)}"><div class="n">Lag ${esc(t.name)}</div><div class="s">${status}</div></div>`;
-    }).join('');
-    // Under omröstningen tar tavlan lagens plats, och lagen sammanfattas på en rad.
-    const showVote = voting(s);
-    document.body.classList.toggle('voting', showVote);
-    vote.innerHTML = showVote ? voteBoard(s, link.now()) : '';
-    const ready = s.teams.filter((t) => t.devices.some((d) => d.online)).length;
-    others.textContent = `${showVote ? `Lag redo: ${ready} av ${s.teams.length}  ·  ` : ''}Publik: ${s.audience.filter((d) => d.online).length}`;
+  document.body.classList.toggle('ingame', inGame);
+  document.body.classList.toggle('slut', Boolean(s.fun));
+  paint(slut, slutrad(s)); // när spelet är slut: vill ni igen, och knapparna för det
+  game.hidden = !inGame;
+  if (inGame) {
+    if (m.css) paint(game, m.stage(s, link.now())); else game.innerHTML = m.stage(s, link.now());
+    announce(m, s);
+    m.onStage?.(s, link.now()); // ljud som spelet spelar på storbilden, till exempel en melodi
+    front = null;
+  } else {
+    drawLobby(s);
   }
 }
+// Medan servern lottar byter affischen motiv hela tiden, och då ritas foajén oftare.
+let front = null;
+let turning = null;
+const once = onceAt();
+function drawLobby(s) {
+  const now = link.now();
+  paint(lobby, foaje(s, now, net));
+  const id = framme(s, now);
+  if (front && id !== front) { if (lottas(s, now)) klick(); else signature(id); }
+  front = id;
+  if (s.vote?.result) once(`vald:${s.vote.result.at}`, s.vote.result.at + (s.vote.result.tied.length > 1 ? s.vote.wheelMs : 0), now, (t) => vann(t()));
+  clearTimeout(turning);
+  if (lottas(s, now)) turning = setTimeout(() => { if (last?.phase === 'lobby') drawLobby(last); }, 90);
+}
+function redraw() { if (last?.phase === 'lobby') drawLobby(last); }
 runClocks(link.now);
 </script>
 </body>
