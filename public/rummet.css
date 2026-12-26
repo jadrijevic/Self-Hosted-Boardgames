@@ -240,6 +240,8 @@ body[data-spel=rummet]{--serie:"Rummet Titel",Impact,sans-serif;--svart:#141019;
   .ru-lagen{flex-wrap:wrap}
   .n4 .ru-ruta,.n5 .ru-ruta,.n6 .ru-ruta{flex:1 1 30%}
   .n4 .ru-ruta{flex-basis:46%}
+  /* Två rader rutor: poängen sitter inne i lagets egen ruta, så att den inte ser ut att höra till raden ovanför. */
+  .n4 .ru-ruta i,.n5 .ru-ruta i,.n6 .ru-ruta i{right:calc(.6*var(--u));bottom:calc(.6*var(--u));padding:calc(.3*var(--u)) calc(1.2*var(--u)) calc(.1*var(--u));border-width:calc(.5*var(--u));font-size:calc(5.6*var(--u))}
   .ru-slut{grid-template-columns:minmax(0,1fr);gap:calc(4*var(--u))}
   .ru-slut .ru-fakta{order:-1;margin:0 calc(1.4*var(--u)) 0 0}
   .ru-lista{gap:calc(.7*var(--u));margin:0 calc(1*var(--u))}
