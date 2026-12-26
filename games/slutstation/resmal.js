@@ -3,16 +3,13 @@
 //   3: för 6 poäng, efter ledtråden som räknas ut (sol, klocka eller Säffle-måttet)
 //   4: för 4 poäng, det de flesta känner till
 //   sista: vad platsen är, efter avståndet från Säffle i 2-poängsledtråden
-// En ledtråd består av upp till tre fakta ur sin nivå, som visas och läses som trådar, en i taget
-// (THREADS och THREAD_WORDS i game.js). Vilka fakta som kommer med lottas, så att resan varierar.
-// Varje faktum är en mening på högst 16 ord. Tre fakta ur nivå 1, 2 och 4 ska rymmas på 30 ord, och
-// ett faktum ur nivå 3 ska rymmas bredvid den uträknade ledtråden.
+// En ledtråd består av ett eller två fakta ur sin nivå, som visas och läses en i taget (FACTS och FACT_WORDS i
+// ledtradar.js). Vilka som kommer med lottas. Varje faktum är en mening på högst 14 ord, och det ska vara något som
+// man vill berätta vidare: hellre katterna i museets källare än årtalet då staden blev huvudstad.
 //
-// Fakta är kontrollerade mot resmålets artikel i svenska Wikipedia (Kiwix, juli 2026). De flesta som
-// lades till i december 2026 skrevs först av den lokala modellen (Gemma) ur artikeln, med den mening
-// som uppgiften bygger på. Varje sådan uppgift är läst mot sin mening och vid behov omskriven.
-// Från 10 december 2026 granskas utkasten också av en annan Claude-modell (Haiku) mot sin mening, och
-// den lokala modellen får gissa resmålet ur varje faktum för 10 poäng. Gissar den rätt flyttas faktumet till 8 poäng.
+// De äldre är kontrollerade mot resmålets artikel i svenska Wikipedia (Kiwix, juli 2026), och tools/ledtradsbank skrev
+// utkasten. I december 2026 ströks ungefär en tredjedel, de torra, och ett hundratal nya skrevs ur allmän kunskap. De
+// nya är inte kontrollerade mot Wikipedia, bara stickprov mot webben.
 // Fakta får inte innehålla resmålets namn eller former av det (kontrolleras i test/slutstation.test.js).
 // landskap styr fönstret: sno, hav, stad, berg, oken, skog.
 // wiki: artikeln i svenska Wikipedia vars första foto visas från 4 poäng, när Kiwix finns på servern.
@@ -25,15 +22,12 @@ export const RESMAL = [
       'Staden grundades år 1900 kring en gruva i berget intill.',
       'Stadens namn kommer från ett berg vars namn betyder fjällripeberget.',
       'År 1948 blev detta världens till ytan största stad.',
-      'Här finns ett institut för rymdfysik.',
       'Förr fraktades malmen härifrån med renslädar.',
     ],
     2: [
       'Malmen härifrån fraktas med tåg till hamnarna i Luleå och Narvik.',
       'Stadens kyrka flyttades i ett stycke till ett nytt centrum år 2025.',
       'Vinnaren av Idol år 2006 kom härifrån.',
-      'Hjalmar Lundbohm räknas som stadens grundare.',
-      'Orten blev municipalsamhälle den 23 december 1908.',
     ],
     3: [
       'Staden ska bli Europas kulturhuvudstad år 2029.',
@@ -54,14 +48,12 @@ export const RESMAL = [
       'Ringmuren runt staden är över tre kilometer lång och från medeltiden.',
       'Staden var en av Östersjöns viktigaste handelsplatser under Hansan.',
       'I en saga från 1200-talet kallas platsen Wi, helig plats.',
-      'En av stadens tidiga skolor låg vid S:t Jacobs kapell.',
     ],
     2: [
       'Varje sommar klär sig tusentals människor här i medeltidskläder under en hel vecka.',
       'Här präglades egna mynt redan omkring år 1140.',
       'En dansk kung brandskattade staden år 1361.',
-      'År 1161 bekräftade Henrik Lejonet av Sachsen handelsrättigheter för öns köpmän.',
-      'Stadens äldsta kända byggnad är ett torn vid gamla hamnen från 1100-talet.',
+      'Filmerna om Pippi Långstrump spelades in här och strax utanför.',
     ],
     3: [
       'Staden är en av Skandinaviens bäst bevarade medeltidsstäder.',
@@ -71,7 +63,6 @@ export const RESMAL = [
       'Staden kallas rosornas och ruinernas stad.',
       'Hit åker man färja från Nynäshamn eller Oskarshamn.',
       'Här hölls den första Almedalsveckan år 1968.',
-      'Staden är residensstad i Gotlands län.',
     ],
     sista: 'på Sveriges största ö',
   },
@@ -82,7 +73,6 @@ export const RESMAL = [
       'Staden grundades av Gustav II Adolf år 1621.',
       'Holländarna kallade länge staden för Nya Amsterdam.',
       'Karl Gerhard kallade staden för Skandinaviens Marseille.',
-      'Här finns elva platser med hällristningar.',
       'Staden är ensam i sitt land om ett vedertaget engelskt namn.',
     ],
     2: [
@@ -90,7 +80,6 @@ export const RESMAL = [
       'Här finns en fiskhall som ser ut som en kyrka.',
       'Här har Hasselblad och SKF sitt ursprung.',
       'Under 1800-talet fick staden smeknamnet Lilla London.',
-      'Postgatan, förr Sillgatan, var emigranternas stora samlingsplats här.',
     ],
     3: [
       'Här ligger Nordens största hamn.',
@@ -110,17 +99,11 @@ export const RESMAL = [
       'Tunnelbanan här kallas världens längsta konstutställning.',
       'Här invigdes världens första nationalstadspark år 1994.',
       'Programmerare var regionens vanligaste yrke år 2015.',
-      'Kommunens högsta punkt heter Högdalstoppen.',
     ],
     2: [
       'Här delas Nobelpriset ut den 10 december, utom fredspriset.',
       'Här står ett regalskepp som sjönk på sin första resa år 1628.',
       'Enligt traditionen grundades staden av Birger jarl.',
-      'Under Gustav III grundades Kungliga Operan här.',
-      'Klimatet ger samma odlingszon som i Skånes inland.',
-      'Med 1634 års regeringsform blev staden formellt huvudstad.',
-      'Staden växte tidigt på handel med järn från Bergslagens gruvor.',
-      'En förkastningsbrant löper vid Skinnarviksbergen och Stadsgården.',
     ],
     3: [
       'Ett av stadens smeknamn är Nordens Venedig.',
@@ -138,21 +121,16 @@ export const RESMAL = [
     1: [
       'Staden hette Kristiania i ungefär 300 år.',
       'Här står en park med över 200 skulpturer av samma konstnär.',
-      'Efter en brand år 1624 flyttades staden västerut.',
-      'Arkeologer har hittat kristna gravar här från före år 1000.',
       'Stadens namn kan betyda ungefär slätten vid åsen.',
-      'Hamnen har en sammanlagd kajlängd på drygt 13 kilometer.',
     ],
     2: [
       'Här delas Nobels fredspris ut varje år i december.',
       'Operahuset här har ett tak som man kan promenera upp på.',
       'Skolfartyget från tv-serien Onedinlinjen har sin hemmahamn här.',
-      'Staden grundades omkring år 1000.',
-      'Norr om staden ligger det stora skogsområdet Nordmarka.',
     ],
     3: [
       'År 2007 bedömdes staden vara världens dyraste.',
-      'Staden blev huvudstad redan år 1299.',
+      'Härifrån kommer popgruppen a-ha.',
     ],
     4: [
       'Holmenkollens hoppbacke syns över hela staden.',
@@ -167,18 +145,13 @@ export const RESMAL = [
       'En nöjespark som öppnade här år 1843 finns fortfarande kvar.',
       'En stadsdel här har styrt sig själv sedan 1971.',
       'Mitt i staden ligger en annan kommun som en enklav.',
-      'Ett planeringsunderlag för staden, Fingerplanen, togs fram redan 1947.',
     ],
     2: [
       'Sagoförfattaren H.C. Andersen bodde här större delen av sitt liv.',
       'Kungafamiljen bor här i ett slott med fyra likadana palats.',
-      'Staden brann ned både år 1728 och år 1795.',
-      'Staden blev officiellt landets huvudstad år 1536.',
-      'En pestepidemi drabbade staden år 1711.',
       'Engelska flottan bombarderade staden år 1807.',
     ],
     3: [
-      'Här grundades ett universitet år 1479.',
       'Rester av en borg från 1160-talet ligger under ett slott.',
     ],
     4: [
@@ -186,7 +159,6 @@ export const RESMAL = [
       'Längs kanalen Nyhavn står färgglada gamla hus.',
       'Sedan år 2000 går en bro härifrån till Malmö.',
       'Staden ligger vid Öresund, på öarna Själland och Amager.',
-      'Här sitter landets parlament, Folketinget.',
     ],
     sista: 'i Danmarks huvudstad',
   },
@@ -195,21 +167,18 @@ export const RESMAL = [
     1: [
       'Här möttes Reagan och Gorbatjov år 1986 i ett vitt trähus.',
       'Staden värms till stor del med varmt vatten ur marken.',
-      'Staden grundades som en officiell handelsstad år 1786.',
       'En flod här är ett av landets främsta laxfiskeområden.',
-      'På 1750-talet byggdes här flera hus för ylleindustrin.',
-      'Två kullar mitt i staden verkar vara rester av sköldvulkaner.',
+      'I telefonkatalogen här står alla sorterade på förnamn.',
     ],
     2: [
       'En hög vit kyrka här är formad efter pelare av stelnad lava.',
       'Härifrån åker man på dagsturer till gejsrar och vattenfall.',
       'Under 1920- och 1930-talen var torskfisket stadens huvudnäring.',
-      'Staden ligger på södra stranden av bukten Faxaflói.',
-      'År 1904 flyttades den verkställande makten till ön där staden ligger.',
     ],
     3: [
       'Stadens namn betyder ungefär rökarnas vik.',
       'Här återupprättades Alltinget år 1845.',
+      'Härifrån kommer sångerskan Björk.',
     ],
     4: [
       'Det här är världens nordligaste huvudstad.',
@@ -225,26 +194,21 @@ export const RESMAL = [
       'Staden sägs vara byggd på sju kullar.',
       'Staden räknas som Europas grönaste stad.',
       'Här finns världens äldsta musikakademi.',
-      'Här ligger Europas näst största stadspark.',
     ],
     2: [
       'Enligt sägnen grundades staden år 753 före vår tideräkning.',
-      'Här kastar man ett mynt över axeln i en fontän för att få komma tillbaka.',
+      'Den som vill komma tillbaka hit kastar ett mynt i en fontän.',
       'Här finns Europas största universitet, grundat år 1303.',
-      'Staden är säte för tre av FN:s fackorgan.',
-      'Staden plundrades och brändes år 1527 av Karl V:s styrkor.',
-      'Kejsar Konstantin vann ett slag vid en bro norr om staden år 312.',
     ],
     3: [
       'Staden kallas den eviga staden.',
       'Enligt traditionen är apostlarna Petrus och Paulus begravda här.',
-      'Stadens främsta järnvägsstation heter Stazione Termini.',
+      'Den som sätter sig på en berömd trappa här får böter.',
     ],
     4: [
       'Mitt i staden ligger världens minsta land.',
       'Här står en arena där gladiatorer slogs.',
       'Floden Tibern rinner genom staden.',
-      'Staden har varit landets huvudstad sedan 1871.',
     ],
     sista: 'i Italiens huvudstad',
   },
@@ -253,18 +217,13 @@ export const RESMAL = [
     1: [
       'Här ligger en kyrkogård där både Chopin och Jim Morrison är begravda.',
       'Stadens tunnelbana öppnade år 1900, under en världsutställning.',
-      'Staden delas in i 20 arrondissement.',
       'Romarna grundade staden under namnet Lutetia.',
+      'Under gatorna här ligger benen efter sex miljoner människor.',
     ],
     2: [
       'Här finns ett konstmuseum i en gammal järnvägsstation.',
       'En katedral här brann år 2019 och har byggts upp igen.',
-      'Här finns huvudkontoren för OECD och Unesco.',
-      'Här finns en botanisk trädgård som heter Jardin des Plantes.',
-      'Universitetet här grundades tidigt på 1100-talet och är ett av världens äldsta.',
       'Staden befriades av motståndsrörelsen och amerikanska styrkor den 25 augusti 1944.',
-      'Under 1600- och 1700-talen var staden Europas kulturella huvudstad.',
-      'Här ligger en park som heter Parc Montsouris.',
     ],
     3: [
       'Staden anses vara modets och gastronomins huvudstad.',
@@ -274,8 +233,6 @@ export const RESMAL = [
       'Ett järntorn byggdes här till en världsutställning år 1889.',
       'Här hänger Mona Lisa på museum.',
       'Staden ligger vid floden Seine.',
-      'Här ligger parken Jardin du Luxembourg.',
-      'Staden har långa, breda och raka boulevarder.',
     ],
     sista: 'i Frankrikes huvudstad',
   },
@@ -285,15 +242,13 @@ export const RESMAL = [
       'Nollmeridianen går genom en av stadens stadsdelar.',
       'Här har olympiska sommarspelen hållits tre gånger.',
       'Ett av stadens smeknamn är The Big Smoke.',
-      'En klaffbro här väger cirka 11 000 ton.',
     ],
     2: [
       'Här går världens äldsta tunnelbana, öppnad år 1863.',
       'Kronjuvelerna förvaras här i en gammal borg vid floden.',
       'En brand förstörde en tredjedel av stadskärnan år 1666.',
-      'En känd bro här fick sitt kungliga öppnande den 30 juni 1894.',
       'Klaffarna på en bro här drevs först med ånga och är nu eldrivna.',
-      'I ena tornet på en bro här finns ett museum för ångmaskiner.',
+      'Taxiförarna här måste lära sig 25 000 gator utantill.',
     ],
     3: [
       'En bro här har en gångbana mellan sina två torn.',
@@ -314,13 +269,10 @@ export const RESMAL = [
       'Stadens branta gator har tre bergbanor och en hiss.',
       'En av världens största stadsparker ligger i stadens västra del.',
       'Här finns ett museum med praktvagnar från 1500- och 1600-talen.',
-      'År 45 f.Kr. blev staden municipium under namnet Felicitas Julia.',
     ],
     2: [
       'Härifrån seglade Vasco da Gama år 1497 för att hitta sjövägen till Indien.',
       'Här går en av Europas längsta broar över en flodmynning.',
-      'Staden blev landets huvudstad år 1256.',
-      'Under 400-talet erövrades staden av alaner, sveber och visigoter.',
       'Morerna härskade här fram till år 1147.',
     ],
     3: [
@@ -341,16 +293,12 @@ export const RESMAL = [
       'Här hölls olympiska sommarspelen år 1936.',
       'Stadens tv-torn är över 360 meter högt.',
       'Stadens namn kommer troligen av ett ord för träsk.',
-      'Det äldsta kända omnämnandet av en ort här gäller Cölln år 1237.',
-      'En teori säger att namnet kommer från ett slaviskt ord för björnens ande.',
     ],
     2: [
       'Mitt i staden ligger en ö i floden som är full av museer.',
       'Efter 1685 flyttade många franska hugenotter hit.',
-      'Den första järnvägen härifrån gick till Potsdam år 1838.',
-      'Stadens universitet grundades år 1810.',
-      'Vid mitten av 1300-talet blev staden medlem av hansan.',
-      'Den lutherska reformationen genomfördes här år 1539.',
+      'Staden har fler broar än Venedig.',
+      'Här uppfanns currywursten år 1949.',
     ],
     3: [
       'Staden var känd för kabaréer och nattliv kring Alexanderplatz.',
@@ -360,15 +308,27 @@ export const RESMAL = [
       'En mur delade staden mellan 1961 och 1989.',
       'Mitt i staden står Brandenburger Tor.',
       'Gränsstationen Checkpoint Charlie låg här.',
-      'Längs boulevarden Unter den Linden står många monumentalbyggnader.',
     ],
     sista: 'i Tysklands huvudstad',
   },
   {
     id: 'venedig', wiki: 'Venedig', tz: 'Europe/Rome', pop: 250_000, landskap: 'hav', former: ['venetiansk', 'venetian'],
-    1: ['Glas har tillverkats på en ö här i över 700 år.', 'Marco Polo föddes här på 1200-talet.'],
-    2: ['Under karnevalen här bär man masker.', 'Staden står på träpålar i en lagun.'],
-    4: ['Här finns inga bilar. Man åker gondol eller båt.', 'Staden har kanaler i stället för gator.'],
+    1: [
+      'Glas har tillverkats på en ö här i över 700 år.',
+      'Marco Polo föddes här på 1200-talet.',
+      'Världens första kasino öppnade här år 1638.',
+    ],
+    2: [
+      'Under karnevalen här bär man masker.',
+      'Staden står på träpålar i en lagun.',
+    ],
+    3: [
+      'Flera gånger om året står torgen här under vatten.',
+    ],
+    4: [
+      'Här finns inga bilar, utan man åker gondol eller båt.',
+      'Staden har kanaler i stället för gator.',
+    ],
     sista: 'i norra Italien',
   },
   {
@@ -376,21 +336,16 @@ export const RESMAL = [
     1: [
       'Här hölls olympiska sommarspelen år 1992.',
       'Här har man byggt på samma kyrka sedan år 1882.',
-      'Där katedralen står byggde romarna ett militärläger.',
+      'En jättestor guldfärgad fisk glittrar vid stranden här.',
     ],
     2: [
       'Gatan La Rambla går genom staden ner till hamnen.',
       'Fotbollsarenan här är den största i Europa.',
-      'Landets första ångdrivna väveri öppnade här år 1833.',
-      'Under en kort tid var staden visigoternas huvudstad.',
-      'På 1300-talet var staden ett av Medelhavets största handelscentra.',
-      'Staden blev en lydstat under frankerriket.',
-      'Staden breder ut sig mellan mynningarna av floderna Llobregat och Besòs.',
+      'Kvarteren här har avsågade hörn, så att alla blir åttkantiga.',
     ],
     3: [
       'Här är både katalanska och spanska officiella språk.',
       'Staden är en av västvärldens mest tätbefolkade storstäder.',
-      'År 2015 besökte drygt 8 miljoner turister staden.',
     ],
     4: [
       'Här ritade Antoni Gaudí både en park och en kyrka.',
@@ -406,25 +361,20 @@ export const RESMAL = [
       'Här målade Rembrandt tavlan Nattvakten.',
       'Staden grundades på 1200-talet som en fiskarby.',
       'Här bor folk från minst 172 nationaliteter, flest i världen.',
-      'Stadens botaniska trädgård heter Hortus Botanicus.',
       'Här ligger Artis, en av världens äldsta djurparker.',
     ],
     2: [
       'Här gömde sig en flicka som skrev dagbok under andra världskriget.',
       'Staden har över hundra kilometer kanaler.',
       'Under 1600-talet var staden Europas rikaste.',
-      'Många köpmän flyttade hit när Spanien intog Antwerpen år 1585.',
-      'Portugisiska judar spelade en stor roll för stadens ekonomi på 1600-talet.',
-      'Staden blev ett av världens viktigaste finansiella centra.',
     ],
     3: [
       'Staden räknas som världens mest liberala stad.',
-      'Här finns ungefär 165 coffee shops.',
       'Vid torget Waterlooplein finns en stor loppmarknad.',
+      'Varje år fiskas tusentals cyklar upp ur vattnet här.',
     ],
     4: [
       'Här cyklar nästan alla, längs kanaler och smala gamla hus.',
-      'Stadens kanske mest kända område är red light-distriktet De Wallen.',
       'Här finns van Gogh-museet med många av hans tavlor.',
       'Det finns fler än 700 000 cyklar i staden.',
     ],
@@ -433,17 +383,15 @@ export const RESMAL = [
   {
     id: 'aten', wiki: 'Aten', tz: 'Europe/Athens', pop: 650_000, landskap: 'stad', former: ['atensk', 'atenare'],
     1: [
-      'Staden har fått sitt namn efter en gudinna för visdom.',
       'Här hölls de första moderna olympiska spelen, år 1896.',
-      'Staden är omgiven av bergen Pateras, Parnes och Pentelikon.',
+      'Vakterna framför parlamentet här har tofsar på skorna.',
+      'I antiken var ugglan stadens symbol.',
     ],
     2: [
       'Här föddes demokratin för ungefär 2 500 år sedan.',
-      'Inför sommar-OS 2004 byggdes många nya tunnelbanelinjer här.',
       'En antik teater här är delvis uthuggen ur klippan.',
-      'Lagstiftaren Solon avskaffade skuldslaveriet här.',
-      'Runt staden har en modern ringled, Attiki Odos, byggts.',
       'En tunnelbanestation här pryds av fynd från förhistorisk och antik tid.',
+      'Staden har fått sitt namn efter en gudinna för visdom.',
     ],
     3: [
       'Staden är Europas tredje mest befolkningstäta stad.',
@@ -453,7 +401,6 @@ export const RESMAL = [
       'Ett tempel med pelare står på en klippa mitt i staden.',
       'Här ligger det grekiska parlamentet.',
       'Här ligger den gamla stadsdelen Plaka.',
-      'Staden ligger nära Saroniska bukten vid Egeiska havet.',
     ],
     sista: 'i Greklands huvudstad',
   },
@@ -463,7 +410,7 @@ export const RESMAL = [
       'Här bodde Sigmund Freud i nästan 50 år.',
       'Här finns världens äldsta djurpark som fortfarande är öppen.',
       'Romarna grundade staden på en keltisk bosättning.',
-      'Här finns terrassberg som används för vinodling.',
+      'Snögloben uppfanns här omkring år 1900.',
     ],
     2: [
       'Nyårskonserten som sänds över hela världen spelas här varje år.',
@@ -490,15 +437,11 @@ export const RESMAL = [
       'Staden hette Nya Amsterdam innan engelsmännen tog över år 1664.',
       'Stadskärnan består sedan 1898 av fem stadsdelar.',
       'En gata här följer en gammal vandringsled från Lenapefolket.',
-      'En av stadens fem stadsdelar kallas också Richmond County.',
     ],
     2: [
       'Tunnelbanan här går dygnet runt.',
       'Mellan 1785 och 1790 var staden landets huvudstad.',
-      'En storbrand ödelade 674 byggnader här år 1835.',
-      'Vid mitten av 1700-talet var staden centrum för motståndet mot brittiskt styre.',
       'Den stora börskraschen ägde rum här den 24 oktober 1929.',
-      'De tidiga invånarna här kallade sig Lenape, områdets folk.',
     ],
     3: [
       'Staden har kallats staden som aldrig sover.',
@@ -519,15 +462,13 @@ export const RESMAL = [
       'Här ligger världens folkrikaste storstadsområde.',
       'Här finns fler skyskrapor än i New York.',
       'Hit hör också öar mer än tusen kilometer ut i Stilla havet.',
-      'Här finns bara en spårvagnslinje kvar, Toden Arakawa.',
     ],
     2: [
       'Här hölls sommar-OS år 2021, ett år senare än planerat.',
       'Vid en gatukorsning här går tusentals människor över samtidigt.',
       'En stor jordbävning drabbade staden år 1923.',
       'Sony och Honda är exempel på företag med säte här.',
-      'Rainbow Bridge leder till konstgjorda öar här.',
-      'Shinagawa är en av stadens viktiga trafiknoder.',
+      'Här knuffar vakter in folk i tågen när det är trångt.',
     ],
     3: [
       'Den största arenan för sumobrottning ligger här.',
@@ -548,18 +489,14 @@ export const RESMAL = [
       'Här finns ett av världens äldsta universitet, grundat på 900-talet.',
       'Här regnar det bara 20 millimeter per år.',
       'Här står ett torn med Afrikas första roterande restaurang.',
-      'En del av staden består av resterna av en befästning från första århundradet.',
     ],
     2: [
       'Här finns ett museum fullt av mumier och faraoners skatter.',
       'Staden anses vara den mest förorenade huvudstaden efter Mexico City.',
       'Med över 500 moskéer kallas staden ibland minareternas stad.',
-      'Muslimer tog makten här år 640 efter romarna.',
-      'Ahmad ibn Tulun byggde här en ny stadsdel som han kallade Al-Qatai.',
     ],
     3: [
-      'Sedan 1980-talet har staden en tunnelbana.',
-      'Staden har heta somrar och milda vintrar.',
+      'Stadens namn betyder segraren.',
     ],
     4: [
       'Utanför staden står tre stora pyramider och en sfinx.',
@@ -580,7 +517,7 @@ export const RESMAL = [
     2: [
       'Hamnbron här kallas för klädgalgen.',
       'Här hölls olympiska sommarspelen år 2000.',
-      'År 1842 blev detta landets första officiella stad.',
+      'Ett hus här blev fjorton gånger dyrare än planerat.',
     ],
     3: [
       'Här finns världens största naturliga hamn.',
@@ -590,7 +527,6 @@ export const RESMAL = [
       'Ett operahus med tak som ser ut som segel ligger vid hamnen.',
       'Här ligger den berömda stranden Bondi Beach.',
       'Staden ligger vid Tasmanhavet på kontinentens sydöstra kust.',
-      'Det här är den folkrikaste staden i sitt land.',
     ],
     sista: 'i Australiens största stad',
   },
@@ -620,9 +556,24 @@ export const RESMAL = [
   {
     // Bara i kvällens program, och lottas därför inte.
     id: 'istanbul', wiki: 'Istanbul', tz: 'Europe/Istanbul', pop: 13_800_000, landskap: 'stad', former: ['konstantinopel', 'miklagård', 'byzantion'],
-    1: ['Staden grundades av greker på 600-talet före Kristus.', 'Nordiska krigare tjänade här som kejsarens livgarde.', 'Staden var huvudstad från år 330 ända till 1923.'],
-    2: ['Staden föll efter en belägring år 1453.', 'En järnvägstunnel under sundet här invigdes 2013.', 'Här finns en stor kryddbasar.'],
-    4: ['Kyrkan Hagia Sofia byggdes här på 500-talet.', 'Blå moskén invigdes här år 1616.', 'Staden ligger på gränsen mellan Europa och Asien.'],
+    1: [
+      'Staden grundades av greker på 600-talet före Kristus.',
+      'Nordiska krigare tjänade här som kejsarens livgarde.',
+      'Tulpanen kom till Europa härifrån.',
+    ],
+    2: [
+      'Staden föll efter en belägring år 1453.',
+      'En järnvägstunnel under sundet här invigdes 2013.',
+      'Här finns en stor kryddbasar.',
+    ],
+    3: [
+      'Här bor katterna på gatan och matas av alla.',
+    ],
+    4: [
+      'Kyrkan Hagia Sofia byggdes här på 500-talet.',
+      'Blå moskén invigdes här år 1616.',
+      'Staden ligger på gränsen mellan Europa och Asien.',
+    ],
     sista: 'i Turkiet',
   },
   {
@@ -630,15 +581,12 @@ export const RESMAL = [
     1: [
       'Staden har två rådhus, och det gamla är från 1500-talet.',
       'En stavkyrka här är återuppbyggd efter en brand år 1992.',
-      'Här finns en mätstation för solstrålning vid Langevannet.',
+      'Varje jul bakas här en hel stad av pepparkakor.',
     ],
     2: [
       'Här finns en bergbana som heter Fløibanen.',
-      'Här finns en byggnad som heter Håkonshallen.',
-      'Enligt traditionen grundades staden år 1070 av kung Olav Kyrre.',
-      'Fram till 1200-talet var staden residensstad för landets kungar.',
-      'Ett hanseatiskt handelskontor inrättades här år 1360.',
       'På 1600-talet var staden Nordens främsta sjöstad.',
+      'Här regnar det mer än 200 dagar om året.',
     ],
     3: [
       'Gamla trähus vid hamnen finns på Unescos världsarvslista.',
@@ -654,26 +602,22 @@ export const RESMAL = [
   {
     id: 'helsingfors', wiki: 'Helsingfors', tz: 'Europe/Helsinki', pop: 670_000, landskap: 'hav', former: ['helsingforsare'],
     1: [
-      'Staden har omkring 8 000 officiella gatunamn.',
       'Stadens symbolväxt är lönnen och symboldjuret är ekorren.',
       'Här finns över 300 öar och 130 kilometer strandlinje.',
-      'Här betecknar ändelsen -skvär en liten stadspark.',
+      'En hamburgerrestaurang här har haft en egen bastu.',
     ],
     2: [
       'Gustav Vasa grundade staden år 1550.',
-      'Staden grundades som en rival till hansestaden Reval.',
-      'Pesten dödade två tredjedelar av invånarna år 1710.',
-      'År 1808 erövrade ryssarna staden, och en brand förstörde stora delar.',
-      'Många gatunamn från 1820- och 1830-talen återspeglar den ryska tiden.',
+      'Här finns en kyrka som är insprängd i berget.',
+      'Härifrån kommer Linus Torvalds, som skrev Linux.',
+      'Här hölls olympiska sommarspelen år 1952.',
     ],
     3: [
-      'Stadens metro öppnade år 1982.',
-      'År 2000 var staden en av Europas kulturhuvudstäder.',
+      'Mumintrollens skapare Tove Jansson föddes här.',
     ],
     4: [
       'Staden ligger i landskapet Nyland vid Finska viken.',
-      'Här finns en stor affärsgata som heter Alexandersgatan.',
-      'Många gator här är uppkallade efter medlemmar av tsarfamiljen.',
+      'Färjor från Stockholm lägger till här varje morgon.',
     ],
     sista: 'i Finlands huvudstad',
   },
@@ -681,13 +625,12 @@ export const RESMAL = [
     id: 'tallinn', wiki: 'Tallinn', tz: 'Europe/Tallinn', pop: 440_000, landskap: 'hav', former: ['tallinnare'],
     1: [
       'Här finns ett område med gamla trähus som heter Kalamaja.',
-      'En kalkstensklippa löper genom staden.',
-      'Staden är indelad i åtta administrativa distrikt.',
+      'Ett apotek här har varit öppet sedan år 1422.',
+      'Skype utvecklades här.',
     ],
     2: [
       'Kollektivtrafiken här är gratis för stadens invånare.',
       'År 1232 bosatte sig ett hundratal hanseatiska köpmän från Visby här.',
-      'Hotell Viru blev ett nytt landmärke här år 1972.',
       'Ett tv-torn byggdes här i samband med olympiska spelen 1980.',
     ],
     3: [
@@ -695,70 +638,65 @@ export const RESMAL = [
       'Gamla staden här kom upp på Unescos världsarvslista 1997.',
     ],
     4: [
-      'Staden var Europas kulturhuvudstad år 2011.',
       'Färjor går härifrån till Stockholm och Sankt Petersburg.',
       'Staden ligger vid Finska viken.',
+      'Många svenskar åker hit på kryssning.',
     ],
     sista: 'i Estlands huvudstad',
   },
   {
     id: 'sankt-petersburg', wiki: 'Sankt Petersburg', tz: 'Europe/Moscow', pop: 5_600_000, landskap: 'stad', former: ['petersburgare', 'leningrad', 'petrograd'],
     1: [
-      'En skola här grundades av Handelshögskolan i Stockholm.',
       'Fotbollslaget här vann Uefacupen säsongen 2007–2008.',
-      'Ford började utveckla bilar här år 2002.',
+      'I källaren på stadens konstmuseum bor det katter som jagar möss.',
     ],
     2: [
-      'Ishockeyklubben här vann Gagarin Cup 2015 och 2017.',
-      'Staden är slutpunkt för vattenvägen mellan Volga och Östersjön.',
       'Från 1712 till 1918 var staden landets maktcentrum, med ett uppehåll.',
+      'Staden har bytt namn tre gånger på hundra år.',
+      'På somrarna fälls broarna här upp mitt i natten.',
     ],
     3: [
       'Tsar Peter den store grundade staden år 1703.',
-      'Staden var landets centrum för moderna västerländska idéer.',
     ],
     4: [
       'Staden ligger där floden Neva mynnar i Finska viken.',
-      'Tunnelbanan här öppnade år 1955.',
-      'Staden är en av Östersjöns största hamnar.',
+      'Här ligger konstmuseet Eremitaget.',
     ],
     sista: 'i Rysslands näst största stad',
   },
   {
     id: 'krakow', wiki: 'Kraków', tz: 'Europe/Warsaw', pop: 800_000, landskap: 'stad', former: ['krakow', 'krakau'],
     1: [
-      'Staden blev biskopssäte år 1000.',
       'Enligt sägnen grundades staden sedan en drake hade dödats.',
-      'En motorväg förbinder staden med grannstaden Katowice.',
+      'En trumpetare spelar här varje timme och slutar mitt i en ton.',
     ],
     2: [
       'Här hänger Leonardo da Vincis porträtt av Cecilia Gallerani.',
-      'Ett universitet grundades här år 1364, Centraleuropas näst äldsta.',
       'På 1400- och 1500-talen hade staden sin storhetstid som landets huvudstad.',
+      'Nära staden finns en gruva med ett helt kapell av salt.',
     ],
     3: [
       'Här finns ett av Europas största torg.',
-      'Staden var en gång en del av den österrikiska monarkin.',
+      'Påven Johannes Paulus II var ärkebiskop här.',
     ],
     4: [
       'Här står Mariakyrkan och borgen Wawel.',
-      'Stadens gamla kärna finns på Unescos världsarvslista.',
       'Staden är Polens näst största stad.',
+      'Filmen Schindlers list utspelar sig här.',
     ],
     sista: 'i Polens gamla kungastad',
   },
   {
     id: 'edinburgh', wiki: 'Edinburgh', tz: 'Europe/London', pop: 510_000, landskap: 'stad', former: [],
     1: [
-      'Arkitekten James Craig var 22 år när han vann tävlingen om New Town här.',
       'Walter Scott kallade staden Empress of the North.',
-      'Ben Jonson kallade staden Britain\'s other eye.',
+      'Klockan vid stationen här går tre minuter före, så att ingen missar tåget.',
+      'Nästan varje dag klockan ett skjuts det med kanon här.',
     ],
     2: [
       'En svensk runsten står i parken Princes Street Gardens.',
-      'Filosofen David Humes mausoleum finns här.',
       'Ett gammalt smeknamn är Auld Reekie, efter stanken från öppna kloaker.',
-      'Staden har varit huvudstad sedan 1437, då den ersatte Scone.',
+      'Enligt sägnen vaktade en hund sin husses grav här i fjorton år.',
     ],
     3: [
       'Unesco utsåg staden till världens första litteraturstad.',
@@ -774,18 +712,18 @@ export const RESMAL = [
   {
     id: 'dublin', wiki: 'Dublin', tz: 'Europe/Dublin', pop: 590_000, landskap: 'hav', former: ['dubliner'],
     1: [
-      'Spårvägen här heter Luas.',
-      'Omkring år 140 beskrevs en boplats här som Eblana Civitas.',
-      'En vägtull på 1,90 euro infördes på vägen West-Link år 2007.',
+      'Filmbolaget MGM:s första lejon föddes på djurparken här.',
+      'Han som skrev Dracula föddes här.',
     ],
     2: [
       'Stadens namn på iriska är Baile Átha Cliath.',
       'Staden grundades som en vikingabosättning.',
-      'Parlamentet flyttades permanent hit efter 1504.',
+      'Härifrån kommer rockbandet U2.',
     ],
     3: [
       'Guinness har bryggts här sedan 1759.',
       'Det äldsta universitetet på ön grundades här på 1500-talet.',
+      'Den 17 mars klär sig hela staden i grönt.',
     ],
     4: [
       'Här ligger Trinity College och den stora Phoenixparken.',
@@ -799,14 +737,12 @@ export const RESMAL = [
     1: [
       'Spårvagnslinje 41 här är en nostalgilinje som bara går på sommaren.',
       'Här finns en stollift i djurparken.',
-      'Här hålls en av världens största ungdomsturneringar i innebandy.',
+      'Ordet robot kommer från en pjäs som hade premiär här.',
     ],
     2: [
       'En arena här var värd för VM i ishockey 2004.',
       'Strahovstadion här har plats för 220 000 åskådare.',
       'Franz Kafka föddes här.',
-      'En svår översvämning drabbade staden i augusti 2002.',
-      'Ett tekniskt universitet grundades här år 1707.',
     ],
     3: [
       'Här finns ett medeltida astronomiskt ur.',
@@ -814,26 +750,23 @@ export const RESMAL = [
     ],
     4: [
       'Staden ligger vid floden Vltava.',
-      'Kung Karl IV grundade ett universitet här.',
-      'Flygplatsen här kallas Ruzyně.',
+      'Här går Karlsbron över floden.',
+      'Staden kallas de hundra tornens stad.',
     ],
     sista: 'i Tjeckiens huvudstad',
   },
   {
     id: 'budapest', wiki: 'Budapest', tz: 'Europe/Budapest', pop: 1_700_000, landskap: 'stad', former: [],
     1: [
-      'Ett svenskt honorärkonsulat öppnade här år 1873.',
       'Här finns en labyrint av grottor som grävdes på medeltiden.',
       'Här finns resterna av en romersk stad från 100-talet.',
     ],
     2: [
       'Tre städer slogs samman till en enda år 1873.',
-      'Ett hus här visar historien om två terrorregimer.',
-      'Från en kuggstångsbana här kan man byta till Barntåget.',
+      'Här finns en järnväg där barn sköter nästan allt.',
     ],
     3: [
       'Här finns Europas största synagoga, med plats för 3 000 personer.',
-      'Staden är indelad i 23 distrikt efter parisiskt mönster.',
     ],
     4: [
       'Staden består av stadshalvorna Buda och Pest.',
@@ -846,13 +779,11 @@ export const RESMAL = [
     id: 'munchen', wiki: 'München', tz: 'Europe/Berlin', pop: 1_500_000, landskap: 'stad', former: ['munich', 'münchner'],
     1: [
       'Stadsvapnet visar ett barn i munkkåpa.',
-      'En stor fotbollsarena ligger i stadsdelen Fröttmaning.',
-      'Pendeltågsnätet här har tio linjer.',
+      'Mitt i staden har folk surfat på en å i många år.',
     ],
     2: [
-      'Hertig Henrik Lejonet grundade en tullstation här vid floden Isar.',
-      'Salthandeln fick staden att växa snabbt.',
-      'Flera stora teknik- och fordonsföretag har sina huvudkontor här.',
+      'Biltillverkaren BMW har sitt huvudkontor här.',
+      'Klockspelet på rådhuset här har 32 figurer i naturlig storlek.',
     ],
     3: [
       'Olympiska sommarspelen hölls här år 1972.',
@@ -860,8 +791,8 @@ export const RESMAL = [
     ],
     4: [
       'Fotbollsarenan Allianz Arena ligger här.',
-      'Staden är känd för en stor folkfest som hålls varje år.',
       'Staden är huvudstad i förbundslandet Bayern.',
+      'Oktoberfest hålls här, och den börjar i september.',
     ],
     sista: 'i södra Tyskland',
   },
@@ -869,12 +800,11 @@ export const RESMAL = [
     id: 'hamburg', wiki: 'Hamburg', tz: 'Europe/Berlin', pop: 1_900_000, landskap: 'hav', former: ['hamburgare'],
     1: [
       'Fiskmarknaden här har hållits varje söndagsmorgon sedan 1703.',
-      'Stadens tv-torn är 271,5 meter högt.',
-      'Modeskaparen Jil Sander öppnade sin första butik här.',
+      'Världens största modelljärnväg finns här.',
+      'The Beatles spelade på klubbarna här innan de blev kända.',
     ],
     2: [
       'Staden har 2 500 broar, fler än Venedig och Amsterdam tillsammans.',
-      'Stadens handelskammare från 1665 är landets äldsta.',
       'Ansgar sändes bland annat härifrån ut på mission.',
     ],
     3: [
@@ -891,14 +821,13 @@ export const RESMAL = [
   {
     id: 'florens', wiki: 'Florens', tz: 'Europe/Rome', pop: 360_000, landskap: 'stad', former: ['firenze', 'florentinsk', 'florentin'],
     1: [
-      'Stadens förste martyr halshöggs här omkring år 250.',
-      'Staden har varit säte för en ärkebiskop sedan 1420.',
-      'Staden byggdes efter mönster av ett militärläger.',
+      'En berömd sjuksköterska föddes här och fick stadens namn.',
+      'Glassen sägs ha uppfunnits vid hovet här.',
     ],
     2: [
-      'Valutan floriner infördes här år 1252.',
-      'En högskola inrättades här redan år 1349.',
-      'Under 1200- och 1300-talen drev husen Peruzzi och Bardi stor bankverksamhet här.',
+      'Han som skrev Pinocchio föddes här.',
+      'Här står Michelangelos staty av David.',
+      'En bro här är full av små guldsmedsbutiker.',
     ],
     3: [
       'Bankirfamiljen Medici kom till makten här år 1434.',
@@ -916,21 +845,19 @@ export const RESMAL = [
     1: [
       'Staden grundades av greker från Kyme.',
       'Härifrån går färjor till Tunisien.',
-      'En motorväg som kallas Solens motorväg går hit.',
+      'Under gatorna ligger gamla grekiska tunnlar som går att besöka.',
     ],
     2: [
-      'Härföraren Belisarius erövrade staden år 536.',
-      'År 1501 förenades staden med Spanien.',
-      'Tunnelbanan här är landets äldsta.',
+      'Här kan man betala en kaffe åt en okänd.',
+      'Fotbollsarenan här är uppkallad efter Maradona.',
     ],
     3: [
-      'År 1816 blev staden en del av kungariket Bägge Sicilierna.',
       'Staden ligger nära vulkanen Vesuvius.',
+      'Härifrån går båten till ön Capri.',
     ],
     4: [
       'Staden räknas traditionellt som pizzans hemstad.',
       'Det här är landets tredje största stad.',
-      'Staden ligger i regionen Kampanien.',
     ],
     sista: 'i södra Italien',
   },
@@ -939,12 +866,13 @@ export const RESMAL = [
     1: [
       'Staden grundades på 800-talet som en morisk by.',
       'Staden var Europas kulturhuvudstad år 1992.',
-      'Under Karl V var staden tillfälligt residensstad.',
+      'Världens äldsta restaurang ligger här, öppen sedan 1725.',
+      'Stadens symbol är en björn vid ett träd.',
     ],
     2: [
-      'Staden ligger på vänstra stranden av floden Manzanares.',
-      'År 1606 blev staden officiellt huvudstad för ett världsimperium.',
       'Under inbördeskriget var staden republikanernas starkaste fäste.',
+      'På nyår äter alla tolv vindruvor till klockslagen på torget här.',
+      'Alla vägar i landet mäts från en platta på ett torg här.',
     ],
     3: [
       'Staden har ett av världens tio största tunnelbanesystem.',
@@ -953,7 +881,7 @@ export const RESMAL = [
     4: [
       'Här finns några av Europas förnämsta konstmuseer.',
       'En av världens främsta fotbollsklubbar har sitt hem här.',
-      'Staden är en av de folkrikaste städerna i EU.',
+      'Här ligger konstmuseet Pradomuseet.',
     ],
     sista: 'i Spaniens huvudstad',
   },
@@ -961,13 +889,12 @@ export const RESMAL = [
     id: 'sevilla', wiki: 'Sevilla', tz: 'Europe/Madrid', pop: 680_000, landskap: 'stad', former: ['sevillan'],
     1: [
       'Enligt mytologin grundades staden av halvguden Herkules.',
-      'Författaren Fernando de Herrera kom härifrån.',
-      'Staden ligger i genomsnitt sju meter över havet.',
+      'En enorm träkonstruktion här kallas svamparna.',
     ],
     2: [
       'Christofer Columbus gravvård finns här.',
-      'Staden ligger på floden Guadalquivirs slätt, mitt i dalen.',
-      'I väster gränsar staden till Tomares och Camas.',
+      'Gatorna här kantas av apelsinträd med sur frukt.',
+      'På somrarna blir det ofta över 40 grader här.',
     ],
     3: [
       'Staden hade monopol på handeln med kolonierna i Nya världen.',
@@ -977,70 +904,67 @@ export const RESMAL = [
       'Världsutställningen hölls här år 1992.',
       'Fotbollsklubben Real Betis har sitt hem här.',
       'Giraldatornet är stadens mest kända byggnad.',
+      'Staden är känd för flamenco och tapas.',
     ],
     sista: 'i Andalusiens huvudstad',
   },
   {
     id: 'porto', wiki: 'Porto', tz: 'Europe/Lisbon', pop: 230_000, landskap: 'hav', former: [],
     1: [
-      'Visigoterna erövrade staden år 540.',
-      'Hamnen i centrum kan bara nås av mindre fartyg.',
-      'Staden har två universitet, grundade 1911 och 1986.',
+      'Författaren till Harry Potter jobbade som lärare här.',
+      'En bokhandel här är så populär att den tar inträde.',
     ],
     2: [
-      'Under romartiden hette platsen Portus Cale.',
       'Henrik Sjöfararen föddes här.',
-      'År 2001 var staden Europas kulturhuvudstad tillsammans med Rotterdam.',
+      'Invånarna här kallas komagsätare.',
+      'En av broarna här ritades av Gustave Eiffels kompanjon.',
     ],
     3: [
       'Stadens historiska centrum finns på Unescos världsarvslista.',
-      'Staden har två gånger utsetts till Europas bästa semesterort.',
     ],
     4: [
       'Staden är känd för sin export av portvin.',
       'Staden ligger nära floden Douros mynning.',
-      'Staden är centrum för handel och industri i landets norra del.',
     ],
     sista: 'i Portugals näst största stad',
   },
   {
     id: 'marseille', wiki: 'Marseille', tz: 'Europe/Paris', pop: 870_000, landskap: 'hav', former: [],
     1: [
-      'Stadens stora järnvägsstation öppnade år 1848.',
       'Under järnvägsstationen har man hittat bosättningar från omkring 6000 före Kristus.',
-      'Staden har 111 kvarter med officiella namn.',
+      'I en roman sitter greven av Monte Cristo fången på en ö här.',
     ],
     2: [
       'Grekiska kolonisatörer grundade staden under namnet Massalia.',
-      'Upptäcktsresanden Pytheas hade sin hemmahamn här.',
       'Staden var Europas kulturhuvudstad år 2013.',
+      'Fotbollsspelaren Zinédine Zidane växte upp här.',
     ],
     3: [
       'En känd tvål har tillverkats här i mer än 600 år.',
-      'Den äldsta stadsdelen här heter Le Panier.',
+      'Fisksoppan bouillabaisse kommer härifrån.',
     ],
     4: [
       'Fotbollslaget här är ett av landets mest framgångsrika.',
-      'Staden är en av landets tre kommuner med arrondissement.',
       'Det här är landets näst största stad.',
+      'Härifrån går färjor till Korsika och Algeriet.',
     ],
     sista: 'i Frankrikes största hamnstad',
   },
   {
     id: 'dubrovnik', wiki: 'Dubrovnik', tz: 'Europe/Zagreb', pop: 42_000, landskap: 'hav', former: [],
     1: [
-      'Här finns en fontän som heter Onofrios lilla fontän.',
       'Här finns både en synagoga och en serbisk-ortodox kyrka.',
-      'Här låg en gång en bosättning som kallades Dubrava.',
+      'Ett apotek här öppnade redan år 1317.',
+      'Slavhandeln förbjöds här redan år 1416.',
     ],
     2: [
-      'Här finns en fästning som heter Minčeta.',
       'Staden var en gång en aristokratisk republik.',
       'Staden gav skydd åt flyktingar av alla nationer.',
+      'Lord Byron kallade staden Adriatiska havets pärla.',
     ],
     3: [
-      'Huvudgatan här heter Stradun.',
       'Stadsmuren är upp till sex meter tjock.',
+      'Här går man runt hela stan uppe på muren.',
     ],
     4: [
       'Tv-serien Game of Thrones spelades in här.',
@@ -1053,23 +977,20 @@ export const RESMAL = [
     id: 'jerusalem', wiki: 'Jerusalem', tz: 'Asia/Jerusalem', pop: 980_000, landskap: 'berg', former: [],
     1: [
       'Olivträden här kan vara över 2 000 år gamla.',
-      'Spår av bosättning från före 4 000 före Kristus har hittats här.',
-      'Stadens största fotbollsarena har plats för 21 600 åskådare.',
+      'Husen här måste enligt lag kläs i stadens egen ljusa sten.',
     ],
     2: [
-      'Den första vägen till Jaffa byggdes härifrån.',
-      'Romarna byggde om staden under namnet Aelia Capitolina.',
-      'Staden blev en del av Osmanska riket år 1517.',
       'Klippdomen byggdes här mellan åren 687 och 691.',
+      'Den gamla staden här är delad i fyra kvarter.',
     ],
     3: [
-      'Den gamla staden och dess murar kom upp på Unescos lista år 1981.',
       'Här lät kung Salomo bygga templet.',
+      'I en mur här sticker folk in lappar med önskningar.',
     ],
     4: [
       'Al-Aqsamoskén byggdes här år 638.',
-      'Fotbollsklubben Beitar har sitt hem här.',
       'Här finns Jesu tårars kyrka.',
+      'Staden är helig för tre religioner.',
     ],
     sista: 'i staden med Klagomuren',
   },
@@ -1077,17 +998,16 @@ export const RESMAL = [
     id: 'marrakech', wiki: 'Marrakech', tz: 'Africa/Casablanca', pop: 930_000, landskap: 'oken', former: [],
     1: [
       'Söder och öster om staden finns oliv- och palmlundar.',
-      'Staden grundades år 1062.',
-      'Den gamla staden kom upp på Unescos världsarvslista år 1985.',
+      'Modeskaparen Yves Saint Laurent räddade en blå trädgård här.',
     ],
     2: [
       'El-Badi-palatset här byggdes på 1500-talet.',
       'Stadens stora moské har ett 68 meter högt torn.',
-      'Staden är handelscentrum för ett fruktbart bevattningsområde.',
+      'På torget här sitter ormtjusare och berättare varje kväll.',
     ],
     3: [
-      'Mellan 1912 och 1956 stod staden under fransk kontroll.',
       'Staden är en av landets fyra kungastäder.',
+      'Staden kallas den röda staden.',
     ],
     4: [
       'Marknadsplatsen Djema el-Fna ligger här.',
@@ -1101,41 +1021,38 @@ export const RESMAL = [
     id: 'kapstaden', wiki: 'Kapstaden', tz: 'Africa/Johannesburg', pop: 4_700_000, landskap: 'hav', former: [],
     1: [
       'Här finns en koloni av glasögonpingviner.',
-      'Staden har nästan 2500 arter av inhemska växter.',
       'Här finns en station för den lyxiga Blue Train.',
+      'Här fick en människa för första gången ett nytt hjärta.',
     ],
     2: [
       'Nederländaren Jan van Riebeeck etablerade en spaningsstation här.',
-      'Staden har hög täthet av kapnederländsk byggnadsstil.',
-      'Staden är vänort med Nice i Frankrike.',
       'Staden är den lagstiftande huvudstaden i landet.',
+      'Nelson Mandela satt fången på en ö utanför staden.',
     ],
     3: [
-      'Här revs District Six år 1965.',
       'Staden kallas även för moderstaden.',
     ],
     4: [
-      'Här finns University of Cape Town.',
       'Staden är huvudort för Västra Kapprovinsen.',
       'Staden ligger på Atlantkusten.',
+      'Berget ovanför staden är platt som ett bord.',
     ],
     sista: 'i Sydafrika, vid foten av Taffelberget',
   },
   {
     id: 'dubai', wiki: 'Dubai', tz: 'Asia/Dubai', pop: 3_600_000, landskap: 'oken', former: [],
     1: [
-      'Här finns en vattenpark med tema från arabisk mytologi.',
       'En tunnelbana här byggdes mest på pelare ovan mark.',
       'Här är urdu, hindi och farsi vanliga språk.',
+      'Polisen här har kört Lamborghini och Ferrari.',
+      'Här går det att åka skidor inomhus när det är 40 grader ute.',
     ],
     2: [
-      'Här har ätten Al Maktoum regerat sedan år 1833.',
       'En motorväg här är på vissa sträckor 14-filig.',
       'Här byggdes världens största byggda hamn på 1970-talet.',
     ],
     3: [
       'Här hölls en världsutställning för första gången i Mellanöstern.',
-      'Här finns flera golfbanor av hög internationell standard.',
     ],
     4: [
       'Här står världens högsta byggnad, 828 meter hög.',
@@ -1148,36 +1065,31 @@ export const RESMAL = [
     id: 'mumbai', wiki: 'Mumbai', tz: 'Asia/Kolkata', pop: 12_500_000, landskap: 'hav', former: ['bombay'],
     1: [
       'Staden bestod ursprungligen av sju mindre öar.',
-      'Staden annekterades av kungadömet Gujarat år 1343.',
-      'Här finns en judisk grupp kallad Bene Israel.',
+      'Här har bud kört hemlagad lunch till kontoren i över hundra år.',
     ],
     2: [
       'Området gavs i hemgift till kung Karl II av England 1661.',
-      'Här betalas 35 % av all bolagsskatt i landet.',
-      'Kungen hyrde ut området till Ostindiska kompaniet 1668.',
+      'Här står ett hus med 27 våningar för en enda familj.',
     ],
     3: [
       'Staden är delstatshuvudstad i Maharashtra.',
-      'Staden var huvudstad i ett presidentskap under britterna.',
+      'Staden bytte namn år 1995.',
     ],
     4: [
       'Här är den indiska filmindustrin Bollywood koncentrerad.',
       'Här finns en stor slum som heter Dharavi.',
-      'Staden har Indiens mest trafikerade internationella flygplats.',
     ],
     sista: 'i Indiens största stad',
   },
   {
     id: 'bangkok', wiki: 'Bangkok', tz: 'Asia/Bangkok', pop: 10_500_000, landskap: 'stad', former: [],
     1: [
-      'Staden ligger i genomsnitt 5 meter över havet.',
       'Stadens vapen visar guden Indra på en vit elefant.',
-      'Stadens officiella träd är benjaminfikus.',
+      'Stadens fulla namn är ett av världens längsta, med 168 bokstäver.',
     ],
     2: [
-      'Staden fungerade förr som en tullstation med befästningar.',
-      'Ett buddhistiskt universitet här ligger i templet Wat Mahathat.',
       'Här finns landets kungs officiella residens.',
+      'Utanför staden ligger en marknad mitt på ett järnvägsspår.',
     ],
     3: [
       'Här finns kanaler som kallas klong.',
@@ -1185,22 +1097,20 @@ export const RESMAL = [
     ],
     4: [
       'Staden ligger vid floden Chao Phraya.',
-      'Staden är en av Sydostasiens ekonomiskt viktigaste städer.',
-      'Staden är ett av världens populäraste turistmål.',
+      'Det här är en av världens mest besökta städer.',
     ],
     sista: 'i Thailands huvudstad',
   },
   {
     id: 'hanoi', wiki: 'Hanoi', tz: 'Asia/Ho_Chi_Minh', pop: 8_000_000, landskap: 'stad', former: [],
     1: [
-      'Platsen har arton landsbygdsdistrikt.',
-      'Staden består av tio urbana distrikt.',
       'Varje skrå hade förr sin egen gata för sina varor.',
+      'På en gata här går tåget en halvmeter från husväggarna.',
+      'Här dricker man kaffe med vispat ägg.',
     ],
     2: [
-      'Staden slogs samman med provinsen Ha Tay.',
-      'Här finns landets äldsta medicinska universitet, grundat 1902.',
-      'Ett tekniskt universitet här byggdes 1956 med stöd från Sovjet.',
+      'I en sjö här bodde länge en helig jättesköldpadda.',
+      'Här spelas dockteater i vatten.',
     ],
     3: [
       'Staden var huvudstad i det franska protektoratet Tonkin från 1883.',
@@ -1216,23 +1126,22 @@ export const RESMAL = [
   {
     id: 'singapore', wiki: 'Singapore', tz: 'Asia/Singapore', pop: 5_900_000, landskap: 'hav', former: ['singaporian'],
     1: [
-      'Här finns 55 stadsplaneringsområden.',
       'Här sjungs nationalsången på malajiska.',
-      'Mer än 40 % av invånarna är buddhister.',
+      'Vanligt tuggummi får inte säljas här.',
     ],
     2: [
       'Här bor 84 procent av invånarna i offentligägda bostäder.',
-      'Här finns en ö som heter Sentosa.',
-      'Tan Howe Liang vann silver i tyngdlyftning i Rom 1960.',
+      'På flygplatsen här rinner ett vattenfall inomhus.',
+      'Ett hotell här har en pool på 57:e våningen.',
     ],
     3: [
       'Landet arrangerade de olympiska sommarspelen för ungdomar 2010.',
-      'Här finns dödsstraff för mord och narkotikahandel.',
     ],
     4: [
       'Platsen kallas Lejonstaden.',
       'Här finns shoppinggatan Orchard Road.',
       'Platsen ligger vid Malackahalvöns sydspets.',
+      'Det här är både en stad och ett land.',
     ],
     sista: 'i en stadsstat i Sydostasien',
   },
@@ -1240,17 +1149,16 @@ export const RESMAL = [
     id: 'hongkong', wiki: 'Hongkong', tz: 'Asia/Hong_Kong', pop: 7_500_000, landskap: 'hav', former: ['hong kong'],
     1: [
       'Platsen har en yta något mindre än Ölands.',
-      'Filippiner utgör omkring 2,5 procent av befolkningen här.',
-      'Tunnelbanan här har 174 kilometer spår.',
+      'Här finns världens längsta rulltrappa utomhus.',
+      'Här finns fler skyskrapor än i någon annan stad.',
     ],
     2: [
-      'Högsta berget här är Tai Mo Shan med 958 meter.',
-      'Stadens biskop Joseph Zen blev kardinal 2006.',
       'Namnet på platsen betyder den doftande hamnen.',
+      'Filmstjärnan Bruce Lee växte upp här.',
     ],
     3: [
-      'Här infördes en hårt kritiserad säkerhetslag i juni 2020.',
       'Officiella språk är kantonesiska och engelska.',
+      'Staden var brittisk fram till 1997.',
     ],
     4: [
       'En bergbana går härifrån upp till Victoria Peak.',
@@ -1262,23 +1170,21 @@ export const RESMAL = [
   {
     id: 'peking', wiki: 'Peking', tz: 'Asia/Shanghai', pop: 21_000_000, landskap: 'stad', former: ['beijing'],
     1: [
-      'Staden bar namnet Zhongdu under Jindynastin.',
-      'Staden hette Jicheng under Västra Zhoudynastin.',
-      'Staden har en marknad för glasögon.',
+      'Här har både sommar-OS och vinter-OS hållits.',
+      'En arena här ser ut som ett fågelbo.',
     ],
     2: [
-      'Här finns en antikmarknad vid Panjiayuan.',
       'Här finns ett klocktorn med en över 50 ton tung klocka.',
       'Stadens gamla gränder kallas hutong.',
     ],
     3: [
-      'Staden var värdstad för de olympiska sommarspelen 2008.',
-      'Staden kallades Beiping från 1928 till 1949.',
+      'Här äter man anka i tunna pannkakor.',
     ],
     4: [
       'Här finns Himmelska fridens torg.',
       'Här ligger Förbjudna staden, ett kejsarpalats från Mingdynastin.',
       'Stadens tunnelbana är ett av världens största system.',
+      'Härifrån åker turister till den kinesiska muren.',
     ],
     sista: 'i Kinas huvudstad',
   },
@@ -1286,21 +1192,20 @@ export const RESMAL = [
     id: 'seoul', wiki: 'Seoul', tz: 'Asia/Seoul', pop: 9_400_000, landskap: 'stad', former: [],
     1: [
       'Det finns inga kinesiska tecken bakom stadens namn.',
-      'Tunnelbanan har 19 olika linjer.',
-      'Staden är indelad i 25 stadsdistrikt.',
+      'På 1400-talet uppfann kungen här ett eget alfabet.',
     ],
     2: [
-      'Staden har ett gemensamt betalmedel kallat T-money.',
       'Staden blev den första i Östasien med elektricitet.',
       'Staden var en spelplats för fotbolls-VM 2002.',
+      'En låt om en stadsdel här fick först en miljard visningar på Youtube.',
     ],
     3: [
       'Här hölls olympiska sommarspelen 1988.',
       'Här har World Taekwondo Federation sitt säte.',
+      'Härifrån kommer popgruppen BTS.',
     ],
     4: [
       'Staden ligger i en sänka vid Hanfloden.',
-      'Staden är den näst dyraste i Asien.',
       'Staden ligger nära gränsen mot Nordkorea.',
     ],
     sista: 'i Sydkoreas huvudstad',
@@ -1308,37 +1213,36 @@ export const RESMAL = [
   {
     id: 'kyoto', wiki: 'Kyoto', tz: 'Asia/Tokyo', pop: 1_450_000, landskap: 'stad', former: ['kioto'],
     1: [
-      'Här finns 37 institutioner med högre utbildning.',
-      'Staden har en tunnelbana med två linjer.',
-      'Ett universitet här har utbytesavtal med Lunds universitet.',
+      'Nintendo grundades här år 1889 och gjorde kortlekar.',
+      'I ett slott här kvittrar golvet när någon smyger.',
     ],
     2: [
       'Staden skonades i stort från bombräder under andra världskriget.',
-      'Staden är en av landets stora vallfartsorter.',
       'Ett klimatavtal från 1997 har fått namn efter staden.',
+      'Här finns en promenad som heter Filosofens väg.',
     ],
     3: [
       'Här finns mer än 1 600 buddhisttempel och shintohelgedomar.',
       'Staden var huvudstad före Tokyo från 794 till 1868.',
     ],
     4: [
-      'Staden ingår i storstadsområdet Keihanshin.',
       'Här ligger templet Guldpaviljongen.',
       'I stadsdelen Gion kan man se geishor.',
+      'Tusentals röda portar leder upp till en helgedom här.',
     ],
     sista: 'i Japans gamla kejsarstad',
   },
   {
     id: 'melbourne', wiki: 'Melbourne', tz: 'Australia/Melbourne', pop: 5_000_000, landskap: 'hav', former: [],
     1: [
-      'Gatorna i centrum är raka och jämnt fördelade.',
       'En hästkapplöpning här får landet att stanna varje november.',
       'Grundaren köpte mark av aboriginer genom ett omstritt fördrag.',
+      'Träden här har egna mejladresser, och folk skriver till dem.',
     ],
     2: [
       'Guldrushen gjorde staden viktig under andra halvan av 1800-talet.',
       'Staden var landets huvudstad från 1901 till 1927.',
-      'Här finns en byggnad som heter Eureka Tower.',
+      'Världens första långfilm spelades in här år 1906.',
     ],
     3: [
       'Staden är huvudstad i delstaten Victoria.',
@@ -1354,18 +1258,17 @@ export const RESMAL = [
   {
     id: 'auckland', wiki: 'Auckland', tz: 'Pacific/Auckland', pop: 1_700_000, landskap: 'hav', former: [],
     1: [
-      'Här finns en vik som heter Manukau Harbour.',
       'Staden ligger 37 grader syd om ekvatorn.',
-      'Staden var tidigare fyra fristående städer.',
+      'Härifrån är det närmare till Sydpolen än till Sverige.',
+      'Staden är byggd på ungefär femtio vulkaner.',
     ],
     2: [
-      'Staden ligger mellan Haurakigolfen och bergen Hunua Ranges.',
-      'Staden grundades 1840 och fick sitt namn efter George Eden.',
-      'Staden var huvudstad i den brittiska kolonin.',
+      'Han som var först på Mount Everest föddes här.',
+      'Från ett torn här kan man hoppa i lina från 192 meter.',
     ],
     3: [
-      'Bergen Waitakere Ranges ligger väster om staden.',
       'Maorierna kom hit runt år 1350.',
+      'Rugbylaget All Blacks spelar ofta här.',
     ],
     4: [
       'Staden ligger på en smal landtunga mellan två hav.',
@@ -1383,8 +1286,8 @@ export const RESMAL = [
     ],
     2: [
       'Det kungliga palatset finns fortfarande kvar här.',
-      'Staden blev huvudstad i kungariket år 1845.',
-      'Här finns en viktig container- och oljehamn.',
+      'Här står landets enda kungliga palats.',
+      'En simmare härifrån gjorde surfing känt i hela världen.',
     ],
     3: [
       'Staden är huvudstad och största stad i sin delstat.',
@@ -1424,17 +1327,19 @@ export const RESMAL = [
     id: 'chicago', wiki: 'Chicago', tz: 'America/Chicago', pop: 2_700_000, landskap: 'stad', former: [],
     1: [
       'Stadens flagga har fyra röda stjärnor.',
-      'En gammal tjeckisk stadsdel här bebos numera mest av mexikaner.',
       'Här finns en stadsdel med flera svenska butiker.',
+      'En gång om året färgas floden här grön.',
+      'Här byggdes en av världens första skyskrapor.',
     ],
     2: [
       'Här möts 41 järnvägslinjer med omkring 1500 tåg per dygn.',
       'En stor brand förstörde en stor del av staden.',
-      'Härifrån kommer alternativbandet The Smashing Pumpkins.',
+      'Det första pariserhjulet snurrade här år 1893.',
     ],
     3: [
       'Här uppstod musikstilen house.',
       'Här arrangerades en världsutställning år 1893.',
+      'Basketlaget Bulls spelar här.',
     ],
     4: [
       'Stadens centrum kallas the Loop.',
@@ -1447,13 +1352,12 @@ export const RESMAL = [
     id: 'new-orleans', wiki: 'New Orleans', tz: 'America/Chicago', pop: 380_000, landskap: 'hav', former: [],
     1: [
       'Staden skyddas av stora vallar och kraftiga pumpar.',
-      'Staden återgick till Frankrike genom fördraget i San Ildefonso.',
-      'Kanalen Industrial Canal leder båtar mellan floden och en sjö.',
+      'Här begravs de döda ovan jord, för marken är så blöt.',
     ],
     2: [
       'Staden ingick i det så kallade Louisianaköpet år 1803.',
-      'Staden blev huvudstad för franska Louisiana år 1722.',
       'Staden ligger delvis under havsytans nivå.',
+      'På väg hem från en begravning spelar orkestern glad musik här.',
     ],
     3: [
       'Staden är känd som jazzens och Louis Armstrongs födelseort.',
@@ -1471,20 +1375,19 @@ export const RESMAL = [
     1: [
       'Tunnelbanans stationer har symboler för att hjälpa analfabeter.',
       'Staden har omkring 160 museer.',
-      'Staden har kallats Ciudad de los palacios.',
+      'Staden är byggd på en uttorkad sjö.',
     ],
     2: [
       'Här finns huset där Lev Trotskij mördades år 1940.',
-      'Universitetet här grundades 1551 och är bland Amerikas äldsta.',
       'Markytan sjunker här när grundvattnet pumpas upp.',
     ],
     3: [
       'Staden var värdort för olympiska sommarspelen 1968.',
       'Staden grundlades 1326 med namnet Tenochtitlán.',
+      'Efter en Bond-film började staden ha en parad för de döda.',
     ],
     4: [
       'Enligt legenden såg aztekerna en örn äta en orm här.',
-      'Här finns basilikan Vår fru av Guadalupe.',
       'Staden ligger på en platå omkring 2 300 meter över havet.',
     ],
     sista: 'i Mexikos huvudstad',
@@ -1497,13 +1400,12 @@ export const RESMAL = [
       'Staden brändes av sjörövare 1538 och plundrades 1553.',
     ],
     2: [
-      'Britterna tog staden 1762 och öppnade en hamn för frihandel.',
-      'Santo Traficante kom att styra insatserna i hotell Sevilla.',
       'Staden blev känd som Latinamerikas Las Vegas.',
+      'Ernest Hemingway bodde och skrev här i många år.',
     ],
     3: [
-      'Här tillverkas de berömda Habanos-cigarrerna.',
       'Många barer och spelhus stängdes efter revolutionen.',
+      'Härifrån kommer världens mest kända cigarrer.',
     ],
     4: [
       'Strandpromenaden Malecón löper längs havet här.',
@@ -1516,36 +1418,34 @@ export const RESMAL = [
     id: 'buenos-aires', wiki: 'Buenos Aires', tz: 'America/Argentina/Buenos_Aires', pop: 3_100_000, landskap: 'stad', former: [],
     1: [
       'Här finns gatstenar som segelfartyg använde som barlast.',
-      'Här finns en könsneutral lag för sambor.',
       'Evert Taube skrev om Fritiof Anderssons äventyr på avenyn Paseo Colón.',
+      'En bokhandel här ligger i en gammal teater.',
     ],
     2: [
       'Stadens mest berömda fotbollslag spelar i svenska färger.',
-      'Staden ockuperades 1806 av brittiska trupper.',
-      'Staden blev huvudstad i vicekungadömet Río de la Plata 1776.',
+      'En gata här är 14 filer bred.',
     ],
     3: [
-      'Staden anlades 1536 av spanjoren Pedro de Mendoza.',
       'Här finns en av världens viktigaste operascener.',
+      'Påven Franciskus föddes här.',
     ],
     4: [
-      'Här hålls en stor tangofestival varje år i februari.',
-      'Staden är en av Sydamerikas främsta kulturstäder.',
       'Presidentpalatset här heter Casa Rosada och är rosa.',
+      'Tangon växte fram i hamnkvarteren här.',
     ],
     sista: 'i Argentinas huvudstad',
   },
   {
     id: 'vancouver', wiki: 'Vancouver', tz: 'America/Vancouver', pop: 660_000, landskap: 'hav', former: [],
     1: [
-      'En spansk utforskare nådde kustremsan här år 1791.',
-      'Staden fick sitt namn år 1885.',
       'Ett bibliotek här efterliknar Colosseum i Rom.',
+      'Miljöorganisationen Greenpeace grundades här.',
+      'En klocka här går på ånga och visslar varje kvart.',
     ],
     2: [
-      'Här finns en byggnad inspirerad av New Yorks Chrysler Building.',
       'Den transkanadensiska järnvägen fick sin ändstation här.',
       'Här finns Nordamerikas tredje största centrum för filmproduktion.',
+      'Sushirullen med avokado sägs ha uppfunnits här.',
     ],
     3: [
       'Här hölls olympiska vinterspelen 2010.',

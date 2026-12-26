@@ -36,6 +36,7 @@ const TYPES = {
   '.woff2': 'font/woff2',
   '.txt': 'text/plain; charset=utf-8',
   '.png': 'image/png',
+  '.webp': 'image/webp',
   '.webmanifest': 'application/manifest+json; charset=utf-8',
 };
 const KINDS = ['stage', 'player', 'admin'];
@@ -321,9 +322,9 @@ export async function startServer({ port = 8080, dataDir = './data', adminPin, p
   // Wifi-koden är nätets lösenord i klartext. Den lämnas ut till den som når servern direkt, och som alltså redan
   // är på nätet hemma, men aldrig genom en omvänd proxy. Görs spelet nåbart utifrån den vägen följer lösenordet inte med.
   const wifiFor = (req) => (wifi && !PROXY_HEADERS.some((h) => req.headers[h]) ? wifi : null);
-  // Sidorna hämtas alltid på nytt, så att en uppdatering syns direkt. Typsnittet ändras inte och får ligga kvar en vecka.
+  // Sidorna hämtas alltid på nytt, så att en uppdatering syns direkt. Typsnitten och bilderna ändras inte och får ligga kvar en vecka.
   const reply = (res, code, type, body) => {
-    res.writeHead(code, { 'Content-Type': type, 'Cache-Control': type === TYPES['.woff2'] ? 'public, max-age=604800' : 'no-cache' });
+    res.writeHead(code, { 'Content-Type': type, 'Cache-Control': [TYPES['.woff2'], TYPES['.webp']].includes(type) ? 'public, max-age=604800' : 'no-cache' });
     res.end(body);
   };
 
@@ -434,7 +435,7 @@ export async function startServer({ port = 8080, dataDir = './data', adminPin, p
         return res.end(svg);
       }
       const name = PAGES[pathname] ?? pathname.slice(1);
-      if (!/^[a-z0-9-]+\.[a-z0-9]+$/i.test(name)) return reply(res, 404, 'text/plain; charset=utf-8', 'Finns inte');
+      if (!/^(saker\/)?[a-z0-9-]+\.[a-z0-9]+$/i.test(name)) return reply(res, 404, 'text/plain; charset=utf-8', 'Finns inte');
       const body = await readFile(path.join(PUBLIC, name));
       return reply(res, 200, TYPES[path.extname(name)] ?? 'application/octet-stream', body);
     } catch (e) {
