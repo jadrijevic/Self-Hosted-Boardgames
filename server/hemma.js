@@ -25,12 +25,17 @@ export function firstPhoto(html) {
   return null;
 }
 
-// Lamporna i varje högtalares rum (område i Home Assistant): de som går att dimma, och om de kan byta färg.
-// Lampor som bara kan slås av och på, eller som inte svarar, tas inte med.
-export const LIGHTS_TEMPLATE = (ids) => `{% set ns = namespace(out={}) %}{% for p in ${JSON.stringify(ids)} %}{% set a = area_id(p) %}{% set l = namespace(v=[]) %}{% if a %}{% for e in area_entities(a) if e.startswith('light.') and states(e) not in ['unavailable','unknown'] %}{% set m = state_attr(e, 'supported_color_modes') or [] %}{% if m | reject('eq', 'onoff') | list | count > 0 %}{% set l.v = l.v + [{'id': e, 'color': m | select('in', ['hs','xy','rgb','rgbw','rgbww']) | list | count > 0}] %}{% endif %}{% endfor %}{% endif %}{% set ns.out = dict(ns.out, **{p: {'area': area_name(p), 'lights': l.v}}) %}{% endfor %}{{ ns.out | tojson }}`;
+// Lamporna i ett rum (område i Home Assistant): de som går att dimma, och om de kan byta färg.
+// Med är inte lampor som bara kan slås av och på eller inte svarar, och inte grupper, för lamporna i dem räknas redan.
+// Skärmen på en surfplatta, ljusringen på en röstassistent och strålkastaren på en kamera är också "light" i
+// Home Assistant. De får aldrig dimmas av ett spel.
+const LAMPS = (area) => `{% set l = namespace(v=[]) %}{% for e in area_entities(${area}) if e.startswith('light.') and states(e) not in ['unavailable','unknown'] and not state_attr(e, 'entity_id') and not e is search('_(screen|display|backlight|led_ring|status_led|dnd|indicator)$') %}{% set m = state_attr(e, 'supported_color_modes') or [] %}{% set d = device_entities(device_id(e)) if device_id(e) else [] %}{% if m | reject('eq', 'onoff') | list | count > 0 and d | select('search', '^(camera|assist_satellite)[.]') | list | count == 0 %}{% set l.v = l.v + [{'id': e, 'color': m | select('in', ['hs','xy','rgb','rgbw','rgbww']) | list | count > 0}] %}{% endif %}{% endfor %}`;
 
-// Rummen som har lampor att styra, för värdens val i lobbyn. Grupper av lampor räknas inte: lamporna i dem är redan med.
-export const ROOMS_TEMPLATE = `{% set ns = namespace(out=[]) %}{% for a in areas() %}{% set l = namespace(v=[]) %}{% for e in area_entities(a) if e.startswith('light.') and states(e) not in ['unavailable','unknown'] and not state_attr(e, 'entity_id') %}{% set m = state_attr(e, 'supported_color_modes') or [] %}{% if m | reject('eq', 'onoff') | list | count > 0 %}{% set l.v = l.v + [{'id': e, 'color': m | select('in', ['hs','xy','rgb','rgbw','rgbww']) | list | count > 0}] %}{% endif %}{% endfor %}{% if l.v %}{% set ns.out = ns.out + [{'id': a, 'name': area_name(a), 'lights': l.v}] %}{% endif %}{% endfor %}{{ ns.out | tojson }}`;
+// Lamporna i varje högtalares rum.
+export const LIGHTS_TEMPLATE = (ids) => `{% set ns = namespace(out={}) %}{% for p in ${JSON.stringify(ids)} %}{% set a = area_id(p) or '' %}${LAMPS('a')}{% set ns.out = dict(ns.out, **{p: {'area': area_name(p), 'lights': l.v}}) %}{% endfor %}{{ ns.out | tojson }}`;
+
+// Rummen som har lampor att styra, för värdens val i lobbyn.
+export const ROOMS_TEMPLATE = `{% set ns = namespace(out=[]) %}{% for a in areas() %}${LAMPS('a')}{% if l.v %}{% set ns.out = ns.out + [{'id': a, 'name': area_name(a), 'lights': l.v}] %}{% endif %}{% endfor %}{{ ns.out | tojson }}`;
 
 // Hur lamporna lyser: ljusstyrka för alla, och färg för de som kan byta färg. transition är övergången i sekunder.
 // Lampor med färg lyser aldrig svagare än 40 %, så att färgen syns, utom där det ska vara mörkt (mork).

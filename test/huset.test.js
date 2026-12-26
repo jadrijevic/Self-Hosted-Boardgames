@@ -8,7 +8,7 @@ import WebSocket from 'ws';
 import { startServer } from '../server/server.js';
 import { apply, normalize, tick, viewFor } from '../server/room.js';
 import { GAMES } from '../server/games.js';
-import { createHemma, CUES, MOODS } from '../server/hemma.js';
+import { createHemma, CUES, MOODS, LIGHTS_TEMPLATE } from '../server/hemma.js';
 import { lampor, ljus } from '../games/ljus.js';
 import { huset, husetISpel, husetAction } from '../public/huset.js';
 import { setup } from './helpers.js';
@@ -52,6 +52,8 @@ test('rummen ur Home Assistant: namn och lampor, i bokstavsordning', async () =>
   const h = createHemma({ haUrl: 'http://ha:8123', haToken: 't', fetchImpl });
   assert.deepEqual((await h.rooms()).map((r) => r.name), ['Kök', 'Sal']);
   assert.match(calls[0].template, /areas\(\)/);
+  // Surfplattans skärm och kamerans strålkastare är också lampor i Home Assistant. Ett spel får inte släcka dem.
+  for (const mall of [calls[0].template, LIGHTS_TEMPLATE(['media_player.koket'])]) assert.match(mall, /not e is search\('_\(screen\|.*\(camera\|assist_satellite\)/);
   assert.deepEqual(await createHemma({}).rooms(), []);
 });
 
