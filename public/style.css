@@ -950,7 +950,7 @@ input{font:inherit;padding:10px 12px;border-radius:12px;border:2px solid var(--l
 .ll-fteam span{min-width:0;color:#D8CCF7;overflow-wrap:anywhere}
 .ll-fteam b{color:#fff}
 .ll-first.many{display:grid;grid-template-columns:repeat(3,1fr);gap:calc(1*var(--u)) 1.5vw}
-.ll-first.many .ll-card{flex-basis:calc(9*var(--u));height:calc(6*var(--u))}
+.ll-first.many .ll-card{flex-basis:calc(11*var(--u));height:calc(6*var(--u))}
 .ll-starts{font-size:calc(5*var(--u));font-weight:900;color:#F5C342}
 .ll-end{justify-content:center}
 .ll-winner{font-size:calc(7*var(--u));font-weight:900;line-height:1.1;text-align:center}
