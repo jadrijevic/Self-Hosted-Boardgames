@@ -41,8 +41,8 @@ export const BRAKES = [
 ];
 // Vid den första saken, när laget åkte fel eller åkte gratis förra gången, och när det byter biljett.
 const EARLY = ['{who} har sett en enda sak och vet redan allt.', '{who} chansar, eller så är de genier.'];
-const LOST = '{who} igen. Förra gången hamnade de {mil} fel.';
-const DODGED = '{who} igen. Förra gången åkte de på falsk biljett.';
+const LOST = '{who} igen. Sist hamnade de {mil} fel.';
+const DODGED = '{who} igen. Sist åkte de på falsk biljett.';
 const CHANGE = '{who} vill byta biljett. Konduktören suckar.';
 const QUEUE = '{who} också! Nu blir det kö till luckan.';
 
@@ -70,12 +70,12 @@ export const EARLY_COUNT = EARLY.length;
 // Vid en falsk biljett: hur långt bort laget hamnade.
 export function wrongText(km) {
   if (km == null) return 'Ingen biljett alls.';
-  if (km < 100) return 'Så nära att det går att gå.';
+  if (km < 100) return 'Nästan! Gå sista biten.';
   if (km < 400) return 'Ta bussen sista biten.';
-  if (km < 1500) return 'Det går en buss på tisdag.';
+  if (km < 1500) return 'Bussen går på tisdag.';
   if (km < 5000) return 'Packa om väskan.';
-  if (km < 10_000) return 'Ring hem när ni är framme.';
-  return 'Andra sidan jorden. Modigt.';
+  if (km < 10_000) return 'Ring när ni är framme.';
+  return 'Andra sidan jorden!';
 }
 
 // Domen över en biljett. Den som åkte på falsk biljett utan att någon sa till får höra det.

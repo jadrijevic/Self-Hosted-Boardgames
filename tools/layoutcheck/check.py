@@ -79,12 +79,13 @@ MEASURE = """
     const r = el.getBoundingClientRect();
     if (!r.width || !r.height || (r.width <= 1 && r.height <= 1)) continue; // det sista: filväljaren som göms bakom sin knapp
     const name = '.' + String(el.getAttribute('class') || el.tagName).trim().split(' ').join('.');
+    // Lapparna i resväskan (data-bred) är med flit bredare än sin plats. De får ändå inte täcka varandra.
     // En ruta märkt data-clip klipper sitt innehåll (landskapet i Slutstation, där lagren är bredare
     // än bilden och glider förbi). Rutan själv ska rymmas. Det som ligger i den mäts bara på textens storlek.
     const clip = el.closest('[data-clip]');
     const inside = clip && clip !== el;
     if (!inside && (r.left < -0.5 || r.right > vw + 0.5)) bad.add(name + ': sticker ut i sidled');
-    if (!clip && el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).display !== 'inline') bad.add(name + ': innehållet är bredare än rutan');
+    if (!clip && !el.closest('[data-bred]') && el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).display !== 'inline') bad.add(name + ': innehållet är bredare än rutan');
     if (!big) continue;
     if (!inside) {
       margin = Math.min(margin, r.top, vh - r.bottom);
@@ -142,21 +143,21 @@ MEASURE = """
   // Kartor: namn, målpunkt och lagens nålar ska synas hela. Kartan klipper det som hamnar utanför dess ruta,
   // och rutans form ändras med antalet lag och med skärmen. På kartan som laget pekar på räcker det att
   // nålens spets syns: den står där laget tryckte, också vid kartans kant.
-  for (const map of root.querySelectorAll('svg.ss-map')) {
+  for (const map of root.querySelectorAll('svg.tg-over')) {
     const m = map.getBoundingClientRect();
     if (!m.width || !m.height) continue;
     const out = (r) => r.left < m.left - 0.5 || r.right > m.right + 0.5 || r.top < m.top - 0.5 || r.bottom > m.bottom + 0.5;
     const whole = (el) => out(el.getBoundingClientRect());
     const tip = (el) => { const r = el.getBoundingClientRect(); const x = (r.left + r.right) / 2; return out({ left: x, right: x, top: r.bottom, bottom: r.bottom }); };
     // Namnet skrivs inte ut: i kvällens program är det resmålet, och värden ska kunna läsa en logg utan att få veta det.
-    if ([...map.querySelectorAll('.ss-mlabel')].some(whole)) bad.add('kartan: ett namn sticker ut ur kartan');
-    const names = [...map.querySelectorAll('.ss-mlabel')].map((el) => el.getBoundingClientRect());
+    if ([...map.querySelectorAll('text')].some(whole)) bad.add('kartan: ett namn sticker ut ur kartan');
+    const names = [...map.querySelectorAll('text')].map((el) => el.getBoundingClientRect());
     for (let i = 0; i < names.length; i++) for (let j = i + 1; j < names.length; j++) {
       const [ra, rb] = [names[i], names[j]];
       if (Math.min(ra.right, rb.right) - Math.max(ra.left, rb.left) > 1 && Math.min(ra.bottom, rb.bottom) - Math.max(ra.top, rb.top) > 1) bad.add('kartan: två namn ligger över varandra');
     }
-    if ([...map.querySelectorAll('.ss-target')].some(whole)) bad.add('kartan: resmålets punkt sticker ut ur kartan');
-    if ([...map.querySelectorAll('.ss-pin')].some(map.dataset.tap ? tip : whole)) bad.add('kartan: en nål sticker ut ur kartan');
+    if ([...map.querySelectorAll('.tg-malet')].some(whole)) bad.add('kartan: resmålets punkt sticker ut ur kartan');
+    if ([...map.querySelectorAll('.tg-nal')].some(map.dataset.tap ? tip : whole)) bad.add('kartan: en nål sticker ut ur kartan');
   }
   // Måtten gäller bara om sidan ritas med typsnittet som följer med appen, inte med ett som råkar finnas här.
   const own = [...document.fonts].some((f) => f.family.replace(/"/g, '') === 'Syna' && f.status === 'loaded');
@@ -173,6 +174,7 @@ async ({ state, now }) => {
   const game = document.getElementById('game');
   game.hidden = false;
   document.getElementById('lobby').innerHTML = '';
+  game.innerHTML = ''; // vyn hoppar annars över tunga bilder som redan står på sidan
   game.innerHTML = m.stage(state, now);
   game.querySelectorAll('[data-ends]').forEach((el) => el.removeAttribute('data-ends'));
   // När spelet är slut ligger raden med frågan och knapparna längst ner, och spelets slutbild ska rymmas ovanför.
@@ -191,6 +193,7 @@ async ({ state, now, host }) => {
   document.body.classList.toggle('ingame', !host);
   document.body.classList.remove('foaje');
   const app = document.getElementById('app');
+  app.innerHTML = '';
   app.innerHTML = host
     ? '<h1>Värd</h1>' + m.admin(state, now, false)
     : m.player(state, now) + '<button class="link" data-do="leave">Byt lag eller roll</button>' + (await import('/slut.js')).slutfraga(state);

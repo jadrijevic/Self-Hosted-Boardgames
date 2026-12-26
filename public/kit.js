@@ -10,7 +10,14 @@ import { faces } from './ansikten.js';
 export function paint(root, html) {
   const next = document.createElement('template');
   next.innerHTML = html;
+  // En tung bild som redan står på sidan kommer som en tom ruta (data-tom). Har den fått en ny plats flyttas den dit.
+  const heavy = new Map();
+  if (next.content.querySelector('[data-tom]')) for (const n of root.querySelectorAll('[data-fix]')) heavy.set(n.dataset.fix, n);
   children(root, next.content);
+  if (heavy.size) for (const n of root.querySelectorAll('[data-tom]')) {
+    const old = heavy.get(n.dataset.fix);
+    if (old) { old.className = n.className; n.replaceWith(old); }
+  }
 }
 const key = (n) => (n.nodeType === 1 ? n.dataset.k ?? n.dataset.fix ?? null : null);
 function children(old, next) {

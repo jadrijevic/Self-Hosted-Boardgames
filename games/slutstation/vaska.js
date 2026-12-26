@@ -51,8 +51,9 @@ export const SAKER = {
 };
 export const isFlag = (id) => id.startsWith('flagga-');
 export const thingName = (id) => (isFlag(id) ? 'en flagga' : SAKER[id]);
-// Namnet utan artikel, till lappen under saken: Ficklampa, Skidor.
-export const label = (id) => { const t = thingName(id).replace(/^(en|ett|två|några)( (par|kopp|skål|tallrik|trave|flaska|glas))? /, ''); return t[0].toUpperCase() + t.slice(1); };
+// Namnet utan artikel, till lappen under saken: Ficklampa, Skidor. Fem lappar ska få plats i rad, så långa namn kortas.
+const SHORT = { forstoringsglas: 'Lupp', bergodalbana: 'Berg & dal', frihetsgudinnan: 'Staty', hockey: 'Hockeyklubba', pasar: 'Påsar' };
+export const label = (id) => { if (SHORT[id]) return SHORT[id]; const t = thingName(id).replace(/^(en|ett|två|några)( (par|kopp|skål|tallrik|trave|flaska|glas))? /, ''); return t[0].toUpperCase() + t.slice(1); };
 
 // En rad per resmål: saken, och varför den låg i väskan. Skälet står på storbilden och är högst 32 tecken.
 const PACKAT = `

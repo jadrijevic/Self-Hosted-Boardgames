@@ -153,7 +153,7 @@ test('varje resmål har fem saker i väskan, med bild, namn och ett skäl, från
       assert.ok(t.why && t.why.length <= 44 && /^[A-ZÅÄÖ0-9]/.test(t.why) && !/[.!?]$/.test(t.why), `${d.id}: skälet till ${t.id}: ${t.why}`);
       // Den sista saken får säga nästan allt: en hamburgare för Hamburg.
       if (PLACE[d.id] && t !== things.at(-1)) assert.deepEqual(leaks(thingName(t.id), d), [], `${d.id}: ${thingName(t.id)}`);
-      assert.ok(label(t.id).length <= 18, `${label(t.id)} är för långt på etiketten`);
+      assert.ok(label(t.id).length <= 13, `${label(t.id)} är för långt på etiketten`);
     }
     assert.ok(things.slice(0, 3).every((t) => !isFlag(t.id)), `${d.id}: flaggan kommer för tidigt`);
     assert.ok(things.filter((t) => !isFlag(t.id)).length >= 4, `${d.id}: för få saker att smuggla`);

@@ -23,10 +23,10 @@ export function steady(key, ms) {
 }
 
 // En tung bild, som landskapet eller kartan, ritas en gång per nyckel. Står den redan på sidan räcker en tom ruta med
-// samma nyckel, eftersom paint (kit.js) lämnar den i fred. Allt som bilden beror på ska stå i nyckeln.
-export function standing(key, cls, draw, attrs = '') {
+// samma nyckel, eftersom paint (kit.js) lämnar eller flyttar den. Allt som bilden beror på ska stå i nyckeln.
+export function standing(key, cls, draw) {
   const there = typeof document !== 'undefined' && document.querySelector(`[data-fix="${key}"]`);
-  return `<div class="${cls}" data-fix="${key}" ${attrs}>${there ? '' : draw()}</div>`;
+  return `<div class="${cls}" data-fix="${key}"${there ? ' data-tom' : ''}>${there ? '' : draw()}</div>`;
 }
 
 // ---- lagen ----
@@ -56,13 +56,13 @@ export function track(s, g) {
   const nodes = g.points.map((p, i) => {
     const flags = s.teams.filter((t) => g.tickets?.[t.id]?.station === i);
     const on = g.step === 'ride' && i === g.station;
-    return `<li class="${i < g.station ? 'forbi' : on ? 'nu' : ''}" style="--i:${i}" data-k="st:${i}"><span class="tg-flaggor">${flags.map((t) => `<i data-k="fl:${esc(t.id)}" class="${g.tickets[t.id].done ? '' : 'valjer'}" style="--c:${esc(t.color)}">${initial(s, t.id)}</i>`).join('')}</span><b>${p}</b></li>`;
+    return `<li class="${i < g.station ? 'forbi' : on ? 'nu' : ''}" style="--i:${i}" data-k="st:${i}"><span class="tg-flaggor n${flags.length}" data-over>${flags.map((t) => `<i data-k="fl:${esc(t.id)}" class="${g.tickets[t.id].done ? '' : 'valjer'}" style="--c:${esc(t.color)}">${initial(s, t.id)}</i>`).join('')}</span><b>${p}</b></li>`;
   }).join('');
   const at = g.station + Math.min(1, rolled(g) / g.stationMs);
   const left = Math.max(0, (g.endsAt ?? g.now) - g.now);
   const run = g.stop ? `--x0:${at};--x1:${at};--ms:1ms` : `--x0:${at.toFixed(4)};--x1:${g.rush ? 5 : g.station + 1};--ms:${Math.round(left)}ms`;
   const key = `tag:${g.journey}:${g.station}:${g.stop ? `s${g.stop.at}` : g.endsAt}`;
-  return `<ol class="tg-linje">${nodes}<li class="mal" style="--i:${g.points.length}" data-k="st:mal"><b>?</b></li><li class="tg-loket" data-fix="${key}" style="${run}"><img src="/saker/lok.webp" alt=""></li></ol>`;
+  return `<ol class="tg-linje">${nodes}<li class="mal" style="--i:${g.points.length}" data-k="st:mal"><b>?</b></li><li class="tg-bana" data-k="bana" data-clip data-over><i class="tg-loket" data-fix="${key}" style="${run}"><img src="/saker/lok.webp" alt=""></i></li></ol>`;
 }
 
 // ---- landskapet utanför fönstret ----
@@ -155,9 +155,9 @@ export function suitcase(things, { fresh = null, at = 0, key = '', stickers = []
     const t = things[i];
     if (!t) return `<li data-k="sak:${i}" class="tom"><i>?</i></li>`;
     const now = i === fresh;
-    return `<li data-k="sak:${key}:${i}" class="${now ? 'ny' : ''}"${now ? ` style="--d:${steady(`sak:${key}:${i}`, at)}"` : ''}><span>${saker(t.id)}</span><b class="${t.label.length > 12 ? 'lang' : ''}">${esc(t.label)}</b></li>`;
+    return `<li data-k="sak:${key}:${i}" class="${now ? 'ny' : ''}"${now ? ` style="--d:${steady(`sak:${key}:${i}`, at)}"` : ''}><span>${saker(t.id)}</span><b class="${t.label.length > 14 ? 'langst' : t.label.length > 11 ? 'lang' : ''}">${esc(t.label)}</b></li>`;
   }).join('');
-  return `<div class="tg-lock"></div><ol class="tg-saker">${slots}</ol><div class="tg-fram"><i class="tg-spanne v"></i><i class="tg-handtag"></i><i class="tg-spanne h"></i>${stickers.slice(-3).map((name, i) => `<b class="tg-klister k${i}">${esc(name)}</b>`).join('')}</div>`;
+  return `<div class="tg-lock"></div><ol class="tg-saker" data-bred>${slots}</ol><div class="tg-fram"><i class="tg-spanne v"></i><i class="tg-handtag"></i><i class="tg-spanne h"></i>${stickers.slice(-3).map((name, i) => `<b class="tg-klister k${i}">${esc(name)}</b>`).join('')}</div>`;
 }
 
 // ---- barnens biljetter ----
@@ -201,6 +201,7 @@ export function map({ points = [], pins = [], circle = null, ring = null, lines 
   const cx = (x0 + x1) / 2;
   const cy = (y0 + y1) / 2;
   const u = w / 100; // en hundradel av bildens bredd
+  const pin = u * Math.max(1, thick);
   const safe = { x0: cx - w / 2 + u, x1: cx + w / 2 - u, y0: cy - h / 2 + u, y1: cy + h / 2 - u };
   const P = (p) => project(p.lat, p.lon);
   let over = '';
@@ -217,28 +218,32 @@ export function map({ points = [], pins = [], circle = null, ring = null, lines 
     const [x, y] = P(p);
     over += p.target
       ? `<circle cx="${x}" cy="${y}" r="${u * 1.7}" class="tg-malet" style="stroke-width:${u * 0.6}"/>`
-      : `<path class="tg-nal" d="M${x} ${y} l${-u * 1.5} ${-u * 3} a${u * 1.7} ${u * 1.7} 0 1 1 ${u * 3} 0Z" fill="${p.color}" stroke="#fff" stroke-width="${u * 0.35}"/>`;
+      : `<path class="tg-nal" d="M${x} ${y} l${-pin * 1.5} ${-pin * 3} a${pin * 1.7} ${pin * 1.7} 0 1 1 ${pin * 3} 0Z" fill="${p.color}" stroke="#fff" stroke-width="${pin * 0.35}"/>`;
   }
   const [hx, hy] = P(HOME);
   over += `<circle cx="${hx}" cy="${hy}" r="${u * 1.1 * thick}" class="tg-hem" style="stroke-width:${u * 0.4 * thick}"/>`;
-  over += place(labels.map((l) => ({ ...l, xy: P(l) })), { u, safe, cx, cy, h, text });
+  const taken = pins.filter((p) => !p.target).map(P).map(([x, y]) => ({ x0: x - pin * 1.7, x1: x + pin * 1.7, y0: y - pin * 6, y1: y }));
+  over += place(labels.map((l) => ({ ...l, xy: P(l) })), { u, safe, cx, cy, h, text, taken });
   const vb = [cx - w / 2, cy - h / 2, w, h].map((n) => n.toFixed(2)).join(' ');
   const land = standing(`karta:${vb.replace(/ /g, '_')}`, 'tg-land', () => `<svg viewBox="${vb}" preserveAspectRatio="none" aria-hidden="true"><g transform="scale(.1)"><path d="${LAND}" style="stroke-width:${u * 2.4}"/><path class="sjo" d="${LAKES}"/></g></svg>`);
   return `<div class="tg-karta" style="--k:${aspect}">${land}<svg class="tg-over" ${tap} viewBox="${vb}" preserveAspectRatio="none" aria-hidden="true">${over}</svg></div>`;
 }
 
 // Namnen på kartan. Ett namn står bredvid sin punkt om det ryms där, annars under eller över den, och flyttas undan
-// för namn som redan står där.
-function place(labels, { u, safe, cx, cy, h, text }) {
+// för nålar (taken) och namn som redan står där.
+function place(labels, { u, safe, cx, cy, h, text, taken = [] }) {
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-  const placed = [];
+  const placed = [...taken];
   return labels.map((l) => {
     const [x, y] = l.xy;
     const size = u * text * (l.big ? 1.3 : 1);
     const len = String(l.text).length * size * 0.56; // textens bredd, hellre för lång än för kort
     const roomLeft = x - u * 2.6 - safe.x0;
     const roomRight = safe.x1 - (x + u * 2.6);
-    let left = x > cx;
+    // Hellre den sida som är fri från nålar, annars den som vetter mot mitten.
+    const busy = (from, to) => taken.some((o) => o.x0 < to && from < o.x1 && o.y0 < y + size * 0.6 && y - size * 0.6 < o.y1);
+    const [lb, rb] = [busy(x - u * 2.6 - len, x - u * 2.6), busy(x + u * 2.6, x + u * 2.6 + len)];
+    let left = lb === rb ? x > cx : rb;
     if (left ? len > roomLeft && len <= roomRight : len > roomRight && len <= roomLeft) left = !left;
     const beside = left ? len <= roomLeft : len <= roomRight;
     let tx = x + (left ? -u * 2.6 : u * 2.6);
