@@ -9,6 +9,8 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 h1{margin:0;font-size:2rem;font-weight:800;letter-spacing:-.02em}
 
 /* ---- mobil ---- */
+/* En stämpel som växer fram får inte göra sidan bredare än mobilen för ett ögonblick: då zoomar webbläsaren ut. */
+.player.ingame{overflow-x:hidden}
 .player main{min-height:100dvh;display:flex;flex-direction:column;gap:14px;padding:24px 18px calc(24px + env(safe-area-inset-bottom));max-width:520px;margin:0 auto}
 .hint{margin:0 0 6px;color:var(--muted);font-size:1.05rem}
 .wait{margin:auto;color:var(--muted);font-size:1.2rem}
@@ -1106,7 +1108,8 @@ body.paus #game *,body.paus #app *{animation-play-state:paused!important}
 .pall .p4{min-height:calc(19*var(--u))}
 .pall.n4 li,.pall.n5 li,.pall.n6 li{flex-basis:calc(25*var(--u))}
 @keyframes pall-upp{from{transform:translateY(120%);opacity:0}}
-@media (prefers-reduced-motion:reduce){.konfetti{display:none}}
+/* Den som har valt mindre rörelse i sin telefon slipper det som rör sig utan slut. */
+@media (prefers-reduced-motion:reduce){.konfetti{display:none}*,*::before,*::after{animation-iteration-count:1!important}}
 
 /* ---- surfplattan ---- */
 /* Stående: en spalt i stället för två. Allt räknas i --u, som här följer både bredden och höjden. */
