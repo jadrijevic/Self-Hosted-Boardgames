@@ -794,6 +794,27 @@ def fingers(browser, open_page, errors, tmp, data):
         phone.screenshot(path=str(SHOTS / "mobil-kludd-ritar.png"), full_page=True)
     phone.tap("button[data-do=done]")
     phone.wait_for_selector("text=Väntar på de andra")
+
+    # Svaren: frågan byts mitt under fingret. Ett tryck till direkt efteråt får inte bli ett svar på nästa fråga.
+    for _ in range(12):
+        if phone.query_selector(".kp-svar"):
+            break
+        host.click("button[data-do=next]")
+        phone.wait_for_timeout(250)
+    question = "document.querySelector('.kp-fraga')?.innerText"
+    box = phone.locator(".kp-svar button >> nth=0").bounding_box()
+    spot = (box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+    phone.wait_for_timeout(600)
+    asked = phone.evaluate(question)
+    phone.touchscreen.tap(*spot)
+    phone.wait_for_function(f"{question} !== {json.dumps(asked)}")
+    asked = phone.evaluate(question)
+    phone.touchscreen.tap(*spot)
+    phone.wait_for_timeout(600)
+    if phone.evaluate(question) != asked:
+        failures.append(f"mobilen: ett tryck i samma ögonblick som frågan i Kludd byttes blev ett svar på nästa fråga ({asked})")
+    phone.touchscreen.tap(*spot)
+    phone.wait_for_function(f"{question} !== {json.dumps(asked)}", timeout=3000)
     phone.context.close()
     host.context.close()
     return failures

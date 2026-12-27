@@ -70,7 +70,7 @@ export function drawing(sheet, { replay = false, wait = 250 } = {}) {
 }
 const paper = (html, cls = '', k = '', extra = '') => `<div class="kl-ark ${cls}"${k ? ` data-k="${k}"` : ''}${extra}>${html}</div>`;
 // Har laget två bilder i gång heter de Bild 1 och Bild 2, både på plattan och i mobilens flikar.
-const siffra = (papers, p) => (papers.filter((x) => x.team === p.team).length > 1 ? ` ${papers.filter((x) => x.team === p.team).indexOf(p) + 1}` : '');
+const siffra = (papers, p) => (papers.filter((x) => x.team === p.team).length > 1 ? `\u00A0${papers.filter((x) => x.team === p.team).indexOf(p) + 1}` : '');
 // Tecknaren: någon i sällskapet med sitt eget ansikte, eller en påhittad konstnär om laget inte har sagt vilka de är.
 const vem = (s, id) => (id ? person(s, id) : null);
 const malare = (s, id, i, mode, color) => { const p = vem(s, id); return p ? artistFace({ url: faceUrl(p), tint: tint(p), photo: Boolean(p.pic) }, mode, color) : artist(i, mode, color); };
@@ -101,7 +101,7 @@ const intro = (s, g) => {
 
 const NOTES = { who: 'Vem?', ride: 'Åker på?', hat: 'På huvudet?', thing: 'I handen?', place: 'Var?' };
 const card = (s, g) => ({
-  main: `<h1 class="kl-rop">${TAL[g.cats.length]} saker att minnas</h1><div class="kl-lappar n${g.cats.length}">${g.cats.map((c, i) => `<b style="--i:${i}">${NOTES[c]}</b>`).join('')}</div><p class="kl-tips stor">Den som ritar först tar lagets mobil. Ni andra: titta bort!</p>`,
+  main: `<h1 class="kl-rop">${TAL[g.cats.length]} saker att minnas</h1><div class="kl-lappar n${g.cats.length}">${g.cats.map((c, i) => `<b style="--i:${i}">${NOTES[c]}</b>`).join('')}</div><p class="kl-tips stor">${g.each > 1 ? 'Två i varje lag ritar först, på varsin mobil.' : 'Bestäm vem i laget som ritar först.'} Ni andra: titta bort!</p>`,
 });
 
 const STATE = { wait: 'Vem ritar?', look: 'Tittar!', draw: 'Ritar …', done: 'Klar!' };
@@ -158,6 +158,8 @@ const remsa = (s, x, at) => {
   const tal = x.sheets.slice(0, at).some((o) => !vem(s, o.by));
   return `<div class="kl-remsa n${at + 1}">${Array.from({ length: at + 1 }, (_, i) => `<figure data-k="r:${x.paper}:${i}">${one(s, x, i - 1, false)}${tal ? `<figcaption>${i ? `Nr ${x.sheets[i - 1].i + 1}` : 'Bilden'}</figcaption>` : ''}</figure>`).join('')}</div>`;
 };
+// Det första som laget inte såg. Rummet letar efter var saken försvann, inte efter den som ritade fel.
+const missed = (x) => x.cats.find((c) => x.answers[c] !== x.picture[c]);
 function show(s, g) {
   const x = g.show;
   const title = `<b class="kl-lag" style="--c:${col(s, x.team)}">${lag(s, x.team)}</b> ${esc(caption(x))}`;
@@ -168,11 +170,12 @@ function show(s, g) {
       main: `<div class="kl-visa" data-k="visa:${x.paper}">${one(s, x, at, true)}${remsa(s, x, at)}<div class="kl-bred">${at < 0 ? `<p class="kl-orden">${esc(describe(x.picture))}</p>` : kritik(x.sheets[at], `${x.paper}:${x.frame}`)}<button class="kl-lank" data-stage="go">Vidare</button></div></div>`,
     };
   }
+  const gone = missed(x);
   return {
     title: `<b class="kl-lag" style="--c:${col(s, x.team)}">${lag(s, x.team)}</b> ${x.right === x.cats.length ? 'Allt rätt!' : x.right ? `${x.right} av ${x.cats.length} rätt` : 'Inget rätt alls!'}`,
     main: `<div class="kl-kedja n${x.sheets.length + 1}" data-k="kedja:${x.paper}">${[-1, ...x.sheets.keys()].map((i) => `<figure data-k="k:${i}">${one(s, x, i, false)}<figcaption>${under(s, x, i)}</figcaption></figure>`).join('')}</div>
       <div class="kl-domen n${x.cats.length}" data-k="dom:${x.paper}">${x.cats.map((c) => fact(x, c)).join('')}</div>`,
-    foot: `<div class="kl-fot2" data-k="fot2" data-solo><p>${x.right < x.cats.length ? 'Var i kedjan gick det fel? Peka på den skyldige!' : 'Ni har fotografiskt minne!'}</p><button class="kl-knapp" data-stage="go">${x.paper < x.papers - 1 ? 'Nästa bild' : 'Rundans tavla'}</button></div>`,
+    foot: `<div class="kl-fot2" data-k="fot2" data-solo><p>${gone ? `I vilken bild försvann ${piece(gone, x.picture[gone])} ?` : 'Ni har fotografiskt minne!'}</p><button class="kl-knapp" data-stage="go">${x.paper < x.papers - 1 ? 'Nästa bild' : 'Rundans tavla'}</button></div>`,
   };
 }
 
@@ -265,11 +268,11 @@ export function player(s, now) {
 }
 const pboard = (s, g, plus = {}) => `<div class="kp-tavla">${[...s.teams].sort((a, b) => (g.scores[b.id] ?? 0) - (g.scores[a.id] ?? 0)).map((t) => `<p data-k="rad:${esc(t.id)}" style="--c:${esc(t.color)}"><b>${esc(t.name)}</b>${plus[t.id] ? `<i>+${plus[t.id]}</i>` : ''}<span>${g.scores[t.id] ?? 0}</span></p>`).join('')}</div>`;
 const pintro = (s, g) => `<h1 class="kp-titel">Kludd</h1>${steg('mob')}<p class="kp-text">Viskleken, fast med bilder. ${g.links} i laget ritar varje bild. Spelet börjar från surfplattan.</p>`;
-const pcard = (s, g, now, mine) => `<h1 class="kp-rop">${TAL[g.cats.length]} saker att minnas</h1><div class="kl-lappar mob n${g.cats.length}">${g.cats.map((c, i) => `<b style="--i:${i}">${NOTES[c]}</b>`).join('')}</div><p class="kp-text">${mine ? 'Du som håller i mobilen ritar först. Ni andra tittar bort!' : 'Lagen gör sig redo.'}</p>`;
+const pcard = (s, g, now, mine) => `<h1 class="kp-rop">${TAL[g.cats.length]} saker att minnas</h1><div class="kl-lappar mob n${g.cats.length}">${g.cats.map((c, i) => `<b style="--i:${i}">${NOTES[c]}</b>`).join('')}</div><p class="kp-text">${!mine ? 'Lagen gör sig redo.' : g.each > 1 ? 'Två av er ritar först, på varsin mobil. Ni andra tittar bort!' : 'Bestäm vem som ritar först. Ni andra tittar bort!'}</p>`;
 
-function plumpen(id, stor = false) {
+function plumpen(id, stor = false, now = '') {
   const b = blotById(id);
-  return b ? `<div class="kp-plump${stor ? ' stor' : ''}">${blotIcon(id)}<div><b>${esc(b.name)}</b>${stor ? `<span>${esc(b.how)}</span>` : ''}</div></div>` : '';
+  return b ? `<div class="kp-plump${stor ? ' stor' : ''}">${blotIcon(id)}<div><b>${esc(b.name)}</b>${stor || now ? `<span>${esc(now || b.how)}</span>` : ''}</div></div>` : '';
 }
 function pdraw(s, g, now, mine) {
   if (g.mine) return hand(g, now);
@@ -283,10 +286,15 @@ function pdraw(s, g, now, mine) {
 // Laget trycker på den som ska rita. De som har ritat minst står först, och de som redan har sett bilden sist.
 function tecknare(s, g, mine) {
   const folk = inTeam(s, mine);
-  const { eyes = [], turns = {}, seen } = g.free;
-  if (!folk.length) return `<p class="kp-text">${seen ? '<b>Ge mobilen till någon som inte har sett bilden.</b> ' : ''}Bilden visas i fem sekunder. Sedan ritar du den ur minnet.</p><button class="kp-knapp jatte" data-do="open">👀 Visa bilden</button>`;
+  const { eyes = [], turns = {}, seen, blot } = g.free;
+  const then = blot === 'voice' ? 'Sedan berättar du, och någon annan ritar.' : 'Sedan ritar du den ur minnet.';
+  if (!folk.length) return `<p class="kp-text">${seen ? '<b>Ge mobilen till någon som inte har sett bilden.</b> ' : ''}Bilden visas i fem sekunder. ${then}</p><button class="kp-knapp jatte" data-do="open">👀 Visa bilden</button>`;
   const rank = (p) => (eyes.includes(p.id) ? 100 : 0) + (turns[p.id] ?? 0);
-  return `<p class="kp-text">Tryck på dig själv. Då visas bilden i fem sekunder, och sedan ritar du den ur minnet.</p>
+  // Är det bara en kvar som inte har sett bilden finns det inget att välja.
+  const [next, ...more] = folk.filter((p) => !eyes.includes(p.id));
+  if (next && !more.length) return `<button class="kp-knapp jatte tur" data-do="open" data-person="${esc(next.id)}">${face(next)}<b>${esc(next.name)},<br>din tur!</b></button><p class="kp-text">Tryck, så visas bilden i fem sekunder. ${then}</p>
+    <button class="kp-lank" data-do="open">Någon annan ritar</button>`;
+  return `<p class="kp-text">Tryck på dig själv, så visas bilden i fem sekunder. ${then}</p>
     <div class="kp-folk">${[...folk].sort((a, b) => rank(a) - rank(b)).map((p) => `<button data-do="open" data-person="${esc(p.id)}" data-k="vem:${esc(p.id)}" class="${eyes.includes(p.id) ? 'sett' : ''}">${face(p)}<b>${esc(p.name)}</b><small>${eyes.includes(p.id) ? 'Har sett bilden' : turns[p.id] ? '✏️'.repeat(Math.min(4, turns[p.id])) : 'Inte ritat än'}</small></button>`).join('')}</div>
     <button class="kp-lank" data-do="open">Någon annan ritar</button>`;
 }
@@ -296,13 +304,13 @@ function hand(g, now) {
   const m = g.mine;
   if (m.state === 'look') {
     const pic = m.look.picture ? picture(m.look.picture) : drawing(m.look);
-    return `<div class="kp-titt" data-fix="titt:${m.id}:${m.ends}"><h2 class="kp-rop">Titta noga!</h2>${paper(pic, 'titta', '', ` style="animation-delay:${Math.round(m.ends - LOOK_MS - now)}ms"`)}<i class="kp-tid"><i style="animation-delay:${Math.round(m.ends - LOOK_MS - now)}ms"></i></i><p class="kp-text">Snart är bilden borta. Minns allt!</p></div>`;
+    return `<div class="kp-titt" data-fix="titt:${m.id}:${m.ends}"><h2 class="kp-rop">Titta noga!</h2>${paper(pic, 'titta', '', ` style="animation-delay:${Math.round(m.ends - LOOK_MS - now)}ms"`)}<i class="kp-tid"><i style="animation-delay:${Math.round(m.ends - LOOK_MS - now)}ms"></i></i><p class="kp-text">${m.blot === 'voice' ? 'Minns allt! Sedan berättar du, och någon annan ritar.' : 'Snart är bilden borta. Minns allt!'}</p></div>`;
   }
   const b = blotById(m.blot);
   const key = `${g.round}:${g.link}:${m.id}`;
-  return `<div class="kp-over" data-k="over">${ring(m.ends, DRAW_MS, now)}${b ? plumpen(b.id) : '<h2 class="kp-rop">Rita!</h2>'}${m.blot === 'line' ? '' : '<button class="kp-liten" data-undo aria-label="Ångra">↩ Ångra</button>'}</div>
+  return `<div class="kp-over" data-k="over">${ring(m.ends, DRAW_MS, now)}${b ? plumpen(b.id, false, b.now) : '<h2 class="kp-rop">Rita!</h2>'}<button class="kp-knapp" data-do="done">Klar!</button></div>
     <div class="kp-pad b-${m.blot ?? 'fri'}" data-k="pad" data-clip><svg data-pad data-fix="pad:${key}" class="kl-bild" viewBox="0 0 ${SIZE} ${SIZE}" fill="none" stroke-width="${nib(m.blot)}" stroke-linecap="round" stroke-linejoin="round" aria-label="Rityta">${m.blot === 'stamp' ? '<rect class="marke" x="322" y="322" width="356" height="356"/>' : ''}<g class="ink"></g><path class="live"/></svg></div>
-    <div class="kp-farger" data-k="farger">${INKS.map((c, i) => `<button data-ink="${i}" class="${ink === i ? 'pa' : ''}" style="--f:${c}" aria-label="${INK_NAMES[i]}"></button>`).join('')}<button class="kp-knapp" data-do="done">Klar!</button></div>`;
+    <div class="kp-farger" data-k="farger">${INKS.map((c, i) => `<button data-ink="${i}" class="${ink === i ? 'pa' : ''}" style="--f:${c}" aria-label="${INK_NAMES[i]}"></button>`).join('')}${m.blot === 'line' ? '' : '<button class="kp-liten" data-undo aria-label="Ångra">↩</button>'}</div>`;
 }
 
 function pblot(s, g, now, mine) {
@@ -331,7 +339,7 @@ function answers(g, own, p, cat, team = '') {
   const t = team ? ` data-team="${esc(team)}"` : '';
   const tabs = own.length > 1 ? `<div class="kp-flikar">${own.map((x, i) => `<button data-look="${x.id}" class="${x.id === p.id ? 'pa' : ''}">Bild ${i + 1}${x.done === g.cats.length ? ' ✓' : ''}</button>`).join('')}</div>` : '';
   const row = `<div class="kp-valda n${g.cats.length}">${g.cats.map((c) => `<button data-cat="${c}" class="${c === cat ? 'pa' : ''}${p.answers[c] ? ' klar' : ''}" aria-label="${ASK[c]}">${p.answers[c] ? piece(c, p.answers[c]) : '?'}</button>`).join('')}</div>`;
-  const opts = cat ? `<h3 class="kp-fraga">${ASK[cat]}</h3><div class="kp-svar">${p.options[cat].map((id) => `<button data-do="answer" data-paper="${p.id}" data-cat="${cat}" data-id="${id}"${t} class="${p.answers[cat] === id ? 'pa' : ''}">${piece(cat, id)}<b>${esc(nameOf(cat, id))}</b></button>`).join('')}</div>` : '<p class="kp-text"><b>Klart!</b> Tryck på en ruta om ni vill ändra er.</p>';
+  const opts = cat ? `<h3 class="kp-fraga">${ASK[cat]}</h3><div class="kp-svar ny" data-k="svar:${p.id}:${cat}">${p.options[cat].map((id) => `<button data-do="answer" data-paper="${p.id}" data-cat="${cat}" data-id="${id}"${t} class="${p.answers[cat] === id ? 'pa' : ''}">${piece(cat, id)}<b>${esc(nameOf(cat, id))}</b></button>`).join('')}</div>` : '<p class="kp-text"><b>Klart!</b> Tryck på en ruta om ni vill ändra er.</p>';
   return `${tabs}${row}${opts}`;
 }
 function pguess(s, g, now, mine) {
@@ -348,8 +356,9 @@ function pshow(s, g, now, mine) {
   const head = `<p class="kp-text"><b class="kl-lag" style="--c:${col(s, x.team)}">${lag(s, x.team)}</b> ${esc(caption(x))}</p>`;
   const love = (y) => (own || !y || !s.me?.role ? '' : `<button class="kp-hjarta${y.mine ? ' pa' : ''}" data-do="heart" data-i="${y.i}" data-k="hj:${x.paper}:${y.i}"${y.mine ? ' disabled' : ''}>${y.mine ? '❤️ Skickat!' : '🤍 Den är bäst!'}</button>`);
   if (x.kind !== 'answer') return `${head}${at < 0 ? paper(picture(x.picture), 'visas', `v:${x.paper}:s`) : paper(`${drawing(x.sheets[at], { replay: true })}${lapp(x.sheets[at].blot)}`, 'visas', `v:${x.paper}:${at}`)}${at < 0 ? `<p class="kp-text"><b>${esc(describe(x.picture))}</b></p>` : `${kritik(x.sheets[at], `${x.paper}:${x.frame}`)}${love(x.sheets[at])}`}${at < 0 ? '' : vem(s, x.sheets[at].by) ? `<p class="kp-text">${signatur(s, x.sheets[at])}</p>` : own ? '<p class="kp-text">Vem ritade den här? Räck upp handen!</p>' : ''}`;
+  const gone = missed(x);
   return `${head}<div class="kp-kedja">${[-1, ...x.sheets.keys()].map((i) => `<figure data-k="k:${i}">${i < 0 ? paper(picture(x.picture)) : paper(`${drawing(x.sheets[i])}${hornet(s, x.sheets[i])}${hearts(x.sheets[i].hearts, i)}`)}<figcaption>${under(s, x, i)}</figcaption>${i < 0 || own ? '' : love(x.sheets[i])}</figure>`).join('')}</div>
-    <p class="kp-text">${own ? 'Ni' : `Lag ${lag(s, x.team)}`} såg: ${esc(answered(x).toLowerCase())}.</p><p class="kp-fick">${x.right ? `+${x.right}` : 'Inget rätt!'}</p>`;
+    <p class="kp-text">${own ? 'Ni' : `Lag ${lag(s, x.team)}`} såg: ${esc(answered(x).toLowerCase())}.</p><p class="kp-fick">${x.right ? `+${x.right}` : 'Inget rätt!'}</p>${gone ? `<p class="kp-text var">I vilken bild försvann ${piece(gone, x.picture[gone])} ?</p>` : ''}`;
 }
 const pscore = (s, g, now, mine) => `<h2 class="kp-rop">${g.favs.length > 1 ? 'Rundans tavlor' : g.favs.length ? 'Rundans tavla' : 'Ställningen'}</h2>${g.favs.slice(0, 2).map((f) => ram(drawing(f.sheet), tavlan(s, f), plaque(f.picture, f.sheet.blot).tech, col(s, f.team))).join('')}${pboard(s, g, g.points)}${mine && g.round < g.rounds - 1 ? '<p class="kp-text">Någon annan ritar först nästa runda.</p>' : ''}`;
 const pend = (s, g, now, mine) => {

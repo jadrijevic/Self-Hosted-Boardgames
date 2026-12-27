@@ -11,7 +11,7 @@
 
 import { CATS, SAKER } from '../../public/kludd-bilder.js';
 import { BLOTS, QUIPS, blotById, line } from '../../public/kludd-repliker.js';
-import { draw as lottery, pick, ranking, remember, seatedIn, shuffle } from '../kit.js';
+import { draw as lottery, online, phones, pick, ranking, remember, seatedIn, shuffle, skipGone } from '../kit.js';
 import { ljus } from '../ljus.js';
 
 export const meta = {
@@ -24,7 +24,7 @@ export const ROUNDS = 3;
 export const DRAWERS = { min: 2, max: 4, start: 3 }; // så många ritar varje bild
 export const CARD_MS = 5_000;
 export const OPEN_MS = 30_000; // så länge väntar en bild på nästa tecknare
-export const GONE_MS = 12_000; // och så länge om laget inte har någon mobil ansluten
+export const LEND_MS = 12_000; // och så länge om laget inte har någon mobil ansluten. Värden hinner låna ut sin
 export const LOOK_MS = 5_000;
 export const DRAW_MS = 35_000;
 export const BLOT_MS = 15_000;
@@ -52,8 +52,6 @@ const ofTeam = (s, team) => s.papers.filter((p) => p.team === team);
 const nameOf = (room, id) => (id ? room.people?.find((x) => x.id === id)?.name ?? null : null); // tecknaren ur sällskapet
 const last = (p) => p.drawings.filter(Boolean).at(-1) ?? null; // teckningen som nästa får se
 const drawn = (s) => s.papers.filter((p) => last(p)); // bilderna som någon hann rita av
-// Lagets mobiler som är anslutna. Servern håller room.online aktuell; utan den räknas alla som sitter i laget.
-const phones = (room, team) => Object.values(room.devices).filter((d) => d.role === 'team' && d.team === team && (!room.online || room.online.includes(d.id)));
 
 export function start(room, now = Date.now()) {
   const ids = teamIds(room);
@@ -108,7 +106,7 @@ function beginLink(room, link, now) {
   const s = room.kludd;
   s.link = link;
   for (const p of s.papers) {
-    Object.assign(p, { state: 'wait', holder: null, drawing: null, ends: now + (phones(room, p.team).length ? OPEN_MS : GONE_MS) });
+    Object.assign(p, { state: 'wait', holder: null, drawing: null, ends: now + (phones(room, p.team).length ? OPEN_MS : LEND_MS) });
     if (link !== 1) p.blot = null;
   }
   enter(s, 'draw', now);
@@ -251,7 +249,7 @@ function heart(room, dev, msg) {
 // Rundans tavla: teckningen som fick hjärtan av störst andel av dem som kunde ge. Delar två lag på platsen får båda poäng.
 function score(room, now) {
   const s = room.kludd;
-  const all = Object.values(room.devices).filter((d) => d.role && (!room.online || room.online.includes(d.id)));
+  const all = Object.values(room.devices).filter((d) => d.role && online(room, d));
   const rows = drawn(s).flatMap((p) => p.drawings.map((d, i) => (d ? { paper: p.id, i, team: p.team, hearts: d.hearts.length, share: d.hearts.length / Math.max(1, d.hearts.length, all.filter((x) => x.team !== p.team).length) } : null)).filter(Boolean));
   rows.sort((a, b) => b.share - a.share || b.hearts - a.hearts || b.i - a.i);
   const top = rows[0]?.share ?? 0;
@@ -380,6 +378,9 @@ export function tick(room, now = Date.now(), rng = Math.random) {
     }
     return hit;
   }
+  // Har alla lag med mobil valt eller svarat väntar de inte ut klockan på ett lag utan.
+  const ready = { blot: (id) => Boolean(s.blots[id].pick), guess: (id) => drawn(s).every((p) => p.team !== id || complete(s, p)) }[s.step];
+  if (ready && skipGone(room, s, ready, now)) return true;
   if (s.endsAt == null || now < s.endsAt) return false;
   advance(room, now, rng);
   return true;
@@ -398,6 +399,7 @@ export function view(room, ctx) {
   if (s.step === 'intro') return out;
   if (s.step === 'end') return { ...out, standings: s.standings, awards: s.awards, wall: s.wall, star: s.star };
   out.cats = cats(s);
+  if (s.step === 'card') out.each = s.papers.length / room.teams.length; // så många i varje lag ritar samtidigt
   if (s.step === 'draw') {
     out.papers = s.papers.map((p) => ({ id: p.id, team: p.team, state: p.state, ends: p.ends, blot: p.blot, strokes: p.drawing?.strokes.length ?? 0, by: p.drawing?.by ?? null }));
     const mine = who ? s.papers.find((p) => p.holder === who && ['look', 'draw'].includes(p.state)) : null;

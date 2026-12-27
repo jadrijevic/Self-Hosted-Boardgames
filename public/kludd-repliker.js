@@ -10,11 +10,12 @@ const och = (list) => (list.length > 1 ? `${list.slice(0, -1).join(', ')} och ${
 const TAL = ['noll', 'en', 'två', 'tre', 'fyra', 'fem', 'sex', 'sju', 'åtta', 'nio', 'tio'];
 
 // Plumparna: det krångel som ett lag ger ett annat inför den andra teckningen. body: laget gör det själv, och de
-// andra vaktar. De övriga sköter mobilen. tech: så står det på skylten när teckningen hänger i galleriet.
+// andra vaktar. De övriga sköter mobilen. now: det som ska göras just när det är dags att rita, om namnet inte säger det.
+// tech: så står det på skylten när teckningen hänger i galleriet.
 export const BLOTS = [
   { id: 'nose', body: true, name: 'Rita med näsan', how: 'Näsan mot skärmen. Inga fingrar!', tech: 'Näsa på glas' },
   { id: 'hand', body: true, name: 'Fel hand', how: 'Rita med handen du aldrig ritar med.', tech: 'Fel hand på glas' },
-  { id: 'voice', body: true, name: 'Bara prata', how: 'Du som tittar får inte rita. Berätta för en annan!', tech: 'Hörsägen på glas' },
+  { id: 'voice', body: true, name: 'Bara prata', how: 'En tittar och berättar. En annan ritar!', now: 'Ge bort mobilen. Du berättar!', tech: 'Hörsägen på glas' },
   { id: 'blind', body: true, name: 'Blunda', how: 'Titta först. Blunda sedan och rita.', tech: 'Slutna ögon på glas' },
   { id: 'thick', name: 'Tjock pensel', how: 'Pennan är bred som en tumme.', tech: 'Tjock pensel på glas' },
   { id: 'ghost', name: 'Osynligt bläck', how: 'Strecken försvinner medan du ritar.', tech: 'Osynligt bläck på glas' },
@@ -60,7 +61,7 @@ export const quip = (id) => QUIPS.find((x) => x.id === id)?.text ?? '';
 
 // Raden över varje bild i kedjan.
 const FIRST = ['Så här började det', 'Det här var bilden', 'Det skulle bli så här'];
-const THEN = ['Sedan blev det så här', 'Nästa mindes det så här', 'Och då hände något', 'Ungefär här gick det fel'];
+const THEN = ['Sedan blev det så här', 'Nästa mindes det så här', 'Och då hände något', 'Nästa såg det så här'];
 const LAST = ['Till slut blev det så här', 'Det här fanns kvar', 'Och så slutade det'];
 export function caption(show) {
   const n = show.paper * 3 + show.round;
@@ -78,7 +79,7 @@ export function line(g, teams) {
   const r = g.round;
   switch (g.step) {
     case 'intro': return { key: 'intro', text: 'Kludd! Det är viskleken, fast med bilder. Titta i fem sekunder, rita ur minnet och skicka vidare.' };
-    case 'card': return { key: `card:${r}`, text: `Runda ${TAL[r + 1]}. ${cap(TAL[g.cats.length])} saker att minnas. Den som ritar först tar mobilen.` };
+    case 'card': return { key: `card:${r}`, text: `Runda ${TAL[r + 1]}. ${cap(TAL[g.cats.length])} saker att minnas. ${g.each > 1 ? 'Två i varje lag ritar först, på varsin mobil.' : 'Bestäm vem som ritar först.'}` };
     case 'draw': return { key: `draw:${r}:${g.link}`, text: g.link === 0 ? '' : g.link === g.links - 1 ? 'Sista tecknaren! Ge mobilen till någon som inte har sett bilden.' : 'Skicka vidare! Ge mobilen till någon som inte har sett bilden.' };
     case 'blot': return { key: `blot:${r}`, text: teams.length > 2 ? 'Dags för en plump! Välj hur nästa lag ska få rita.' : 'Dags för en plump! Välj hur det andra laget ska få rita.' };
     case 'splat': return { key: `splat:${r}`, text: Object.entries(g.splat).map(([id, x]) => `${cap(lag(id))}: ${blotById(x.blot)?.name.toLowerCase()}!`).join(' ') };

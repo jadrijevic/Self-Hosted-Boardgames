@@ -2,12 +2,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { viewFor, tick, apply, addDevice, normalize, logEntry } from '../server/room.js';
-import { ANSWER_MS, BLOT_MS, CARD_MS, DRAW_MS, FIRST_MS, FRAME_MS, GALLERY, GONE_MS, GUESS_MS, LOOK_MS, MAX_POINTS, MAX_STROKE, OPEN_MS, OPTIONS, REGRET_MS, ROUNDS, SPLAT_MS, STAMP, effect } from '../games/kludd/game.js';
+import { ANSWER_MS, BLOT_MS, CARD_MS, DRAW_MS, FIRST_MS, FRAME_MS, GALLERY, GUESS_MS, LEND_MS, LOOK_MS, MAX_POINTS, MAX_STROKE, OPEN_MS, OPTIONS, REGRET_MS, ROUNDS, SPLAT_MS, STAMP, effect } from '../games/kludd/game.js';
 import { ASK, CATS, SAKER, describe, nameOf, picture } from '../public/kludd-bilder.js';
 import { BLOTS, QUIPS, blotById, line, plaque } from '../public/kludd-repliker.js';
 import { EXAMPLE } from '../public/kludd-exempel.js';
 import { CUES, MOODS } from '../server/hemma.js';
 import * as V from '../public/kludd.js';
+import { GONE_MS } from '../games/kit.js';
 import { setup } from './helpers.js';
 
 const stroke = (n = 10, y = 300) => Array.from({ length: n * 2 }, (_, i) => (i % 2 ? y : 100 + ((i * 5) % 800)));
@@ -155,8 +156,8 @@ test('ingen tar bilden: kedjan går vidare, snabbare när laget inte har någon 
   const g = kludd(2);
   g.room.online = ['dev-rod'];
   g.begin();
-  assert.equal(g.s.papers[1].ends - g.s.papers[0].ends, GONE_MS - OPEN_MS);
-  g.wait(GONE_MS);
+  assert.equal(g.s.papers[1].ends - g.s.papers[0].ends, LEND_MS - OPEN_MS);
+  g.wait(LEND_MS);
   assert.deepEqual(g.s.papers.map((p) => p.state), ['wait', 'done']);
   g.wait(OPEN_MS);
   assert.equal(g.s.step, 'draw', 'ingen ritade, så ingen får en plump');
@@ -166,6 +167,40 @@ test('ingen tar bilden: kedjan går vidare, snabbare när laget inte har någon 
   assert.deepEqual(g.stage().favs, []);
   g.wait(14_000);
   assert.equal(g.s.step, 'card');
+});
+
+test('ett lag vars mobiler har tappat kontakten håller inte kvar de andra, varken i plumpen eller i svaret', () => {
+  const g = kludd(2);
+  g.begin();
+  for (const id of g.ids) g.paint(id);
+  assert.equal(g.s.step, 'blot');
+  g.room.online = ['dev-rod'];
+  assert.equal(g.wait(1), false, 'lag Röd har inte valt än');
+  assert.equal(g.as('rod', { t: 'blot', id: g.phone('rod').blots.rod.offer[0] }), null);
+  assert.equal(g.wait(1), true, 'nu är alla som är med klara');
+  assert.equal(g.s.endsAt, g.clock.now + GONE_MS);
+  g.wait(GONE_MS);
+  assert.equal(g.s.step, 'splat');
+  assert.ok(g.s.blots.bla.pick, 'lotten väljer åt laget utan mobil');
+  g.wait(SPLAT_MS);
+  g.room.online = ['dev-rod', 'dev-bla'];
+  g.toGuess();
+  g.room.online = ['dev-bla'];
+  g.right('bla');
+  assert.equal(g.wait(1), true);
+  assert.equal(g.s.endsAt, g.clock.now + GONE_MS, 'så länge har värden på sig att svara åt lag Röd');
+  // Kommer mobilen tillbaka i tid räknas svaret som vanligt.
+  g.room.online = ['dev-rod', 'dev-bla'];
+  g.right('rod');
+  g.wait(REGRET_MS);
+  assert.equal(g.s.step, 'show');
+  // Är alla mobiler borta sköter värden spelet, och då går klockan som vanligt.
+  const h = kludd(2);
+  h.begin();
+  h.toGuess();
+  h.room.online = [];
+  assert.equal(h.wait(1), false);
+  assert.ok(h.s.endsAt > h.clock.now + GONE_MS);
 });
 
 test('två lag med två mobiler var har två bilder i gång, och ingen får sin egen teckning tillbaka om det går', () => {
@@ -583,4 +618,80 @@ test('sällskapet: den som ritar trycker på sitt ansikte, står bredvid sin tec
   assert.deepEqual(g.room.gallery.map((x) => x.drawings[x.best].by).sort(), ['Signe', 'Tyra']);
   g.admin({ t: 'personDel', id: id('Signe') });
   assert.doesNotThrow(() => V.stage(viewFor(g.room, null, 'stage'), g.clock.now));
+});
+
+test('mobilen säger vem som ska göra vad: vem som ritar först, vems tur det är, och att den som har sett får prata men inte rita', () => {
+  const page = (g, id = 'rod') => V.player(viewFor(g.room, `tok-${id}`, 'player', new Set(['tok-rod', 'tok-bla'])), g.clock.now);
+  const scen = (g) => plain(V.stage(viewFor(g.room, null, 'stage'), g.clock.now));
+  const one = kludd(2);
+  one.tap();
+  assert.equal(one.stage().each, 1);
+  for (const text of [scen(one), plain(page(one))]) assert.match(text, /Bestäm vem .*ritar först/);
+  const two = kludd(2, { phones: 2 });
+  two.tap();
+  assert.equal(two.stage().each, 2);
+  for (const text of [scen(two), plain(page(two))]) assert.match(text, /Två .*ritar först, på varsin mobil/);
+  // Är det bara en i laget som inte har sett bilden finns det inget att välja: mobilen säger vems tur det är.
+  const g = kludd(2);
+  for (const name of ['Signe', 'Viggo', 'Bo']) g.as('rod', { t: 'person', name });
+  const id = (name) => g.room.people.find((p) => p.name === name).id;
+  g.begin();
+  assert.doesNotMatch(plain(page(g)), /din tur/);
+  g.s.papers.find((p) => p.team === 'rod').eyes = [id('Signe'), id('Bo')];
+  assert.match(plain(page(g)), /Viggo, din tur!/);
+  assert.match(page(g), new RegExp(`data-do="open" data-person="${id('Viggo')}"`));
+  assert.doesNotMatch(page(g), new RegExp(`data-person="${id('Signe')}"`));
+  assert.match(plain(page(g)), /Någon annan ritar/);
+  // Bara prata: den som har sett bilden berättar, och en annan ritar. Det sägs i varje steg.
+  const paper = g.s.papers.find((p) => p.team === 'rod');
+  paper.blot = 'voice';
+  assert.match(plain(page(g)), /Sedan berättar du, och någon annan ritar/);
+  assert.doesNotMatch(plain(page(g)), /ritar du/);
+  g.as('rod', { t: 'open', person: id('Viggo') });
+  assert.match(plain(page(g)), /Sedan berättar du, och någon annan ritar/);
+  g.wait(LOOK_MS);
+  assert.match(plain(page(g)), /Ge bort mobilen\. Du berättar!/);
+});
+
+test('ritytan: Klar står uppe vid klockan, långt från färgerna, och ångra finns kvar utom när strecket är ett enda', () => {
+  const g = kludd(2);
+  g.begin();
+  g.as('rod', { t: 'open' });
+  g.wait(LOOK_MS);
+  const page = () => V.player(viewFor(g.room, 'tok-rod', 'player'), g.clock.now);
+  const row = (name) => page().split(`data-k="${name}"`)[1].split('data-k=')[0];
+  assert.match(row('over'), /data-do="done"/);
+  assert.doesNotMatch(row('farger'), /data-do=/);
+  assert.match(row('farger'), /data-undo/);
+  g.s.papers.find((p) => p.team === 'rod').blot = 'line';
+  assert.doesNotMatch(page(), /data-undo/);
+});
+
+test('svaret: varje fråga är en egen ruta, så att ett tryck på förra frågan inte hamnar på nästa', () => {
+  const g = kludd(2);
+  g.begin();
+  g.toGuess();
+  const page = () => V.player(viewFor(g.room, 'tok-rod', 'player'), g.clock.now);
+  const key = () => page().match(/class="kp-svar ny" data-k="([^"]+)"/)[1];
+  const first = key();
+  const paper = g.s.papers.find((p) => p.team === 'rod');
+  g.as('rod', { t: 'answer', paper: paper.id, cat: 'who', id: paper.options.who[0] });
+  assert.notEqual(key(), first);
+});
+
+test('facit pekar på saken som försvann och aldrig på den som ritade', () => {
+  const g = kludd(2);
+  g.begin();
+  g.toGuess();
+  g.right('rod', 1); g.right('bla');
+  g.wait(REGRET_MS);
+  const seen = {};
+  while (g.s.step === 'show') {
+    const x = g.stage().show;
+    if (x.kind === 'answer') seen[x.team] = [V.stage(viewFor(g.room, null, 'stage'), g.clock.now), V.player(viewFor(g.room, 'tok-aud', 'player'), g.clock.now)].map(plain);
+    g.tap();
+  }
+  for (const text of seen.rod) { assert.match(text, /I vilken bild försvann/); assert.doesNotMatch(text, /skyldig/i); }
+  assert.match(seen.bla[0], /fotografiskt minne/);
+  assert.doesNotMatch(seen.bla[1], /försvann/);
 });

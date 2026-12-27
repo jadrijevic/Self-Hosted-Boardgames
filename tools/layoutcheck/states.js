@@ -254,6 +254,13 @@ grottan({ setup, snap, longNames });
       g.admin({ t: 'next' });
       for (let k = 0; k < drawers; k++) {
         show(`väntar${k + 1}`);
+        // En kvar i laget som inte har sett bilden: då säger mobilen vems tur det är.
+        if (k === drawers - 1) {
+          const eyes = s.papers.map((p) => p.eyes);
+          s.papers.forEach((p) => { p.eyes = g.room.people.filter((x) => x.team === p.team).slice(1).map((x) => x.id); });
+          show('din-tur');
+          s.papers.forEach((p, i) => { p.eyes = eyes[i]; });
+        }
         // De i sällskapet turas om att rita. Laget som inte har sagt vilka de är öppnar bilden utan namn.
         for (const id of all) { const folk = g.room.people.filter((p) => p.team === id.replace(/2$/, '')); g.as(id, { t: 'open', ...(folk.length ? { person: folk[(k + (id.endsWith('2') ? 2 : 0)) % folk.length].id } : {}) }); }
         g.clock.add(1500);
