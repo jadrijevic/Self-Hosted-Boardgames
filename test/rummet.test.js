@@ -2,7 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { viewFor, tick, apply, normalize, logEntry } from '../server/room.js';
-import { CARD_MS, COUNTDOWN_MS, GUESS_MS, PROGRAM, TRY_MS, effect, score } from '../games/rummet/game.js';
+import { CARD_MS, COUNTDOWN_MS, GUESS_MS, PROGRAM, SURE_MS, TRY_MS, effect, score } from '../games/rummet/game.js';
+import { GONE_MS } from '../games/kit.js';
 import { LAST, QUESTIONS, questionById } from '../games/rummet/questions.js';
 import { CUES, MOODS } from '../server/hemma.js';
 import { caption, line } from '../public/rummet-repliker.js';
@@ -117,8 +118,33 @@ test('värden gissar åt ett lag utan mobil, och då väntar ingen på klockan',
   g.admin({ t: 'guess', team: 'bla', value: 'rod' });
   assert.equal(g.s.step, 'guess');
   guess(g, 'rod', 'rod');
+  g.wait(SURE_MS);
   assert.equal(g.s.step, 'countdown');
   assert.equal(g.s.guesses.bla.value, 'rod');
+});
+
+test('ett lag vars mobiler har somnat får åtta sekunder när de andra är klara, och sedan går det vidare', () => {
+  const g = rummet(3);
+  toGuess(g, 'hands');
+  g.room.online = ['dev-rod', 'dev-gron'];
+  guess(g, 'rod', 4);
+  assert.equal(g.wait(1_000), false, 'Grön är vaket och har inte låst');
+  guess(g, 'gron', 5);
+  assert.equal(g.s.step, 'guess');
+  assert.equal(g.wait(0), true);
+  assert.equal(g.s.endsAt - g.clock.now, GONE_MS);
+  assert.match(V.stage(viewFor(g.room, null, 'stage'), g.clock.now), /ingen mobil/);
+  // Mobilen vaknar och laget hinner svara.
+  g.room.online.push('dev-bla');
+  guess(g, 'bla', 6);
+  assert.equal(g.s.step, 'countdown');
+  // Vaknar den inte räknas laget bort för den här frågan.
+  toGuess(g, 'point');
+  g.room.online = ['dev-rod', 'dev-gron'];
+  guess(g, 'rod', 'gron'); guess(g, 'gron', 'gron');
+  assert.equal(g.wait(0), true);
+  assert.equal(g.wait(GONE_MS), true);
+  assert.deepEqual([g.s.step, g.s.guesses.bla], ['countdown', undefined]);
 });
 
 test('surfplattan räknar, rättar och går vidare. Mobilerna kan inte göra det åt den', () => {
@@ -168,7 +194,7 @@ test('Peka: den som fick flest fingrar trycker på sitt lag', () => {
   toGuess(g, 'point');
   assert.equal(g.as('rod', { t: 'guess', value: 4 }), 'okänt lag');
   guess(g, 'rod', 'gron'); guess(g, 'bla', 'bla'); guess(g, 'gron', 'gron');
-  g.admin({ t: 'next' });
+  g.admin({ t: 'next' }); g.admin({ t: 'next' });
   assert.equal(g.s.step, 'who');
   assert.equal(g.stage().guesses.rod.value, null, 'vad lagen trodde visas först med svaret');
   assert.equal(g.tap('who:constructor'), 'okänt lag');
@@ -178,6 +204,47 @@ test('Peka: den som fick flest fingrar trycker på sitt lag', () => {
   g.tap('redo');
   g.tap('who:lika');
   assert.deepEqual([g.s.step, g.s.points], ['result', {}]);
+  // Alla i rummet går att peka på, också den som inte är med i något lag.
+  g.tap('redo');
+  assert.match(V.stage(viewFor(g.room, null, 'stage'), g.clock.now), /Jag har inget lag/);
+  assert.equal(g.tap('who:utan'), null);
+  assert.deepEqual([g.s.step, g.s.who, g.s.points], ['result', 'utan', {}]);
+  assert.match(V.stage(viewFor(g.room, null, 'stage'), g.clock.now), /Någon<\/small><b>utan lag/);
+  assert.match(line(g.stage(), g.room.teams).text, /inte är med i något lag/);
+});
+
+test('Peka: laget kan ändra sig tills alla har svarat, och en stund till', () => {
+  const g = rummet(2);
+  toGuess(g, 'point');
+  const mobil = () => V.player(viewFor(g.room, 'tok-rod', 'player', new Set(['tok-rod', 'tok-bla'])), g.clock.now);
+  guess(g, 'rod', 'bla');
+  assert.match(mobil(), /class="vald"[^>]*>Lag Blå/);
+  assert.match(mobil(), /Väntar på Blå/);
+  assert.equal(g.as('rod', { t: 'guess', value: 'rod' }), null);
+  assert.equal(g.s.guesses.rod.value, 'rod');
+  g.clock.add(5_000);
+  guess(g, 'bla', 'bla');
+  assert.deepEqual([g.s.step, g.s.endsAt - g.clock.now], ['guess', SURE_MS]);
+  assert.match(mobil(), /Alla har svarat/);
+  assert.equal(g.wait(SURE_MS - 1), false);
+  assert.equal(g.as('bla', { t: 'guess', value: 'rod' }), null, 'ett feltryck går att rätta');
+  assert.equal(g.s.endsAt - g.clock.now, 1, 'men tiden börjar inte om');
+  assert.equal(g.wait(1), true);
+  assert.deepEqual([g.s.step, g.s.guesses.bla.value], ['countdown', 'rod']);
+});
+
+test('frågan står kvar när rummet räknar ner och blundar', () => {
+  const g = rummet(2);
+  for (const kind of ['hands', 'point', 'try', 'secret']) {
+    toGuess(g, kind);
+    const text = g.stage().question.text.slice(0, 24);
+    const both = () => [V.stage(viewFor(g.room, null, 'stage'), g.clock.now), V.player(viewFor(g.room, 'tok-rod', 'player'), g.clock.now)];
+    while (g.s.step !== 'result') {
+      for (const html of both()) assert.ok(html.includes(text), `${kind}: ${g.s.step}`);
+      if (g.s.step === 'who') g.tap('who:rod'); else g.admin({ t: 'next' });
+    }
+  }
+  assert.match(line({ ...g.stage(), step: 'count' }, g.room.teams).text, /^Blunda\. Hur många här/);
 });
 
 test('Blunda: bara plattan hos den som räknar vet hur många händer som är uppe', () => {
@@ -246,6 +313,7 @@ test('slutet: varje lag får en utmärkelse, det som överraskade mest står fö
     if (s.step === 'guess') {
       const point = questionById(s.questions[s.round]).kind === 'point';
       guess(g, 'rod', point ? 'bla' : 5); guess(g, 'bla', point ? 'rod' : 9);
+      if (point) g.wait(SURE_MS);
     } else if (s.step === 'who') g.tap('who:bla');
     else if (s.step === 'count') {
       const n = s.round === 3 ? 0 : s.round === 6 ? 8 : 5;
@@ -289,6 +357,16 @@ test('ett sparat läge från det gamla Rummet svarar kastas, och rekordboken fin
   assert.equal(room.phase, 'lobby');
   assert.equal(room.records['syna:grodhopp'].value, 9);
   assert.equal(apply(room, null, { t: 'start' }, true), null);
+});
+
+test('ett sparat spel går vidare, men inte om det har en fråga som inte finns längre', () => {
+  const g = rummet(2);
+  toGuess(g, 'point');
+  const saved = () => JSON.parse(JSON.stringify(g.room));
+  assert.equal(normalize(saved()).rummet.step, 'guess');
+  g.s.spare.hands[0] = 'hands:borttagen';
+  const room = normalize(saved());
+  assert.deepEqual([room.rummet, room.phase], [null, 'lobby']);
 });
 
 test('alla vyer går att rita i varje steg, med tecken i lagnamnen som måste skrivas om', () => {

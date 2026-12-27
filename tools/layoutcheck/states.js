@@ -202,11 +202,12 @@ grottan({ setup, snap, longNames });
       g.as(ids[0], { t: 'lock' });
       if (point) show('guess');
       for (const [i, id] of ids.entries()) if (i) { g.as(id, { t: 'guess', value: value(i) }); g.as(id, { t: 'lock' }); }
+      if (point) g.admin({ t: 'next' }); // i Peka går det att ångra sig en stund
       if (s.step === 'try') { g.clock.add(3000); show('try'); g.admin({ t: 'next' }); }
       g.clock.add(1100);
       show('countdown');
       g.admin({ t: 'next' });
-      if (point) { show('who'); g.admin({ t: 'who', id: s.round === 4 ? 'lika' : ids[1] }); } else {
+      if (point) { show('who'); g.admin({ t: 'who', id: s.round < 4 ? ids[1] : teams === 4 ? 'utan' : 'lika' }); } else {
         const n = s.round === 5 ? value(1) : last ? people - 1 : Math.round(people * 0.4) + 2;
         for (let i = 0; i < n; i++) g.admin({ t: 'count', d: 1 });
         show('count');
