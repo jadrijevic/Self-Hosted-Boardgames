@@ -112,3 +112,9 @@ export function onceAt() {
     run((plus = 0) => Math.max(0, ((at ?? now) + plus - now) / 1000));
   };
 }
+
+// Ett område som man ritar eller drar på, och där fingret ofta lyfts i farten. Chrome tror då att sidan rullar vidare och
+// sväljer nästa tryck, till exempel på Ångra eller Lås. Det händer inte när sidan tar hand om fingret från början.
+export function grip(app, what) {
+  app.addEventListener('touchstart', (e) => { if (e.target.closest?.(what)) e.preventDefault(); }, { passive: false });
+}
