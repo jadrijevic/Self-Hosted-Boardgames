@@ -62,9 +62,15 @@ async function unraid() {
       return { code: e.code, out: `${e.stdout}${e.stderr}` };
     }
   };
+  // En avslutad process kan ligga kvar som zombie tills någon hämtar dess slutkod. Den räknas som stoppad.
+  const running = (pid) => run('ps', ['-o', 'stat=', '-p', String(pid)]).then(({ stdout }) => !stdout.trim().startsWith('Z'), () => false);
+  // Servern sparar läget när den stängs. Städas katalogen under tiden kommer det en fil till i den, städningen faller,
+  // och de servrar som skulle ha stängts efter den här håller testkörningen vid liv tills tiden är ute.
   const stop = async () => {
     const pid = Number(await readOr(`${dirs.STUB}/pid`));
-    if (pid) { try { process.kill(pid); } catch { /* redan stoppad */ } }
+    if (!pid) return;
+    try { process.kill(pid); } catch { return; /* redan stoppad */ }
+    for (let i = 0; i < 400 && await running(pid); i++) await sleep(25);
   };
   return {
     root, port, env, sh, stop, ...dirs,
