@@ -5,7 +5,8 @@ Ritar varje läge från states.js på storbilden, mobilen och värdsidan och mä
 - storbilden: inget hamnar utanför bilden, inget innehåll är bredare än sin ruta och
   ingen text är mindre än 3,5 % av bildhöjden (i 16:9 och 16:10, och på surfplattor liggande och stående,
   där gränsen följer enheten --u i style.css)
-- skyltar och paneler märkta data-solo rymmer sitt innehåll och ligger inte över varandra, och ingen text ligger på annan text
+- skyltar och paneler märkta data-solo rymmer sitt innehåll och ligger inte över varandra, ingen text ligger på annan text,
+  och inget ord bryts mitt i
 - foajén på storbilden och i mobilen: två till sex lag, tom och full, med och utan wifi-kod, i omröstningen, lottningen
   och när spelet är valt, och hur breda koderna blir
 - mobilen, värdsidan och startsidan: ingenting sticker ut i sidled
@@ -160,6 +161,23 @@ MEASURE = """
           return x < t.left || x > t.right || y < t.top || y > t.bottom ? null : top;
         }).filter(Boolean)).sort((a, b) => b.length - a.length)[0];
         if (over.length > 1) bad.add(`${label(el)} (${n.textContent.trim().slice(0, 20)}): ${label(over[0])} ligger framför texten`);
+      }
+    }
+  }
+  // Ett ord får inte brytas mitt i utan bindestreck, som när ett lagnamn har fått för lite plats bredvid sin poäng.
+  for (const el of root.querySelectorAll('*')) {
+    if (el.ownerSVGElement || el.closest('[aria-hidden=true], [data-clip]')) continue;
+    const c = getComputedStyle(el);
+    if ((c.overflowWrap === 'normal' && c.wordBreak === 'normal') || c.hyphens === 'auto' || c.visibility === 'hidden') continue;
+    for (const n of el.childNodes) {
+      if (n.nodeType !== 3) continue;
+      for (const m of n.textContent.matchAll(/[\\p{L}\\p{N}]{2,}/gu)) {
+        if (/[@_./]/.test(n.textContent.slice(m.index - 1, m.index + m[0].length + 1).trim().replace(/[.]$/, ''))) continue; // en adress eller ett användarnamn
+        const range = document.createRange();
+        range.setStart(n, m.index);
+        range.setEnd(n, m.index + m[0].length);
+        const rows = [...range.getClientRects()].filter((r) => r.width > 1);
+        if (rows.some((r) => r.top > rows[0].top + rows[0].height / 2)) bad.add(`${label(el)}: ordet ${m[0].slice(0, 24)} bryts mitt i`);
       }
     }
   }
@@ -390,6 +408,15 @@ REDRAW = """async (cases) => {
   root.remove();
   return wrong;
 }"""
+# Byter en surfplatta spel gäller bara det nya spelets stilmall, också när två hämtas samtidigt.
+SHEETS = """async () => {
+  const { loadGame } = await import('/common.js');
+  const on = () => [...document.querySelectorAll('link[rel=stylesheet]')].filter((l) => l.media !== 'not all').map((l) => l.href.split('/').pop().split('.')[0]).filter((n) => !['style', 'foaje'].includes(n)).join(' ');
+  const seen = [];
+  for (const id of ['slutstation', 'rummet', 'slutstation']) { await loadGame(id); seen.push(on()); }
+  await Promise.all(['kludd', 'syna'].map(loadGame));
+  return [...seen, on()];
+}"""
 REDRAWS = [["ABC", "BC", ""], ["ABC", "AC", ""], ["ABC", "XABC", ""], ["ABC", "AXC", ""], ["A B C", " B C", ""], ["A B C D", "A  C D", ""],
            ["A BiC", "A C", ""], ["iAB", "AB", ""], ["AB", "iAB", ""], ["ABC", "BAC", "B"], ["ABCD", "XBYD", ""], ["A B", "C D", ""]]
 
@@ -545,6 +572,8 @@ def fingers(browser, open_page, errors, tmp, data):
 
     page = open_page("/start", 1280, 720, "h1", False)
     failures += [f"omritningen, {b}" for b in page.evaluate(REDRAW, REDRAWS)]
+    if (sheets := page.evaluate(SHEETS)) != ["slutstation", "rummet", "slutstation", "syna"]:
+        failures.append(f"stilmallarna: fel spels regler gäller efter ett byte av spel ({sheets})")
     page.context.close()
 
     # Sist, eftersom det startar spel.

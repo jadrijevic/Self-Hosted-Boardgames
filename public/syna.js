@@ -21,6 +21,7 @@ const chip = (s, id, extra = '') => `<b class="sy-lag ${extra}" style="--c:${col
 const bryt = (name) => esc(name).replace(/^(.{4,})(skrivaren|maskinen|sångaren|spelaren|ansiktet|vrickaren|jakten|kastet|golvet|gården|kvarnen|lappen|smeden|dagen)$/, '$1&shy;$2');
 // Publiken kastar rosor när det gick vägen och tomater när det inte gjorde det. De yngsta får alltid rosor.
 // De landar längst fram på scenkanten, bakom lagens spadar, så att de aldrig skymmer domen.
+const longest = (text) => Math.max(1, ...text.split(/[\s-]+/).map((w) => w.length)); // så ryms det längsta ordet på en rad
 const kast = (g) => {
   const what = g.made || g.young ? ['🌹', '💐', '🌹'] : ['🍅', '🍅', '🍅'];
   return `<div class="sy-kast" data-fix="kast:${g.lot}:${g.made}" data-clip aria-hidden="true">${Array.from({ length: KAST }, (_, i) => `<i style="--fran:${(i * 37) % 90 + 5}vw;--till:${(i * 53 + 11) % 91 + 2}vw;--d:${(0.5 + i * 0.23).toFixed(2)}s"><b style="--ner:${(i * 29) % 3 + 12.6}">${what[i % 3]}</b></i>`).join('')}</div>`;
@@ -316,7 +317,7 @@ function pplay(s, g, now, mine) {
   const judges = mine && mine === g.judge;
   if (mode === 'words' && g.word) {
     return `<div class="sp-mata"><span>${g.count} av ${g.bid.value}</span>${clock}</div>
-      <div class="sp-ord${g.task.id === 'pannan' ? ' pannan' : ''}" data-k="ord:${g.w}">${g.task.topic ? `<em>”${esc(g.task.topic)}”</em>` : ''}${g.word.pic ? `<i>${g.word.pic}</i>` : ''}<b>${esc(g.word.text)}</b>${g.word.hint ? `<small>${esc(g.word.hint)}</small>` : ''}</div>
+      <div class="sp-ord${g.task.id === 'pannan' ? ' pannan' : ''}" data-k="ord:${g.w}" style="--n:${longest(g.word.text)}">${g.task.topic ? `<em>”${esc(g.task.topic)}”</em>` : ''}${g.word.pic ? `<i>${g.word.pic}</i>` : ''}<b>${esc(g.word.text)}</b>${g.word.hint ? `<small>${esc(g.word.hint)}</small>` : ''}</div>
       <button class="sp-ratt" data-do="correct" data-w="${g.w}">De gissade rätt</button>${g.skips ? `<button class="sp-hoppa" data-do="skip" data-w="${g.w}">Hoppa över (${g.skips} kvar)</button>` : ''}`;
   }
   const big = `<div class="sp-bud antal"><strong data-k="antal:${g.count}"${g.count ? '' : ' class="noll"'}>${mode === 'hold' ? '' : g.count}</strong><span>${mode === 'hold' ? esc(target(g)) : `av ${g.bid.value}`}</span>${clock}</div>`;
