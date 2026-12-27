@@ -283,19 +283,21 @@ function pdraw(s, g, now, mine) {
   return `<h2 class="kp-rop">${!mine ? 'Lagen ritar' : busy.length ? 'Ert lag ritar' : 'Snyggt!'}</h2><div class="kp-ateljer">${g.papers.map((p) => `<div data-k="pl:${p.id}" style="--c:${col(s, p.team)}">${malare(s, p.by, nr(s, p.team) + g.link * s.teams.length + g.round * 5, p.state, col(s, p.team))}<b>${lag(s, p.team)}</b><span>${doing(s, p)}</span></div>`).join('')}</div>
     <p class="kp-text">${!mine ? 'Snart visas alla teckningar här.' : busy.length ? 'Du får inte titta på bilden än. Gå och smygtitta hos de andra lagen i stället. Men säg inget!' : 'Väntar på de andra. Ge mobilen till någon som inte har sett bilden.'}</p>`;
 }
-// Laget trycker på den som ska rita. De som har ritat minst står först, och de som redan har sett bilden sist.
+// Laget trycker på den som ska rita. De som har ritat minst står först, sedan de som redan har sett bilden och sist den
+// som ritar just nu på en annan av lagets mobiler.
 function tecknare(s, g, mine) {
   const folk = inTeam(s, mine);
-  const { eyes = [], turns = {}, seen, blot } = g.free;
+  const { eyes = [], turns = {}, busy = [], seen, blot } = g.free;
   const then = blot === 'voice' ? 'Sedan berättar du, och någon annan ritar.' : 'Sedan ritar du den ur minnet.';
   if (!folk.length) return `<p class="kp-text">${seen ? '<b>Ge mobilen till någon som inte har sett bilden.</b> ' : ''}Bilden visas i fem sekunder. ${then}</p><button class="kp-knapp jatte" data-do="open">👀 Visa bilden</button>`;
-  const rank = (p) => (eyes.includes(p.id) ? 100 : 0) + (turns[p.id] ?? 0);
+  const rank = (p) => (busy.includes(p.id) ? 200 : eyes.includes(p.id) ? 100 : 0) + (turns[p.id] ?? 0);
+  const state = (p) => (busy.includes(p.id) ? 'Ritar nu' : eyes.includes(p.id) ? 'Har sett bilden' : turns[p.id] ? '✏️'.repeat(Math.min(4, turns[p.id])) : 'Inte ritat än');
   // Är det bara en kvar som inte har sett bilden finns det inget att välja.
-  const [next, ...more] = folk.filter((p) => !eyes.includes(p.id));
+  const [next, ...more] = folk.filter((p) => !eyes.includes(p.id) && !busy.includes(p.id));
   if (next && !more.length) return `<button class="kp-knapp jatte tur" data-do="open" data-person="${esc(next.id)}">${face(next)}<b>${esc(next.name)},<br>din tur!</b></button><p class="kp-text">Tryck, så visas bilden i fem sekunder. ${then}</p>
     <button class="kp-lank" data-do="open">Någon annan ritar</button>`;
   return `<p class="kp-text">Tryck på dig själv, så visas bilden i fem sekunder. ${then}</p>
-    <div class="kp-folk">${[...folk].sort((a, b) => rank(a) - rank(b)).map((p) => `<button data-do="open" data-person="${esc(p.id)}" data-k="vem:${esc(p.id)}" class="${eyes.includes(p.id) ? 'sett' : ''}">${face(p)}<b>${esc(p.name)}</b><small>${eyes.includes(p.id) ? 'Har sett bilden' : turns[p.id] ? '✏️'.repeat(Math.min(4, turns[p.id])) : 'Inte ritat än'}</small></button>`).join('')}</div>
+    <div class="kp-folk">${[...folk].sort((a, b) => rank(a) - rank(b)).map((p) => `<button data-do="open" data-person="${esc(p.id)}" data-k="vem:${esc(p.id)}" class="${eyes.includes(p.id) || busy.includes(p.id) ? 'sett' : ''}"${busy.includes(p.id) ? ' disabled' : ''}>${face(p)}<b>${esc(p.name)}</b><small>${state(p)}</small></button>`).join('')}</div>
     <button class="kp-lank" data-do="open">Någon annan ritar</button>`;
 }
 // Mobilen hos den som ritar: först bilden i fem sekunder, sedan ritytan.

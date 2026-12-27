@@ -653,6 +653,26 @@ test('mobilen säger vem som ska göra vad: vem som ritar först, vems tur det �
   assert.match(plain(page(g)), /Ge bort mobilen\. Du berättar!/);
 });
 
+test('en och samma person ritar inte på två mobiler samtidigt', () => {
+  const g = kludd(2, { phones: 2 });
+  for (const name of ['Signe', 'Viggo']) g.as('rod', { t: 'person', name });
+  const id = (name) => g.room.people.find((p) => p.name === name).id;
+  const other = () => V.player(viewFor(g.room, 'tok-rod2', 'player'), g.clock.now);
+  g.begin();
+  assert.doesNotMatch(plain(other()), /din tur/);
+  assert.equal(g.as('rod', { t: 'open', person: id('Signe') }), null);
+  assert.equal(g.as('rod2', { t: 'open', person: id('Signe') }), 'den personen ritar redan på en annan mobil');
+  assert.match(plain(other()), /Viggo, din tur!/, 'den andra mobilen har bara en att välja på');
+  // Är de tre visar den andra mobilen vem som redan är i gång.
+  g.as('rod', { t: 'person', name: 'Bo' });
+  assert.match(plain(other()), /Signe Ritar nu/);
+  assert.match(other(), new RegExp(`data-person="${id('Signe')}"[^>]*disabled`));
+  assert.equal(g.as('rod2', { t: 'open', person: id('Viggo') }), null);
+  // Den som lånar ut sin mobil utan att säga vem det är får alltid rita.
+  assert.equal(g.as('bla', { t: 'open' }), null);
+  assert.equal(g.as('bla2', { t: 'open' }), null);
+});
+
 test('ritytan: Klar står uppe vid klockan, långt från färgerna, och ångra finns kvar utom när strecket är ett enda', () => {
   const g = kludd(2);
   g.begin();

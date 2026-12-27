@@ -120,6 +120,7 @@ function open(room, team, who, artist, now) {
   if (s.papers.some((p) => p.holder === who && ['look', 'draw'].includes(p.state))) return 'du har redan en bild';
   const by = artist == null ? null : seatedIn(room, team).find((x) => x.id === artist)?.id;
   if (by === undefined) return 'välj någon i laget';
+  if (by && ofTeam(s, team).some((p) => p.drawing?.by === by)) return 'den personen ritar redan på en annan mobil';
   const free = ofTeam(s, team).filter((p) => p.state === 'wait');
   const p = free.find((x) => (by ? !x.eyes.includes(by) : !x.seen.includes(who))) ?? free[0];
   if (!p) return 'någon annan i laget har redan tagit bilden';
@@ -408,7 +409,7 @@ export function view(room, ctx) {
       if (mine.state === 'look') out.mine.look = sheet(last(mine)) ?? { picture: mine.picture };
     }
     const free = own ? ofTeam(s, own).filter((p) => p.state === 'wait') : [];
-    out.free = free.length ? { ends: Math.min(...free.map((p) => p.ends)), blot: free[0].blot, seen: free.every((p) => p.seen.includes(who)), eyes: seatedIn(room, own).filter((x) => free.every((p) => p.eyes.includes(x.id))).map((x) => x.id), turns: Object.fromEntries(seatedIn(room, own).map((x) => [x.id, s.turns[x.id] ?? 0])) } : null;
+    out.free = free.length ? { ends: Math.min(...free.map((p) => p.ends)), blot: free[0].blot, seen: free.every((p) => p.seen.includes(who)), eyes: seatedIn(room, own).filter((x) => free.every((p) => p.eyes.includes(x.id))).map((x) => x.id), turns: Object.fromEntries(seatedIn(room, own).map((x) => [x.id, s.turns[x.id] ?? 0])), busy: ofTeam(s, own).map((p) => p.drawing?.by).filter(Boolean) } : null;
   }
   if (s.step === 'blot') out.blots = Object.fromEntries(Object.entries(s.blots).map(([id, b]) => [id, { to: b.to, done: Boolean(b.pick), ...(id === own || (ctx.isAdmin && !ctx.stage) ? { offer: b.offer, pick: b.pick } : {}) }]));
   if (s.step === 'splat') out.splat = Object.fromEntries(Object.entries(s.blots).map(([id, b]) => [b.to, { from: id, blot: b.pick }]));

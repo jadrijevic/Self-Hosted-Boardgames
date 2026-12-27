@@ -93,7 +93,7 @@ export function choose(s, g, k, team = '') {
   const st = g.stop;
   const votes = D.votesOn(s, k.votes);
   // Barnens biljetter har bara plats för ansiktena. Vem som säger vad står under dem.
-  const said = kids ? Object.entries(votes).filter(([, v]) => v.names).map(([id, v]) => `<span><b>${esc(v.names)}</b> säger ${esc(g.trip.tickets.find((t) => t.id === id)?.name ?? '')}.</span>`).join(' ') : '';
+  const said = kids ? Object.entries(votes).filter(([, v]) => v.names).map(([id, v]) => `<span><b>${esc(v.names)}</b> säger ${esc((g.trip.tickets.find((t) => t.id === id)?.name ?? '').replace(/ /g, '\u00a0'))}.</span>`).join(' ') : '';
   return `<section class="tm-kort tm-valj" data-k="valj"><header><p><b>Vart ska väskan?</b><small>${k.auto ? 'Sista chansen' : k.re ? 'Ny biljett' : 'Er biljett'}, ${g.points[k.station]} poäng</small></p>${st ? ring(st.until, Math.max(1000, st.until - Math.max(st.at, k.at ?? 0)), g.now) : ''}</header>
     ${kids ? D.tickets(g.trip.tickets, { pick: (id) => `data-do="pick" data-id="${esc(id)}"${by(team)}`, chosen: k.id, votes }) : picker(k, votes, team)}${said ? `<p class="tm-sager" data-k="sager">${said}</p>` : ''}
     <button class="tm-klar" data-do="done" data-k="klar"${by(team)}${k.id ? '' : ' disabled'}>${k.id ? `Klara! ${esc(k.name)}` : kids ? 'Välj en biljett' : 'Välj en ort'}</button></section>`;

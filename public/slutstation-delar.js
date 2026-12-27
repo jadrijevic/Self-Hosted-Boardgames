@@ -191,7 +191,7 @@ export function votesOn(s, votes = []) {
 export function tickets(list, { pick = null, chosen = null, votes = {} } = {}) {
   return `<ul class="tg-sex">${list.map((t) => {
     const who = votes[t.id];
-    const inner = `<i class="pic">${t.pic}</i><b${t.name.length > 7 ? ' class="lang"' : ''}>${esc(t.name)}</b>${who?.faces || who?.count ? `<span class="tm-rost">${who.faces || `<i>${who.count}</i>`}</span>` : ''}`;
+    const inner = `<i class="pic">${t.pic}</i><b${t.name.length > 7 ? ' class="lang"' : ''}>${esc(t.name)}</b>${who?.faces || who?.count ? `<span class="tm-rost" data-bred>${who.faces || `<i>${who.count}</i>`}</span>` : ''}`;
     const cls = `${t.crossed ? 'struken' : ''}${chosen === t.id ? ' vald' : ''}`;
     return `<li data-k="b:${esc(t.id)}" class="${cls}" style="--bg:${esc(t.bg)}">${pick && !t.crossed ? `<button ${pick(t.id)}>${inner}</button>` : `<div>${inner}</div>`}</li>`;
   }).join('')}</ul>`;
