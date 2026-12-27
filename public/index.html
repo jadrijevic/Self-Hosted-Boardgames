@@ -24,7 +24,7 @@
 import { connect, runClocks, loadGame } from '/common.js';
 import { paint } from '/kit.js';
 import { keepAwake } from '/vaken.js';
-import { valjLag, foajeMobil, tryck, skicka, foto } from '/sallskap.js';
+import { valjLag, foajeMobil, lagetValt, tryck, skicka, foto } from '/sallskap.js';
 import { slutfraga } from '/slut.js';
 import { lamna, askLeave } from '/lamna.js';
 import { lottas } from '/foaje.js';
@@ -97,6 +97,7 @@ app.addEventListener('click', (e) => {
   if (tryck(b.dataset, state, link, render)) return;
   if (b.dataset.do === 'choose') {
     link.send({ t: 'choose', role: b.dataset.role, team: b.dataset.team });
+    if (b.dataset.role === 'team' && state.phase !== 'game') lagetValt();
   } else if (b.dataset.do === 'leave' && state.phase === 'game' && state.me.role === 'team') {
     askLeave(true);
     render();

@@ -12,6 +12,8 @@ const KAMERA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3.5L9 
 let open = '';
 let waiting = ''; // namnet på den som just lades till, tills servern har svarat med vem det blev
 let sending = false;
+// Laget är valt: då frågar mobilen vem man är, utan att någon behöver leta efter det. Den som redan har sagt det slipper.
+export const lagetValt = () => { open = 'valt'; };
 
 export function valjLag(s) {
   return `<div class="mf"><h1>Vilka är ni?</h1>
@@ -22,7 +24,8 @@ export function valjLag(s) {
 export function foajeMobil(s, now) {
   const team = s.teams.find((t) => t.id === s.me.team);
   if (waiting) { const p = inTeam(s, s.me.team).find((x) => x.name.toLowerCase() === waiting.toLowerCase()); if (p) { open = p.id; waiting = ''; } }
-  if (open && !['ny', 'lag'].includes(open) && person(s, open)?.team !== s.me.team) open = '';
+  if (open === 'valt' && team) open = inTeam(s, team.id).some((p) => p.mine) ? '' : 'ny';
+  if (open && !['ny', 'lag', 'valt'].includes(open) && person(s, open)?.team !== s.me.team) open = '';
   return `<div class="mf" style="--c:${esc(team?.color ?? '#5F6B7A')}">
     ${team ? lagruta(s, team) : '<section class="mf-ruta"><h1>Publiken</h1><p>Ni ser allt här i mobilen, och får rösta och dela ut hjärtan.</p></section>'}
     ${rostning(s, now)}
@@ -54,10 +57,12 @@ function blad(s, team) {
   if (open === 'lag') return `<form class="mf-blad" data-k="lag" data-form="lag"><h2>Vad heter ert lag?</h2><div class="mf-falt"><input name="namn" id="mf-namn" value="${esc(team.name)}" maxlength="14" autocomplete="off" enterkeyhint="done"><button class="mf-knapp">Spara</button></div></form>`;
   if (open === 'ny') {
     const away = (s.people ?? []).filter((p) => !p.team);
-    return `<form class="mf-blad" data-k="ny" data-form="ny"><h2>Vem är med?</h2>
+    const alone = !inTeam(s, team.id).some((p) => p.mine);
+    return `<form class="mf-blad" data-k="ny" data-form="ny"><h2>${alone ? 'Vem är du?' : 'Är ni fler om mobilen?'}</h2>
+      ${alone ? '<p>Då ser alla vem som gör vad i spelen. Är ni flera om mobilen lägger ni till en i taget.</p>' : ''}
       ${away.length ? `<div class="mf-folk">${away.map((p) => `<button type="button" data-k="v:${esc(p.id)}" data-do="mf-satt" data-id="${esc(p.id)}">${face(p)}<span>${esc(p.name)}</span></button>`).join('')}</div>` : ''}
       <div class="mf-falt"><input name="namn" id="mf-namn" placeholder="${away.length ? 'Någon ny' : 'Namn'}" maxlength="12" autocomplete="off" autocapitalize="words" enterkeyhint="done"><button class="mf-knapp">Lägg till</button></div>
-      <button type="button" class="mf-lank" data-do="mf-stang">Klart</button></form>`;
+      <button type="button" class="mf-lank" data-do="mf-stang">${alone ? 'Hoppa över' : 'Klart'}</button></form>`;
   }
   const p = person(s, open);
   if (!p) return '';
@@ -76,7 +81,8 @@ export function tryck(d, s, link, redraw) {
     case 'mf-lag': open = 'lag'; break;
     case 'mf-person': open = d.id; break;
     case 'mf-stang': open = ''; break;
-    case 'mf-satt': link.send({ t: 'seat', id: d.id, on: true }); break;
+    // Den som är ensam om mobilen är klar med ett tryck. Är de fler står rutan kvar från och med den andra.
+    case 'mf-satt': if (!s.people.some((p) => p.mine)) open = ''; link.send({ t: 'seat', id: d.id, on: true }); break;
     case 'mf-gar': link.send({ t: 'seat', id: d.id, on: false }); open = ''; break;
     case 'mf-figur': { const p = person(s, d.id); if (p) link.send({ t: 'person', id: p.id, name: p.name, fig: Number(d.fig) }); break; }
     default: return false;

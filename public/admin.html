@@ -126,10 +126,11 @@ function render() {
     <section class="card">
       <h2>Antal lag</h2>
       <div class="step">
-        <button class="btn" data-do="teams" data-n="${state.teams.length - 1}">−</button>
+        <button class="btn" data-do="teams" data-n="${state.teams.length - 1}"${state.fewer?.used ? ' data-sure="1"' : ''}>−</button>
         <span>${state.teams.length}</span>
         <button class="btn" data-do="teams" data-n="${state.teams.length + 1}">+</button>
       </div>
+      ${armed === 'teams' && state.fewer ? `<p class="txt"><b>Det sitter folk i lag ${esc(state.teams.find((t) => t.id === state.fewer.id)?.name)}.</b> Tryck på − igen för att ta bort laget.</p>` : ''}
       <p class="muted">${esc(chosen?.name)} spelas med ${chosen?.teams[0]}–${chosen?.teams[1]} lag.</p>
     </section>
     ${state.teams.map((t) => `
@@ -169,12 +170,12 @@ app.addEventListener('click', (e) => {
   error = '';
   const act = b.dataset.do;
   // Två tryck på samma knapp krävs för det som inte går att ta tillbaka. Ett tryck på något annat avbryter.
-  const twice = ['reset', 'endGame', 'personDel'].includes(act);
+  const twice = ['reset', 'endGame', 'personDel'].includes(act) || Boolean(b.dataset.sure);
   const what = act === 'personDel' ? `${act}:${b.dataset.id}` : act;
   const confirmed = twice && armed === what;
   armed = twice && !confirmed ? what : '';
   armedFor = stepOf(state);
-  if (act === 'teams') link.send({ t: 'setTeamCount', count: Number(b.dataset.n) });
+  if (act === 'teams' && twice === confirmed) link.send({ t: 'setTeamCount', count: Number(b.dataset.n), ...(confirmed ? { sure: true } : {}) });
   else if (act === 'setGame') link.send({ t: 'setGame', game: b.dataset.game });
   else if (act === 'start') link.send({ t: 'start' });
   else if (act === 'voteClose' || act === 'voteReset') link.send({ t: act });

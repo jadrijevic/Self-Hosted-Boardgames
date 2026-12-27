@@ -160,7 +160,8 @@ class Phone:
     def people(self, n):
         """Den som håller i mobilen skriver in vilka som sitter vid den, och den första tar en bild av sig."""
         for k in range(n):
-            self.page.tap("[data-do=mf-ny]")
+            if k or not self.page.query_selector(".mf-blad"):  # rutan öppnas själv när laget är valt
+                self.page.tap("[data-do=mf-ny]")
             self.page.fill("#mf-namn", NAMES.pop(0))
             self.page.tap(".mf-blad .mf-knapp >> nth=0")
             self.page.wait_for_selector(".mf-blad.person")

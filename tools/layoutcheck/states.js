@@ -327,13 +327,16 @@ for (let n = 2; n <= 6; n++) {
   const g = setup(n, 5);
   if (n !== 4) longNames(g);
   const online = new Set(Object.keys(g.room.devices));
-  const look = (name, who = online) => foajeer.push({ name: `foajén-${n}-${name}`, now: g.clock.now, stage: viewFor(g.room, null, 'stage', who), phones: { lag: viewFor(g.room, `tok-${g.room.teams[0].id}`, 'player', who), publik: viewFor(g.room, 'tok-aud', 'player', who), ny: { ...viewFor(g.room, 'tok-ny', 'player', who), me: { id: 'ny', role: null, team: null, name: '' } } } });
+  const look = (name, who = online, net = {}) => foajeer.push({ name: `foajén-${n}-${name}`, net, now: g.clock.now, stage: viewFor(g.room, null, 'stage', who), phones: { lag: viewFor(g.room, `tok-${g.room.teams[0].id}`, 'player', who), publik: viewFor(g.room, 'tok-aud', 'player', who), ny: { ...viewFor(g.room, 'tok-ny', 'player', who), me: { id: 'ny', role: null, team: null, name: '' } } } });
   look('tom', new Set());
   look('full');
   const games = ['kludd', 'latlinjen', 'syna', 'grottan', 'rummet', 'slutstation'];
   g.room.teams.forEach((t, i) => g.as(t.id, { t: 'vote', game: games[i % 2] }));
   g.as('aud', { t: 'vote', game: games[n % 2 ? 1 : 0] });
   look('röster');
+  g.admin({ t: 'setGame', game: 'grottan' });
+  look('eget-val'); // någon har valt ett spel för hand efter rösterna
+  if (n > 2) look('ta-bort', online, { ask: g.room.teams.at(-1).id });
   g.admin({ t: 'voteClose' });
   g.clock.add(2000);
   look('stänger');

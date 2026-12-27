@@ -442,7 +442,7 @@ def part(kind, w, h, statefile):
                 # Med wifi-kod, det vanliga fallet, och utan. Nätets namn är så långt som det får vara.
                 for ssid in (WIFI["WIFI_SSID"], None):
                     label = f"{c['name']}{' med wifi-kod' if ssid else ''}"
-                    res = page.evaluate(FOYER, {"state": c["stage"], "now": c["now"], "net": {"url": "syna.example-hemma.ts.net", "ssid": ssid}})
+                    res = page.evaluate(FOYER, {"state": c["stage"], "now": c["now"], "net": {"url": "syna.example-hemma.ts.net", "ssid": ssid, **c.get("net", {})}})
                     failures += [f"storbild {size}, {label}: {b}" for b in res["bad"]]
                     lobby[bool(ssid)] = min(res["margin"], lobby.get(bool(ssid), 100))
                     codes[f"{len(c['stage']['teams'])}{'w' if ssid else ''}"] = res["codes"]
@@ -506,11 +506,14 @@ def fingers(browser, open_page, errors, tmp, data):
     measure(phones[0], "valet av lag")
     for phone, team in zip(phones, ("rod", "bla")):
         phone.tap(f"button[data-role=team][data-team={team}]")
-        phone.wait_for_selector(".mf-folk .ny")
+        phone.wait_for_selector("text=Vem är du?")  # mobilen frågar direkt, utan att någon letar efter det
     first = phones[0]
-    first.tap("[data-do=mf-ny]")
-    first.wait_for_selector(".mf-blad")
-    measure(first, "en ny person")
+    measure(first, "vem är du")
+    phones[1].tap("text=Hoppa över")
+    phones[1].wait_for_selector(".mf-blad", state="detached")
+    phones[1].tap("[data-do=mf-ny]")
+    phones[1].wait_for_selector(".mf-blad")
+    phones[1].tap("[data-do=mf-stang] >> nth=-1")
     first.fill("#mf-namn", "Maja")
     first.tap(".mf-blad .mf-knapp >> nth=0")
     first.wait_for_selector(".mf-blad.person")
@@ -529,6 +532,8 @@ def fingers(browser, open_page, errors, tmp, data):
         phone.wait_for_selector(f".mitt[data-game={game}]")
     measure(first, "omröstningen")
     table.wait_for_function("document.querySelectorAll('.fo-roster').length === 2")
+    if table.query_selector("[data-rum=start]"):
+        failures.append("surfplattan: det går att starta ett spel som ingen har röstat på, utan att rösterna räknas")
     table.tap("[data-rum=voteClose]")
     table.wait_for_selector(".fo.lottas", timeout=20000)
     measure(first, "lottningen")
@@ -755,7 +760,6 @@ def fingers(browser, open_page, errors, tmp, data):
     phone.on("pageerror", lambda e: errors.append(f"/ (Kludd): {e}"))
     phone.goto(URL + "/")
     phone.click("button[data-role=team][data-team=rod]")
-    phone.tap("[data-do=mf-ny]")
     phone.fill("#mf-namn", "Signe")
     phone.tap(".mf-blad .mf-knapp >> nth=0")
     phone.tap(".mf-blad.person .mf-falt .mf-knapp")
