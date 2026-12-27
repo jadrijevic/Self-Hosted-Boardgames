@@ -19,7 +19,7 @@ Syna är en auktion på vad lagen klarar. Ett nummer ropas ut, lagen höjer vara
    - Ett lag kan inte höja sig självt.
 4. **Syna.** Tror ett annat lag inte på budet trycker det på Syna. Då är auktionen slut direkt. Synar ingen går budet till den som bjöd sist.
 5. **Rösta.** Med tre lag eller fler säger de som varken bjöd eller synade om det går vägen, ja eller nej, på 9 sekunder. Svaren är hemliga till domen.
-6. **Visa.** Laget väljer själv vem eller vilka som går upp på scenen, och startar i sin mobil eller på surfplattan. Laget som synade räknar i sin mobil. Synade ingen räknar nästa lag i ordningen.
+6. **Visa.** Laget väljer själv vem eller vilka som går upp på scenen, och startar i sin mobil eller på surfplattan. Laget som synade räknar: en av mobilerna i laget tar jobbet, och en annan kan ta över. Synade ingen räknar nästa lag i ordningen.
 7. **Dom.** Klarade de det eller inte. Det syns och hörs direkt. Är rummet oense med mobilen ändras domen med ett tryck på surfplattan, tills nästa nummer börjar.
 
 En kväll är fem nummer med två lag, sex med tre eller fyra, sju med fem och åtta med sex.
@@ -48,8 +48,8 @@ En kväll är fem nummer med två lag, sex med tre eller fyra, sju med fem och �
 
 | Sort | Så går det till | Budet är |
 |---|---|---|
-| Räkna | Laget som dömer trycker +1 för varje som räknas. Budet är klarat när antalet är nått. | antal inom tiden |
-| Hålla ut | Klockan räknar ner. Laget som dömer trycker om det brister. Går tiden ut är budet klarat. | sekunder |
+| Räkna | Den i laget som räknar trycker +1 för varje som räknas. Budet är klarat när antalet är nått. | antal inom tiden |
+| Hålla ut | Klockan räknar ner. Laget som dömer håller in knappen om det brister, så att ingen fälls av misstag. Går tiden ut är budet klarat. | sekunder |
 | Orden | Ordet syns bara i mobilen hos den på scenen. Den trycker Rätt eller hoppar över, högst tre gånger. | antal ord inom tiden |
 | Kims lek | Tolv saker visas i 8 sekunder och försvinner. Laget som dömer bockar av dem som sägs. | antal saker inom tiden |
 
