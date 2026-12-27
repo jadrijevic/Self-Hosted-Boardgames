@@ -96,6 +96,48 @@ test('en mobil som ingen har satt sitt namn på får en figur, och två får ald
   assert.ok(v.crew.some((e) => e.id === 'lag:bla'));
 });
 
+test('figuren för en mobil utan namn är aldrig någon i sällskapets, så länge de räcker', () => {
+  for (let seed = 1; seed <= 12; seed++) {
+    const g = grotta({ seed, people: { rod: ['Signe', 'Bo', 'Yasmin', 'Astrid', 'Viggo'] }, phones: { bla: ['b2', 'b3', 'b4'] } });
+    const taken = g.room.people.map((p) => p.fig);
+    const own = g.s.crew.filter((e) => !e.who && !e.dog).map((e) => e.fig);
+    assert.equal(own.length, 4);
+    assert.equal(new Set([...taken, ...own]).size, 9, `två likadana figurer: ${taken} och ${own}`);
+  }
+  // Är alla figurer tagna av sällskapet får mobilen ändå en, och två mobiler får olika.
+  const many = grotta({ people: { rod: Array.from({ length: 16 }, (_, i) => `Gäst ${String.fromCharCode(65 + i)}`) }, phones: { bla: ['b2'] } });
+  const own = many.s.crew.filter((e) => !e.who && !e.dog).map((e) => e.fig);
+  assert.equal(new Set(own).size, 2);
+  assert.ok(own.every((i) => FIGURE[i]));
+});
+
+test('namnen på surfplattan: alla när de går in, och så länge de ryms där nere', () => {
+  const crew = (g) => { const [, body] = V.stage(viewFor(g.room, null, 'stage'), g.clock.now).split('data-k="folk"'); return { names: [...body.split('</ol>')[0].matchAll(/<b>([^<]+)<\/b>/g)].map((m) => m[1]), body }; };
+  const start = (n, cards) => grotta({ people: { rod: Array.from({ length: n }, (_, i) => `Farfar ${String.fromCharCode(65 + i)}`), bla: Array.from({ length: n }, (_, i) => `Mormor ${String.fromCharCode(65 + i)}`) }, cards });
+  for (const n of [3, 5, 6, 9]) {
+    const g = start(n);
+    g.admin({ t: 'lok' });
+    assert.equal(g.s.step, 'enter');
+    assert.equal(crew(g).names.length, 2 * n, `${2 * n} går in`);
+  }
+  assert.equal(crew(start(6, [S(40), F('fire'), S(40)])).names.length, 12, 'tolv ryms på en rad, vartannat namn ett snäpp lägre');
+  assert.equal(crew(start(9, [S(40), F('fire'), S(40)])).names.length, 0, 'arton står i två rader utan namn');
+});
+
+test('vem ljög: en i taget, och surfplattan och mobilerna går i takt', () => {
+  const g = grotta({ people: SIX, cards: [S(60), F('fire'), S(40), F('rocks'), F('snake'), F('fire')] });
+  g.pick(['Signe', 'Tage', 'Bo']); g.on();
+  while (g.s.step !== 'camp') g.admin({ t: 'next' });
+  const rows = (html) => [...html.matchAll(/data-k="sag:([^"]+)" style="([^"]+)"/g)].map((m) => [m[1], m[2]]);
+  const tablet = rows(V.stage(viewFor(g.room, null, 'stage'), g.clock.now));
+  assert.equal(tablet.length, 3);
+  assert.equal(new Set(tablet.map(([, when]) => when)).size, 3, 'ingen visas samtidigt som en annan');
+  for (const who of ['rod', 'bla', 'aud']) assert.deepEqual(rows(V.player(viewFor(g.room, `tok-${who}`, 'player'), g.clock.now)), tablet);
+  // Den sista har visats i god tid innan nästa grotta.
+  const last = Math.max(...tablet.map(([, when]) => Number(when.match(/--saw:(\d+)ms/)[1])));
+  assert.ok(last < CAMP_MS / 2);
+});
+
 test('leken: först en skatt, sedan en fara, och guldstatyn bland de fynd som de flesta hinner till', () => {
   for (let seed = 1; seed < 40; seed++) {
     const g = grotta({ people: SIX, seed });

@@ -7,7 +7,7 @@ Förebilden är brädspelet Diamant, och guldstatyn kommer från dess föregång
 ## Vilka som kryper ner
 
 - Var och en som har skrivit sitt namn på en mobil är en egen grottkrypare. Sitter två vid samma mobil väljer de var för sig på den.
-- En mobil som ingen har satt sitt namn på är också en grottkrypare, och heter som sin figur: Grisen, Roboten.
+- En mobil som ingen har satt sitt namn på är också en grottkrypare, och heter som sin figur: Grisen, Roboten. Figuren är någon som ingen i sällskapet har.
 - Alla lag går ner lika många, och minst tre. Fattas det någon följer en hund med, och den styrs av någon i laget. Hundarna byter förare i varje grotta.
 - Ett lag utan mobil styrs av värden.
 
@@ -18,7 +18,7 @@ Förebilden är brädspelet Diamant, och guldstatyn kommer från dess föregång
 3. **Välj.** Djupare, eller hem? Var och en väljer på sin mobil, i hemlighet för de andra lagen. I det egna laget syns valen med namn. När alla har valt visas valen strax. Den som inte hinner välja går djupare.
 4. **Vem går hem?** De som går hem tar med sig sin del av det laget bär. Det är säkert och kan aldrig försvinna.
 5. **Nästa fynd** för dem som är kvar, och sedan ett nytt val. Så går det tills alla är hemma eller det rasar.
-6. **Vid tälten.** Alla ser vad lagen har hemma, och vad var och en såg på vägen upp. Då syns det vem som ljög.
+6. **Vid tälten.** Alla ser vad lagen har hemma, och vad var och en såg på vägen upp. De visas en i taget, i samma takt på surfplattan och mobilerna. Då syns det vem som ljög.
 
 ### Fynden
 
