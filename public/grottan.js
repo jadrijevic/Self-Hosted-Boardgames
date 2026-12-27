@@ -37,6 +37,8 @@ const BAG = '<svg class="gr-ikon" viewBox="0 0 60 48" aria-hidden="true"><path c
 const DEEP = '<svg class="gm-ikon" viewBox="0 0 100 80" aria-hidden="true"><ellipse cx="50" cy="62" rx="44" ry="15" fill="#12060F" stroke="#FFB25A" stroke-width="4"/><path d="M39 6h22v28h15L50 62 24 34h15z" fill="#FFC14D" stroke="#12060F" stroke-width="4" stroke-linejoin="round"/></svg>';
 const HOME = '<svg class="gm-ikon" viewBox="0 0 100 80" aria-hidden="true"><path d="M50 8L92 74H8z" fill="#FFF3D0" stroke="#12060F" stroke-width="4" stroke-linejoin="round"/><path d="M50 26L67 74H33z" fill="#12060F"/><path d="M50 44q14 14 8 24-8 8-16 0-6-10 8-24z" fill="#FFB03B"/></svg>';
 
+// Varje mening håller ihop på sin egen rad, om den ryms.
+const lines = (text) => (text.match(/[^.!?]+[.!?]*/g) ?? []).map((x) => `<span class="gr-rad">${esc(x.trim())}</span>`).join(' ');
 // Ett ansikte i hjälm. Hunden har också hjälm.
 const visage = (s, e) => (e.dog ? '<span class="ans hund" data-clip><img src="/saker/hund.webp" alt="" draggable="false"></span>' : face(person(s, e.who) ?? { id: e.id, fig: e.fig ?? 0, pic: 0 }));
 const figure = (s, e) => `<span class="gr-fig" style="--c:${col(s, e.team)}">${visage(s, e)}${HELMET}</span>`;
@@ -61,7 +63,7 @@ export function stage(s, now) {
   const down = DOWN.includes(g.step);
   const id = CAVE_LIST[g.cave].id;
   const mid = { intro, enter, walk: find, choose: find, turn, bust, camp, end }[g.step](s, g, now);
-  const row = down ? rows(g, up) : {};
+  const row = down ? rows(s, g, up) : {};
   return `<div class="gr s-${g.step} c-${down ? id : 'natt'} n${s.teams.length}${anyLong(s) ? ' langa' : ''}${row.many || (up && s.teams.length > (row.ids?.length > 7 ? 2 : 4)) ? ' manga' : ''}${row.names ? ' namn' : ''}">
     ${down ? `${tunnel(g, id, up)}${g.step === 'enter' ? '' : `${hazards(g)}${camps(s, g)}`}` : `<div class="gr-natt" data-k="natt" data-clip aria-hidden="true"><img src="${outside(up)}" alt=""></div>`}
     ${mid}${down ? crew(s, g, row) : ''}${scare(s, g)}</div>`;
@@ -89,8 +91,8 @@ function camps(s, g) {
   }).join('')}</ol>`;
 }
 
-// De som är kvar där nere, i en eller två rader. Namnen står under så länge de ryms.
-function rows(g, up) {
+// De som är kvar där nere, i en eller två rader. Namnen står under så länge det längsta ordet i dem ryms.
+function rows(s, g, up) {
   const ids = g.step === 'bust' ? g.bust.ids : g.crew.filter((e) => e.in || (g.step === 'turn' && g.left.ids.includes(e.id))).map((e) => e.id);
   const many = ids.length > 14;
   const per = up ? (many ? 9 : 7) : 14;
@@ -98,7 +100,8 @@ function rows(g, up) {
   const cols = Math.max(1, Math.ceil(ids.length / deep));
   const width = (up ? 86 : 152) / cols;
   const size = Math.min(deep > 1 ? (up ? 11 : 9.4) : 14.4, width - (up && many ? 1.2 : 2.4));
-  return { ids, many, cols, width, size, names: deep === 1 && width >= (up ? 17 : 19) };
+  const word = Math.max(0, ...ids.flatMap((id) => nameOf(s, by(g, id)).split(/[ -]/).map((w) => w.length)));
+  return { ids, many, cols, width, size, names: deep === 1 && width >= 2.4 + 2.3 * Math.max(6, word) };
 }
 // Var och en lyser med sin lampa.
 function crew(s, g, { ids, cols, width, size, names }) {
@@ -116,15 +119,15 @@ const how = () => HOW.map(([k, text]) => `<li><span class="${k}">${PIC[k]()}</sp
 const intro = (s, g) => `<section class="gr-start" data-k="intro"><h1>Grottan</h1><ol class="gr-sa" data-solo>${how()}</ol>
   <div class="gr-uppst" data-solo>${s.teams.map((t) => `<span style="--c:${esc(t.color)}">${s.teams.length > 3 ? '' : `<b>${esc(t.name)}</b>`}<i>${small(s, g, g.crew.filter((e) => e.team === t.id).map((e) => e.id), s.teams.length > 3 ? 5 : 6)}</i></span>`).join('')}</div>${go('Gå in i grottan')}</section>`;
 
-const enter = (s, g) => `<section class="gr-skylt" data-k="skylt:${g.cave}" data-solo><small>Grotta ${g.cave + 1} av ${g.caves}</small><h2>${CAVE_LIST[g.cave].name}</h2><p>${esc(CAVE_LIST[g.cave].rule)}</p></section>`;
+const enter = (s, g) => `<section class="gr-skylt" data-k="skylt:${g.cave}" data-solo><small>Grotta ${g.cave + 1} av ${g.caves}</small><h2>${CAVE_LIST[g.cave].name}</h2><p>${lines(CAVE_LIST[g.cave].rule)}</p></section>`;
 
-const riskText = (g) => (g.risk > 0 ? `<b>${odds(g.risk)}</b><small>att det rasar</small>` : '<b>Lugnt</b><small>inget vaket än</small>');
+const riskText = (g) => (g.risk > 0 ? `<b>${odds(g.risk)}</b><small>att det rasar</small>` : `<b>Lugnt</b><small>${g.awake.length ? 'just nu' : 'inget vaket än'}</small>`);
 const total = (g) => (CHOOSE_MS[g.cave] ?? 12_000) + (g.first ? 8_000 : 0);
 function find(s, g, now) {
   const c = g.path.at(-1);
   const t = tell(g, s);
   const left = g.statue && c.kind !== 'statue';
-  return `<section class="gr-mitt${left ? ' med' : ''}" data-k="fynd:${g.cave}:${g.path.length}"><div class="gr-fynd ${c.kind}" data-solo><img src="${picture(c)}" alt=""><h2>${esc(t.big)}</h2><p>${esc(t.small)}</p></div>
+  return `<section class="gr-mitt${left ? ' med' : ''}" data-k="fynd:${g.cave}:${g.path.length}"><div class="gr-fynd ${c.kind}" data-solo><img src="${picture(c)}" alt=""><h2>${esc(t.big)}</h2><p>${lines(t.small)}</p></div>
     ${left ? `<p class="gr-kvar" data-solo><img src="${idol()}" alt=""><span>Går du<br>hem ensam<br>är den din</span></p>` : ''}
     ${g.step === 'choose' ? `<div class="gr-fraga" data-solo>${ring(g.endsAt, total(g), now)}<p>Djupare<br>eller hem?</p><span class="gr-risk">${riskText(g)}</span></div>` : ''}</section>`;
 }
@@ -132,10 +135,10 @@ function find(s, g, now) {
 function turn(s, g) {
   const t = tell(g, s);
   const kind = g.left.gold ? 'guld' : g.left.ids.length ? 'nagra' : 'ingen';
-  return `<section class="gr-mitt ${kind}" data-k="val:${g.at}"><p class="gr-spand" data-k="spand">Vem går hem?</p><div class="gr-svar" data-solo>${g.left.gold ? `<img src="${idol()}" alt="">` : ''}<h2>${esc(t.big)}</h2>${t.small ? `<p>${esc(t.small)}</p>` : ''}</div></section>`;
+  return `<section class="gr-mitt ${kind}" data-k="val:${g.at}"><p class="gr-spand" data-k="spand">Vem går hem?</p><div class="gr-svar" data-solo>${g.left.gold ? `<img src="${idol()}" alt="">` : ''}<h2>${esc(t.big)}</h2>${t.small ? `<p>${lines(t.small)}</p>` : ''}</div></section>`;
 }
 
-const bust = (s, g) => { const t = tell(g, s); return `<div class="gr-odjur" data-k="odjur:${g.at}" data-clip data-over aria-hidden="true"><img src="${creature(g.bust.hazard)}" alt="">${Array.from({ length: 9 }, (_, i) => `<i style="--x:${(i * 37 + 9) % 96}%;--d:${(i * 0.13).toFixed(2)}s;--z:${5 + (i * 5) % 7}"></i>`).join('')}</div><section class="gr-mitt ras" data-k="ras:${g.at}" data-solo><h2>${esc(t.big)}</h2><p>${esc(t.small)}</p></section>`; };
+const bust = (s, g) => { const t = tell(g, s); return `<div class="gr-odjur" data-k="odjur:${g.at}" data-clip data-over aria-hidden="true"><img src="${creature(g.bust.hazard)}" alt="">${Array.from({ length: 9 }, (_, i) => `<i style="--x:${(i * 37 + 9) % 96}%;--d:${(i * 0.13).toFixed(2)}s;--z:${5 + (i * 5) % 7}"></i>`).join('')}</div><section class="gr-mitt ras" data-k="ras:${g.at}" data-solo><h2>${esc(t.big)}</h2><p>${lines(t.small)}</p></section>`; };
 
 // Ett tält med det laget har burit hem, och under det lagets folk.
 const tent = (s, g, id, cls, under, extra = '') => `<li class="${cls}" data-k="talt:${esc(id)}" style="--c:${col(s, id)}"><p class="gr-hemma" data-bred>${CAMP}<b>${g.tent[id]}</b>${extra}</p><h3>${esc(s.teams.find((t) => t.id === id)?.name)}</h3>${under}</li>`;
@@ -174,8 +177,8 @@ function scare(s, g) {
 // Det en grottkrypare bär: sin del av lagets ryggsäck.
 const share = (g, e, n) => Math.round(n / Math.max(1, g.crew.filter((x) => x.team === e.team && x.in).length));
 const several = (own) => own.length > 1;
-const strip = (g) => `<div class="gm-risk" data-k="risk">${g.awake.map((h) => `<i data-k="${h}"><img src="${creature(h)}" alt="${HAZ[h].name}"></i>`).join('')}<p>${g.risk > 0 ? `<b>${odds(g.risk)}</b> att det rasar` : 'Ingen fara är vaken än'}</p></div>`;
-const fynd = (s, g, cls = '') => { const c = g.path.at(-1); const t = tell(g, s); return `<section class="gm-fynd ${c.kind} ${cls}" data-k="fynd:${g.cave}:${g.path.length}"><img src="${picture(c)}" alt=""><p><b>${esc(t.big)}</b><span>${esc(t.small)}</span></p></section>`; };
+const strip = (g) => `<div class="gm-risk" data-k="risk">${g.awake.map((h) => `<i data-k="${h}"><img src="${creature(h)}" alt="${HAZ[h].name}"></i>`).join('')}<p>${g.risk > 0 ? `<b>${odds(g.risk)}</b> att det rasar` : g.awake.length ? 'Just nu kan det inte rasa' : 'Ingen fara är vaken än'}</p></div>`;
+const fynd = (s, g, cls = '') => { const c = g.path.at(-1); const t = tell(g, s); return `<section class="gm-fynd ${c.kind} ${cls}" data-k="fynd:${g.cave}:${g.path.length}"><img src="${picture(c)}" alt=""><p><b>${esc(t.big)}</b><span>${lines(t.small)}</span></p></section>`; };
 
 export function player(s, now) {
   const g = s.grottan;
@@ -193,7 +196,7 @@ export function player(s, now) {
 
 const troop = (s, own) => `<ul class="gm-vi">${own.map((e) => `<li data-k="vi:${esc(e.id)}">${figure(s, e)}<b>${esc(nameOf(s, e))}</b></li>`).join('')}</ul>`;
 const pintro = (s, g, now, own) => `<h1 class="gm-titel">Grottan</h1>${own.length ? `<p class="gm-text">${several(own) ? 'De här styr du från den här mobilen:' : 'Du kryper ner själv, och väljer själv.'}</p>${troop(s, own)}` : '<p class="gm-text">Du tittar på, och får skrämma dem som är kvar där nere.</p>'}<ol class="gm-sa">${how()}</ol>`;
-const penter = (s, g, now, own) => `<section class="gm-skylt" data-k="skylt:${g.cave}"><small>Grotta ${g.cave + 1} av ${g.caves}</small><h2>${CAVE_LIST[g.cave].name}</h2><p>${esc(CAVE_LIST[g.cave].rule)}</p></section>${own.length ? troop(s, own) : ''}`;
+const penter = (s, g, now, own) => `<section class="gm-skylt" data-k="skylt:${g.cave}"><small>Grotta ${g.cave + 1} av ${g.caves}</small><h2>${CAVE_LIST[g.cave].name}</h2><p>${lines(CAVE_LIST[g.cave].rule)}</p></section>${own.length ? troop(s, own) : ''}`;
 
 // Efter ett fynd: den som är nere väljer, och den som är hemma vet något och får skrämmas.
 function pfind(s, g, now, own, mine) {
@@ -201,15 +204,15 @@ function pfind(s, g, now, own, mine) {
   const home = own.filter((e) => !e.in);
   const wait = g.crew.filter((e) => e.in && !e.done && !e.asleep).length;
   const rows = inside.map((e) => choice(s, g, e, own)).join('');
-  const clock = g.step === 'choose' ? `<div class="gm-klocka" data-k="klocka">${ring(g.endsAt, total(g), now)}<p>${inside.length ? (inside.every((e) => e.done) ? `Valt. ${wait ? `Väntar på ${wait} till. ` : ''}Du kan ändra dig.` : 'Djupare, eller hem?') : `${g.inside.length} kvar där nere${wait ? `, ${wait} har inte valt` : ''}`}</p></div>` : '';
-  return `${fynd(s, g, inside.length > 2 ? 'liten' : '')}${strip(g)}${clock}<div class="gm-rader n${Math.min(4, inside.length)}${g.step === 'walk' ? ' snart' : ''}" data-k="rader:${g.cave}:${g.path.length}">${rows}</div>${home.length ? athome(s, g, home, own, now) : ''}${mine ? '' : watch(s, g, now)}`;
+  const clock = g.step === 'choose' ? `<div class="gm-klocka" data-k="klocka">${ring(g.endsAt, total(g), now)}<p>${inside.length ? (inside.every((e) => e.done) ? `Valt. ${wait ? `Väntar på ${wait} till. ` : ''}Du kan ändra dig.` : 'Djupare, eller hem?') : g.inside.length === 1 ? `${esc(list(s, g, g.inside))} är ensam kvar.` : `${g.inside.length} kvar där nere${wait ? `, ${wait} har inte valt` : ''}`}</p></div>` : '';
+  return `${fynd(s, g, inside.length > 2 || home.length ? 'liten' : '')}${strip(g)}${clock}<div class="gm-rader n${Math.min(4, inside.length)}${g.step === 'walk' ? ' snart' : ''}" data-k="rader:${g.cave}:${g.path.length}">${rows}</div>${home.length ? athome(s, g, home, own, now) : ''}${mine ? '' : watch(s, g, now)}`;
 }
 const withMe = (s, g, e, what) => { const ids = g.crew.filter((x) => x.team === e.team && x.id !== e.id && x.in && x.choice === what).map((x) => x.id); return `<span class="gm-med" data-k="med">${small(s, g, ids, 5)}</span>`; };
 function choice(s, g, e, own) {
   if (g.step === 'walk') return own.filter((x) => x.in).length > 1 ? '' : `<p class="gm-bar">Du bär ${share(g, e, g.pack[e.team])}</p>`;
   const carry = share(g, e, g.pack[e.team]);
   const cls = (what) => `${what === 'deep' ? 'djupt' : 'hem'}${e.choice === what ? ' vald' : e.choice ? ' inte' : ''}`;
-  return `<section class="gm-val" data-bred data-k="val:${esc(e.id)}">${several(own) ? `<header>${figure(s, e)}<b>${esc(nameOf(s, e))}</b></header>` : ''}<div>
+  return `<section class="gm-val" data-bred data-k="val:${esc(e.id)}">${several(own) ? `<header>${figure(s, e)}<b${nameOf(s, e).split(' ').some((w) => w.length > 8) ? ' class="lang"' : ''}>${esc(nameOf(s, e))}</b></header>` : ''}<div>
     <button class="${cls('deep')}" data-do="deep" data-who="${esc(e.id)}">${DEEP}<b>Djupare</b><em>efter mer</em>${withMe(s, g, e, 'deep')}</button>
     <button class="${cls('home')}" data-do="home" data-who="${esc(e.id)}">${HOME}<b>Hem</b><em>med ${carry}</em>${withMe(s, g, e, 'home')}</button></div></section>`;
 }
@@ -219,7 +222,7 @@ function secret(g, e) {
   if (!x) return ['Du är hemma', 'Skräm dem som är kvar!'];
   const what = x.kind === 'gems' ? stones(x.value) : x.kind === 'statue' ? 'guldstatyn' : { rocks: 'ett troll', snake: 'en orm', spider: 'en spindel', fire: 'eld', water: 'vatten' }[x.hazard];
   if (x.gone) return [`Du såg ${what}`, 'Det har redan kommit.'];
-  const more = x.kind !== 'hazard' ? 'Det ligger snart framför dem.' : g.awake.includes(x.hazard) ? 'Den faran är vaken. Snart rasar allt!' : 'Den faran sover än.';
+  const more = x.kind !== 'hazard' ? 'Det kommer snart.' : g.awake.includes(x.hazard) ? 'Den faran är vaken. Snart rasar allt!' : 'Den faran sover än.';
   return [`Du såg ${what}`, more];
 }
 // Är flera hemma på samma mobil får de en rad var, och delar på knapparna som skrämmer.
@@ -232,7 +235,7 @@ function athome(s, g, home, own, now) {
 // Knapparna som skrämmer. En skräms i taget: så länge är de släckta för alla andra, och sedan tänds de i after.
 const GAP_MS = 2_600;
 const nyss = (g, now) => (g.scare && now - g.scare.at < GAP_MS ? ` disabled data-nyss="${g.scare.n}"` : '');
-const spook = (g, left, now) => `<div class="gm-skram" data-k="skram">${!left ? '<p>Du har skrämts färdigt i den här grottan.</p>' : `<p>${g.step === 'choose' ? `Skräm dem! De får kortare tid.${left > 1 ? ` ${left} gånger kvar.` : ''}` : 'Strax får du skrämma dem.'}</p>${Object.keys(SCARE).map((k) => `<button data-do="scare" data-kind="${k}"${g.step === 'choose' ? nyss(g, now) : ' disabled'}><img src="/saker/${{ ghost: 'spoke', bats: 'fladdermus', stones: 'sten' }[k]}.webp" alt=""><b>${SCARE[k].name}</b></button>`).join('')}`}</div>`;
+const spook = (g, left, now) => `<div class="gm-skram" data-k="skram">${!left ? '<p>Du har skrämts färdigt i den här grottan.</p>' : `<p>${g.step === 'choose' ? lines(`Skräm dem! De får kortare tid.${left > 1 ? ` ${left} gånger kvar.` : ''}`) : 'Strax får du skrämma dem.'}</p>${Object.keys(SCARE).map((k) => `<button data-do="scare" data-kind="${k}"${g.step === 'choose' ? nyss(g, now) : ' disabled'}><img src="/saker/${{ ghost: 'spoke', bats: 'fladdermus', stones: 'sten' }[k]}.webp" alt=""><b>${SCARE[k].name}</b></button>`).join('')}`}</div>`;
 const watch = (s, g, now) => `<section class="gm-hemma" data-k="publik"><p class="gm-kvar">Kvar där nere:</p><div class="gm-ansikten">${small(s, g, g.inside, 14)}</div>${spook(g, g.scared ? 0 : 1, now)}</section>`;
 
 // Vad det blev för dem som spelar på den här mobilen.
@@ -245,7 +248,7 @@ function pturn(s, g, now, own) {
 function pbust(s, g, now, own) {
   const lost = own.filter((e) => g.bust.ids.includes(e.id));
   const n = (e) => Math.round((g.bust.lost[e.team] ?? 0) / Math.max(1, g.bust.ids.filter((id) => by(g, id).team === e.team).length));
-  return `${bust(s, g)}${own.length ? `<ul class="gm-blev">${own.map((e) => `<li class="${lost.includes(e) ? 'tappat' : 'hem'}" data-k="r:${esc(e.id)}">${figure(s, e)}<b>${lost.includes(e) ? (several(own) ? `${esc(nameOf(s, e))} tappade` : 'Du tappade') : several(own) ? `${esc(nameOf(s, e))} hann hem` : 'Du hann hem i tid!'}</b><strong>${lost.includes(e) ? n(e) : `+${e.haul ?? 0}`}</strong></li>`).join('')}</ul>` : ''}`;
+  return `${bust(s, g)}${own.length ? `<ul class="gm-blev">${own.map((e) => `<li class="${lost.includes(e) ? 'tappat' : 'hem'}" data-k="r:${esc(e.id)}">${figure(s, e)}<b>${lost.includes(e) ? (several(own) ? `${esc(nameOf(s, e))} tappade` : 'Du tappade') : several(own) ? `${esc(nameOf(s, e))} hann hem` : 'Du hann hem!'}</b><strong>${lost.includes(e) ? n(e) : `+${e.haul ?? 0}`}</strong></li>`).join('')}</ul>` : ''}`;
 }
 const gain = (g, team) => g.crew.filter((e) => e.team === team).reduce((n, e) => n + (e.haul ?? 0), 0);
 const board = (s, g) => [...s.teams].sort((a, b) => g.tent[b.id] - g.tent[a.id]).map((t) => `<li data-k="st:${esc(t.id)}" style="--c:${esc(t.color)}"><b>${esc(t.name)}</b><em>+${gain(g, t.id)}</em><strong>${g.tent[t.id]}</strong></li>`).join('');

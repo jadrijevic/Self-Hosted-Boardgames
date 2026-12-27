@@ -374,12 +374,12 @@ function standings(room) {
 // fått minst. Räcker de inte till alla får resten något vänligt.
 const times = (n, one, many) => (n === 1 ? one : many.replace('#', n));
 const AWARDS = [
-  ['statue', 'Statytjuven', (x) => x.statues, (n) => times(n, 'smet ensam med guldstatyn', 'smet ensam med # guldstatyer')],
-  ['close', 'Näsa för fara', (x) => x.close, (n) => times(n, 'gick precis innan det rasade', 'gick precis innan det rasade, # gånger')],
+  ['statue', 'Statytjuven', (x) => x.statues, (n) => times(n, 'smet med guldstatyn', 'smet med # guldstatyer')],
+  ['close', 'Näsa för fara', (x) => x.close, (n) => times(n, 'gick hem i grevens tid', 'gick hem i grevens tid # gånger')],
   ['haul', 'Största kapet', (x) => x.haul, (n) => `bar hem ${n} på en gång`],
-  ['alone', 'Ensam i mörkret', (x) => x.alone, (n) => times(n, 'gjorde ett fynd alldeles ensam', 'gjorde # fynd alldeles ensam')],
+  ['alone', 'Ensam i mörkret', (x) => x.alone, (n) => times(n, 'gjorde ett fynd helt ensam', 'gjorde # fynd helt ensam')],
   ['ghost', 'Bästa spöket', (x) => x.scares, (n) => times(n, 'skrämdes en gång', 'skrämdes # gånger')],
-  ['deep', 'Djupast ner', (x) => x.deep, (n) => `var ${n * 10} meter under jorden`],
+  ['deep', 'Djupast ner', (x) => x.deep, (n) => `var ${n * 10} meter ner i berget`],
   ['calm', 'Is i magen', (x) => (x.calm > 0.12 ? x.calm : 0), (n) => `gick vidare när risken var 1 på ${Math.round(1 / n)}`],
   ['home', 'Tyngsta ryggsäcken', (x) => x.home, (n) => `bar hem ${n} under kvällen`],
   ['brave', 'Modigast i berget', (x) => x.busts, (n) => times(n, 'stod kvar när det rasade', 'stod kvar när det rasade, # gånger')],

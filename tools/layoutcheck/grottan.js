@@ -1,5 +1,5 @@
-// Spellägen ur Grottan att prova layouten med: varje steg i de fyra grottorna med två, tre och sex lag, de längsta
-// namnen, flera grottkrypare på samma mobil, och två lag som har en mobil var och hundar med sig.
+// Spellägen ur Grottan att prova layouten med: varje steg i de fyra grottorna med två lag, de trängsta stegen med tre
+// och sex lag, sex personer med namnen under ansiktena, och två lag som har en mobil var och hundar med sig.
 import { addDevice, apply } from '../../server/room.js';
 
 const gems = (value) => ({ kind: 'gems', value });
@@ -19,6 +19,13 @@ function phones(room) {
   for (const t of room.teams.slice(1)) if (room.people.some((p) => p.team === t.id)) delete room.devices[`tok-${t.id}`];
 }
 
+// Stegen som provas när lagen är fler än två. Resten ser ut som med två lag.
+const TIGHT = {
+  3: ['fara', 'hem', 'hemma', 'svamp-staty-kvar', 'svamp-guld', 'svamp-ras', 'svamp-uppe', 'drake-skatt', 'slut'],
+  6: ['intro', 'ner', 'fara', 'valt', 'hem', 'hemma', 'skrams-bats', 'manga-hem', 'svamp-staty', 'svamp-staty-kvar', 'svamp-guld', 'svamp-ras', 'svamp-uppe', 'drake-skatt', 'slut'],
+};
+const SIX = ['Farmor Inger', 'Kusin Viggo', 'Alexander', 'Mormor Elsa', 'Yasmin', 'Karl-Johan'];
+
 export function grottan({ setup, snap, longNames }) {
   for (const n of [2, 3, 6]) {
     const g = setup(n, 2);
@@ -31,7 +38,7 @@ export function grottan({ setup, snap, longNames }) {
     const team = g.room.teams.map((t) => t.id);
     const of = (id) => s.inside.filter((x) => s.crew.find((e) => e.id === x).team === id);
     const one = g.room.people.find((p) => p.team === team[1]).id; // en ensam grottkrypare på sin egen mobil
-    const look = (what, ms = 0) => { g.clock.add(ms); snap(g, `${name}-${what}`, { ensam: one }); };
+    const look = (what, ms = 0) => { g.clock.add(ms); if (n === 2 || TIGHT[n].includes(what)) snap(g, `${name}-${what}`, { ensam: one }); };
     const go = (ids, what) => { for (const id of ids) g.admin({ t: what, who: id }); };
     const next = () => g.admin({ t: 'next' });
     look('intro', 2000);
@@ -84,6 +91,34 @@ export function grottan({ setup, snap, longNames }) {
     look('drake-ras', 3000);
     next(); look('drake-uppe', 6000);
     s.tent = Object.fromEntries(team.map((id, i) => [id, [412, 398, 287, 145, 63, 0][i]]));
+    next(); look('slut', 9000);
+  }
+
+  // Sex personer med långa namn: då står namnen under ansiktena. I slutet är utmärkelserna så långa de kan bli.
+  {
+    const g = setup(2, 7);
+    const ids = g.room.teams.map((t) => t.id);
+    g.room.people = SIX.map((name, i) => ({ id: `n${i}`, name, fig: i * 2, pic: i === 1 ? 1 : 0, team: ids[i % 2], dev: `dev-${ids[i % 2]}`, seen: 0 }));
+    g.admin({ t: 'setGame', game: 'grottan' });
+    g.admin({ t: 'start' });
+    const s = g.room.grottan;
+    const next = () => g.admin({ t: 'next' });
+    const look = (what, ms = 0) => { g.clock.add(ms); snap(g, `sex-${what}`); };
+    const go = (list, what) => { for (const i of list) g.admin({ t: what, who: `n${i}` }); };
+    next(); look('ner', 2000);
+    s.deck = [gems(24), hazard('spider'), gems(47), hazard('fire'), gems(82), hazard('spider')];
+    next(); next(); look('fara', 2500);
+    go([0, 2, 4], 'deep'); go([1], 'home'); look('valt', 500);
+    next(); look('hem', 3000); next(); look('hemma', 2500);
+    g.as('bla', { t: 'scare', kind: 'stones' }); look('skrams', 400); g.clock.add(3000);
+    go([2, 3, 4, 5], 'home'); next(); g.clock.add(3000); next(); look('ensam', 2500);
+    next(); next(); g.clock.add(2500); next(); look('ensam-hem-eller-inte', 3000); next(); look('ras', 3000); next(); look('uppe', 6000);
+    next(); s.deck = [gems(30), hazard('fire'), { kind: 'statue', value: 35 }, gems(41), hazard('water')];
+    look('svamp-ner', 2000); next(); next(); g.clock.add(2500); next(); next(); look('staty', 2500); next(); next(); look('staty-kvar', 2500);
+    go([0], 'home'); next(); look('guld', 3500);
+    s.cave = 3; s.step = 'camp'; s.tent = { [ids[0]]: 884, [ids[1]]: 791 };
+    const stats = { n0: { home: 316, statues: 2 }, n1: { close: 2 }, n2: { haul: 316 }, n3: { alone: 12 }, n4: { scares: 4 }, n5: { deep: 14 } };
+    for (const [id, x] of Object.entries(stats)) s.stats[id] = { haul: 0, home: 1, deep: 0, statues: 0, close: 0, scares: 0, alone: 0, calm: 0, busts: 0, ...x };
     next(); look('slut', 9000);
   }
 

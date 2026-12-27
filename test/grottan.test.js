@@ -318,8 +318,7 @@ test('den som är hemma, och publiken, skräms en gång i varje grotta. Då får
   assert.equal(g.as('rod', { t: 'scare', kind: 'bats' }), 'någon annan skräms just nu');
   const dark = () => (V.player(viewFor(g.room, 'tok-aud', 'audience'), g.clock.now).match(/data-do="scare"[^>]* disabled data-nyss="1"/g) ?? []).length;
   assert.equal(dark(), 3, 'knapparna är släckta så länge');
-  g.wait(SCARE_GAP_MS);
-  g.clock.now += 100;
+  g.wait(SCARE_GAP_MS + 100);
   assert.equal(dark(), 0);
   assert.equal(g.as('rod', { t: 'scare', kind: 'bats' }), null, 'Bo har också en skrämsel');
   g.wait(SCARE_GAP_MS);

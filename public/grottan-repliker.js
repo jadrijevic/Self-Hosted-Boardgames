@@ -4,7 +4,7 @@
 // Grottorna i den ordning de kommer. rule är det nya, och det sägs när man klättrar ner.
 export const CAVE_LIST = [
   { id: 'droppsten', name: 'Droppstensgrottan', rule: 'Håll i repet, nu går vi ner.' },
-  { id: 'svamp', name: 'Svampgrottan', rule: 'Här finns en guldstaty. Bara den som går hem ensam får den.' },
+  { id: 'svamp', name: 'Svampgrottan', rule: 'Här finns en guldstaty. Gå hem ensam, så är den din!' },
   { id: 'is', name: 'Isgrottan', rule: 'Här är det kallt. Ni får kortare tid på er.' },
   { id: 'drake', name: 'Drakens håla', rule: 'Den sista grottan. Här är allt värt dubbelt.' },
 ];
@@ -57,7 +57,7 @@ export function tell(g, s) {
   switch (g.step) {
     case 'enter': return { big: CAVE_LIST[g.cave].name, small: CAVE_LIST[g.cave].rule };
     case 'walk': case 'choose': {
-      if (card.kind === 'gems') return { big: `${card.value}`, small: alone ? `ädelstenar, och ${alone} är ensam om dem` : 'ädelstenar att dela på' };
+      if (card.kind === 'gems') return { big: `${card.value}`, small: alone ? `ädelstenar, alla till ${alone}` : 'ädelstenar att dela på' };
       if (card.kind === 'statue') return { big: 'Guldstatyn!', small: 'Den som går hem ensam får den.' };
       const first = g.path.filter((c) => c.kind === 'hazard').length === 1;
       return { big: HAZ[card.hazard].first, small: first && g.cave === 0 ? `${HAZ[card.hazard].woke} Kommer ${HAZ[card.hazard].next} rasar allt.` : HAZ[card.hazard].woke };
