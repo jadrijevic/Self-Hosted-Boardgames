@@ -6,6 +6,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFile, spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
 import { promisify } from 'node:util';
 import { mkdtemp, mkdir, readFile, writeFile, stat, rm } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
@@ -148,6 +149,7 @@ test('torrkörning och körning utan terminal ändrar ingenting', async (t) => {
 test('upptagen port och trasig adress avbryter innan något ändras', async (t) => {
   const u = await unraid();
   const blocker = net.createServer().listen(u.port, '127.0.0.1');
+  await once(blocker, 'listening'); // annars kan skriptet hinna före när datorn har mycket att göra
   t.after(async () => { blocker.close(); await u.cleanup(); });
   const busy = await u.sh(INSTALL, { DRYRUN: 'false' });
   assert.equal(busy.code, 1);

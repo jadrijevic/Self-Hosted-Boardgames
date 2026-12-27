@@ -503,6 +503,13 @@ def swipe(page, points):
     finger.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
 
 
+def tap(page, sel):
+    """Trycker som en människa: först när knappen har stått framme så länge att den går att se (public/vakt.js)."""
+    page.wait_for_selector(sel)
+    page.wait_for_timeout(350)
+    page.tap(sel)
+
+
 def fingers(browser, open_page, errors, tmp, data):
     """Sidorna som de är, med riktiga tryck: foajén, startsidan, värdens knappar och spelen med fingret. Ger felen."""
     failures = []
@@ -516,9 +523,9 @@ def fingers(browser, open_page, errors, tmp, data):
     table = touch("/scen", 1180, 820)
     table.tap("#borja")
     for n in (5, 4, 3, 2):
-        table.tap("[data-rum=setTeamCount] >> nth=0")
+        tap(table, "[data-rum=setTeamCount] >> nth=0")
         table.wait_for_selector(f".fo.lag{n}")
-    table.tap(".fo-tumme[data-game=kludd]")
+    tap(table, ".fo-tumme[data-game=kludd]")
     table.wait_for_selector(".fo-nu .aff-kludd")
     if table.is_enabled("[data-rum=start]"):
         failures.append("surfplattan: spelet går att starta fast ingen mobil är med")
@@ -527,17 +534,17 @@ def fingers(browser, open_page, errors, tmp, data):
     phones[0].wait_for_selector("button.big")
     measure(phones[0], "valet av lag")
     for phone, team in zip(phones, ("rod", "bla")):
-        phone.tap(f"button[data-role=team][data-team={team}]")
+        tap(phone, f"button[data-role=team][data-team={team}]")
         phone.wait_for_selector("text=Vem är du?")  # mobilen frågar direkt, utan att någon letar efter det
     first = phones[0]
     measure(first, "vem är du")
-    phones[1].tap("text=Hoppa över")
+    tap(phones[1], "text=Hoppa över")
     phones[1].wait_for_selector(".mf-blad", state="detached")
-    phones[1].tap("[data-do=mf-ny]")
+    tap(phones[1], "[data-do=mf-ny]")
     phones[1].wait_for_selector(".mf-blad")
-    phones[1].tap("[data-do=mf-stang] >> nth=-1")
+    tap(phones[1], "[data-do=mf-stang] >> nth=-1")
     first.fill("#mf-namn", "Maja")
-    first.tap(".mf-blad .mf-knapp >> nth=0")
+    tap(first, ".mf-blad .mf-knapp >> nth=0")
     first.wait_for_selector(".mf-blad.person")
     measure(first, "en person i laget")
     first.set_input_files("input[data-foto] >> nth=1", files=[{"name": "ansikte.png", "mimeType": "image/png", "buffer": png(400, 300)}])
@@ -545,25 +552,25 @@ def fingers(browser, open_page, errors, tmp, data):
     faces = list(pathlib.Path(tmp, "ansikten").glob("*.jpg"))
     if len(faces) != 1 or jpeg_size(faces[0].read_bytes()) != (256, 256):
         failures.append(f"servern har sparat ansiktet som {[(f.name, jpeg_size(f.read_bytes())) for f in faces]}")
-    first.tap(".mf-blad.person .mf-falt .mf-knapp")
+    tap(first, ".mf-blad.person .mf-falt .mf-knapp")
     table.wait_for_selector(".fo-lagkort.med img.foto")
     if "Maja" not in table.inner_text(".fo-lagkort.med >> nth=0"):
         failures.append(f"surfplattan: laget visas som {table.inner_text('.fo-lagkort.med >> nth=0')!r}")
     for phone, game in zip(phones, ("rummet", "slutstation")):
-        phone.tap(f"[data-do=vote][data-game={game}]")
+        tap(phone, f"[data-do=vote][data-game={game}]")
         phone.wait_for_selector(f".mitt[data-game={game}]")
     measure(first, "omröstningen")
     table.wait_for_function("document.querySelectorAll('.fo-roster').length === 2")
     if table.query_selector("[data-rum=start]"):
         failures.append("surfplattan: det går att starta ett spel som ingen har röstat på, utan att rösterna räknas")
-    table.tap("[data-rum=voteClose]")
+    tap(table, "[data-rum=voteClose]")
     table.wait_for_selector(".fo.lottas", timeout=20000)
     measure(first, "lottningen")
     table.wait_for_function("!document.querySelector('.fo.lottas') && /Ni har valt/.test(document.querySelector('.fo-rubrik').innerText)", timeout=10000)
     chosen = table.get_attribute(".fo-tumme.vald", "data-game")
     if chosen not in ("rummet", "slutstation"):
         failures.append(f"surfplattan: lotten föll på {chosen}")
-    table.tap("[data-rum=start]")
+    tap(table, "[data-rum=start]")
     table.wait_for_selector(".stage.ingame")
     first.wait_for_selector(".player.ingame")
     host = open_page("/admin", 390, 844, "#pinform")
@@ -573,7 +580,7 @@ def fingers(browser, open_page, errors, tmp, data):
     host.click("button[data-do=endGame]")
     first.wait_for_selector(".mf-ruta")
     for phone in phones:  # resten av kontrollen spelar utan mobiler
-        phone.tap("button[data-do=leave]")
+        tap(phone, "button[data-do=leave]")
         phone.wait_for_selector("button.big")
     host.click("button[data-do=setGame][data-game=syna]")
     host.wait_for_selector("button.game.on[data-game=syna]")
@@ -678,14 +685,14 @@ def fingers(browser, open_page, errors, tmp, data):
     phone = browser.new_context(viewport={"width": 390, "height": 844}, has_touch=True, reduced_motion="reduce").new_page()
     phone.on("pageerror", lambda e: errors.append(f"/ (Slutstation): {e}"))
     phone.goto(URL + "/")
-    phone.click("button[data-role=team][data-team=rod]")
+    tap(phone, "button[data-role=team][data-team=rod]")
     host.click("button[data-do=start]")
     table = browser.new_context(viewport={"width": 800, "height": 1280}, has_touch=True, reduced_motion="reduce").new_page()
     table.on("pageerror", lambda e: errors.append(f"/scen (Slutstation): {e}"))
     table.goto(URL + "/scen")
     table.tap("#borja")
     table.wait_for_timeout(2600)  # knappen tar emot tryck när alla har hunnit läsa de tre bilderna
-    table.tap("[data-stage=lok]")
+    tap(table, "[data-stage=lok]")
     table.wait_for_selector(".s-ride")
     # Det som står kvar när sidan ritas om får inte flyttas: en flyttad sak börjar om sin rörelse, och då hoppade
     # saken ur väskan en gång till varje gång någon bromsade.
@@ -708,8 +715,8 @@ def fingers(browser, open_page, errors, tmp, data):
     failures += [f"mobilen när laget väljer biljett: {b}" for b in phone.evaluate(PAGE)["bad"]]
     if SHOTS:
         phone.screenshot(path=str(SHOTS / "mobil-slutstation-valjer.png"), full_page=True)
-    phone.tap(".tm-valj button[data-do=pick] >> nth=0")
-    phone.tap("button[data-do=done]")
+    tap(phone, ".tm-valj button[data-do=pick] >> nth=0")
+    tap(phone, "button[data-do=done]")
     host.click("[data-ui=lag][data-team=bla]")
     host.click(".tm-vard button[data-do=stamp] >> nth=1")
     table.wait_for_function("document.querySelector('.tg-fraga .stamplat')")
@@ -727,13 +734,13 @@ def fingers(browser, open_page, errors, tmp, data):
     phone.mouse.down()
     phone.wait_for_timeout(1300)
     phone.mouse.up()
-    phone.tap("[data-ui=letter][data-l=S]")
+    tap(phone, "[data-ui=letter][data-l=S]")
     phone.wait_for_selector(".tm-lista")
     covered = phone.evaluate("""() => { const k = document.querySelector('.tm-klar').getBoundingClientRect();
       return [...document.querySelectorAll('.tm-lista button')].filter((b) => { const r = b.getBoundingClientRect(); return r.bottom > k.top + 1 && r.top < k.bottom - 1; }).map((b) => b.innerText.split('\\n')[0]); }""")
     if covered:
         failures.append(f"mobilen när laget väljer ort: Klara-knappen ligger över {', '.join(covered)}")
-    phone.tap(".tm-lista [data-do=pick] >> nth=-1")
+    tap(phone, ".tm-lista [data-do=pick] >> nth=-1")
     phone.wait_for_selector(".tm-roster .vald")
     phone.wait_for_selector(".tm-lista", state="detached", timeout=3000)
     phone.wait_for_selector("button[data-do=done]:not([disabled])")
@@ -753,16 +760,24 @@ def fingers(browser, open_page, errors, tmp, data):
     table.on("pageerror", lambda e: errors.append(f"/scen (Syna): {e}"))
     table.goto(URL + "/scen")
     table.tap("#borja")
-    table.tap("[data-stage=go]")
+    # Ett barn trycker två gånger på Starta. Det andra trycket hamnade förut på ett av korten och valde nummer åt laget.
+    table.wait_for_selector("[data-stage=go]")
+    table.wait_for_timeout(400)
+    box = table.locator("[data-stage=go]").bounding_box()
+    for _ in range(2):
+        table.touchscreen.tap(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+        table.wait_for_timeout(180)
+    if (step := table.evaluate("document.documentElement.dataset.step")) != "syna:game:choose":
+        failures.append(f"surfplattan: ett dubbeltryck på Starta i Syna gick till {step}")
     table.wait_for_selector(".sy-kort button")
     table.wait_for_timeout(1200)  # korten delas ut
-    table.tap(".sy-kort button >> nth=1")
+    tap(table, ".sy-kort button >> nth=1")
     table.wait_for_selector(".sy-namn")
     first = table.inner_text(".sy-namn")
     host.click("button[data-do=redeal]")  # då väljer laget om, bland tre nya kort
     table.wait_for_selector(".sy-kort button")
     table.wait_for_timeout(1200)
-    table.tap(".sy-kort button >> nth=0")
+    tap(table, ".sy-kort button >> nth=0")
     table.wait_for_function("n => document.querySelector('.sy-namn') && document.querySelector('.sy-namn').innerText !== n", arg=first)
     host.click("button[data-do=next]")
     host.click("button[data-do=raise][data-team=rod]")
@@ -776,7 +791,7 @@ def fingers(browser, open_page, errors, tmp, data):
     host.click("button[data-do=verdict][data-made='1']")
     table.wait_for_selector(".sy-stampel.guld")
     table.wait_for_timeout(600)
-    table.tap("[data-stage=flip]")
+    tap(table, "[data-stage=flip]")
     table.wait_for_selector(".sy-stampel.dov")
     # I ett nummer med saker eller ord står poängen bara på lagets spade, så det är där den läses av.
     gained = table.evaluate("Object.fromEntries([...document.querySelectorAll('.sy-plus')].map((e) => [e.closest('.sy-spade').querySelector('b').textContent, e.textContent]))")
@@ -803,10 +818,10 @@ def fingers(browser, open_page, errors, tmp, data):
     phone = browser.new_context(viewport={"width": 390, "height": 844}, has_touch=True, reduced_motion="reduce").new_page()
     phone.on("pageerror", lambda e: errors.append(f"/ (Kludd): {e}"))
     phone.goto(URL + "/")
-    phone.click("button[data-role=team][data-team=rod]")
+    tap(phone, "button[data-role=team][data-team=rod]")
     phone.fill("#mf-namn", "Signe")
-    phone.tap(".mf-blad .mf-knapp >> nth=0")
-    phone.tap(".mf-blad.person .mf-falt .mf-knapp")
+    tap(phone, ".mf-blad .mf-knapp >> nth=0")
+    tap(phone, ".mf-blad.person .mf-falt .mf-knapp")
     phone.wait_for_selector(".mf-ruta")
     host.click("button[data-do=start]")
     for _ in range(2):  # början och kortet
@@ -815,7 +830,7 @@ def fingers(browser, open_page, errors, tmp, data):
         host.wait_for_timeout(200)
     phone.wait_for_selector("[data-do=open][data-person]")
     failures += [f"mobilen när laget väljer vem som ritar: {b}" for b in phone.evaluate(PAGE)["bad"]]
-    phone.tap("[data-do=open][data-person] >> nth=0")
+    tap(phone, "[data-do=open][data-person] >> nth=0")
     phone.wait_for_selector(".kp-titt .kb")
     failures += [f"mobilen när bilden i Kludd visas: {b}" for b in phone.evaluate(PAGE)["bad"]]
     phone.wait_for_selector("[data-pad]", timeout=8000)
@@ -839,7 +854,7 @@ def fingers(browser, open_page, errors, tmp, data):
     failures += [f"mobilen när Kludd ritas: {b}" for b in phone.evaluate(PAGE)["bad"]]
     if SHOTS:
         phone.screenshot(path=str(SHOTS / "mobil-kludd-ritar.png"), full_page=True)
-    phone.tap("button[data-do=done]")
+    tap(phone, "button[data-do=done]")
     phone.wait_for_selector(".kp-smyg")  # den som är klar smygtittar på motståndarna
 
     # Svaren: frågan byts mitt under fingret. Ett tryck till direkt efteråt får inte bli ett svar på nästa fråga.

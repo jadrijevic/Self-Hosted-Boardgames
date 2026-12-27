@@ -24,12 +24,14 @@ import { connect, runClocks, loadGame } from '/common.js';
 import { foaje, framme, lottas } from '/foaje.js';
 import { platta } from '/platta.js';
 import { paint, onceAt } from '/kit.js';
+import { vakt } from '/vakt.js';
 import { signature, klick, vann } from '/signatur.js';
 import { slutrad } from '/slut.js';
 
 const lobby = document.getElementById('lobby');
 const game = document.getElementById('game');
 const slut = document.getElementById('slut');
+const drawn = vakt(document);
 
 // Husets röst: webbläsarens talsyntes läser upp uppdraget, på den skärm som har ljudet (platta.js).
 let voiceOn = false;
@@ -110,6 +112,7 @@ function draw(m, s) {
     announce(m, s);
     m.onStage?.(s, link.now()); // ljud som spelet spelar på storbilden, till exempel en melodi
     front = null;
+    drawn();
   } else {
     drawLobby(s);
   }
@@ -121,6 +124,7 @@ const once = onceAt();
 function drawLobby(s) {
   const now = link.now();
   paint(lobby, foaje(s, now, net));
+  drawn();
   const id = framme(s, now);
   if (front && id !== front) { if (lottas(s, now)) klick(); else signature(id); }
   front = id;

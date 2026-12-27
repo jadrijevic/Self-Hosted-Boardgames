@@ -18,6 +18,7 @@ export function connect(kind, handlers = {}) {
   let token = store.get('token');
   let build = null; // sidornas version när den här sidan öppnades
   let paused = null; // när spelet är pausat står klockan still på alla skärmar
+  let seen = null; // versionen av läget som sidan visar. Den följer med varje tryck, se servern
   // Storbilden har ett eget nummer, så att servern vet vilken surfplatta som ska låta.
   if (kind === 'stage' && !store.get('skarm')) store.set('skarm', Math.random().toString(36).slice(2, 12).padEnd(6, '0'));
 
@@ -44,6 +45,7 @@ export function connect(kind, handlers = {}) {
         // Läget i korthet på sidan, så att robotspelarna (tools/robots) kan se att alla skärmar är ikapp.
         const g = m.state[m.state.game];
         paused = m.state.paus?.at ?? null;
+        seen = m.state.v;
         document.documentElement.dataset.v = m.state.v;
         document.documentElement.dataset.step = `${m.state.game}:${m.state.phase}:${g?.step ?? ''}`;
         handlers.onState?.(m.state);
@@ -64,7 +66,7 @@ export function connect(kind, handlers = {}) {
   open();
 
   return {
-    send(msg) { if (ws?.readyState === 1) ws.send(JSON.stringify(msg)); },
+    send(msg) { if (ws?.readyState === 1) ws.send(JSON.stringify(seen == null ? msg : { seen, ...msg })); },
     now: () => paused ?? Date.now() + offset,
     reconnect() { tries = 0; try { ws?.close(); } catch { /* redan stängd */ } },
   };

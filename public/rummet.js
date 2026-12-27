@@ -333,7 +333,7 @@ function pguess(s, g, now, mine) {
   const v = mineNow(g);
   return `${ask(g)}<div class="rp-rad">${clock}<p class="rp-antal"><strong>${v ?? '?'}</strong><span>av ${g.people}</span></p>${listen(g)}</div>
     <div class="rp-folk" data-dra style="--k:${g.people <= 12 ? 6 : g.people <= 24 ? 8 : 10}">${Array.from({ length: g.people }, (_, i) => `<span data-i="${i + 1}" class="${v != null && i < v ? 'pa' : ''}">${person(i, v != null && i < v ? 'upp' : '')}${others(i + 1)}</span>`).join('')}</div>
-    <div class="rp-steg"><button data-do="guess" data-value="0" class="${v === 0 ? 'vald' : ''}">Ingen${others(0)}</button><button data-do="guess" data-value="${Math.max(0, (v ?? 1) - 1)}" aria-label="En mindre">−</button><button data-do="guess" data-value="${Math.min(g.people, (v ?? 0) + 1)}" aria-label="En till">+</button></div>
+    <div class="rp-steg"><button data-do="guess" data-value="0" class="${v === 0 ? 'vald' : ''}">Ingen${others(0)}</button><button data-do="guess" data-value="${Math.max(0, (v ?? 1) - 1)}" data-snabb aria-label="En mindre">−</button><button data-do="guess" data-value="${Math.min(g.people, (v ?? 0) + 1)}" data-snabb aria-label="En till">+</button></div>
     <button class="rp-las-fast" data-do="lock"${v == null ? ' disabled' : ''}>${v == null ? 'Dra fingret över figurerna' : `Lås ${v}!`}</button>`;
 }
 const ptry = (s, g, now) => `<h2 class="rp-rop">Prova nu!</h2>${ask(g)}${ring(g.endsAt, TRY_MS, now)}`;

@@ -56,7 +56,7 @@ export function foaje(s, now, { url = '', ssid = null, ask = '' } = {}) {
         : votes ? 'Rösta i mobilen<i>, eller tryck på en affisch</i>' : 'Tryck på en affisch<i>, eller rösta i mobilen</i>';
   const audience = s.audience.some((d) => d.online);
   const antal = asked ? `<div class="fo-antal fraga"><button data-rum="setTeamCount" data-n="${n - 1}" data-sure="1">Ta bort</button><button data-ask="">Behåll</button></div>`
-    : `<div class="fo-antal"><button ${less?.used ? `data-ask="${esc(less.id)}"` : `data-rum="setTeamCount" data-n="${n - 1}"`}${n <= 2 ? ' disabled' : ''} aria-label="Färre lag">−</button><span>${n} lag${audience ? ' + publik' : ''}</span><button data-rum="setTeamCount" data-n="${n + 1}"${n >= 6 ? ' disabled' : ''} aria-label="Fler lag">+</button></div>`;
+    : `<div class="fo-antal"><button ${less?.used ? `data-ask="${esc(less.id)}"` : `data-rum="setTeamCount" data-n="${n - 1}" data-snabb`}${n <= 2 ? ' disabled' : ''} aria-label="Färre lag">−</button><span>${n} lag${audience ? ' + publik' : ''}</span><button data-rum="setTeamCount" data-n="${n + 1}" data-snabb${n >= 6 ? ' disabled' : ''} aria-label="Fler lag">+</button></div>`;
   return `<div class="fo lag${n}${ssid ? ' wifi' : ''}${spin ? ' lottas' : ''}">
     <div class="fo-vagg" aria-hidden="true"></div>
     <section class="fo-stor" data-solo><div class="fo-ram">${LAMPOR}<div class="fo-nu" data-k="nu:${esc(g.id)}">${affisch(g)}</div></div></section>

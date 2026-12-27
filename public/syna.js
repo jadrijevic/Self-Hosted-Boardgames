@@ -366,7 +366,7 @@ function pready(s, g, now, mine, lead) {
   const words = g.task.mode === 'words';
   const rules = `<ul class="sp-regler"><li>${esc(g.task.how)}</li>${g.task.topicLabel ? `<li>${esc(g.task.topicLabel)} <b>${esc(g.task.topic)}</b>.</li>` : ''}${g.task.props ? `<li>Hämta: ${esc(g.task.props.toLowerCase())}.</li>` : ''}</ul>`;
   const folk = lead ? inTeam(s, mine) : [];
-  const pick = folk.length ? `<p class="sp-text"><b>Vem går upp?</b> Tryck på ansiktet.</p><div class="sp-folk">${folk.map((p) => `<button data-do="star" data-id="${esc(p.id)}" data-k="st:${esc(p.id)}" class="${g.stars.includes(p.id) ? 'uppe' : ''}">${face(p)}<b>${esc(p.name)}</b>${g.up ? `<small aria-label="har varit uppe ${g.up[p.id] ?? 0} gånger">${'★'.repeat(Math.min(5, g.up[p.id] ?? 0))}</small>` : ''}</button>`).join('')}</div>${g.up && folk.some((p) => g.up[p.id]) && folk.some((p) => !g.up[p.id]) ? '<p class="sp-text">★ har redan varit uppe.</p>' : ''}` : '';
+  const pick = folk.length ? `<p class="sp-text"><b>Vem går upp?</b> Tryck på ansiktet.</p><div class="sp-folk">${folk.map((p) => `<button data-do="star" data-id="${esc(p.id)}" data-on="${g.stars.includes(p.id) ? 0 : 1}" data-k="st:${esc(p.id)}" class="${g.stars.includes(p.id) ? 'uppe' : ''}">${face(p)}<b>${esc(p.name)}</b>${g.up ? `<small aria-label="har varit uppe ${g.up[p.id] ?? 0} gånger">${'★'.repeat(Math.min(5, g.up[p.id] ?? 0))}</small>` : ''}</button>`).join('')}</div>${g.up && folk.some((p) => g.up[p.id]) && folk.some((p) => !g.up[p.id]) ? '<p class="sp-text">★ har redan varit uppe.</p>' : ''}` : '';
   if (lead) return `<h2>Upp på scenen!</h2>${what(g)}<p class="sp-mal">${esc(target(g))}</p>${rules}${pick}<button class="sp-kor" data-do="go"><b>Kör!</b><small>${words ? (g.task.id === 'pannan' ? 'Mobilen ska mot pannan. Skärmen mot laget' : 'Orden kommer i den här mobilen') : 'Tryck när ni är redo'}</small></button>`;
   const how = { count: 'En av er räknar högt.', hold: 'Håll in knappen när det är slut.', memory: 'Tryck på varje sak de säger.', words: 'Se till att de inte fuskar.' }[g.task.mode];
   const mode = g.task.mode === 'count' ? judging(s, g, `<p class="sp-jobb">Ni dömer. ${how}</p><button class="sp-tar" data-do="judge">Jag räknar</button>`, '<p class="sp-jobb">Du räknar! Tryck en gång för varje.</p>') : `<p class="sp-jobb">Ni dömer. ${how}</p>`;
@@ -417,7 +417,7 @@ const felt = onceAt();
 const hand = { left: 0 }; // det som är kvar att kasta. Räknas ner direkt, eftersom svaret från servern kommer lite senare
 const bound = new WeakSet();
 export function after(app, s, link) {
-  holdable(app, HOLD_MS, () => link.send({ t: 'broke' }));
+  holdable(app, HOLD_MS, (what, seen) => link.send({ t: 'broke', seen }));
   const g = s.syna;
   hand.left = g?.throws ?? 0;
   if (!bound.has(app)) {

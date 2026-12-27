@@ -43,6 +43,8 @@ const KINDS = ['stage', 'player', 'admin'];
 // Det surfplattan på bordet får göra utan pinkod.
 const STAGE_MAY = new Set(['endGame', 'setGame', 'setTeamCount', 'start', 'again', 'toLobby', 'voteClose', 'voteReset']);
 const MAX_DEVICES = 300;
+const ONWARD = new Set(['next', 'lok', 'go', 'ready', 'hurry']); // de här trycken för spelet vidare
+const OUTSIDE = new Set(['choose', 'leave', 'person', 'seat', 'personDel', 'facePic', 'fun', 'vote']); // de här hör inte till spelets steg
 const CAST_MS = 20; // ändringar som kommer tätare än så går ut som en enda uppdatering
 const CALM_MS = 250; // ett drag med pennan får vänta så länge. Den som ritar ser det direkt, och de som smygtittar får flera på en gång
 const CALM = ['stroke', 'throw']; // rosorna och tomaterna i Syna gör likadant
@@ -160,12 +162,18 @@ export async function startServer({ port = 8080, dataDir = './data', adminPin, p
     }
   }
 
+  // Versionen då spelet senast bytte steg. Med den går det att se om ett tryck gällde ett steg som redan är över.
+  const stepNow = () => { const g = room[room.game]; return `${room.phase}:${room.game}:${g?.step}:${g?.at ?? g?.since}`; };
+  let turned = { step: stepNow(), v: 0 };
+
   // Varje ändring höjer versionen, går ut till alla och sparas strax efteråt. Ändringar som kommer tätt slås ihop,
   // så att en mobil som skickar hundratals meddelanden i sekunden inte får servern att skicka lika många svar till alla.
   // by är meddelandet som ledde till ändringen. Händelseloggen skriver en rad när spelet har bytt steg.
   function changed(by = '') {
     room.v += 1;
     lastChange = Date.now();
+    const step = stepNow();
+    if (step !== turned.step) turned = { step, v: room.v };
     present();
     try {
       log.note(room, by, lastChange);
@@ -518,6 +526,11 @@ export async function startServer({ port = 8080, dataDir = './data', adminPin, p
 
       const c = conns.get(ws);
       if (!c) return;
+      // Varje tryck bär versionen som skärmen visade (seen). Är den äldre än serverns hann någon annan före, eller så gick
+      // tiden ut medan trycket var på väg. Två plattor kan trycka på Nästa på samma gång: då ska det andra trycket inte
+      // hoppa över ett steg till.
+      const late = room.phase === 'game' && Number.isInteger(m.seen) && m.seen < room.v;
+      if (late && ONWARD.has(m.t) && m.id == null && m.seen < turned.v) return;
       // Ett fel i spellogiken får inte fälla servern mitt i en kväll. Felet loggas och spelet går vidare.
       let err;
       try {
@@ -544,7 +557,8 @@ export async function startServer({ port = 8080, dataDir = './data', adminPin, p
         console.error(`Fel i spellogiken (${String(m.t).slice(0, 30)}):`, e);
         return send(ws, { t: 'error', error: 'serverfel, försök igen' });
       }
-      if (err) return send(ws, { t: 'error', error: err });
+      // Hann någon annan före visar skärmen redan det nya, och ett rött felmeddelande förklarar ingenting.
+      if (err) return late && !OUTSIDE.has(m.t) ? undefined : send(ws, { t: 'error', error: err });
       if (m.t === 'personDel' || m.t === 'person') cleanFaces();
       changed(String(m.t).slice(0, 30));
     }

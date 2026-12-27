@@ -220,7 +220,7 @@ export function answerBox(s, g, id, own, done, team = '') {
   else if (q.input === 'number') {
     const n = own?.n ?? q.start;
     const jumps = q.max - q.min >= 200 ? [-100, -10, -1, 1, 10, 100] : [-10, -1, 1, 10];
-    box = `<div class="tm-tal${own ? '' : ' svag'}" data-k="tal"><b>${String(n).replace('-', '−').replace('.', ',')}${q.unit ? ` ${esc(q.unit)}` : ''}</b></div>${done ? '' : `<div class="tm-steg n${jumps.length}" data-k="steg">${jumps.map((d) => `<button data-ui="number" data-n="${Math.min(q.max, Math.max(q.min, n + d))}">${d > 0 ? '+' : '−'}${Math.abs(d)}</button>`).join('')}</div>`}`;
+    box = `<div class="tm-tal${own ? '' : ' svag'}" data-k="tal"><b>${String(n).replace('-', '−').replace('.', ',')}${q.unit ? ` ${esc(q.unit)}` : ''}</b></div>${done ? '' : `<div class="tm-steg n${jumps.length}" data-k="steg">${jumps.map((d) => `<button data-ui="number" data-n="${Math.min(q.max, Math.max(q.min, n + d))}" data-snabb>${d > 0 ? '+' : '−'}${Math.abs(d)}</button>`).join('')}</div>`}`;
   } else box = `<section class="tm-karta" data-k="karta">${D.map({ box: q.box, pins: own?.lat != null ? [{ ...own, color: col(s, id) }] : [], aspect: 1.05, thick: 1.4, tap: done ? '' : 'data-tap="1"' })}</section>`;
   return `${box}${foot}`;
 }
@@ -311,7 +311,7 @@ export const resetLetter = () => { letter = ''; };
 const once = onceAt();
 let choice = '';
 export function after(app, state, link) {
-  holdable(app, HOLD_MS, (what) => link.send({ t: 'brake', ...(what === 're' ? { re: true } : {}) }));
+  holdable(app, HOLD_MS, (what, seen) => link.send({ t: 'brake', seen, ...(what === 're' ? { re: true } : {}) }));
   if (!app.dataset.tm) {
     app.dataset.tm = '1';
     app.addEventListener('click', (e) => pressed(app, e, (a) => link.send({ t: 'answer', ...a })));

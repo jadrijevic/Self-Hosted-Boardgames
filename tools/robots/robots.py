@@ -59,6 +59,10 @@ spec = importlib.util.spec_from_file_location("check", ROOT / "tools/layoutcheck
 check = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(check)
 
+# En ny knapp tar inte emot tryck förrän den har stått framme en stund (public/vakt.js). Robotarna väntar in den där
+# varje tryck måste gå fram. I spelet trycker de på måfå, och då får ett tryck gå förlorat.
+SEE_MS = 350
+
 # Knappar robotarna inte trycker på av sig själva: de avslutar kvällen eller tar bort andra.
 DANGER = {"endGame", "reset", "kick", "leave", "personDel"}
 # Folket vid mobilerna.
@@ -161,18 +165,25 @@ class Phone:
         """Den som håller i mobilen skriver in vilka som sitter vid den, och den första tar en bild av sig."""
         for k in range(n):
             if k or not self.page.query_selector(".mf-blad"):  # rutan öppnas själv när laget är valt
-                self.page.tap("[data-do=mf-ny]")
+                self.sure("[data-do=mf-ny]")
             self.page.fill("#mf-namn", NAMES.pop(0))
-            self.page.tap(".mf-blad .mf-knapp >> nth=0")
+            self.sure(".mf-blad .mf-knapp >> nth=0")
             self.page.wait_for_selector(".mf-blad.person")
             if k == 0:
                 self.page.set_input_files("input[data-foto] >> nth=1", files=[{"name": "ansikte.png", "mimeType": "image/png", "buffer": check.png(400, 300)}])
                 self.page.wait_for_selector(".mf-blad.person img.foto")
-            self.page.tap(".mf-blad.person .mf-falt .mf-knapp")
+            self.sure(".mf-blad.person .mf-falt .mf-knapp")
             self.page.wait_for_selector(".mf-ruta")
+
+    def sure(self, sel):
+        self.page.wait_for_selector(sel)
+        self.page.wait_for_timeout(SEE_MS)
+        self.page.tap(sel)
 
     def click(self, sel):
         try:
+            self.page.wait_for_selector(sel, timeout=1500)
+            self.page.wait_for_timeout(SEE_MS)
             self.page.click(sel, timeout=1500)
             return True
         except Exception:

@@ -23,6 +23,7 @@
 <script type="module">
 import { connect, runClocks, loadGame } from '/common.js';
 import { paint } from '/kit.js';
+import { vakt } from '/vakt.js';
 import { keepAwake } from '/vaken.js';
 import { valjLag, foajeMobil, lagetValt, tryck, skicka, foto } from '/sallskap.js';
 import { slutfraga } from '/slut.js';
@@ -30,6 +31,7 @@ import { lamna, askLeave } from '/lamna.js';
 import { lottas } from '/foaje.js';
 
 const app = document.getElementById('app');
+const drawn = vakt(app);
 const conn = document.getElementById('conn');
 const toast = document.getElementById('toast');
 let state = null;
@@ -59,6 +61,10 @@ function say(text) {
 }
 
 function render() {
+  draw();
+  drawn();
+}
+function draw() {
   const me = state?.me;
   if (!me) { app.innerHTML = '<p class="wait">Ansluter …</p>'; return; }
   if (!me.role || state.phase !== 'game') askLeave(false);
