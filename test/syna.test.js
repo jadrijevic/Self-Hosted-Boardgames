@@ -6,6 +6,7 @@ import * as syna from '../games/syna/game.js';
 import { TASKS, KIMS, taskById, phrase } from '../games/syna/tasks.js';
 import { draw, remember } from '../games/kit.js';
 import { line } from '../public/syna-repliker.js';
+import * as V from '../public/syna.js';
 import { CUES, MOODS } from '../server/hemma.js';
 import { seeded } from './helpers.js';
 
@@ -295,7 +296,7 @@ test('de yngstas nummer: de går att göra ensam, frågan säger vem det gäller
 
 test('ett rekord skrivs i rekordboken när numret är slut, och visas nästa gång', () => {
   const g = game(2);
-  g.room.teams[0].name = 'Jozzan';
+  g.room.teams[0].name = 'Kometen';
   g.open('operan');
   sell(g, 12);
   g.admin({ t: 'next' }); g.wait(syna.COUNTDOWN_MS); g.wait(12_000);
@@ -304,10 +305,10 @@ test('ett rekord skrivs i rekordboken när numret är slut, och visas nästa gå
   assert.equal(g.s.record, false);
   g.admin({ t: 'lok', id: 'flip' });
   g.wait(syna.VERDICT_MS);
-  assert.deepEqual(g.room.records['syna:operan'], { value: 12, team: 'Jozzan', date: '2026-12-26' });
+  assert.deepEqual(g.room.records['syna:operan'], { value: 12, team: 'Kometen', date: '2026-12-26' });
   g.s.youngLots = [];
   g.open('operan');
-  assert.deepEqual(g.view().best, { value: 12, team: 'Jozzan' });
+  assert.deepEqual(g.view().best, { value: 12, team: 'Kometen' });
 });
 
 // Två lag: fem nummer och nio poäng i det sista, så att det nästan alltid går att vinna där och aldrig blir lika.
@@ -330,6 +331,7 @@ for (const [teams, lots, stake] of [[2, 5, 9], [3, 6, 6], [5, 7, 6]]) test(`${te
   assert.equal(new Set(Object.keys(g.s.awards)).size, teams);
   assert.equal(g.admin({ t: 'next' }), 'spelet är slut');
   assert.equal(g.view().standings[0].place, 1);
+  assert.equal(g.wait(0), true, 'frågan om att spela igen öppnas');
   assert.equal(g.wait(10 * 60_000), false);
 });
 
@@ -473,4 +475,37 @@ test('loggraden säger vad som såldes och hur det gick, men inte orden', () => 
   const l = logEntry(g.room);
   assert.deepEqual([l.step, l.lot, l.task, l.bid.value, l.caller], ['play', 1, 'ljudapan', 3, 'bla']);
   assert.ok(!JSON.stringify(l).includes(word));
+});
+
+test('sällskapet: laget väljer vem som går upp, och den som klarat flest nummer blir kvällens stjärna', () => {
+  const g = game(2);
+  for (const name of ['Signe', 'Bo', 'Farmor', 'Siri', 'Kim']) g.as('rod', { t: 'person', name });
+  g.as('bla', { t: 'person', name: 'Tage' });
+  const id = (name) => g.room.people.find((p) => p.name === name).id;
+  g.open('grodhopp');
+  assert.equal(g.as('rod', { t: 'star', id: id('Signe') }), 'det går inte att välja nu');
+  const bid = g.view().next[0];
+  assert.equal(g.as('rod', { t: 'raise', value: bid }), null);
+  assert.equal(g.as('bla', { t: 'call', value: bid }), null);
+  for (let i = 0; i < 4 && g.s.step !== 'ready'; i++) g.admin({ t: 'next' });
+  assert.equal(g.s.step, 'ready');
+  assert.equal(g.as('bla', { t: 'star', id: id('Tage') }), 'laget på scenen väljer själv');
+  assert.equal(g.as('rod', { t: 'star', id: id('Tage') }), 'välj någon i laget');
+  for (const n of ['Signe', 'Bo', 'Farmor', 'Siri']) assert.equal(g.as('rod', { t: 'star', id: id(n) }), null);
+  assert.equal(g.as('rod', { t: 'star', id: id('Kim') }), 'högst 4 kan stå i strålkastaren');
+  for (const n of ['Bo', 'Farmor', 'Siri']) assert.equal(g.as('rod', { t: 'star', id: id(n) }), null, 'ett tryck till och de sitter ner');
+  assert.deepEqual(g.view().stars, [id('Signe')]);
+  assert.match(V.stage(viewFor(g.room, null, 'stage'), g.now), /<span class="sy-upp">Signe<\/span> upp på scenen!/);
+  assert.match(V.player(viewFor(g.room, 'tok-bla', 'player'), g.now), /Signe/);
+  // Signe klarar det. Nästa nummer börjar med tomt ljus.
+  g.as('rod', { t: 'go' });
+  g.admin({ t: 'next' });
+  for (let i = 0; i < bid; i++) assert.equal(g.as('bla', { t: 'count', d: 1 }), null);
+  assert.equal(g.s.step, 'verdict');
+  assert.equal(g.s.made, true);
+  g.admin({ t: 'next' });
+  assert.deepEqual(g.s.stars, []);
+  for (let i = 0; i < 200 && g.s.step !== 'end'; i++) g.admin({ t: 'next' });
+  assert.deepEqual(g.view().star, { id: id('Signe'), made: 1, up: 1 });
+  assert.match(V.stage(viewFor(g.room, null, 'stage'), g.now), /Kvällens stjärna[\s\S]*Signe[\s\S]*Klarade ett nummer/);
 });

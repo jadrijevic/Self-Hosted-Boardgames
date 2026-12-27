@@ -1,0 +1,19 @@
+/* Affischerna (affischer.js). Bredden på en affisch är --p, och allt på den räknas ur den. Titlarna står i spelens egna
+   typsnitt, och de hämtas från samma filer som spelen använder. */
+@font-face{font-family:"Syna Titel";src:url(/syna.woff2) format("woff2");font-display:block}
+@font-face{font-family:"Rummet Titel";src:url(/rummet.woff2) format("woff2");font-display:block}
+@font-face{font-family:"Kludd Hand";src:url(/kludd.woff2) format("woff2");font-display:block}
+@font-face{font-family:"Slutstation Skylt";src:url(/slutstation.woff2) format("woff2");font-display:block}
+@font-face{font-family:"Grottan Titel";src:url(/grottan.woff2) format("woff2");font-display:block}
+@font-face{font-family:"Latlinjen Neon";src:url(/latlinjen.woff2) format("woff2");font-display:block}
+@font-face{font-family:"Latlinjen Text";src:url(/latlinjen-text.woff2) format("woff2");font-display:block}
+
+.aff{position:relative;display:block;width:var(--p);height:calc(var(--p)*1.3333);overflow:hidden;border-radius:calc(var(--p)*.02);background:#111}
+.aff img{display:block;width:100%;height:100%}
+.aff-t{position:absolute;left:0;right:0;text-align:center;font-weight:400;letter-spacing:normal;line-height:.9;white-space:nowrap}
+.aff-slutstation .aff-t{top:5%;font:900 calc(var(--p)*.205)/.9 "Slutstation Skylt",Impact,sans-serif;text-transform:uppercase;color:#FFF3DC;text-shadow:0 .035em 0 #E9743A,0 .07em 0 #0A1730}
+.aff-syna .aff-t{top:14%;font:400 calc(var(--p)*.34)/.9 "Syna Titel",Georgia,serif;color:#FFE7A6;text-shadow:0 .03em 0 #B4771C,0 .06em 0 #5A2E08,0 .12em .18em rgba(0,0,0,.65)}
+.aff-rummet .aff-t{top:4%;font:400 calc(var(--p)*.262)/.86 "Rummet Titel",Impact,sans-serif;white-space:normal;color:#fff;-webkit-text-stroke:calc(var(--p)*.012) #141019;text-shadow:.045em .05em 0 #E8242B,.075em .085em 0 #141019;transform:rotate(-4deg)}
+.aff-kludd .aff-t{top:4%;left:8%;right:auto;font:400 calc(var(--p)*.31)/.9 "Kludd Hand","Comic Sans MS",cursive;color:#FF4F8B;text-shadow:.03em .035em 0 #221E2B;transform:rotate(-5deg)}
+.aff-grottan .aff-t{top:15.5%;font:400 calc(var(--p)*.225)/.9 "Grottan Titel",Impact,serif;color:#FFD27A;text-shadow:0 .04em 0 #A33A2A,0 .08em 0 #12060F,0 0 .5em #12060F}
+.aff-latlinjen .aff-t{top:8%;font:400 calc(var(--p)*.168)/1 "Latlinjen Neon","Latlinjen Text",sans-serif;color:#FFE3F1;text-shadow:0 0 .06em #FF5FA8,0 0 .22em #FF2E8E,0 0 .5em #FF2E8E}

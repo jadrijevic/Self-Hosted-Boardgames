@@ -62,9 +62,15 @@ async function unraid() {
       return { code: e.code, out: `${e.stdout}${e.stderr}` };
     }
   };
+  // En avslutad process kan ligga kvar som zombie tills någon hämtar dess slutkod. Den räknas som stoppad.
+  const running = (pid) => run('ps', ['-o', 'stat=', '-p', String(pid)]).then(({ stdout }) => !stdout.trim().startsWith('Z'), () => false);
+  // Servern sparar läget när den stängs. Städas katalogen under tiden kommer det en fil till i den, städningen faller,
+  // och de servrar som skulle ha stängts efter den här håller testkörningen vid liv tills tiden är ute.
   const stop = async () => {
     const pid = Number(await readOr(`${dirs.STUB}/pid`));
-    if (pid) { try { process.kill(pid); } catch { /* redan stoppad */ } }
+    if (!pid) return;
+    try { process.kill(pid); } catch { return; /* redan stoppad */ }
+    for (let i = 0; i < 400 && await running(pid); i++) await sleep(25);
   };
   return {
     root, port, env, sh, stop, ...dirs,
@@ -269,7 +275,7 @@ test('installation och uppdatering från början till slut', async (t) => {
     assert.match(await read(u.env.CRONFIL), new RegExp(`^40 \\* \\* \\* \\* /bin/bash ${u.SKRIPTKATALOG}/boardgames-uppdatera-v1\\.sh > /dev/null 2>&1$`, 'm'));
 
     assert.match(r.out, /^Start: {4}http:\/\/.+\/start /m);
-    for (const line of ['servern svarar på port', 'sidan /scen svarar genom porten', 'sidan /start svarar genom porten', 'startsidan', 'WebSocket går fram genom porten', 'containern kör som 99:100', 'WebSocket: läget kom fram (4 lag, lobby)', `läget sparas i ${u.POOL_APPDATA}/boardgames/data`, 'värdens pinkod är fast']) {
+    for (const line of ['servern svarar på port', 'sidan /scen svarar genom porten', 'sidan /start svarar genom porten', 'startsidan', 'WebSocket går fram genom porten', 'containern kör som 99:100', 'WebSocket: läget kom fram (2 lag, lobby)', `läget sparas i ${u.POOL_APPDATA}/boardgames/data`, 'värdens pinkod är fast']) {
       assert.ok(r.out.includes(`  OK      ${line}`), `saknar: ${line}\n${r.out}`);
     }
     assert.equal((await u.lage()).phase, 'lobby');

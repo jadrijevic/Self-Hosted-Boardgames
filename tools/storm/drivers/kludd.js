@@ -27,7 +27,11 @@ export default {
           const r = rnd();
           return by(r < 0.62 ? { t: 'stroke', points: points(), c: Math.floor(rnd() * 6), more: chance(0.2) } : r < 0.72 ? { t: 'undo' } : r < 0.75 ? { t: 'clear' } : { t: 'done' });
         }
-        return free.length ? act(pick(free).team, { t: 'open' }) : null;
+        if (!free.length) return null;
+        // Den som ska rita trycker på sitt ansikte, eller säger inte vem det är. Ibland är det någon i ett annat lag.
+        const { team } = pick(free);
+        const who = chance(0.9) ? room.people.filter((x) => x.team === team) : room.people;
+        return act(team, { t: 'open', ...(who.length && chance(0.8) ? { person: pick(who).id } : {}) });
       }
       case 'blot': {
         const id = pick(ids.filter((t) => !g.blots[t].pick));
@@ -48,7 +52,7 @@ export default {
     const g = room.kludd;
     const ids = room.teams.map((t) => t.id);
     const n = 3 + g.round;
-    if (g.v !== 1) out.push('versionen saknas i läget');
+    if (g.v !== 2) out.push('versionen saknas i läget');
     if (g.links < DRAWERS.min || g.links > DRAWERS.max || g.link >= g.links) out.push(`tecknare ${g.link + 1} av ${g.links}`);
     if (g.round >= ROUNDS) out.push(`runda ${g.round + 1}`);
     if (CLOCKED.includes(g.step) !== (g.endsAt != null)) out.push(`klockan i steget ${g.step} är ${g.endsAt}`);

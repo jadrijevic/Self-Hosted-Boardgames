@@ -94,7 +94,7 @@ test('sammanfattningen visar vad som såldes, hur det gick och tiden per steg', 
   const text = summary(l.text(), START + 3_600_000, 'Europe/Stockholm');
   if (process.env.VISA) console.log(text);
   const lag = (id) => l.g.room.teams.find((t) => t.id === id).name;
-  assert.match(text, /^Händelselogg\nHämtad 2026-12-24 20:30\.\n1 kväll i loggen\.\nBara det som har visats på storbilden står här\. Rådata: \/logg\.jsonl\n/);
+  assert.match(text, /^Händelselogg\nHämtad 2026-12-24 20:30\.\n1 spel i loggen\.\nBara det som har visats på storbilden står här\. Rådata: \/logg\.jsonl\n/);
   assert.match(text, /Kvällen 2026-12-24, 19:30–19:\d\d, [\d,]+ min\. 2 lag: /);
   assert.match(text, /2 av 5 nummer spelade\. 2 klarade, 1 synade\. Omstarter av servern: 0\./);
   const row = (key, from) => text.slice(text.indexOf(from)).split('\n').find((x) => x.startsWith(`${key} `)).split(/\s{2,}/);
@@ -123,8 +123,8 @@ test('loggen delas i kvällar, tål trasiga rader och säger när den är tom', 
   assert.equal(parse(`inte json\n${broken}\n\n{"by":"utan tid"}\n`).length, l.lines.length);
   assert.deepEqual(evenings(parse(broken)).map((e) => e.length), [3, 2]);
   const text = summary(broken, START + 7_200_000);
-  assert.match(text, /2 kvällar i loggen, den senaste först\./);
-  // Den senaste kvällen står först, och den som avslutades i förtid säger det.
+  assert.match(text, /2 spel i loggen, det senaste först\./);
+  // Det senaste spelet står först, och den som avslutades i förtid säger det.
   assert.ok(text.indexOf('20:31') < text.indexOf('19:30'));
   assert.match(text, /0 av 6 nummer spelade\./);
 });

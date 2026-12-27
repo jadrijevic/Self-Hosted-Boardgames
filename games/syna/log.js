@@ -1,16 +1,13 @@
 // Händelseloggen för Syna som text: hur auktionerna gick och hur lång tid varje steg tog.
 // Underlaget är raderna i events.jsonl. De byggs ur storbildens vy och innehåller bara det som har visats för alla.
 
+import { num, table } from '../kit.js';
+
 const STEPS = [['choose', 'val'], ['lot', 'fråga'], ['auction', 'auktion'], ['sold', 'sålt'], ['vote', 'tror'], ['ready', 'redo'], ['countdown', 'nedräkning'], ['look', 'titta'], ['play', 'på scen'], ['verdict', 'dom']];
 // Ett steg som står kvar längre än så här är en paus, inte spel. Det märks ut i stället för att räknas bort.
 const PAUSE_MS = 5 * 60_000;
 
-const num = (v) => String(Math.round(v * 10) / 10).replace('.', ',');
 const mmss = (ms) => `${Math.floor(Math.round(ms / 1000) / 60)}:${String(Math.round(ms / 1000) % 60).padStart(2, '0')}`;
-function table(rows) {
-  const width = rows[0].map((_, i) => Math.max(...rows.map((r) => String(r[i] ?? '').length)));
-  return rows.map((r) => r.map((c, i) => String(c ?? '').padEnd(width[i])).join('  ').trimEnd()).join('\n');
-}
 
 // Tar raderna från en kväll, från start till att spelet avslutas. day och hm gör datum och klockslag av en tid.
 export function logSummary(lines, { day, hm }) {

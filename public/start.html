@@ -21,14 +21,24 @@
     <p class="txt">Slå på gästnätet <b id="ssid"></b> i routern före kvällen, och stäng av det efteråt. Storbilden visar en wifi-kod till det.</p>
   </section>
   <section class="card">
-    <h2>1. Storbilden</h2>
-    <p class="txt">Öppna den på en surfplatta och ställ den mitt på bordet. Fler plattor går bra: alla visar samma sak, och en i taget låter.</p>
+    <h2>1. Surfplattan</h2>
+    <p class="txt">Öppna storbilden på en surfplatta och ställ den mitt på bordet. Fler plattor går bra: alla visar samma sak, och en i taget låter.</p>
     <a class="btn big2" href="/scen" target="syna-scen">Öppna storbilden</a>
-    <p class="muted">Tryck en gång på skärmen: då kommer ljudet i gång och den hålls tänd. Menyn med paus, ljud och helskärm öppnas med strecket i överkanten.</p>
+    <p class="muted">Tryck en gång på skärmen: då kommer ljudet i gång och den hålls tänd. Menyn med paus, ljud, helskärm och Avsluta spelet öppnas med strecket i överkanten.</p>
   </section>
   <section class="card">
-    <h2>2. Värden</h2>
-    <p class="txt">Värden väljer spel, startar och kan hoppa vidare, från surfplattan eller från en mobil. Sidan frågar efter pinkoden första gången. Sedan minns webbläsaren den.</p>
+    <h2>2. Mobilerna</h2>
+    <p class="txt" id="scan">Varje lag skannar koden på storbilden med mobilkameran och väljer sitt lag. En mobil per lag räcker, och fler går bra.</p>
+    <p class="txt">Skriv in vilka ni är, och ta gärna en bild. Då syns ni i spelen, och nästa gång räcker det att trycka på sitt ansikte. Den som inte vill spela väljer ”Vi tittar på” och följer med i mobilen.</p>
+  </section>
+  <section class="card">
+    <h2>3. Välj spel och starta</h2>
+    <p class="txt">Rösta på en affisch i mobilen, eller tryck på den på surfplattan. När lagen har kommit trycker någon på Starta. Inga regler behöver läsas upp: spelet säger vad som gäller i varje steg.</p>
+    <p class="txt">När spelet är slut svarar mobilerna på om ni vill spela det igen. Svaren sparas och visar vilka spel som är värda att ta fram nästa gång.</p>
+  </section>
+  <section class="card">
+    <h2>Värdsidan</h2>
+    <p class="txt">Behövs bara för högtalare, lampor och inställningar, eller om något ska rättas mitt i ett spel. Sidan frågar efter pinkoden första gången. Sedan minns webbläsaren den.</p>
     <a class="btn big2" href="/admin" target="syna-vard" data-popup>Öppna värdsidan här</a>
     <div class="qrrow">
       <img src="/qr.svg?till=admin" alt="QR-kod till värdsidan">
@@ -41,15 +51,6 @@
     </details>
   </section>
   <section class="card">
-    <h2>3. Lagen</h2>
-    <p class="txt" id="scan">Varje lag skannar koden på storbilden med mobilkameran och väljer sitt lag. En mobil per lag räcker.</p>
-    <p class="txt">Två lag räcker i alla spel. Den som inte vill spela väljer ”Vi tittar på” och följer med i mobilen.</p>
-  </section>
-  <section class="card">
-    <h2>4. Starta</h2>
-    <p class="txt">Värden väljer spel överst på värdsidan. När lagen står som Redo på storbilden trycker värden på Starta spelet. Inga regler behöver läsas upp: spelet säger vad som gäller i varje steg.</p>
-  </section>
-  <section class="card">
     <h2>Om något krånglar</h2>
     <ul class="txt">
       <li>En mobil har tappat kontakten: ladda om sidan. Den får tillbaka sin plats.</li>
@@ -58,12 +59,13 @@
       <li>Maten är klar: pausa i surfplattans meny eller på värdsidan. Då står alla klockor stilla.</li>
       <li>Ett nummer i Syna passar inte: värden trycker Byt nummer innan någon har bjudit.</li>
       <li>Mobilen räknade fel i Syna: tryck Fel dom? på surfplattan innan nästa nummer börjar.</li>
-      <li>Ett gammalt spel ligger kvar: värden trycker Avsluta spelet, eller Nollställ kvällen i lobbyn.</li>
+      <li>Ni vill byta spel: tryck på Avsluta spelet i surfplattans meny.</li>
+      <li>Någon står i fel lag: byt lag i mobilen, och tryck på ansiktet i det nya laget. På värdsidan går det att rätta namn och ta bort någon.</li>
     </ul>
   </section>
   <section class="card">
     <h2>Efteråt</h2>
-    <p class="txt"><a href="/logg" target="_blank" rel="noopener">Händelseloggen</a> visar hur lång tid varje steg tog och hur det gick. Där står bara det som har visats på storbilden.</p>
+    <p class="txt"><a href="/logg" target="_blank" rel="noopener">Händelseloggen</a> visar vilka spel som har spelats, hur länge och hur många som ville spela igen. Där står bara det som har visats på storbilden.</p>
     <p class="txt"><a href="/galleri" target="_blank" rel="noopener">Galleriet</a> visar tavlorna från Kludd, de senaste först.</p>
   </section>
 </main>
@@ -74,14 +76,14 @@ popups();
 const now = document.getElementById('now');
 const address = `${location.host}/start`;
 fetch('/lage').then((r) => r.json()).then(({ phase, online }) => {
-  const state = phase === 'game' ? 'Ett spel pågår.' : 'Spelet väntar i lobbyn.';
+  const state = phase === 'game' ? 'Ett spel pågår.' : 'Inget spel är igång.';
   now.textContent = `${state} ${online} ${online === 1 ? 'skärm är ansluten' : 'skärmar är anslutna'}. Adressen hit är ${address}. Spara den som bokmärke.`;
 }).catch(() => {});
 fetch('/wifi').then((r) => r.json()).then(({ ssid }) => {
   if (!ssid) return;
   document.getElementById('ssid').textContent = ssid;
   document.getElementById('wifistep').hidden = false;
-  document.getElementById('scan').textContent = 'Varje lag skannar först wifi-koden på storbilden, sedan spelets kod, och väljer sitt lag. En mobil per lag räcker.';
+  document.getElementById('scan').textContent = 'Varje lag skannar först wifi-koden på storbilden, sedan spelets kod, och väljer sitt lag. En mobil per lag räcker, och fler går bra.';
 }).catch(() => {});
 </script>
 </body>

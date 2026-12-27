@@ -2,31 +2,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { connect } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import WebSocket from 'ws';
 import QRCode from 'qrcode';
 import { startServer } from '../server/server.js';
 import { voice } from '../server/rost.js';
 import { wifiPayload } from '../server/wifi.js';
-
-function client(port, hello) {
-  const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`);
-  const seen = [];
-  const waiting = [];
-  ws.on('message', (raw) => {
-    const m = JSON.parse(raw.toString());
-    seen.push(m);
-    for (const w of [...waiting]) if (w.test(m)) { waiting.splice(waiting.indexOf(w), 1); w.resolve(m); }
-  });
-  const next = (pred) => new Promise((resolve, reject) => {
-    const w = { test: pred, resolve };
-    waiting.push(w);
-    setTimeout(() => reject(new Error('fick inget svar i tid')), 2000);
-  });
-  const ready = new Promise((resolve) => ws.on('open', () => { ws.send(JSON.stringify({ t: 'hello', ...hello })); resolve(); }));
-  return { ws, seen, next, ready, send: (m) => ws.send(JSON.stringify(m)) };
-}
+import { client } from './helpers.js';
 
 const rod = (m) => m.t === 'state' && m.state.teams[0].devices;
 
@@ -37,7 +20,7 @@ test('lobbyn synkar mellan tv och mobil, och mobilen känns igen när den kommer
     const stage = client(app.port, { kind: 'stage' });
     await stage.ready;
     const first = await stage.next((m) => m.t === 'state');
-    assert.equal(first.state.teams.length, 4);
+    assert.equal(first.state.teams.length, 2, 'två lag tills någon väljer fler');
     assert.equal(first.state.me, null);
 
     const phone = client(app.port, { kind: 'player' });
@@ -128,8 +111,9 @@ test('startsidan länkar till storbilden och värdsidan, och QR-koden kan peka p
     const start = await text('/start');
     for (const needle of ['href="/scen"', 'href="/admin"', 'src="/qr.svg?till=admin"', 'grep ADMIN_PIN']) assert.ok(start.includes(needle), needle);
     assert.doesNotMatch(start, new RegExp(app.pin), 'pinkoden står inte på startsidan');
-    const scen = await text('/scen');
-    for (const needle of ['href="/start"', 'href="/admin"']) assert.ok(scen.includes(needle), needle);
+    // En platta i helskärm har ingen knapp tillbaka. Därför länkar storbilden aldrig bort, och värdsidan öppnas i plattans egen meny.
+    assert.doesNotMatch(await text('/scen'), /<a\s/);
+    assert.match(await text('/platta.js'), /frame\.src = '\/admin'/);
     assert.ok((await text('/admin')).includes('href="/start"'), 'inloggningen visar vägen till startsidan');
 
     assert.equal(await text('/qr.svg'), await qrFor(base));
@@ -184,14 +168,16 @@ test('spelet startas av värden, buden når alla skärmar, och ordet når bara m
   try {
     const stage = client(app.port, { kind: 'stage' });
     const phones = {};
+    const admin = client(app.port, { kind: 'admin', pin: '4321' });
+    await admin.next((m) => m.t === 'state');
+    admin.send({ t: 'setTeamCount', count: 4 });
+    await admin.next((m) => m.t === 'state' && m.state.teams.length === 4);
     for (const team of ['rod', 'bla', 'gron', 'gul']) {
       phones[team] = client(app.port, { kind: 'player' });
       await phones[team].next((m) => m.t === 'welcome');
       phones[team].send({ t: 'choose', role: 'team', team });
       await phones[team].next((m) => m.t === 'state' && m.state.me?.team === team);
     }
-    const admin = client(app.port, { kind: 'admin', pin: '4321' });
-    await admin.next((m) => m.t === 'state');
     phones.rod.send({ t: 'start' });
     await phones.rod.next((m) => m.t === 'error');
     // Ett nummer med ord som bara den på scenen ser. Korten lottas, så värden delar om tills ett ligger framme.
@@ -300,6 +286,21 @@ test('servern tål en klient som bråkar: ett hej per förbindelse, och en flod 
   } finally {
     await app.close();
   }
+});
+
+test('servern stänger direkt, också med en mobil på väg in och en förbindelse som inte säger något', async () => {
+  const app = await startServer({ port: 0, dataDir: mkdtempSync(path.join(tmpdir(), 'boardgames-')) });
+  const silent = connect(app.port, '127.0.0.1');
+  silent.on('error', () => {});
+  await new Promise((resolve) => silent.on('connect', resolve));
+  const seated = client(app.port, { kind: 'player' });
+  await seated.next((m) => m.t === 'welcome');
+  const late = Array.from({ length: 20 }, () => client(app.port, { kind: 'player' }));
+  for (const c of [seated, ...late]) c.ws.on('error', () => {});
+  const started = Date.now();
+  await app.close();
+  assert.ok(Date.now() - started < 1500, `det tog ${Date.now() - started} ms`);
+  silent.destroy();
 });
 
 test('pinkoden går inte att gissa sig till: fel försök bromsar nästa, och värden som loggat in släpps in direkt', async () => {
@@ -429,7 +430,7 @@ test('ett sparat läge som inte går att läsa läggs undan i stället för att 
     const stage = client(app.port, { kind: 'stage' });
     const first = await stage.next((m) => m.t === 'state');
     assert.equal(first.state.phase, 'lobby');
-    assert.equal(first.state.teams.length, 4);
+    assert.equal(first.state.teams.length, 2);
     stage.ws.close();
     const aside = readdirSync(dataDir).filter((f) => f.startsWith('room.json.olasbar-'));
     assert.equal(aside.length, 1);

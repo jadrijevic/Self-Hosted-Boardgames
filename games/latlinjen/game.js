@@ -19,6 +19,7 @@ export const meta = {
   name: 'Låtlinjen',
   tagline: 'Vilket år kom låten?',
   about: 'En låt spelas i högtalaren. Lagen lägger den på rätt plats i sin tidslinje på mobilen. Rätt placerad låt stannar kvar, och först till målet vinner. 15–25 minuter.',
+  facts: ['Lyssna', '15–25 minuter', 'Från två personer'],
   teams: [2, 6],
 };
 

@@ -10,6 +10,7 @@ export function platta(link, { onSound = () => {} } = {}) {
   const touch = matchMedia('(pointer:coarse)').matches; // en pekskärm: då behövs ett tryck för ljud och tänd skärm
   let s = null;
   let open = false;
+  let sure = false; // Byt spel kräver två tryck
   let started = !touch;
 
   const root = document.createElement('div');
@@ -48,6 +49,7 @@ export function platta(link, { onSound = () => {} } = {}) {
       ${knapp('ljud', s?.ljud?.jag ? '🔊' : '🔇', s?.ljud?.jag ? 'Ljudet är på' : s?.ljud?.finns ? 'Flytta ljudet hit' : 'Slå på ljudet', s?.ljud?.jag ? ' on' : '')}
       ${canFull ? knapp('hel', '⛶', full() ? 'Lämna helskärm' : 'Helskärm') : ''}
       ${knapp('vard', '🎛️', 'Värd')}
+      ${game && !s?.fun ? knapp('byt', '🏠', sure ? 'Säker? Tryck igen' : 'Avsluta spelet', sure ? ' on' : '') : ''}
       ${knapp('stang', '✕', 'Stäng')}`;
   }
 
@@ -55,7 +57,9 @@ export function platta(link, { onSound = () => {} } = {}) {
     const what = e.target.closest('[data-meny]')?.dataset.meny;
     if (!what) return;
     if (what === 'oppna') open = !open;
-    else open = false;
+    else open = what === 'byt' && !sure;
+    if (what === 'byt' && sure) link.send({ t: 'endGame' });
+    sure = what === 'byt' && open;
     if (what === 'paus') link.send({ t: 'paus', on: !s?.paus });
     if (what === 'ljud') sound(!s?.ljud?.jag);
     if (what === 'hel') (full() ? leaveFull : goFull)();
@@ -74,7 +78,7 @@ export function platta(link, { onSound = () => {} } = {}) {
   }, { capture: true });
   document.addEventListener('click', (e) => {
     if (started) {
-      if (open && !e.target.closest('#platta')) { open = false; draw(); }
+      if (open && !e.target.closest('#platta')) { open = false; sure = false; draw(); }
       return;
     }
     started = true;

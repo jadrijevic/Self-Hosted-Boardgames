@@ -8,7 +8,7 @@
 // Varje spel har en förare i drivers/: hur kvällen förs framåt, hur någon krånglar, och spelets egna regler.
 // Gemensamt för alla spel är att
 //   - spellogiken, vyerna, sidorna, rösten, lamporna och händelseloggen aldrig kastar
-//   - ett lagnamn aldrig blir HTML, och ingen sida visar undefined, NaN eller ett objekt
+//   - ett namn på ett lag eller en person aldrig blir HTML, och ingen sida visar undefined, NaN eller ett objekt
 //   - en mobils hemliga nyckel aldrig syns för någon annan
 //   - läget är detsamma för alla efter att ha sparats och lästs
 //   - bara värden får göra det bara värden får
@@ -19,7 +19,7 @@
 // Skriver en sammanställning och avslutar med 1 om någon kontroll föll.
 
 import { pathToFileURL } from 'node:url';
-import { newRoom, addDevice, apply, viewFor, normalize, tick, logKey, logEntry } from '../../server/room.js';
+import { newRoom, addDevice, apply, viewFor, normalize, tick, logKey, logEntry, funCount, FUN, MAX_PEOPLE } from '../../server/room.js';
 import { GAMES } from '../../server/games.js';
 import { summary } from '../../server/log.js';
 
@@ -43,10 +43,11 @@ export function rng32(seed) {
 }
 
 // Det bara värden (och storbilden, som har värdens nyckel) får göra. En mobil ska alltid få nej.
-const HOST_ONLY = [{ t: 'next' }, { t: 'endGame' }, { t: 'start' }, { t: 'reset' }, { t: 'lok' }, { t: 'setGame', game: 'syna' }, { t: 'setTeamCount', count: 3 }, { t: 'paus', on: true }, { t: 'provaHus' }, { t: 'setLjus', on: true }, { t: 'setLjusrum', id: 'kok', on: true }, { t: 'setHogtalare', id: '' }, { t: 'setLage', lage: 'barn' }, { t: 'setKort', kort: 'latar' }, { t: 'voteClose' }, { t: 'voteReset' }];
+const HOST_ONLY = [{ t: 'again' }, { t: 'toLobby' }, { t: 'personDel', id: 'p1' }, { t: 'facePic', id: 'p1' }, { t: 'next' }, { t: 'endGame' }, { t: 'start' }, { t: 'reset' }, { t: 'lok' }, { t: 'setGame', game: 'syna' }, { t: 'setTeamCount', count: 3 }, { t: 'paus', on: true }, { t: 'provaHus' }, { t: 'setLjus', on: true }, { t: 'setLjusrum', id: 'kok', on: true }, { t: 'setHogtalare', id: '' }, { t: 'setLage', lage: 'barn' }, { t: 'setKort', kort: 'latar' }, { t: 'voteClose' }, { t: 'voteReset' }];
 // Lobbyns inställningar. Mitt i ett spel ska de varken störa det eller ändra något som spelet står på.
 const LOBBY = [{ t: 'setTeamCount', count: 2 }, { t: 'setGame', game: 'grottan' }, { t: 'setGame', game: '__proto__' }, { t: 'setLage', lage: 'barn' }, { t: 'setHogtalare', id: '__proto__' }, { t: 'setKort', kort: 'foton' }, { t: 'provaHus' }, { t: 'voteClose' }, { t: 'voteReset' }, { t: 'start' }];
 const NAMES = ['Mormors gäng', 'X', '  ', 'A'.repeat(40), '<b>Fet</b>', '<b>Fett</b>'];
+const PEOPLE = ['Siri', 'Bo', 'Farmor Inger', '<b>Fet</b>', 'A'.repeat(30), 'Tage', 'Tyra'];
 const TAG = /<b>Fett?<\/b>/;
 
 export function runMany(evenings = 100, seed = 1, only = Object.keys(DRIVERS)) {
@@ -74,6 +75,8 @@ function evening(id, drv, seed, report) {
     addDevice(room, token, `d${devices.length}`);
     apply(room, token, { t: 'choose', role, team });
     devices.push({ token, home: team });
+    // Hälften av lagen skriver in vilka de är. Namnen krockar ibland, och då är det samma person.
+    if (role === 'team' && chance(0.5)) for (let k = 0; k < 4; k++) if (chance(0.7)) apply(room, token, { t: 'person', name: chance(0.3) ? pick(PEOPLE) : `Nr ${devices.length}.${k}` }, false, now, rnd);
   };
   for (const t of room.teams) {
     if (chance(0.88)) join('team', t.id); // ett lag av åtta har ingen mobil
@@ -110,6 +113,10 @@ function evening(id, drv, seed, report) {
       }
       if (JSON.stringify(stage).includes('tok-') || JSON.stringify(hosted).includes('tok-')) fail('en mobils hemliga nyckel syns på en skärm', '');
       for (const v of drv.check(room, before, own, stage, phones)) fail(v.split(':')[0], v);
+      if (room.people.length > MAX_PEOPLE || new Set(room.people.map((p) => p.id)).size !== room.people.length) fail('sällskapet är för stort eller har dubbletter', room.people.length);
+      for (const p of room.people) if (p.team && !room.teams.some((t) => t.id === p.team)) fail('någon sitter i ett lag som inte finns', `${p.name}: ${p.team}`);
+      if (room.fun && !['end', 'hem', 'hemma'].includes(g.step)) fail('frågan om att spela igen är öppen mitt i ett spel', g.step);
+      for (const r of Object.values(room.ratings)) if (FUN.some((k) => !(r[k] >= 0))) fail('ett antal svar är fel', JSON.stringify(r));
       before = drv.snap(room);
       note(by);
       if (drawn !== g.step || report.sent % 5 === 0) {
@@ -123,7 +130,7 @@ function evening(id, drv, seed, report) {
         if (effect?.lights && !room.settings.ljus) fail('lamporna styrs fast de är avslagna', g.step);
         GAMES[id].picture?.(room);
         for (const [where, html] of pages) {
-          if (!where.includes('röst') && TAG.test(html)) fail('ett lagnamn blev HTML', where);
+          if (!where.includes('röst') && TAG.test(html)) fail('ett namn blev HTML', where);
           const odd = html.replace(/<[^>]*>/g, ' ').match(/.{0,40}(\bundefined\b|\bNaN\b|\[object).{0,40}/)?.[0];
           if (odd) fail(`${where} visar undefined, NaN eller ett objekt`, `${g.step}: ${odd}`);
         }
@@ -166,6 +173,12 @@ function evening(id, drv, seed, report) {
     junk() { send(pick(devices).token, drv.junk(pick)); },
     move() { send(pick(devices).token, pick([{ t: 'leave' }, { t: 'choose', role: 'team', team: pick(room.teams).id }, { t: 'choose', role: 'audience' }, { t: 'choose', role: 'judge' }, { t: 'choose', role: 'team', team: '__proto__' }])); },
     newPhone() { if (devices.length < 40) join(pick(['team', 'audience']), pick(room.teams).id); },
+    // Någon sätter sig, reser sig, byter namn eller tas bort, också mitt i ett spel.
+    people() {
+      const p = pick([...room.people, { id: 'finns-inte', name: 'X' }]);
+      const msg = pick([{ t: 'person', name: pick(PEOPLE) }, { t: 'person', id: p.id, name: pick(PEOPLE), fig: Math.floor(rnd() * 20) }, { t: 'seat', id: p.id, on: true }, { t: 'seat', id: p.id, on: false }, { t: 'fun', a: pick(FUN) }]);
+      if (chance(0.1)) admin({ t: 'personDel', id: p.id }); else send(pick(devices).token, msg);
+    },
     kick() { admin({ t: 'kick', device: room.devices[pick(devices).token]?.id }); },
     mistap() { admin({ t: 'next' }); if (chance(0.5)) admin({ t: 'next' }); },
     lobby() { admin(pick(LOBBY)); },
@@ -223,6 +236,21 @@ function evening(id, drv, seed, report) {
     }
     if (over(room)) report.rescued += 1;
     else fail('kvällen kom aldrig i mål', room[id].step);
+  }
+  // Spelet är slut: mobilerna svarar på om de vill spela igen, och ibland blir det en gång till.
+  if (room.phase === 'game' && over(room)) {
+    wait(0);
+    if (room[id].step === 'end' && !room.fun) fail('frågan om att spela igen öppnades inte', id);
+    if (room.fun && room[id].step === 'end') {
+      for (let k = 0; k < 6; k++) send(pick(devices).token, { t: 'fun', a: pick(FUN) });
+      const [asked, sum] = [funCount(room.fun), room.ratings[id]];
+      if (FUN.some((k) => sum[k] !== asked[k])) fail('svaren på frågan stämmer inte med summan', JSON.stringify([asked, sum]));
+      const last = chance(0.5) ? 'again' : 'toLobby';
+      before = null; // ställningen börjar om
+      if (admin({ t: last }) !== null) fail(`${last} gick inte när spelet var slut`, '');
+      if (room.fun || (last === 'again' ? room.phase !== 'game' || room[id].step === 'end' : room.phase !== 'lobby')) fail(`${last} lämnade spelet i fel läge`, room.phase);
+      note(last);
+    }
   }
   // Värden avslutar, och kvällens logg ska gå att sammanfatta hur den än gick.
   admin({ t: 'endGame' });

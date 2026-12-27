@@ -2,9 +2,9 @@
 // och de trängsta fallen med sex lag, långa lagnamn och syn från alla lag som tittar.
 // Lägena kommer ur den riktiga spellogiken, så sidorna ritar exakt det servern skulle skicka.
 
-import { addDevice, tick, viewFor } from '../../server/room.js';
+import { addDevice, atEnd, tick, viewFor } from '../../server/room.js';
 import { TASKS, taskById, phrase } from '../../games/syna/tasks.js';
-import { setup, seeded } from '../../test/helpers.js';
+import { setup as empty, seeded } from '../../test/helpers.js';
 import { platsQuestion, adultLadder, drawable } from '../../games/slutstation/game.js';
 import { RESMAL } from '../../games/slutstation/resmal.js';
 import { insertAt } from '../../games/latlinjen/game.js';
@@ -16,9 +16,24 @@ import { STEG } from '../../public/foto.js';
 const LONG = ['Mormors gänget', 'Kusinerna Berg', 'Farfars pojkar', 'Tomtenissarna', 'Glöggmästarna', 'Pepparkakorna'];
 const cases = [];
 
+// Sällskapet: fem i laget när lagen är två, tre när de är fler, med namn så långa som de får vara. Var tredje har ett
+// foto. Laget längst ner i listan har inte sagt vilka de är, om lagen är fler än två.
+const NAMES = ['Farmor Inger', 'Signe', 'Kusin Viggo', 'Bo', 'Yasmin', 'Mormor Elsa', 'Oskar', 'Karl-Johan', 'Tage', 'Tyra', 'Alexander', 'Nils', 'Greta', 'Wilhelmina', 'Lo', 'Siv'];
+export function seatPeople(room) {
+  const each = room.teams.length > 2 ? 3 : 5;
+  const teams = room.teams.length > 2 ? room.teams.slice(0, -1) : room.teams;
+  room.people = teams.flatMap((t, i) => Array.from({ length: each }, (_, k) => ({ id: `p${i}${k}`, name: NAMES[(i * each + k) % NAMES.length], fig: i * 3 + k, pic: k % 3 === 2 ? 1 : 0, team: t.id, dev: null, seen: 0 })));
+}
+function setup(...args) {
+  const g = empty(...args);
+  seatPeople(g.room);
+  return g;
+}
+
 // Storbild, värd, ett lag och publiken. Spelen har dessutom egna roller som ser något annat.
 function snap(g, name) {
   const { room, clock } = g;
+  if (atEnd(room) && !room.fun) { tick(room, clock.now, g.rng); g.as(room.teams[0].id, { t: 'fun', a: 'yes' }); } // frågan om en gång till
   const online = new Set(Object.keys(room.devices));
   const as = (id) => viewFor(room, `tok-${id}`, 'player', online);
   const phones = { publik: viewFor(room, 'tok-aud', 'player', online), lag: as(room.teams[0].id) };
@@ -81,6 +96,8 @@ function nummer(g, id, look, { value, made = false, called = true, at = 0.4 } = 
     if (s.step === 'vote') look('vote-en');
     for (const w of ids.slice(3)) g.as(w, { t: 'believe', yes: false });
   }
+  // En, två eller fyra går upp på scenen. Ju fler lag, desto fler ansikten.
+  g.room.people.filter((p) => p.team === ids[1]).slice(0, { 2: 1, 4: 2 }[ids.length] ?? 4).forEach((p) => g.as(ids[1], { t: 'star', id: p.id }));
   look('ready');
   g.as(ids[1], { t: 'go' });
   g.clock.add(1100);
@@ -262,7 +279,8 @@ for (const teams of [2, 6]) {
       g.admin({ t: 'next' });
       for (let k = 0; k < drawers; k++) {
         show(`väntar${k + 1}`);
-        for (const id of all) g.as(id, { t: 'open' });
+        // De i sällskapet turas om att rita. Laget som inte har sagt vilka de är öppnar bilden utan namn.
+        for (const id of all) { const folk = g.room.people.filter((p) => p.team === id.replace(/2$/, '')); g.as(id, { t: 'open', ...(folk.length ? { person: folk[(k + (id.endsWith('2') ? 2 : 0)) % folk.length].id } : {}) }); }
         g.clock.add(1500);
         if (k < 2) show(`tittar${k + 1}`);
         g.clock.add(3500);
@@ -426,7 +444,7 @@ for (const teams of [2, 6]) {
   // Värden har lagt upp foton till den andra och den tredje resan, en vuxenresa och en barnresa. Då står
   // fotot bredvid ledtråden och fyller ankomsten. De två andra resorna ritas utan foto.
   // Upphovsmannen är så lång som servern tar emot, 80 tecken: raden under fotot ska rymmas ändå.
-  for (const n of [2, 3]) g.admin({ t: 'foto', key: `jul2026-${n}`, by: 'Matti&Keti; Lorenz.King at Giessen.university.de och Anna-Karin Andersson-Lindqvist', licens: 'CC BY-SA 4.0' });
+  for (const n of [2, 3]) g.admin({ t: 'foto', key: `jul2026-${n}`, by: 'Matti&Keti; Lorenz.King at Giessen.university.de och Karl-Johan Andersson-Lindqvist', licens: 'CC BY-SA 4.0' });
   g.admin({ t: 'start' });
   const s = g.room.slutstation;
   const ids = g.room.teams.map((t) => t.id);
@@ -707,6 +725,33 @@ for (const long of [false, true]) {
 const lobby = setup(6, 5);
 longNames(lobby);
 
+// Foajén: två till sex lag, tom och full, med röster, medan röstningen stänger, när lotten avgör och när spelet är valt.
+const foajeer = [];
+for (let n = 2; n <= 6; n++) {
+  const g = setup(n, 5);
+  if (n > 2) longNames(g);
+  const online = new Set(Object.keys(g.room.devices));
+  const look = (name, who = online) => foajeer.push({ name: `foajén-${n}-${name}`, now: g.clock.now, stage: viewFor(g.room, null, 'stage', who), phones: { lag: viewFor(g.room, `tok-${g.room.teams[0].id}`, 'player', who), publik: viewFor(g.room, 'tok-aud', 'player', who), ny: { ...viewFor(g.room, 'tok-ny', 'player', who), me: { id: 'ny', role: null, team: null, name: '' } } } });
+  look('tom', new Set());
+  look('full');
+  const games = ['kludd', 'latlinjen', 'syna', 'grottan', 'rummet', 'slutstation'];
+  g.room.teams.forEach((t, i) => g.as(t.id, { t: 'vote', game: games[i % 2] }));
+  g.as('aud', { t: 'vote', game: games[n % 2 ? 1 : 0] });
+  look('röster');
+  g.admin({ t: 'voteClose' });
+  g.clock.add(2000);
+  look('stänger');
+  g.room.vote.votes = { 'dev-rod': 'kludd', 'dev-bla': 'slutstation' };
+  g.clock.add(9000);
+  tick(g.room, g.clock.now, g.rng);
+  g.clock.add(1200);
+  look('lotten');
+  g.clock.add(6000);
+  look('valt');
+  // Varje spels affisch och rad stor på väggen.
+  if (n === 2 || n === 6) for (const id of games) { g.admin({ t: 'setGame', game: id }); g.admin({ t: 'voteReset' }); look(`spel-${id}`); }
+}
+
 // Bredderna som fotona till kvällens program ska få i sina fem suddiga versioner, resa för resa.
 const fotosteg = PROGRAM.jul2026.resor.map((r) => r.foto?.steg ?? STEG);
-process.stdout.write(JSON.stringify({ lobby: lobby.room, cases, fotosteg }));
+process.stdout.write(JSON.stringify({ lobby: lobby.room, cases, foajeer, fotosteg }));

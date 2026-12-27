@@ -41,3 +41,13 @@ export function ranking(room, scores) {
   rows.forEach((r, i) => { r.place = i && rows[i - 1].score === r.score ? rows[i - 1].place : i + 1; });
   return rows;
 }
+
+// De i sällskapet som sitter i laget ikväll. Tomt om laget inte har sagt vilka de är.
+export const seatedIn = (room, team) => (room.people ?? []).filter((p) => p.team === team);
+
+// Till händelseloggen: ett tal med svenskt decimalkomma, och en tabell i ren text där spalterna står rakt.
+export const num = (v) => String(Math.round(v * 10) / 10).replace('.', ',');
+export function table(rows) {
+  const width = rows[0].map((_, i) => Math.max(...rows.map((r) => String(r[i] ?? '').length)));
+  return rows.map((r) => r.map((c, i) => String(c ?? '').padEnd(width[i])).join('  ').trimEnd()).join('\n');
+}

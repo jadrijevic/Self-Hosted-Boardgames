@@ -19,13 +19,17 @@ export const MAX_TEAMS = TEAM_PRESETS.length;
 export const FOTO_KEY = /^[a-z0-9][a-z0-9-]{0,39}$/;
 export const VOTE_MS = 10_000; // nedräkningen när värden stänger omröstningen
 export const PROV_MS = 6000; // så länge provet av ljud och lampor varar
-export const WHEEL_MS = 4500; // lyckohjulet när flera spel fick lika många röster
+export const WHEEL_MS = 4500; // lottningen när flera spel fick lika många röster
+export const MAX_PEOPLE = 40; // så många minns servern i sällskapet
+export const FIGURES = 16; // figurerna ur Kludd som den utan foto kan välja bland
+export const NIGHT_MS = 8 * 3600_000; // efter så lång tystnad är det en ny kväll, och alla väljer lag på nytt
+export const OVER_MS = 3600_000; // ett spel som är slut och lämnat går tillbaka till foajén
 
 // Omröstningen i lobbyn: en röst per mobil, på enhetens publika id. Värden stänger den.
 const freshVote = () => ({ votes: {}, endsAt: null, result: null });
 
-export function newRoom(teamCount = 4) {
-  const n = Math.min(MAX_TEAMS, Math.max(MIN_TEAMS, Math.trunc(Number(teamCount)) || 4));
+export function newRoom(teamCount = MIN_TEAMS) {
+  const n = Math.min(MAX_TEAMS, Math.max(MIN_TEAMS, Math.trunc(Number(teamCount)) || MIN_TEAMS));
   return {
     v: 0,
     game: DEFAULT_GAME,
@@ -45,6 +49,12 @@ export function newRoom(teamCount = 4) {
     // online: enheterna som är anslutna just nu, på sina publika id. Servern håller den aktuell, och utan server saknas den.
     // heard: Låtlinjens låtbok, låtarna i den ordning de spelades. Servern fyller den ur loggen första gången.
     vote: freshVote(), // omröstningen om nästa spel
+    // Sällskapet: de som brukar vara med, { id, name, fig, pic, team, dev, seen }. fig är en figur ur Kludd, pic är när
+    // fotot togs (0 utan foto), team är laget ikväll och dev mobilen som satte dem där. Följer med mellan kvällarna.
+    people: [],
+    // Frågan efter varje spel: vill ni spela det igen? ratings är summan per spel, { starts, ends, yes, maybe, no }.
+    fun: null, // svaren efter spelet som just är slut: { game, votes: { mobil: 'yes' | 'maybe' | 'no' } }
+    ratings: {},
     hemresor: [], // familjens egna resmål till hemresan i Slutstation. Följer med mellan kvällarna.
     foton: {}, // foton som värden har lagt upp på servern: nyckel -> { v, by, licens }. Följer med mellan kvällarna.
   };
@@ -83,11 +93,14 @@ export function normalize(room) {
   room.travelled ??= []; // resedagboken i Slutstation
   room.spelat ??= {}; // det som har varit framme i Syna och de andra spelen, senast sist (games/kit.js)
   room.vote ??= freshVote(); // omröstningen om nästa spel
+  room.people = (Array.isArray(room.people) ? room.people : []).filter((p) => p && typeof p.id === 'string' && typeof p.name === 'string'); // sällskapet
+  room.ratings ??= {}; // hur många som vill spela igen, per spel
+  room.fun ??= null;
   // Ett spel som inte finns längre, eller ett läge från före valet av spel, får förvalt spel.
   if (!Object.hasOwn(GAMES, room.game)) { room.phase = 'lobby'; room.game = DEFAULT_GAME; }
-  if (room.syna && room.syna.v !== 2) room.syna = null; // Syna från före auktionen går inte att spela vidare
+  if (room.syna && room.syna.v !== 3) room.syna = null; // ett spel som sparats i en äldre form går inte att spela vidare
   if (room.rummet && room.rummet.v !== 2) room.rummet = null; // och inte Rummet svarar från före seriestilen
-  if (room.kludd && room.kludd.v !== 1) room.kludd = null;
+  if (room.kludd && room.kludd.v !== 2) room.kludd = null; // Kludd från före ansiktena
   if (room.phase !== 'game' || !room[room.game]) room.phase = 'lobby';
   if (room.phase !== 'game') room.paus = null;
   return room;
@@ -117,13 +130,54 @@ function resume(room, now) {
   room.paus = null;
 }
 
-function unseat(dev) {
+// Mobilen lämnar sin plats, och de som satte sig med den följer med. Väljer den ett nytt lag sitter de där.
+function unseat(room, dev) {
+  const folk = room.people.filter((p) => p.team && p.dev === dev.id);
+  if (folk.length) dev.folk = folk.map((p) => p.id);
+  for (const p of folk) p.team = null;
   dev.role = null;
   dev.team = null;
 }
 
+// Ett spel är slut när ställningen visas. Då går det att spela en gång till eller gå tillbaka till foajén
+// direkt från surfplattan, och mobilerna får frågan om de vill spela igen.
+export const atEnd = (room) => room.phase === 'game' && room[room.game]?.step === 'end' && !room.paus;
+export const FUN = ['yes', 'maybe', 'no'];
+const rating = (room, game) => (room.ratings[game] ??= { starts: 0, ends: 0, yes: 0, maybe: 0, no: 0 });
+// Första gången spelet står på slutet öppnas frågan, och spelet räknas som spelat till slut.
+function opened(room) {
+  if (!atEnd(room) || room.fun) return false;
+  const told = GAMES[room.game].told?.(room) ?? null; // spelet har redan ställt frågan
+  room.fun = { game: room.game, votes: {}, told };
+  const r = rating(room, room.game);
+  r.ends += 1;
+  for (const k of FUN) r[k] += told?.[k] ?? 0;
+  return true;
+}
+export const funCount = (fun) => Object.fromEntries(FUN.map((k) => [k, (fun?.told?.[k] ?? 0) + Object.values(fun?.votes ?? {}).filter((v) => v === k).length]));
+
+// Den i sällskapet som ett meddelande gäller, om mobilen får ändra på den: värden får alla, ett lag får sina egna
+// och dem som inte sitter i något lag ikväll.
+function person(room, dev, isAdmin, id) {
+  const p = room.people.find((x) => x.id === id);
+  if (!p) return { err: 'personen finns inte' };
+  if (!isAdmin && !(dev?.role === 'team' && (!p.team || p.team === dev.team))) return { err: `${p.name} sitter i ett annat lag` };
+  return { p };
+}
+
+// Alla väljer lag på nytt. Sällskapet finns kvar, men ingen sitter någonstans.
+function everyoneUp(room) {
+  for (const d of Object.values(room.devices)) { unseat(room, d); delete d.folk; }
+  for (const p of room.people) p.team = null;
+}
+
 // Tar emot en avsikt från en enhet. Returnerar null om den gick igenom, annars en feltext.
 export function apply(room, token, msg, isAdmin = false, now = Date.now(), rng = Math.random) {
+  const err = handle(room, token, msg, isAdmin, now, rng);
+  if (!err) room.touched = now; // när någon senast gjorde något
+  return err;
+}
+function handle(room, token, msg, isAdmin, now, rng) {
   if (!msg || typeof msg !== 'object') return 'okänt meddelande';
   const dev = token ? room.devices[token] : null;
   switch (msg?.t) {
@@ -133,8 +187,13 @@ export function apply(room, token, msg, isAdmin = false, now = Date.now(), rng =
       if (msg.role === 'team' && !room.teams.some((t) => t.id === msg.team)) return 'okänt lag';
       const locked = seatLocked(room, dev, msg);
       if (locked) return locked;
+      unseat(room, dev);
       dev.role = msg.role;
       dev.team = msg.role === 'team' ? msg.team : null;
+      if (dev.team) {
+        for (const p of room.people) if (!p.team && dev.folk?.includes(p.id)) Object.assign(p, { team: dev.team, seen: now });
+        delete dev.folk;
+      }
       if (msg.name !== undefined) dev.name = clean(msg.name, 20);
       return null;
     }
@@ -142,7 +201,7 @@ export function apply(room, token, msg, isAdmin = false, now = Date.now(), rng =
       if (!dev) return 'okänd enhet';
       const locked = seatLocked(room, dev, msg);
       if (locked) return locked;
-      unseat(dev);
+      unseat(room, dev);
       return null;
     }
     case 'setTeamCount': {
@@ -156,7 +215,8 @@ export function apply(room, token, msg, isAdmin = false, now = Date.now(), rng =
       }
       while (room.teams.length > n) {
         const gone = room.teams.pop();
-        for (const d of Object.values(room.devices)) if (d.team === gone.id) unseat(d);
+        for (const d of Object.values(room.devices)) if (d.team === gone.id) unseat(room, d);
+        for (const p of room.people) if (p.team === gone.id) p.team = null;
       }
       return null;
     }
@@ -178,7 +238,7 @@ export function apply(room, token, msg, isAdmin = false, now = Date.now(), rng =
       if (!isAdmin) return 'bara värden får göra det';
       const target = Object.values(room.devices).find((d) => d.id === msg.device);
       if (!target) return 'okänd enhet';
-      unseat(target);
+      unseat(room, target);
       return null;
     }
     case 'vote': {
@@ -208,8 +268,83 @@ export function apply(room, token, msg, isAdmin = false, now = Date.now(), rng =
       room.phase = 'lobby';
       room.paus = null;
       room[room.game] = null;
-      for (const d of Object.values(room.devices)) unseat(d);
+      room.fun = null;
+      everyoneUp(room);
       return null;
+    }
+    // Sällskapet. En ny person får namn och figur och hamnar i mobilens lag. Med id ändras den som redan finns.
+    case 'person': {
+      if (!isAdmin && dev?.role !== 'team') return 'välj lag först';
+      const name = clean(msg.name, 12);
+      if (!name) return 'skriv ett namn';
+      const fig = Number.isInteger(msg.fig) && msg.fig >= 0 && msg.fig < FIGURES ? msg.fig : null;
+      if (msg.id !== undefined) {
+        const { p, err } = person(room, dev, isAdmin, msg.id);
+        if (err) return err;
+        if (room.people.some((x) => x !== p && x.name.toLowerCase() === name.toLowerCase())) return `${name} finns redan`;
+        p.name = name;
+        if (fig != null) p.fig = fig;
+        return null;
+      }
+      if (isAdmin && !dev) return 'nya läggs till från lagets mobil';
+      const old = room.people.find((x) => x.name.toLowerCase() === name.toLowerCase());
+      // Samma namn en gång till är samma person, som sätter sig igen.
+      if (old && old.team && old.team !== dev.team) return `${old.name} sitter i ett annat lag`;
+      if (old) { Object.assign(old, { team: dev.team, dev: dev.id, seen: now }); return null; }
+      if (room.people.length >= MAX_PEOPLE) {
+        // Den som har varit borta längst får ge plats.
+        const away = room.people.filter((x) => !x.team).sort((a, b) => (a.seen ?? 0) - (b.seen ?? 0))[0];
+        if (!away) return 'sällskapet är fullt';
+        room.people.splice(room.people.indexOf(away), 1);
+      }
+      room.people.push({ id: `p${Math.floor(rng() * 36 ** 4).toString(36)}${now.toString(36)}`.slice(0, 14), name, fig: fig ?? Math.floor(rng() * FIGURES), pic: 0, team: dev.team, dev: dev.id, seen: now });
+      return null;
+    }
+    case 'seat': {
+      if (!isAdmin && dev?.role !== 'team') return 'välj lag först';
+      const { p, err } = person(room, dev, isAdmin, msg.id);
+      if (err) return err;
+      if (msg.on && !dev) return 'laget sätter sig från sin egen mobil';
+      Object.assign(p, msg.on ? { team: dev.team, dev: dev.id, seen: now } : { team: null });
+      return null;
+    }
+    case 'personDel': {
+      if (!isAdmin) return 'bara värden får ta bort någon';
+      const i = room.people.findIndex((x) => x.id === msg.id);
+      if (i < 0) return 'personen finns inte';
+      room.people.splice(i, 1);
+      return null;
+    }
+    // Ett foto är sparat (server.js). Det säger servern själv.
+    case 'facePic': {
+      if (!isAdmin) return 'bara servern säger det';
+      const p = room.people.find((x) => x.id === msg.id);
+      if (!p) return 'personen finns inte';
+      p.pic = now;
+      return null;
+    }
+    // Efter spelet: vill ni spela det igen? Ett svar per mobil, och det går att ändra sig.
+    case 'fun': {
+      if (!dev?.role) return 'välj lag först';
+      if (!room.fun) return 'frågan är stängd';
+      if (room.fun.told) return 'rummet har redan svarat';
+      if (!FUN.includes(msg.a)) return 'okänt svar';
+      const r = rating(room, room.fun.game);
+      const old = room.fun.votes[dev.id];
+      if (old) r[old] -= 1;
+      room.fun.votes[dev.id] = msg.a;
+      r[msg.a] += 1;
+      return null;
+    }
+    // När spelet är slut: samma spel en gång till, med samma lag, eller tillbaka till foajén.
+    case 'again':
+    case 'toLobby': {
+      if (!isAdmin) return 'tryck på surfplattan';
+      if (!atEnd(room)) return 'spelet är inte slut än';
+      room.phase = 'lobby';
+      room[room.game] = null;
+      room.fun = null;
+      return msg.t === 'again' ? handle(room, null, { t: 'start' }, true, now, rng) : null;
     }
     case 'setPlats':
     case 'setKonduktor':
@@ -356,6 +491,8 @@ export function apply(room, token, msg, isAdmin = false, now = Date.now(), rng =
       const err = GAMES[room.game].start(room, now, rng);
       if (!err) {
         room.vote = freshVote(); // nästa omröstning börjar från noll
+        room.fun = null;
+        rating(room, room.game).starts += 1;
         room.prov = null; // provet av ljud och lampor är slut när spelet tar över dem
       }
       return err;
@@ -366,6 +503,7 @@ export function apply(room, token, msg, isAdmin = false, now = Date.now(), rng =
       room.phase = 'lobby';
       room[room.game] = null;
       room.paus = null;
+      room.fun = null;
       return null;
     }
     default:
@@ -396,7 +534,10 @@ export function viewFor(room, token, kind, online = new Set(), skarm = null) {
     settings: room.settings,
     games: GAME_LIST,
     paus: room.paus ? { at: room.paus.at } : null,
+    people: room.people.filter((p) => p.team || room.phase === 'lobby').map((p) => ({ id: p.id, name: p.name, fig: p.fig, pic: p.pic, team: p.team, ...(me && p.team && p.dev === me.id ? { mine: true } : {}) })),
   };
+  if (atEnd(room) && room.fun) view.fun = { ...funCount(room.fun), told: Boolean(room.fun.told), mine: me ? room.fun.votes[me.id] ?? null : null, of: entries.filter(([tok, d]) => d.role && online.has(tok)).length };
+  if (room.phase === 'lobby') view.ratings = room.ratings;
   if (kind === 'stage') view.ljud = { jag: skarm != null && room.ljudskarm === skarm, finns: Boolean(room.ljudskarm) };
   if (room.phase === 'game') {
     view[room.game] = GAMES[room.game].view(room, { device: me, isAdmin: kind === 'admin', stage: kind === 'stage' });
@@ -440,7 +581,11 @@ export function prune(room, online = new Set()) {
 
 // Låter spelet som pågår sköta sin klocka. Returnerar true om läget ändrades.
 export function tick(room, now = Date.now(), rng = Math.random) {
+  if (opened(room)) return true;
+  const still = room.touched ? now - room.touched : 0;
+  if (still > OVER_MS && atEnd(room)) { handle(room, null, { t: 'toLobby' }, true, now, rng); return true; }
   if (room.phase === 'lobby') {
+    if (still > NIGHT_MS) { everyoneUp(room); room.vote = freshVote(); room.touched = null; return true; }
     const klar = room.prov != null && now - room.prov > PROV_MS;
     if (klar) room.prov = null;
     return decideVote(room, now, rng) || klar;

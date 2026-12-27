@@ -8,14 +8,14 @@ import { TASKS } from '../games/syna/tasks.js';
 import { seeded } from './helpers.js';
 
 // Alla spels meddelandetyper och några till. Varje spel får också de andras.
-const TYPES = ['next', 'endGame', 'start', 'reset', 'hello', 'ping', 'setGame', 'choose', 'leave', 'kick', 'renameTeam', 'setTeamCount', 'vote', 'voteClose', 'voteReset', 'paus', 'paus', 'provaHus', 'ljudskarm', 'setLjus', 'setLjusrum', 'setHogtalare', 'setKonduktor', 'setLage', 'lok',
+const TYPES = ['person', 'person', 'seat', 'personDel', 'facePic', 'fun', 'again', 'toLobby', 'star', 'next', 'endGame', 'start', 'reset', 'hello', 'ping', 'setGame', 'choose', 'leave', 'kick', 'renameTeam', 'setTeamCount', 'vote', 'voteClose', 'voteReset', 'paus', 'paus', 'provaHus', 'ljudskarm', 'setLjus', 'setLjusrum', 'setHogtalare', 'setKonduktor', 'setLage', 'lok',
   'card', 'raise', 'call', 'believe', 'go', 'count', 'check', 'broke', 'correct', 'skip', 'verdict', 'redeal',
   'stay', 'home', 'guess', 'people', 'who', 'redo', 'swap', 'answer', 'stroke', 'undo', 'clear', 'done', 'open', 'blot', 'heart', 'drawers',
   'pick', 'brake', 'pause', 'setResor', 'svar', 'klar', 'setPlats', 'ljud', 'foto', 'fotoBort', 'hemsvar', 'hemresaAdd', 'hemresaDel', 'setHemresa', 'setProgram',
   'place', 'artist', 'buy', 'lock', 'replay', 'setMal', 'steal', 'pass', 'setSteal', 'setKort', 'setTempo', 'more', 'bank',
   'okänd', undefined, null, 5, {}, '__proto__', 'constructor', 'toString'];
-const KEYS = ['paper', 'cat', 'c', 'more', 'kort', 'tempo', 'team', 'value', 'points', 'part', 'word', 'option', 'count', 'game', 'role', 'on', 'id', 'n', 'lat', 'lon', 'year', 'slot', 'name', 'pick', 'key', 'by', 'd', 'i', 'w', 'yes', 'made', 'lage', 'device', 'target', 'kind', 'pin', 'token', '__proto__', 'constructor'];
-const ODD = [undefined, null, 0, -1, 1, 2, 3, 7, 1e9, -1e9, NaN, Infinity, 0.5, '', 'x', 'rod', 'bla', 'gron', 'team', 'audience', 'judge', 'flip', 'lika', 'hand', 'who:rod', '__proto__', 'constructor', 'hasOwnProperty', [], [1], {}, { a: 1 }, [[1, 2, 3]], [[0, 0, 1000, 1000]], true, false, 'foton', 'hets', 'barn', 'ko', 'nose', 'rod-0', 'drawers:4', 'a'.repeat(5000), '<script>', 'dev-rod'];
+const KEYS = ['person', 'fig', 'a', 'paper', 'cat', 'c', 'more', 'kort', 'tempo', 'team', 'value', 'points', 'part', 'word', 'option', 'count', 'game', 'role', 'on', 'id', 'n', 'lat', 'lon', 'year', 'slot', 'name', 'pick', 'key', 'by', 'd', 'i', 'w', 'yes', 'made', 'lage', 'device', 'target', 'kind', 'pin', 'token', '__proto__', 'constructor'];
+const ODD = ['yes', undefined, null, 0, -1, 1, 2, 3, 7, 1e9, -1e9, NaN, Infinity, 0.5, '', 'x', 'rod', 'bla', 'gron', 'team', 'audience', 'judge', 'flip', 'lika', 'hand', 'who:rod', '__proto__', 'constructor', 'hasOwnProperty', [], [1], {}, { a: 1 }, [[1, 2, 3]], [[0, 0, 1000, 1000]], true, false, 'foton', 'hets', 'barn', 'ko', 'nose', 'rod-0', 'drawers:4', 'a'.repeat(5000), '<script>', 'dev-rod'];
 
 // Som meddelandet ser ut efter JSON över nätet. Servern släpper bara igenom objekt.
 const wire = (value) => { const json = JSON.stringify(value); return json === undefined ? undefined : JSON.parse(json); };
@@ -34,7 +34,7 @@ function evening(id, game, rnd, steps) {
   const pick = (list) => list[Math.floor(rnd() * list.length)];
   // Vartannat spel får löpa hela vägen: värden trycker oftare på Nästa, och ingen nollställer eller avslutar.
   const deep = game % 2 === 0;
-  const types = deep ? TYPES.filter((t) => t !== 'reset' && t !== 'endGame') : TYPES;
+  const types = deep ? TYPES.filter((t) => !['reset', 'endGame', 'toLobby'].includes(t)) : TYPES;
   const room = newRoom(2 + Math.floor(rnd() * 5));
   const tokens = room.teams.map((t) => {
     addDevice(room, `tok-${t.id}`, `dev-${t.id}`);
@@ -44,6 +44,7 @@ function evening(id, game, rnd, steps) {
   addDevice(room, 'tok-aud', 'dev-aud');
   apply(room, 'tok-aud', { t: 'choose', role: 'audience' });
   tokens.push('tok-aud');
+  for (const t of tokens) for (const name of ['A', 'B', 'C']) if (rnd() < 0.6) apply(room, t, { t: 'person', name: `${t.slice(4)} ${name}` });
   const set = (msg) => apply(room, null, msg, true);
   set({ t: 'setGame', game: id });
   // Var tredje kväll i Slutstation med kvällens program, så att bildfrågan och talfrågan också får konstiga svar.
@@ -66,6 +67,7 @@ function evening(id, game, rnd, steps) {
   for (let i = 0; i < 400; i++) {
     const odd = { t: pick(types) };
     for (let k = 0; k < 3; k++) if (rnd() < 0.7) odd[pick(KEYS)] = pick(ODD);
+    if (rnd() < 0.2 && room.people.length) odd[pick(['id', 'person'])] = pick(room.people).id; // någon som finns
     const real = deep && REAL[id] && rnd() < 0.5;
     const msg = wire(real ? pick(REAL[id]) : deep && rnd() < 0.3 ? { t: 'next' } : rnd() < 0.03 ? pick(ODD) : odd);
     const isAdmin = !real && rnd() < (deep ? 0.6 : 0.4);

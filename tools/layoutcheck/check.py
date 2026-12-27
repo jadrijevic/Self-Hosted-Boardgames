@@ -6,9 +6,11 @@ Ritar varje läge från states.js på storbilden, mobilen och värdsidan och mä
   ingen text är mindre än 3,5 % av bildhöjden (i 16:9 och 16:10, och på surfplattor liggande och stående,
   där gränsen följer enheten --u i style.css)
 - skyltar och paneler märkta data-solo ligger inte över varandra
-- lobbyn på storbilden: samma mått med wifi-kod och utan, med sex lag och med fyra, och hur breda koderna blir
+- foajén på storbilden och i mobilen: två till sex lag, tom och full, med och utan wifi-kod, i omröstningen, lottningen
+  och när spelet är valt, och hur breda koderna blir
 - mobilen, värdsidan och startsidan: ingenting sticker ut i sidled
-- länkarna mellan sidorna: storbilden och startsidan öppnar värdsidan i ett eget fönster
+- länkarna på startsidan: storbilden och värdsidan öppnas i egna fönster
+- foajén med fingret: välja affisch och antal lag, sätta sig i laget med namn och foto, rösta, räkna och starta
 - värdsidans knappar: att ångra kräver två tryck, och ett tryck på något annat avbryter
 - alla sidor: typsnittet som följer med appen är laddat, så att måtten gäller på alla skärmar
 - fotona till kvällens program: knappen i lobbyn hämtar dem (från ett låtsat Wikimedia Commons), webbläsaren
@@ -75,7 +77,7 @@ MEASURE = """
     // Det som ligger inuti en SVG (kartor, fönster) klipps av bilden själv och mäts inte för sig.
     if (el.ownerSVGElement) continue;
     const r = el.getBoundingClientRect();
-    if (!r.width || !r.height) continue;
+    if (!r.width || !r.height || (r.width <= 1 && r.height <= 1)) continue; // det sista: filväljaren som göms bakom sin knapp
     const name = '.' + String(el.getAttribute('class') || el.tagName).trim().split(' ').join('.');
     // En ruta märkt data-clip klipper sitt innehåll (landskapet i Slutstation, där lagren är bredare
     // än bilden och glider förbi). Rutan själv ska rymmas. Det som ligger i den mäts bara på textens storlek.
@@ -88,7 +90,8 @@ MEASURE = """
       margin = Math.min(margin, r.top, vh - r.bottom);
       if (r.top < -0.5 || r.bottom > vh + 0.5) bad.add(name + ': utanför bilden i höjdled');
     }
-    const text = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
+    // Titeln på en affisch hör till bilden (data-bild): på de små affischerna känns den igen, den behöver inte läsas.
+    const text = !el.closest('[data-bild]') && [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
     // Värdens egna knappar på storbilden får vara mindre.
     if (text && !el.classList.contains('ctl') && parseFloat(getComputedStyle(el).fontSize) < min) bad.add(name + ': text under 3,5 % av bildhöjden');
   }
@@ -169,10 +172,15 @@ async ({ state, now }) => {
   document.body.classList.add('ingame');
   const game = document.getElementById('game');
   game.hidden = false;
+  document.getElementById('lobby').innerHTML = '';
   game.innerHTML = m.stage(state, now);
   game.querySelectorAll('[data-ends]').forEach((el) => el.removeAttribute('data-ends'));
+  // När spelet är slut ligger raden med frågan och knapparna längst ner, och spelets slutbild ska rymmas ovanför.
+  const slut = document.getElementById('slut');
+  slut.innerHTML = (await import('/slut.js')).slutrad(state);
+  document.body.classList.toggle('slut', Boolean(state.fun));
   await document.fonts.ready;
-  return (%s)(game, true);
+  return (%s)(state.fun ? document.body : game, true);
 }
 """ % MEASURE
 
@@ -181,22 +189,44 @@ async ({ state, now, host }) => {
   const m = await (await import('/common.js')).loadGame(state.game);
   document.body.dataset.spel = state.game;
   document.body.classList.toggle('ingame', !host);
+  document.body.classList.remove('foaje');
   const app = document.getElementById('app');
   app.innerHTML = host
     ? '<h1>Värd</h1>' + m.admin(state, now, false)
-    : m.player(state, now) + '<button class="link" data-do="leave">Byt lag eller roll</button>';
+    : m.player(state, now) + '<button class="link" data-do="leave">Byt lag eller roll</button>' + (await import('/slut.js')).slutfraga(state);
   app.querySelectorAll('[data-ends]').forEach((el) => el.removeAttribute('data-ends'));
   await document.fonts.ready;
   return (%s)(app, false);
 }
 """ % MEASURE
 
-LOBBY = """
-() => {
-  const res = (%s)(document.body, true);
+FOYER = """
+async ({ state, now, net }) => {
+  const { foaje } = await import('/foaje.js');
+  const lobby = document.getElementById('lobby');
+  document.body.classList.remove('ingame', 'slut');
+  document.getElementById('game').hidden = true;
+  document.getElementById('slut').innerHTML = '';
+  lobby.innerHTML = foaje(state, now, net);
+  lobby.querySelectorAll('[data-ends]').forEach((el) => el.removeAttribute('data-ends'));
+  await document.fonts.ready;
+  const res = (%s)(lobby, true);
   // Kodernas bredd avgör hur långt ifrån de går att skanna.
-  res.codes = [...document.querySelectorAll('.join img')].filter((i) => i.offsetWidth).map((i) => Math.round((i.offsetWidth / innerWidth) * 1000) / 10);
+  res.codes = [...lobby.querySelectorAll('.fo-kod img')].map((i) => Math.round((i.offsetWidth / innerWidth) * 1000) / 10);
   return res;
+}
+""" % MEASURE
+
+FOYER_PHONE = """
+async ({ state, now }) => {
+  const { foajeMobil, valjLag } = await import('/sallskap.js');
+  const app = document.getElementById('app');
+  document.body.classList.remove('ingame');
+  document.body.classList.add('foaje');
+  app.innerHTML = state.me.role ? foajeMobil(state, now) : valjLag(state);
+  app.querySelectorAll('[data-ends]').forEach((el) => el.removeAttribute('data-ends'));
+  await document.fonts.ready;
+  return (%s)(app, false);
 }
 """ % MEASURE
 
@@ -245,6 +275,7 @@ def opener(browser, errors):
         page.on("pageerror", lambda e: errors.append(f"{path}: {e}"))
         if not wifi:
             page.route("**/wifi", lambda route: route.fulfill(json={"ssid": None}))
+        page.route("**/ansikte/*", lambda route: route.fulfill(content_type="image/svg+xml", body=PORTRAIT) if route.request.method == "GET" and "v=1" in route.request.url[-4:] else route.continue_())
         page.route("**/bild/nu*", lambda route: route.fulfill(content_type="image/svg+xml", body=PHOTO))
         page.route("**/foto/nu/*", lambda route: route.fulfill(content_type="image/svg+xml", body=PHOTO))
         page.route("**/fotolinjen/*", lambda route: route.fulfill(content_type="image/svg+xml", body=PORTRAIT if "/hog" in route.request.url else PHOTO))
@@ -258,13 +289,28 @@ def opener(browser, errors):
 
 # En del av kontrollen: alla lägen i en skärmstorlek, på storbilden eller på mobilen och värdsidan.
 def part(kind, w, h, statefile):
-    cases = json.loads(pathlib.Path(statefile).read_text())
+    data = json.loads(pathlib.Path(statefile).read_text())
+    cases, foyers = data["cases"], data["foajeer"]
     size, failures, tightest, tall, errors = f"{w}x{h}", [], {}, {}, []
+    lobby, codes = {}, {}
     with sync_playwright() as p:
         browser = p.chromium.launch(executable_path=os.environ.get("CHROME") or None, args=["--no-sandbox"])
         open_page = opener(browser, errors)
         if kind == "stage":
-            page = open_page("/scen", w, h, "#lobby .others:not(:empty)", False)
+            page = open_page("/scen", w, h, "#lobby .fo", False)
+            page.evaluate("document.getElementById('borja').style.display = 'none'")
+            for c in foyers:
+                # Med wifi-kod, det vanliga fallet, och utan. Nätets namn är så långt som det får vara.
+                for ssid in (WIFI["WIFI_SSID"], None):
+                    label = f"{c['name']}{' med wifi-kod' if ssid else ''}"
+                    res = page.evaluate(FOYER, {"state": c["stage"], "now": c["now"], "net": {"url": "syna.example-hemma.ts.net", "ssid": ssid}})
+                    failures += [f"storbild {size}, {label}: {b}" for b in res["bad"]]
+                    lobby[bool(ssid)] = min(res["margin"], lobby.get(bool(ssid), 100))
+                    codes[f"{len(c['stage']['teams'])}{'w' if ssid else ''}"] = res["codes"]
+                    if len(res["codes"]) != (2 if ssid else 1):
+                        failures.append(f"storbild {size}, {label}: {len(res['codes'])} koder visas")
+                    if SHOTS:
+                        page.screenshot(path=str(SHOTS / f"scen-{label.replace(' ', '-')}-{size}.png"))
             for c in cases:
                 if (w, h) in TABLETS and c["stage"]["game"] in NOT_ON_TABLETS:
                     continue
@@ -277,6 +323,9 @@ def part(kind, w, h, statefile):
         else:
             page = open_page("/", w, h, "button.big")
             host = open_page("/admin", w, h, "#pinform")
+            for c in foyers:
+                for role, state in c["phones"].items():
+                    failures += [f"mobil {role} {size}, {c['name']}: {b}" for b in page.evaluate(FOYER_PHONE, {"state": state, "now": c["now"]})["bad"]]
             for c in cases:
                 views = [(f"mobil {role}", page, s, False) for role, s in c["phones"].items()] + [("värd", host, c["admin"], True)]
                 for label, pg, state, is_host in views:
@@ -288,7 +337,7 @@ def part(kind, w, h, statefile):
                         pg.screenshot(path=str(SHOTS / f"{label.replace(' ', '-')}-{c['name']}.png"), full_page=True)
         browser.close()
     failures += [f"fel i sidan: {e}" for e in errors]
-    print(json.dumps({"failures": failures, "tightest": tightest, "tall": [[size, label, name, height] for label, (name, height) in tall.items()]}))
+    print(json.dumps({"failures": failures, "lobby": [lobby.get(True), lobby.get(False)], "codes": codes, "tightest": tightest, "tall": [[size, label, name, height] for label, (name, height) in tall.items()]}))
 
 
 def main():
@@ -314,92 +363,91 @@ def main():
 
             open_page = opener(browser, errors)
 
-            def check_lobby(w, h, teams, wifi):
-                size, label = f"{w}x{h}", f"lobbyn med {teams} lag" + (" och wifi-kod" if wifi else "")
-                page = open_page("/scen", w, h, "body.wifi #wificode:not([hidden])" if wifi else "#lobby .others:not(:empty)", wifi)
-                page.wait_for_function(f"document.querySelectorAll('.tile').length === {teams}")
-                res = page.evaluate(LOBBY)
-                lobby[size, wifi] = min(res["margin"], lobby.get((size, wifi), 100))
-                codes[size, teams, wifi] = res["codes"]
-                failures.extend(f"storbild {size}, {label}: {b}" for b in res["bad"])
-                if len(res["codes"]) != (2 if wifi else 1):
-                    failures.append(f"storbild {size}, {label}: {len(res['codes'])} koder visas")
-                if SHOTS:
-                    page.screenshot(path=str(SHOTS / f"scen-{label.replace(' ', '-')}-{size}.png"))
-                return page
-
-            for w, h in STAGE_SIZES:
-                check_lobby(w, h, 6, True).context.close()
-                check_lobby(w, h, 6, False).context.close()
             # Lägena, en process per skärmstorlek
             statefile = pathlib.Path(tmp, "lagen.json")
-            cases = [c for c in cases if re.search(os.environ.get("LAGEN", ""), c["name"])]
-            statefile.write_text(json.dumps(cases))
+            cases, foyers = ([c for c in data[k] if re.search(os.environ.get("LAGEN", ""), c["name"])] for k in ("cases", "foajeer"))
+            statefile.write_text(json.dumps({"cases": cases, "foajeer": foyers}))
             jobs = [("stage", w, h) for w, h in STAGE_SIZES] + [("phone", w, h) for w, h in PHONE_SIZES]
             run = lambda job: json.loads(subprocess.run([sys.executable, __file__, "--del", *map(str, job), str(statefile)], cwd=ROOT, stdout=subprocess.PIPE, check=True).stdout)
             with concurrent.futures.ThreadPoolExecutor(max(2, os.cpu_count() or 2)) as pool:
-                for part in pool.map(run, jobs):
+                for (kind, w, h), part in zip(jobs, pool.map(run, jobs)):
                     failures += part["failures"]
+                    if kind == "stage":
+                        lobby[f"{w}x{h}"], codes[f"{w}x{h}"] = part["lobby"], part["codes"]
                     tightest.update(part["tightest"])
                     tall.update({(size, label): (name, height) for size, label, name, height in part["tall"]})
 
-            # Värden loggar in och minskar till fyra lag, som en riktig värd gör. Då får koderna mer plats.
-            host = open_page("/admin", 390, 844, "#pinform")
-            host.fill("#pinform input", "1234")
-            host.click("#pinform button")
-            for left in (5, 4):
-                host.click("button[data-do=teams] >> nth=0")
-                host.wait_for_function(f"document.querySelector('.step span')?.textContent === '{left}'")
-            host.context.close()
-            for w, h in STAGE_SIZES:
-                check_lobby(w, h, 4, True).context.close()
-                check_lobby(w, h, 4, False).context.close()
+            # Foajén med fingret, på en liggande surfplatta och två mobiler.
+            def touch(path, w, h):
+                page = browser.new_context(viewport={"width": w, "height": h}, has_touch=True, reduced_motion="reduce").new_page()
+                page.on("pageerror", lambda e: errors.append(f"{path} (foajén): {e}"))
+                page.goto(URL + path)
+                return page
 
-            # Omröstningen: två mobiler röstar olika, så att tavlan och sedan lyckohjulet visas.
-            voters = []
-            for game in ("rummet", "slutstation"):
-                phone = open_page("/", 390, 844, "button.big")
-                phone.click("button.big >> nth=0")
-                phone.wait_for_selector(f"button[data-game={game}]")
-                phone.click(f"button[data-game={game}]")
-                phone.wait_for_selector(f"button.vrow.mine[data-game={game}]")
-                voters.append(phone)
-            failures += [f"mobil 390x844, omröstningen: {b}" for b in voters[0].evaluate(PAGE)["bad"]]
-            for w, h in STAGE_SIZES:
-                for wifi in (True, False):
-                    page = check_lobby(w, h, 4, wifi)
-                    page.wait_for_selector(".vrow")
-                    res = page.evaluate(LOBBY)
-                    failures += [f"storbild {w}x{h}, omröstningen{' med wifi-kod' if wifi else ''}: {b}" for b in res["bad"]]
-                    if SHOTS and w == 1920 and not wifi:
-                        page.screenshot(path=str(SHOTS / "scen-omrostning.png"))
-                    page.context.close()
+            table = touch("/scen", 1180, 820)
+            table.tap("#borja")
+            for n in (5, 4, 3, 2):
+                table.tap("[data-rum=setTeamCount] >> nth=0")
+                table.wait_for_selector(f".fo.lag{n}")
+            table.tap(".fo-tumme[data-game=kludd]")
+            table.wait_for_selector(".fo-nu .aff-kludd")
+            if table.is_enabled("[data-rum=start]"):
+                failures.append("surfplattan: spelet går att starta fast ingen mobil är med")
+            phones = [touch("/", 390, 844) for _ in range(2)]
+            measure = lambda page, label: failures.extend(f"mobil 390x844, {label}: {b}" for b in page.evaluate(PAGE)["bad"])
+            phones[0].wait_for_selector("button.big")
+            measure(phones[0], "valet av lag")
+            for phone, team in zip(phones, ("rod", "bla")):
+                phone.tap(f"button[data-role=team][data-team={team}]")
+                phone.wait_for_selector(".mf-folk .ny")
+            first = phones[0]
+            first.tap("[data-do=mf-ny]")
+            first.wait_for_selector(".mf-blad")
+            measure(first, "en ny person")
+            first.fill("#mf-namn", "Maja")
+            first.tap(".mf-blad .mf-knapp >> nth=0")
+            first.wait_for_selector(".mf-blad.person")
+            measure(first, "en person i laget")
+            first.set_input_files("input[data-foto] >> nth=1", files=[{"name": "ansikte.png", "mimeType": "image/png", "buffer": png(400, 300)}])
+            first.wait_for_selector(".mf-blad.person img.foto")
+            faces = list(pathlib.Path(tmp, "ansikten").glob("*.jpg"))
+            if len(faces) != 1 or jpeg_size(faces[0].read_bytes()) != (256, 256):
+                failures.append(f"servern har sparat ansiktet som {[(f.name, jpeg_size(f.read_bytes())) for f in faces]}")
+            first.tap(".mf-blad.person .mf-falt .mf-knapp")
+            table.wait_for_selector(".fo-lagkort.med img.foto")
+            if "Maja" not in table.inner_text(".fo-lagkort.med >> nth=0"):
+                failures.append(f"surfplattan: laget visas som {table.inner_text('.fo-lagkort.med >> nth=0')!r}")
+            for phone, game in zip(phones, ("rummet", "slutstation")):
+                phone.tap(f"[data-do=vote][data-game={game}]")
+                phone.wait_for_selector(f".mitt[data-game={game}]")
+            measure(first, "omröstningen")
+            table.wait_for_function("document.querySelectorAll('.fo-roster').length === 2")
+            table.tap("[data-rum=voteClose]")
+            table.wait_for_selector(".fo.lottas", timeout=20000)
+            measure(first, "lottningen")
+            table.wait_for_function("!document.querySelector('.fo.lottas') && /Ni har valt/.test(document.querySelector('.fo-rubrik').innerText)", timeout=10000)
+            chosen = table.get_attribute(".fo-tumme.vald", "data-game")
+            if chosen not in ("rummet", "slutstation"):
+                failures.append(f"surfplattan: lotten föll på {chosen}")
+            table.tap("[data-rum=start]")
+            table.wait_for_selector(".stage.ingame")
+            first.wait_for_selector(".player.ingame")
             host = open_page("/admin", 390, 844, "#pinform")
             host.fill("#pinform input", "1234")
             host.click("#pinform button")
-            host.click("button[data-do=voteClose]")
-            for w, h in STAGE_SIZES:
-                page = check_lobby(w, h, 4, False)
-                page.wait_for_selector(".vwheel", timeout=20000)
-                page.wait_for_timeout(5000 if w == 1920 else 300)
-                res = page.evaluate(LOBBY)
-                failures += [f"storbild {w}x{h}, lyckohjulet: {b}" for b in res["bad"]]
-                if SHOTS and w == 1920:
-                    page.screenshot(path=str(SHOTS / "scen-lyckohjul.png"))
-                page.context.close()
-            if SHOTS:
-                voters[0].screenshot(path=str(SHOTS / "mobil-lyckohjul.png"), full_page=True)
-            failures += [f"mobil 390x844, lyckohjulet: {b}" for b in voters[0].evaluate(PAGE)["bad"]]
-            # Tillbaka till Syna och utan röster, som resten av kontrollen väntar sig.
-            host.click("button[data-do=voteReset]")
+            host.click("button[data-do=endGame]")
+            host.click("button[data-do=endGame]")
+            first.wait_for_selector(".mf-ruta")
+            for phone in phones:  # resten av kontrollen spelar utan mobiler
+                phone.tap("button[data-do=leave]")
+                phone.wait_for_selector("button.big")
             host.click("button[data-do=setGame][data-game=syna]")
             host.wait_for_selector("button.game.on[data-game=syna]")
-            for pg in voters + [host]:
-                pg.context.close()
+            for page in [table, host, *phones]:
+                page.context.close()
 
             # Länkarna som gör att bara startsidans adress behöver kommas ihåg.
-            for path, link, target in (("/scen", "a[href='/admin']", "/admin"), ("/scen", "a[href='/start']", "/start"),
-                                       ("/start", "a[href='/admin']", "/admin"), ("/start", "a[href='/scen']", "/scen")):
+            for path, link, target in (("/start", "a[href='/admin']", "/admin"), ("/start", "a[href='/scen']", "/scen")):
                 page = open_page(path, 1280, 720, link)
                 with page.expect_popup() as opened:
                     page.click(link)
@@ -544,13 +592,19 @@ def main():
             phone.on("pageerror", lambda e: errors.append(f"/ (Kludd): {e}"))
             phone.goto(URL + "/")
             phone.click("button[data-role=team][data-team=rod]")
-            phone.wait_for_selector(".seat")
+            phone.tap("[data-do=mf-ny]")
+            phone.fill("#mf-namn", "Signe")
+            phone.tap(".mf-blad .mf-knapp >> nth=0")
+            phone.tap(".mf-blad.person .mf-falt .mf-knapp")
+            phone.wait_for_selector(".mf-ruta")
             host.click("button[data-do=start]")
             for _ in range(2):  # början och kortet
                 host.wait_for_selector("button[data-do=next]")
                 host.click("button[data-do=next]")
                 host.wait_for_timeout(200)
-            phone.tap("button[data-do=open]")
+            phone.wait_for_selector("[data-do=open][data-person]")
+            failures += [f"mobilen när laget väljer vem som ritar: {b}" for b in phone.evaluate(PAGE)["bad"]]
+            phone.tap("[data-do=open][data-person] >> nth=0")
             phone.wait_for_selector(".kp-titt .kb")
             failures += [f"mobilen när bilden i Kludd visas: {b}" for b in phone.evaluate(PAGE)["bad"]]
             phone.wait_for_selector("[data-pad]", timeout=8000)
@@ -584,10 +638,11 @@ def main():
     finally:
         server.terminate()
 
-    print(f"{len(cases)} lägen provade på storbild ({', '.join(f'{w}x{h}' for w, h in STAGE_SIZES)}) och mobil ({', '.join(f'{w}x{h}' for w, h in PHONE_SIZES)})")
+    print(f"{len(cases)} lägen och {len(foyers)} i foajén provade på storbild ({', '.join(f'{w}x{h}' for w, h in STAGE_SIZES)}) och mobil ({', '.join(f'{w}x{h}' for w, h in PHONE_SIZES)})")
     for size, (name, margin) in tightest.items():
-        print(f"storbild {size}: minsta luft över och under innehållet är {margin} % av bildhöjden i spelet ({name}), {lobby[size, False]} % i lobbyn och {lobby[size, True]} % i lobbyn med wifi-kod")
-        print(f"storbild {size}: koden är {codes[size, 6, False][0]} % av bildbredden. Med wifi-kod är de två koderna {codes[size, 4, True][0]} % var med fyra lag och {codes[size, 6, True][0]} % med sex")
+        print(f"storbild {size}: minsta luft över och under innehållet är {margin} % av bildhöjden i spelet ({name}), {lobby[size][1]} % i foajén och {lobby[size][0]} % i foajén med wifi-kod")
+        if {"2", "2w", "6w"} <= codes[size].keys():
+            print(f"storbild {size}: koden är {codes[size]['2'][0]} % av bildbredden. Med wifi-kod är de två koderna {codes[size]['2w'][0]} % var med två lag och {codes[size]['6w'][0]} % med sex")
     for (size, label), (name, height) in sorted(tall.items()):
         print(f"{label} {size}: högsta sidan är {height} px och kräver rullning ({name})")
     if failures:

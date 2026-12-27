@@ -1,6 +1,6 @@
 // Föraren för Syna i masstestet: hur kvällen förs framåt, hur någon krånglar och vad som alltid ska gälla.
 import { taskById } from '../../../games/syna/tasks.js';
-import { raises } from '../../../games/syna/game.js';
+import { STARS, raises } from '../../../games/syna/game.js';
 
 const CLOCKED = ['intro', 'choose', 'lot', 'auction', 'sold', 'vote', 'countdown', 'look', 'play', 'verdict'];
 const word = (g) => { const w = g.words?.[g.w]; return Array.isArray(w) ? w[1] : w; }; // charadernas ord har en bild
@@ -33,6 +33,7 @@ export default {
       case 'vote':
         return by(pick(ids), { t: 'believe', yes: chance(0.5) });
       case 'ready':
+        if (chance(0.4)) return by(chance(0.9) ? g.bid.team : pick(ids), { t: 'star', id: pick([...room.people, { id: '__proto__' }]).id });
         return chance(0.3) ? admin({ t: 'lok' }) : by(chance(0.9) ? g.bid.team : pick(ids), { t: 'go' });
       case 'play': {
         if (chance(0.03)) return admin({ t: 'verdict', made: chance(0.5) });
@@ -58,7 +59,8 @@ export default {
     const ids = room.teams.map((t) => t.id);
     const x = g.lot === g.lots - 1 ? (ids.length === 2 ? 3 : 2) : 1;
     if (g.lot >= g.lots && g.step !== 'end') out.push('ett nummer för mycket');
-    if (g.v !== 2) out.push('versionen saknas i läget');
+    if (g.v !== 3) out.push('versionen saknas i läget');
+    if (g.stars.length > STARS || new Set(g.stars).size !== g.stars.length) out.push(`${g.stars.length} i strålkastaren`);
 
     // Poängen: den som klarar det får 3, annars får den som synade 3, och rätt gissning ger 1. Sista numret ger mer.
     if (before) {

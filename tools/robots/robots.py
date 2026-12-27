@@ -14,6 +14,8 @@ Kontrolleras hela tiden:
 - mobilens sida ryms i bredd
 - en knapp som syns går att trycka på, och inget ligger framför den
 - varje kväll kommer i mål
+- i foajén: folket skriver in sig med namn och bild, rösterna syns på surfplattan, och efter spelet syns
+  svaren på om de vill spela igen. Det går att spela en gång till och att välja ett annat spel från surfplattan
 
 Sidorna visas med mindre rörelse, för en robot väntar på att knappen ska stå stilla innan den trycker.
 Skärmbilder sparas för varje steg och roll, en per steg, till granskning.
@@ -57,7 +59,9 @@ check = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(check)
 
 # Knappar robotarna inte trycker på av sig själva: de avslutar kvällen eller tar bort andra.
-DANGER = {"endGame", "reset", "kick", "leave"}
+DANGER = {"endGame", "reset", "kick", "leave", "personDel"}
+# Folket vid mobilerna.
+NAMES = ["Maja", "Oskar", "Farmor Inger", "Bo", "Signe", "Kusin Viggo", "Tyra", "Alexander", "Lo", "Ture", "Elsa", "Morfar", "Yasmin", "Nils", "Karin", "Sam"]
 
 
 def usable(page, sel="button[data-do], button[data-ui], button[data-ink], button[data-undo], button[data-look], button[data-cat]"):
@@ -136,6 +140,19 @@ class Phone:
             self.click(f"button[data-role=team][data-team={self.team}]")
         else:
             self.click(f"button[data-role={self.role}]")
+
+    def people(self, n):
+        """Den som håller i mobilen skriver in vilka som sitter vid den, och den första tar en bild av sig."""
+        for k in range(n):
+            self.page.tap("[data-do=mf-ny]")
+            self.page.fill("#mf-namn", NAMES.pop(0))
+            self.page.tap(".mf-blad .mf-knapp >> nth=0")
+            self.page.wait_for_selector(".mf-blad.person")
+            if k == 0:
+                self.page.set_input_files("input[data-foto] >> nth=1", files=[{"name": "ansikte.png", "mimeType": "image/png", "buffer": check.png(400, 300)}])
+                self.page.wait_for_selector(".mf-blad.person img.foto")
+            self.page.tap(".mf-blad.person .mf-falt .mf-knapp")
+            self.page.wait_for_selector(".mf-ruta")
 
     def click(self, sel):
         try:
@@ -257,6 +274,7 @@ def main():
     rep = Report()
     results = {}
     shots = set()
+    log = ""
     try:
         for _ in range(50):
             try:
@@ -288,6 +306,12 @@ def main():
             phones.append(Phone(browser, "Lag rod, andra mobilen (barn)", "barn", "team", TEAMS[0], rep))
             phones.append(Phone(browser, "publik (tappar)", "tappar", "audience", None, rep))
             pages = {"storbild": stage, "värd": host, **{ph.name: ph.page for ph in phones}}
+            for ph in phones[:-1]:
+                ph.people(2)
+            try:
+                stage.wait_for_function(f"document.querySelectorAll('.fo-lagkort .ans').length === {2 * (len(phones) - 1)}", timeout=5000)
+            except Exception:
+                rep.fail("folket syns inte på surfplattan", stage.inner_text(".fo-lag"))
 
             foton = {"hämtade": False, "antal": 0, "sedda": set(), "saknas": set()}
 
@@ -308,6 +332,31 @@ def main():
                     foton["antal"] = int(host.inner_text("#ss-fotolage").split()[1])  # "Alla 4 foton är hämtade."
                 except Exception:
                     rep.fail("fotona hämtades inte", host.inner_text("#ss-fotolage"))
+
+            def vote():
+                # Alla trycker på en affisch i mobilen, och rösterna ska synas på surfplattan. Värden väljer ändå spelet.
+                for ph in phones:
+                    ph.page.tap(f"[data-do=vote] >> nth={RNG.randrange(ph.page.locator('[data-do=vote]').count())}")
+                rep.counts["röster"] += len(phones)
+                try:
+                    stage.wait_for_function(f"[...document.querySelectorAll('.fo-roster')].reduce((n, e) => n + Number(e.textContent.replace(/\\D/g, '')), 0) === {len(phones)}", timeout=5000)
+                except Exception:
+                    rep.fail("rösterna syns inte på surfplattan", stage.inner_text(".fo-tummar"))
+
+            def again(game):
+                # Frågan efter spelet: vill ni spela igen? I Rummet svarar har alla redan svarat med handen.
+                asked = [ph for ph in phones if ph.page.query_selector("[data-do=fun]")]
+                if bool(asked) == (game == "rummet"):
+                    rep.fail("frågan om att spela igen", f"{game}: {len(asked)} mobiler fick den")
+                for ph in asked:
+                    ph.page.tap(f"[data-do=fun][data-a={RNG.choice(['yes', 'maybe', 'no'])}]")
+                if asked:
+                    rep.counts["svar på om de vill igen"] += len(asked)
+                    try:
+                        stage.wait_for_function(f"[...document.querySelectorAll('.slut-svar span b')].reduce((n, e) => n + Number(e.textContent), 0) === {len(asked)}", timeout=5000)
+                    except Exception:
+                        rep.fail("svaren syns inte på surfplattan", f"{game}: {stage.inner_text('#slut')!r}")
+                stage.screenshot(path=str(SHOTS / f"{game}-slutet-storbild.png"))
 
             def table():
                 # Någon vid bordet trycker på en av knapparna på surfplattan.
@@ -379,7 +428,8 @@ def main():
                         lag.append(f"{name} visar {got}, servern {v}")
                 return lag
 
-            for game in GAMES:
+            for turn, game in enumerate(GAMES):
+                vote()
                 host.click(f"button[data-do=setGame][data-game={game}]")
                 host.wait_for_selector(f"button.game.on[data-game={game}]")
                 if game == "latlinjen" and os.environ.get("STOLD") == "1":
@@ -455,10 +505,26 @@ def main():
                 results[game] = {"klar": ended, "sekunder": round(time.time() - started), "värdens tryck": clicks}
                 for lagging in caught_up():
                     rep.fail("en skärm kom inte ikapp", f"{game} slutet: {lagging}")
-                # Värden avslutar med två tryck och väljer nästa spel.
-                host.click("button[data-do=endGame]")
-                host.click("button[data-do=endGame]")
+                for ph in phones:
+                    if ph.offline_until:
+                        ph.ctx.set_offline(False)
+                        ph.offline_until = 0
+                        ph.page.wait_for_timeout(1500)
+                if ended:
+                    again(game)
+                # Vartannat spel går de vidare från surfplattan. Annars spelar de en gång till, och värden avslutar med två tryck.
+                if ended and turn % 2:
+                    stage.tap("[data-rum=toLobby]")
+                else:
+                    if ended:
+                        stage.tap("[data-rum=again]")
+                        host.wait_for_function("!(document.documentElement.dataset.step || '').endsWith(':end')", timeout=5000)
+                    host.click("button[data-do=endGame]")
+                    host.click("button[data-do=endGame]")
                 host.wait_for_selector("button[data-do=setGame]")
+                stage.wait_for_selector(".fo")
+            with urllib.request.urlopen(URL + "/logg", timeout=5) as r:
+                log = r.read().decode()
             for ph in phones:
                 ph.close()
             browser.close()
@@ -469,6 +535,7 @@ def main():
     for game, r in results.items():
         print(f"  {game:8} {'i mål' if r['klar'] else 'INTE i mål'} på {r['sekunder']} s, värden tryckte {r['värdens tryck']} gånger")
     print("  " + ", ".join(f"{k} {v}" for k, v in rep.counts.most_common()))
+    print("  " + "\n  ".join(log.split("Så har spelen gått hem", 1)[-1].split("\n\n", 1)[0].splitlines()))
     if rep.toasts:
         print("Fel som servern svarade mobilerna (oftast tryck som kom efter att läget ändrats):")
         for text, n in rep.toasts.most_common(12):

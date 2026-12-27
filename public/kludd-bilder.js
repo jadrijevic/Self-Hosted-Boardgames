@@ -236,6 +236,14 @@ export function artist(i, mode, color) {
   return svg('20 0 160 146', `<g class="kl-huvud">${i % 4 === 1 ? FRISYR[1](har) : ''}${e(100, 96, 46, 46, hy)}${i % 4 === 1 ? FRISYR[0](har) : FRISYR[i % 4](har)}${i % 5 === 3 ? SKAGG(har) : ''}${e(66, 110, 8, 5, '#FF8FA3', 0)}${e(134, 110, 8, 5, '#FF8FA3', 0)}${see}${glas && mode !== 'look' ? l('M98 92h4', 4) + `<circle cx="82" cy="92" r="16" fill="none" stroke="${INK}" stroke-width="4"/><circle cx="118" cy="92" r="16" fill="none" stroke="${INK}" stroke-width="4"/>` : ''}${mun}${l('M112 22l8-14', 9)}${f('M50 64C28 40 78 8 122 18C166 26 172 58 150 66C120 54 82 54 50 64Z', color)}</g>`, `kl-artist m-${mode}`);
 }
 
+// Den som ritar är någon i sällskapet: ansiktet (ett foto eller en figur) i en basker, med stora glasögon medan
+// den tittar på bilden. who är { url, tint, photo }.
+export function artistFace(who, mode, color) {
+  const [x, y, w] = who.photo ? [54, 46, 92] : [50, 38, 100]; // ögonen ska synas mellan baskern och staffliet
+  const glas = mode === 'look' ? `<g>${e(80, 90, 21, 21, 'rgba(255,255,255,.55)', 6) + e(122, 90, 21, 21, 'rgba(255,255,255,.55)', 6) + l('M101 87h1', 6)}<g class="kl-pupill">${dot(80, 91, 9)}${dot(122, 91, 9)}${dot(83, 87, 3, '#fff')}${dot(125, 87, 3, '#fff')}</g></g>` : '';
+  return svg('20 0 160 146', `<g class="kl-huvud"><circle cx="100" cy="96" r="46" fill="${who.tint}"/><clipPath id="kl-ansikte"><circle cx="100" cy="96" r="46"/></clipPath><image href="${who.url}" x="${x}" y="${y}" width="${w}" height="${w}" preserveAspectRatio="xMidYMid slice" clip-path="url(#kl-ansikte)"/><circle cx="100" cy="96" r="46" fill="none" stroke="${INK}" stroke-width="6"/>${glas}${l('M112 22l8-14', 9)}${f('M50 64C28 40 78 8 122 18C166 26 172 58 150 66C120 54 82 54 50 64Z', color)}</g>`, `kl-artist m-${mode}`);
+}
+
 // Konstkritikern: en katt med monokel som har sett allt förut.
 export const critic = (cls = '') => svg('6 4 188 190', [
   f('M42 82L32 16L88 48ZM158 82L168 16L112 48Z', '#8B84A6'), p('M50 68L44 36L74 50ZM150 68L156 36L126 50Z', '#FFB3BF'),

@@ -11,19 +11,24 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/affischer.css">
+<link rel="stylesheet" href="/foaje.css">
 </head>
 <body class="admin">
 <main id="app"><p class="muted">Ansluter …</p></main>
 <script type="module">
 import { connect, esc, store, runClocks, loadGame } from '/common.js';
 import { huset, husetISpel, husetAction } from '/huset.js';
+import { affisch } from '/affischer.js';
+import { face, faces } from '/ansikten.js';
+import { smiley } from '/slut.js';
 
 const app = document.getElementById('app');
 let state = null;
 let mod = null; // vyerna för spelet som är valt
 let modFor = '';
 let denied = false;
-let armed = ''; // det som kräver två tryck och väntar på det andra: reset eller endGame
+let armed = ''; // det som kräver två tryck och väntar på det andra: reset, endGame eller personDel och vem
 let armedFor = ''; // läget som knappen gällde när den trycktes första gången
 const stepOf = (s) => { const g = s?.[s?.game]; return JSON.stringify([s?.phase, s?.game, g?.round, g?.step, g?.turn, g?.back]); };
 let error = '';
@@ -48,6 +53,25 @@ const devices = (list) => list.map((d) => `
     <div class="grow">${esc(d.name || 'Mobil ' + d.id)} <span class="muted">${d.online ? 'ansluten' : 'ej ansluten'}</span></div>
     <button class="btn ghost" data-do="kick" data-device="${esc(d.id)}">Ta bort</button>
   </div>`).join('');
+
+// Hur spelen har gått hem: det mobilerna svarade på frågan efter varje spel. Det mest omtyckta står först.
+const FUN = ['yes', 'maybe', 'no'];
+function omtyckt(s) {
+  const rows = s.games.map((g) => ({ g, r: s.ratings?.[g.id] })).filter((x) => x.r?.starts).map((x) => ({ ...x, n: FUN.reduce((a, k) => a + x.r[k], 0) }))
+    .sort((a, b) => (b.r.yes / (b.n || 1)) - (a.r.yes / (a.n || 1)) || b.r.ends - a.r.ends);
+  if (!rows.length) return '';
+  return `<section class="card"><h2>Vill ni spela igen?</h2>${rows.map(({ g, r }) => `<div class="rowx tyckt"><div class="grow"><b>${esc(g.name)}</b><span class="muted">${r.starts} ${r.starts === 1 ? 'start' : 'starter'}, ${r.ends} till slut</span></div>${FUN.map((k) => `<span>${smiley(k)}${r[k]}</span>`).join('')}</div>`).join('')}
+    <p class="muted">Mobilerna svarar när ett spel är slut. <a href="/logg" target="_blank" rel="noopener">Loggen</a> visar varje kväll.</p></section>`;
+}
+// Alla som har varit med. Den som har slutat komma, eller som skrevs in fel, tas bort här.
+function sallskapet(s) {
+  const lag = (id) => s.teams.find((t) => t.id === id);
+  if (!s.people?.length) return '';
+  return `<section class="card"><h2>Sällskapet</h2>${s.people.map((p) => `<div class="rowx folk" style="--c:${esc(lag(p.team)?.color ?? '#C9C2B4')}">${face(p)}
+      <div class="grow"><input value="${esc(p.name)}" maxlength="12" data-person="${esc(p.id)}" aria-label="Namn"></div>
+      <button class="btn ghost" data-do="personDel" data-id="${esc(p.id)}">${armed === `personDel:${p.id}` ? 'Säker?' : 'Ta bort'}</button></div>`).join('')}
+    <p class="muted">Namn och foton läggs till i lagets mobil. De sparas på servern till nästa gång, och fotot försvinner när någon tas bort.</p></section>`;
+}
 
 function render() {
   // Skriv inte över ett fält som värden håller på att fylla i.
@@ -82,16 +106,14 @@ function render() {
     <h1>Värd</h1>
     <div class="err">${esc(error)}</div>
     <section class="card">
-      <h2>Omröstning</h2>
-      <p class="muted">${voteText}</p>${voteButtons}
-    </section>
-    <section class="card">
       <h2>Välj spel</h2>
       <div class="games">${state.games.map((g) => `
-        <button class="game${g.id === state.game ? ' on' : ''}" data-do="setGame" data-game="${esc(g.id)}">
-          <b>${g.icon} ${esc(g.name)}${v?.counts[g.id] ? ` · ${v.counts[g.id]} ${v.counts[g.id] === 1 ? 'röst' : 'röster'}` : ''}</b><span>${esc(g.about)}</span>
+        <button class="game${g.id === state.game ? ' on' : ''}" data-do="setGame" data-game="${esc(g.id)}" aria-label="${esc(g.name)}">${affisch(g)}
+          <span>${v?.counts[g.id] ? `<b>${v.counts[g.id]} ${v.counts[g.id] === 1 ? 'röst' : 'röster'}</b>` : esc(g.facts?.[1] ?? '')}</span>
         </button>`).join('')}
       </div>
+      <p class="txt"><b>${esc(chosen?.name)}</b>. ${esc(chosen?.about)}</p>
+      <p class="muted">${voteText}</p>${voteButtons}
     </section>
     <section class="card">
       <h2>Starta ${esc(chosen?.name)}</h2>
@@ -114,13 +136,15 @@ function render() {
           <div class="dot"></div>
           <div class="grow"><input value="${esc(t.name)}" maxlength="14" data-team="${esc(t.id)}" aria-label="Lagnamn"></div>
         </div>
-        ${devices(t.devices) || '<p class="muted">Ingen mobil ansluten.</p>'}
+        ${faces(state, t.id, { max: 9 })}${devices(t.devices) || '<p class="muted">Ingen mobil ansluten.</p>'}
       </section>`).join('')}
     <section class="card">
       <h2>Publik</h2>
       ${devices(state.audience) || '<p class="muted">Ingen ännu.</p>'}
       <p class="muted">Anslutna utan roll: ${state.unseated ?? 0}</p>
     </section>
+    ${sallskapet(state)}
+    ${omtyckt(state)}
     <section class="card">
       <h2>Börja om</h2>
       <button class="btn warn" data-do="reset">${armed === 'reset' ? 'Säker? Tryck igen' : 'Nollställ kvällen'}</button>
@@ -143,9 +167,10 @@ app.addEventListener('click', (e) => {
   error = '';
   const act = b.dataset.do;
   // Två tryck på samma knapp krävs för det som inte går att ta tillbaka. Ett tryck på något annat avbryter.
-  const twice = act === 'reset' || act === 'endGame';
-  const confirmed = twice && armed === act;
-  armed = twice && !confirmed ? act : '';
+  const twice = ['reset', 'endGame', 'personDel'].includes(act);
+  const what = act === 'personDel' ? `${act}:${b.dataset.id}` : act;
+  const confirmed = twice && armed === what;
+  armed = twice && !confirmed ? what : '';
   armedFor = stepOf(state);
   if (act === 'teams') link.send({ t: 'setTeamCount', count: Number(b.dataset.n) });
   else if (act === 'setGame') link.send({ t: 'setGame', game: b.dataset.game });
@@ -153,7 +178,7 @@ app.addEventListener('click', (e) => {
   else if (act === 'voteClose' || act === 'voteReset') link.send({ t: act });
   else if (act === 'kick') link.send({ t: 'kick', device: b.dataset.device });
   else if (twice) {
-    if (confirmed) link.send({ t: act });
+    if (confirmed) link.send(act === 'personDel' ? { t: act, id: b.dataset.id } : { t: act });
     render();
   } else {
     const msg = husetAction(b.dataset) ?? mod?.action(b.dataset);
@@ -162,9 +187,10 @@ app.addEventListener('click', (e) => {
 });
 
 app.addEventListener('change', (e) => {
-  if (!e.target.dataset.team) return;
+  const { team, person } = e.target.dataset;
+  if (!team && !person) return;
   error = '';
-  link.send({ t: 'renameTeam', team: e.target.dataset.team, name: e.target.value });
+  link.send(team ? { t: 'renameTeam', team, name: e.target.value } : { t: 'person', id: person, name: e.target.value });
   e.target.blur();
 });
 </script>
