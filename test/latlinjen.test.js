@@ -2,11 +2,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { addDevice, viewFor, tick, normalize } from '../server/room.js';
-import { TEMPO, HOLD_MS, RUSH, SPLIT_MS, buildDeck, buildPhotoDeck, artistOptions, rightSlot, insertAt, fotoAllowed, LISTEN_MS, NEXT_AFTER_MS, BUY, TOKEN_MAX, MAX_SONGS, STEAL_MS, START_TOKENS, effect } from '../games/latlinjen/game.js';
+import { TEMPO, HOLD_MS, RUSH, SPLIT_MS, WISH_MS, WANT_MS, buildDeck, buildPhotoDeck, artistOptions, rightSlot, insertAt, fotoAllowed, LISTEN_MS, NEXT_AFTER_MS, BUY, TOKEN_MAX, MAX_SONGS, STEAL_MS, START_TOKENS, effect } from '../games/latlinjen/game.js';
 import { LATAR } from '../games/latlinjen/latar.js';
 import * as V from '../public/latlinjen.js';
 import { CHOICE_MS } from '../public/latlinjen-tider.js';
 import { CUES, MOODS } from '../server/hemma.js';
+import { GONE_MS } from '../games/kit.js';
 import { setup, seeded } from './helpers.js';
 
 const idx = (title) => {
@@ -499,7 +500,7 @@ test('fortsätt eller lås: olåsta låtar försvinner vid fel svar, och det lå
   const mobil = (id) => V.player(viewFor(g.room, `tok-${id}`, 'player'), g.clock.now);
   turn(true);
   assert.equal(s.choice, 'pick');
-  assert.match(stage(), /Vågar ni\?.*En till.*Lås 1/s);
+  assert.match(stage(), /Rösta i mobilen.*En till.*Lås 1/s);
   assert.doesNotMatch(stage(), /data-stage="lok"/, 'storbilden kan inte välja åt laget');
   g.clock.add(NEXT_AFTER_MS);
   assert.equal(g.admin({ t: 'lok' }), 'laget väljer först');
@@ -1132,6 +1133,7 @@ test('en mobil som har somnat håller inte upp laget', () => {
   assert.equal(s.step, 'steal', 'de två som är vakna är överens');
   // En röst väger som hälften av två. När den andra mobilen somnar är den ensamma rösten hela laget.
   g.as('bla', { t: 'pass' });
+  assert.equal(tack(100), true, 'klockan kortas när laget har börjat svara');
   assert.equal(tack(100), false);
   g.room.online = ['dev-rod', 'dev-rod2', 'dev-bla'];
   assert.equal(tack(100), true);
@@ -1392,6 +1394,122 @@ test('en till eller lås: fler än hälften avgör, och står laget lika får de
   c.g.as('rod2', { t: 'bank' });
   c.g.as('rod2', { t: 'more' });
   assert.deepEqual([c.s.step, c.s.spot], ['listen', 'rod']);
+});
+
+test('en till eller lås: har någon röstat får de andra tio sekunder, och sedan gäller det som är sagt', () => {
+  const start = () => {
+    const k = kvall();
+    k.g.room.online = ['dev-rod', 'dev-rod2', 'dev-rod3', 'dev-bla'];
+    k.g.admin({ t: 'place', team: 'rod', slot: 1 });
+    k.g.admin({ t: 'lock', team: 'rod' });
+    k.g.admin({ t: 'pass', team: 'bla' });
+    return k;
+  };
+  const vem = (k, who) => ids(k.see(who).wish.waits);
+  const mobil = (k, who) => V.player(viewFor(k.g.room, `tok-${who}`, 'player'), k.g.clock.now);
+  const scen = (k) => V.stage(viewFor(k.g.room, null, 'stage'), k.g.clock.now);
+  // Ingen har röstat: ingen klocka i Lugnt, och ingen pekas ut.
+  const a = start();
+  assert.equal(a.s.endsAt, null);
+  assert.deepEqual(vem(a, 'rod'), []);
+  assert.match(scen(a), /Rösta i mobilen/);
+  a.g.as('rod', { t: 'bank' });
+  assert.deepEqual([a.s.step, a.s.endsAt - a.g.clock.now], ['reveal', WISH_MS]);
+  assert.deepEqual(vem(a, 'rod'), ['p-Viggo', 'p-Farmor Inger']);
+  assert.match(scen(a), /Väntar på Viggo och Farmor Inger/);
+  assert.match(mobil(a, 'rod'), /Väntar på Viggo och Farmor Inger/);
+  assert.match(mobil(a, 'rod2'), /Vågar ni ta en till\?/);
+  // En till röst, men inte fler än hälften: klockan går vidare, och den som fattas får veta det.
+  a.tack(4_000);
+  a.g.as('rod2', { t: 'more' });
+  assert.equal(a.s.endsAt - a.g.clock.now, WISH_MS - 4_000);
+  assert.match(mobil(a, 'rod3'), /De andra väntar på dig!/);
+  a.g.as('rod2', { t: 'bank' });
+  assert.deepEqual([a.s.step, a.s.spot], ['listen', 'bla'], 'två av tre räcker');
+  // De andra svarar aldrig. En röst om en till är lagets svar.
+  const b = start();
+  b.g.as('rod', { t: 'more' });
+  assert.equal(b.tack(WISH_MS - 1), false);
+  assert.equal(b.tack(1), true);
+  assert.deepEqual([b.s.step, b.s.spot, b.s.loose.length], ['listen', 'rod', 1]);
+  // Nästa val börjar utan klocka.
+  b.g.admin({ t: 'place', team: 'rod', slot: insertAt(b.s.lines.rod, b.s.song) });
+  b.g.admin({ t: 'lock', team: 'rod' });
+  if (b.s.step === 'steal') b.g.admin({ t: 'pass', team: 'bla' });
+  assert.deepEqual([b.s.choice, b.s.endsAt, b.s.asked], ['pick', null, null]);
+  // Med tempo Snabbt eller Hets är klockan kortare än så, och den förlängs aldrig.
+  const c = kvall(undefined, undefined, [{ t: 'setTempo', tempo: 'hets' }]);
+  c.g.room.online = ['dev-rod', 'dev-rod2', 'dev-bla'];
+  c.g.admin({ t: 'place', team: 'rod', slot: 1 });
+  c.g.admin({ t: 'lock', team: 'rod' });
+  c.g.admin({ t: 'pass', team: 'bla' });
+  c.tack(CHOICE_MS + 3_000);
+  const { endsAt } = c.s;
+  c.g.as('rod', { t: 'more' });
+  assert.equal(c.s.endsAt, endsAt);
+});
+
+test('en till eller lås: somnar en mobil så att laget står lika börjar de åtta sekunderna, och alla får veta det', () => {
+  const { g, s, tack, see } = kvall();
+  g.room.online = ['dev-rod', 'dev-rod2', 'dev-rod3', 'dev-bla'];
+  g.admin({ t: 'place', team: 'rod', slot: 1 });
+  g.admin({ t: 'lock', team: 'rod' });
+  g.admin({ t: 'pass', team: 'bla' });
+  g.as('rod', { t: 'more' });
+  g.as('rod2', { t: 'bank' });
+  assert.equal(see('rod').wish.split, false);
+  g.room.online = ['dev-rod', 'dev-rod2', 'dev-bla'];
+  assert.equal(tack(500), true, 'sidorna måste få den nya klockan');
+  assert.deepEqual([see('rod').wish.split, see('rod').wish.waits, s.endsAt - g.clock.now], [true, [], SPLIT_MS]);
+  assert.equal(tack(500), false);
+});
+
+test('en tyst mobil håller inte kvar de andra lagen: sno eller stå över, och ett lag utan mobil', () => {
+  const start = (online) => {
+    const k = kvall();
+    k.g.room.online = online;
+    k.g.admin({ t: 'place', team: 'rod', slot: 0 });
+    k.g.admin({ t: 'lock', team: 'rod' });
+    assert.equal(k.s.step, 'steal');
+    return k;
+  };
+  const a = start(['dev-rod', 'dev-bla', 'dev-bla2', 'dev-bla3']);
+  assert.deepEqual([a.tack(1_000), a.s.endsAt - a.g.clock.now], [false, STEAL_MS - 1_000], 'ingen har sagt något än');
+  a.g.as('bla', { t: 'pass' });
+  assert.equal(a.tack(0), true);
+  assert.equal(a.s.endsAt - a.g.clock.now, WANT_MS);
+  assert.equal(a.tack(WANT_MS), true);
+  assert.equal(a.s.step, 'reveal', 'de andra två svarade aldrig');
+  // Inga mobiler i laget som får sno: värden hinner svara, men ingen väntar 25 sekunder på ingen.
+  const b = start(['dev-rod']);
+  assert.equal(b.tack(0), true);
+  assert.equal(b.s.endsAt - b.g.clock.now, GONE_MS);
+  assert.equal(b.g.admin({ t: 'steal', team: 'bla', slot: 1 }), null);
+  assert.equal(b.s.step, 'reveal');
+  // Är mindre tid kvar än så ändras inget.
+  const c = start(['dev-rod', 'dev-bla', 'dev-bla2']);
+  c.tack(STEAL_MS - 2_000);
+  c.g.as('bla', { t: 'pass' });
+  assert.deepEqual([c.tack(0), c.s.endsAt - c.g.clock.now], [false, 2_000]);
+});
+
+test('alla samtidigt: har alla lag med mobil låst väntar de inte ut tiden på ett lag utan', () => {
+  const g = latlinjen(3);
+  const s = g.room.latlinjen;
+  s.offset = 0;
+  g.admin({ t: 'next' });
+  g.room.online = ['dev-rod', 'dev-bla'];
+  g.as('rod', { t: 'place', slot: 0 });
+  g.as('rod', { t: 'lock' });
+  assert.equal(tick(g.room, g.clock.now), false, 'Blå har en mobil och är inte klart');
+  g.as('bla', { t: 'place', slot: 0 });
+  g.as('bla', { t: 'lock' });
+  assert.equal(s.step, 'listen');
+  assert.equal(tick(g.room, g.clock.now), true);
+  assert.equal(s.endsAt - g.clock.now, GONE_MS);
+  g.clock.add(GONE_MS);
+  assert.equal(tick(g.room, g.clock.now), true);
+  assert.equal(s.step, 'reveal');
 });
 
 test('kvällens öra: den som hade rätt mot sitt lag får stå med namn, och ingen pekas ut för att ha haft fel', () => {

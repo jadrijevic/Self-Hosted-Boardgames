@@ -8,7 +8,7 @@
 // och efter fyra grottor kommer end.
 
 import { CAVE_LIST, DOGS, FIGURE, speechLine } from '../../public/grottan-repliker.js';
-import { seatedIn, shuffle } from '../kit.js';
+import { online, seatedIn, shuffle } from '../kit.js';
 import { ljus } from '../ljus.js';
 
 export const meta = {
@@ -59,13 +59,12 @@ const insideOf = (g, team) => g.inside.filter((id) => find(g, id).team === team)
 // mobil får en som värden styr. Alla lag går ner lika många, och minst tre. Fattas det någon följer en hund med, och den
 // styrs av någon i laget: en ny för varje grotta.
 function gather(room, cave) {
-  const online = (d) => !room.online || room.online.includes(d.id);
   const teams = room.teams.map((t) => {
     const folk = seatedIn(room, t.id);
     const phones = Object.values(room.devices).filter((d) => d.role === 'team' && d.team === t.id && !folk.some((p) => p.dev === d.id));
     return { id: t.id, own: [
       ...folk.map((p) => ({ id: p.id, team: t.id, who: p.id, dev: null, dog: null })),
-      ...phones.filter((d) => online(d) || !folk.length).map((d) => ({ id: `mobil:${d.id}`, team: t.id, who: null, dev: d.id, dog: null })),
+      ...phones.filter((d) => online(room, d) || !folk.length).map((d) => ({ id: `mobil:${d.id}`, team: t.id, who: null, dev: d.id, dog: null })),
     ] };
   });
   const size = Math.max(PACK, ...teams.map((t) => t.own.length));
@@ -78,11 +77,15 @@ function gather(room, cave) {
 }
 
 // Den som ingen har sagt namnet på får en figur, heter som den hela kvällen, och två får aldrig samma: Grisen, Roboten.
+// Så länge figurerna räcker är det inte heller någon som en i sällskapet redan har.
 function dress(room) {
   const g = room.grottan;
+  const folk = (room.people ?? []).filter((p) => p.team).map((p) => p.fig);
   for (const e of g.crew) if (!e.who && !e.dog) {
     const taken = Object.values(g.figs);
-    const free = FIGURE.map((_, i) => i).filter((i) => !taken.includes(i));
+    const unused = FIGURE.map((_, i) => i).filter((i) => !taken.includes(i));
+    const own = unused.filter((i) => !folk.includes(i));
+    const free = own.length ? own : unused;
     g.figs[e.id] ??= free.length ? free[[...e.id].reduce((a, c) => a + c.charCodeAt(0), 0) % free.length] : taken.length % FIGURE.length;
     e.fig = g.figs[e.id];
   }
@@ -95,7 +98,7 @@ function phoneOf(room, e) {
   return Object.values(room.devices).find(mine)?.id ?? null;
 }
 // Någon som går att vänta på: mobilen är ansluten, eller så väljer värden åt laget.
-const awake = (room, e) => { const dev = phoneOf(room, e); return !e.who && !e.dev ? true : Boolean(dev) && (!room.online || room.online.includes(dev)); };
+const awake = (room, e) => { const dev = phoneOf(room, e); return !e.who && !e.dev ? true : Boolean(dev) && online(room, { id: dev }); };
 
 export function start(room, now = Date.now()) {
   const ids = teamIds(room);

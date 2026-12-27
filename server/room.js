@@ -99,7 +99,7 @@ export function normalize(room) {
   // Ett spel som inte finns längre, eller ett läge från före valet av spel, får förvalt spel.
   if (!Object.hasOwn(GAMES, room.game)) { room.phase = 'lobby'; room.game = DEFAULT_GAME; }
   if (room.syna && room.syna.v !== 3) room.syna = null; // ett spel som sparats i en äldre form går inte att spela vidare
-  if (room.rummet && room.rummet.v !== 2) room.rummet = null; // och inte Rummet svarar från före seriestilen
+  if (room.rummet && !GAMES.rummet.readable(room.rummet)) room.rummet = null; // och inte Rummet svarar från före seriestilen, eller med en fråga som är borttagen
   if (room.kludd && room.kludd.v !== 2) room.kludd = null; // Kludd från före ansiktena
   if (room.slutstation && room.slutstation.v !== 2) room.slutstation = null; // och Slutstation från före resväskan
   if (room.grottan && room.grottan.v !== 2) room.grottan = null; // och Grottan från när laget valde som ett
@@ -224,7 +224,9 @@ function handle(room, token, msg, isAdmin, now, rng) {
         room.teams.push({ ...next });
       }
       while (room.teams.length > n) {
-        const gone = room.teams.pop();
+        const next = fewer(room);
+        if (next.used && !msg.sure) return `det sitter folk i lag ${room.teams.find((t) => t.id === next.id).name}`;
+        const [gone] = room.teams.splice(room.teams.findIndex((t) => t.id === next.id), 1);
         for (const d of Object.values(room.devices)) if (d.team === gone.id) unseat(room, d);
         for (const p of room.people) if (p.team === gone.id) p.team = null;
       }
@@ -257,6 +259,7 @@ function handle(room, token, msg, isAdmin, now, rng) {
       if (room.vote.result) return 'omröstningen är avgjord';
       if (typeof msg.game !== 'string' || !Object.hasOwn(GAMES, msg.game)) return 'okänt spel';
       room.vote.votes[dev.id] = msg.game;
+      delete room.vote.picked;
       return null;
     }
     case 'voteClose': {
@@ -468,11 +471,13 @@ function handle(room, token, msg, isAdmin, now, rng) {
       if (room.phase !== 'lobby') return 'spelet kan bara väljas i lobbyn';
       if (typeof msg.game !== 'string' || !Object.hasOwn(GAMES, msg.game)) return 'okänt spel';
       room.game = msg.game;
+      if (Object.keys(room.vote.votes).length) room.vote.picked = true;
       return null;
     }
     case 'start': {
       if (!isAdmin) return 'bara värden får starta';
       if (room.phase !== 'lobby') return 'spelet är redan igång';
+      if (votesFirst(room)) return room.vote.endsAt ? 'rösterna räknas just nu' : 'räkna rösterna först, eller välj ett spel';
       const [min, max] = GAMES[room.game].meta.teams;
       if (room.teams.length < min || room.teams.length > max) return `${GAMES[room.game].meta.name} spelas med ${min}–${max} lag`;
       const err = GAMES[room.game].start(room, now, rng);
@@ -530,6 +535,7 @@ export function viewFor(room, token, kind, online = new Set(), skarm = null) {
     view[room.game] = GAMES[room.game].view(room, { device: me, isAdmin: kind === 'admin', stage: kind === 'stage' });
   }
   if (room.phase === 'lobby') view.vote = voteView(room, me);
+  if (room.phase === 'lobby' && ['stage', 'admin'].includes(kind)) view.fewer = fewer(room);
   if (kind === 'admin') {
     view.unseated = entries.filter(([tok, d]) => !d.role && online.has(tok)).length;
     view.speakers = room.speakers ?? [];
@@ -587,6 +593,24 @@ function voteCounts(room) {
   return counts;
 }
 
+// Rösterna pekar på något annat än det valda spelet, och ingen har räknat dem. Då räknas de innan spelet startar, så att
+// ingen har röstat i onödan. Väljer någon ett spel för hand efter det gäller det valet, tills nästa röst.
+function votesFirst(room) {
+  const { result, picked } = room.vote;
+  const counts = voteCounts(room);
+  const max = Math.max(...Object.values(counts));
+  return !result && !picked && max > 0 && (counts[room.game] < max || Object.values(counts).filter((n) => n === max).length > 1);
+}
+
+// Laget som försvinner när det blir ett färre: det sista som ingen har satt sig i, annars det sista. used säger att det
+// sitter folk där, och då frågar skärmarna först.
+function fewer(room) {
+  if (room.teams.length <= MIN_TEAMS) return null;
+  const used = (t) => Object.values(room.devices).some((d) => d.team === t.id) || room.people.some((p) => p.team === t.id);
+  const team = room.teams.findLast((t) => !used(t)) ?? room.teams.at(-1);
+  return { id: team.id, used: used(team) };
+}
+
 // När nedräkningen är slut vinner spelet med flest röster. Vid lika lottar servern, och storbilden
 // låter ett lyckohjul landa på det lottade spelet. Det valda spelet blir kvällens nästa spel.
 function decideVote(room, now, rng) {
@@ -620,6 +644,7 @@ function voteView(room, me) {
     mine: me ? room.vote.votes[me.id] ?? null : null,
     endsAt: room.vote.endsAt,
     result: room.vote.result,
+    first: votesFirst(room), // rösterna ska räknas innan spelet kan starta
     wheelMs: WHEEL_MS,
   };
 }

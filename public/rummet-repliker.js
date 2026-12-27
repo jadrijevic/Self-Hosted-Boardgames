@@ -41,12 +41,12 @@ export function line(g, teams) {
     case 'try': return { key: `try:${g.round}`, text: 'Alla provar. Nu!' };
     case 'countdown': return { key: `countdown:${g.round}`, text: '' };
     // Den som blundar kan inte läsa. Därför säger rösten vad som ska göras.
-    case 'count': return { key: `count:${g.round}`, text: g.kind === 'secret' ? 'Blunda. Räck upp handen om det stämmer på dig, och håll den där.' : 'Håll upp handen tills du är räknad.' };
+    case 'count': return { key: `count:${g.round}`, text: g.kind === 'secret' ? `Blunda. ${g.question.text} Räck upp handen om det stämmer på dig, och håll den där.` : 'Håll upp handen tills du är räknad.' };
     case 'who': return { key: `who:${g.round}`, text: 'Håll kvar fingret. Vem fick flest?' };
     case 'result': {
       const won = Object.entries(g.points).map(([id, p]) => `${p} poäng till ${lag(id)}.`).join(' ');
       if (g.kind === 'point') {
-        const who = !g.who ? 'Ingen blev utpekad.' : g.who === 'lika' ? 'Lika många fingrar åt flera håll!' : `Någon i ${lag(g.who)}!`;
+        const who = !g.who ? 'Ingen blev utpekad.' : g.who === 'lika' ? 'Lika många fingrar åt flera håll!' : g.who === 'utan' ? 'Någon som inte är med i något lag!' : `Någon i ${lag(g.who)}!`;
         return { key: `result:${g.round}`, text: `${who} ${won}${g.who && g.who !== 'lika' ? ` ${g.tell}` : ''}` };
       }
       const n = g.count === 0 ? 'Ingen!' : g.count === g.people ? `Alla ${g.count}!` : `${g.count} av ${g.people}!`;

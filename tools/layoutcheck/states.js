@@ -33,7 +33,8 @@ function setup(...args) {
 function snap(g, name, more = {}) {
   const { room, clock } = g;
   if (atEnd(room) && !room.fun) { tick(room, clock.now, g.rng); g.as(room.teams[0].id, { t: 'fun', a: 'yes' }); } // frågan om en gång till
-  const online = new Set(Object.keys(room.devices));
+  // Alla mobiler är anslutna, om läget inte säger vilka som är det.
+  const online = new Set(Object.entries(room.devices).filter(([, d]) => !room.online || room.online.includes(d.id)).map(([token]) => token));
   const as = (id) => viewFor(room, `tok-${id}`, 'player', online);
   const phones = { publik: viewFor(room, 'tok-aud', 'player', online), lag: as(room.teams[0].id) };
   // Låtlinjen en i taget: också ett lag som inte står i tur, och ett som står utan pollett.
@@ -99,6 +100,15 @@ function nummer(g, id, look, { value, made = false, called = true, at = 0.4 } = 
   // En, två eller fyra går upp på scenen. Ju fler lag, desto fler ansikten.
   g.room.people.filter((p) => p.team === ids[1]).slice(0, { 2: 1, 4: 2 }[ids.length] ?? 4).forEach((p) => g.as(ids[1], { t: 'star', id: p.id }));
   look('ready');
+  // En annan mobil i laget har tagit jobbet att räkna. Den har två namn, som är så långa de får vara.
+  if (task.mode === 'count') {
+    g.room.devices['tok-räknar'] = { ...g.room.devices[`tok-${ids[0]}`], id: 'dev-räknar', team: ids[0] };
+    const two = g.room.people.filter((p) => p.team === ids[0]).slice(0, 2);
+    for (const p of two) p.dev = 'dev-räknar';
+    s.counter = 'dev-räknar';
+    look('ready-räknas');
+    s.counter = null;
+  }
   g.as(ids[1], { t: 'go' });
   g.clock.add(1100);
   look('countdown');
@@ -107,7 +117,7 @@ function nummer(g, id, look, { value, made = false, called = true, at = 0.4 } = 
   const n = s.bid.value;
   const half = Math.max(1, Math.floor(n * at));
   if (task.mode === 'count') for (let i = 0; i < half; i++) g.as(ids[0], { t: 'count', d: 1 });
-  if (task.mode === 'memory') for (let i = 0; i < Math.min(half, 11); i++) g.as(ids[0], { t: 'check', i });
+  if (task.mode === 'memory') for (let i = 0; i < Math.min(half, 11); i++) g.as(ids[0], { t: 'check', i, on: true });
   if (task.mode === 'words') {
     // Det längsta ordet står framme i mobilen.
     const text = (w) => (Array.isArray(w) ? w[1] : w);
@@ -116,6 +126,7 @@ function nummer(g, id, look, { value, made = false, called = true, at = 0.4 } = 
   }
   g.clock.add(3000);
   look('play');
+  if (task.mode === 'count') { s.counter = 'dev-räknar'; look('play-räknas'); delete g.room.devices['tok-räknar']; }
   g.admin({ t: 'verdict', made });
   g.clock.add(1500);
   look('verdict');
@@ -191,11 +202,12 @@ grottan({ setup, snap, longNames });
       g.as(ids[0], { t: 'lock' });
       if (point) show('guess');
       for (const [i, id] of ids.entries()) if (i) { g.as(id, { t: 'guess', value: value(i) }); g.as(id, { t: 'lock' }); }
+      if (point) g.admin({ t: 'next' }); // i Peka går det att ångra sig en stund
       if (s.step === 'try') { g.clock.add(3000); show('try'); g.admin({ t: 'next' }); }
       g.clock.add(1100);
       show('countdown');
       g.admin({ t: 'next' });
-      if (point) { show('who'); g.admin({ t: 'who', id: s.round === 4 ? 'lika' : ids[1] }); } else {
+      if (point) { show('who'); g.admin({ t: 'who', id: s.round < 4 ? ids[1] : teams === 4 ? 'utan' : 'lika' }); } else {
         const n = s.round === 5 ? value(1) : last ? people - 1 : Math.round(people * 0.4) + 2;
         for (let i = 0; i < n; i++) g.admin({ t: 'count', d: 1 });
         show('count');
@@ -242,6 +254,13 @@ grottan({ setup, snap, longNames });
       g.admin({ t: 'next' });
       for (let k = 0; k < drawers; k++) {
         show(`väntar${k + 1}`);
+        // En kvar i laget som inte har sett bilden: då säger mobilen vems tur det är.
+        if (k === drawers - 1) {
+          const eyes = s.papers.map((p) => p.eyes);
+          s.papers.forEach((p) => { p.eyes = g.room.people.filter((x) => x.team === p.team).slice(1).map((x) => x.id); });
+          show('din-tur');
+          s.papers.forEach((p, i) => { p.eyes = eyes[i]; });
+        }
         // De i sällskapet turas om att rita. Laget som inte har sagt vilka de är öppnar bilden utan namn.
         for (const id of all) { const folk = g.room.people.filter((p) => p.team === id.replace(/2$/, '')); g.as(id, { t: 'open', ...(folk.length ? { person: folk[(k + (id.endsWith('2') ? 2 : 0)) % folk.length].id } : {}) }); }
         g.clock.add(1500);
@@ -295,19 +314,29 @@ latlinjen({ setup, snap, longNames });
 const lobby = setup(6, 5);
 longNames(lobby);
 
+// Rutan som frågar innan en mobil lämnar sitt lag, över varje spel och med det längsta namnet som finns i lägena.
+for (const id of new Set(cases.map((c) => c.stage.game))) {
+  const long = (c) => c.phones.lag?.teams.find((t) => t.id === c.phones.lag.me?.team)?.name.length ?? 0;
+  const c = cases.filter((x) => x.stage.game === id && x.phones.lag).sort((a, b) => long(b) - long(a))[0];
+  cases.push({ ...c, name: `${id}-lämna-laget`, phones: { lag: { ...c.phones.lag, leaving: true } } });
+}
+
 // Foajén: två till sex lag, tom och full, med röster, medan röstningen stänger, när lotten avgör och när spelet är valt.
 const foajeer = [];
 for (let n = 2; n <= 6; n++) {
   const g = setup(n, 5);
   if (n !== 4) longNames(g);
   const online = new Set(Object.keys(g.room.devices));
-  const look = (name, who = online) => foajeer.push({ name: `foajén-${n}-${name}`, now: g.clock.now, stage: viewFor(g.room, null, 'stage', who), phones: { lag: viewFor(g.room, `tok-${g.room.teams[0].id}`, 'player', who), publik: viewFor(g.room, 'tok-aud', 'player', who), ny: { ...viewFor(g.room, 'tok-ny', 'player', who), me: { id: 'ny', role: null, team: null, name: '' } } } });
+  const look = (name, who = online, net = {}) => foajeer.push({ name: `foajén-${n}-${name}`, net, now: g.clock.now, stage: viewFor(g.room, null, 'stage', who), phones: { lag: viewFor(g.room, `tok-${g.room.teams[0].id}`, 'player', who), publik: viewFor(g.room, 'tok-aud', 'player', who), ny: { ...viewFor(g.room, 'tok-ny', 'player', who), me: { id: 'ny', role: null, team: null, name: '' } } } });
   look('tom', new Set());
   look('full');
   const games = ['kludd', 'latlinjen', 'syna', 'grottan', 'rummet', 'slutstation'];
   g.room.teams.forEach((t, i) => g.as(t.id, { t: 'vote', game: games[i % 2] }));
   g.as('aud', { t: 'vote', game: games[n % 2 ? 1 : 0] });
   look('röster');
+  g.admin({ t: 'setGame', game: 'grottan' });
+  look('eget-val'); // någon har valt ett spel för hand efter rösterna
+  if (n > 2) look('ta-bort', online, { ask: g.room.teams.at(-1).id });
   g.admin({ t: 'voteClose' });
   g.clock.add(2000);
   look('stänger');

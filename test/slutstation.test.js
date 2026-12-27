@@ -13,6 +13,7 @@ import { PROGRAM } from '../games/slutstation/program.js';
 import * as S from '../games/slutstation/game.js';
 import { HIDE_MS, SEARCH_MS, STARE_MS } from '../games/slutstation/tull.js';
 import { QUIZ_MS } from '../games/slutstation/plats.js';
+import { GONE_MS } from '../games/kit.js';
 import { revealEnd, revealOrder } from '../public/slutstation-tider.js';
 
 const { POINTS, STATION_MS, TRICK_POINTS, VALID_POINTS } = S;
@@ -105,6 +106,87 @@ test('nödbromsen stoppar tåget för alla, och stationens klocka står stilla m
   assert.equal(g.s.station, 0, 'samma station');
   assert.equal(g.s.endsAt - g.clock.now, STATION_MS.vuxen - 10_000, 'klockan fortsätter där den var');
   assert.ok(g.s.stopped > 12_000);
+});
+
+test('bordet får alltid sex sekunder att fråga laget, och en stämpel som ändras håller inte kvar tåget', () => {
+  const g = game({ set: vuxna });
+  const [a, b] = g.ids;
+  g.admin({ t: 'next' });
+  g.as(a, { t: 'brake' });
+  g.as(a, { t: 'pick', id: 'rom' });
+  // Det andra laget stämplar innan laget har valt klart.
+  g.clock.add(3000);
+  assert.equal(g.as(b, { t: 'stamp', on: a, ok: true }), null);
+  g.clock.add(5000);
+  g.as(a, { t: 'done' });
+  assert.equal(g.s.endsAt - g.clock.now, S.ASK_MS);
+  const leaves = g.s.endsAt;
+  for (let i = 0; i < 20; i++) {
+    g.clock.add(290);
+    assert.equal(g.as(b, { t: 'stamp', on: a, ok: i % 2 === 0 }), null);
+    assert.equal(g.s.endsAt, leaves, 'avgången ligger fast');
+  }
+  assert.equal(g.s.stamps[b].ok, false, 'den sista stämpeln gäller');
+  g.wait();
+  assert.equal(g.s.stop, null);
+});
+
+test('ett lag utan ansluten mobil håller inte kvar tåget, tullen eller frågan, men värden hinner svara åt det', () => {
+  const g = game({ set: vuxna });
+  const [a, b] = g.ids;
+  const dev = (id) => g.room.devices[`tok-${id}`].id;
+  const wake = (...ids) => { g.room.online = ids.map(dev); };
+  const check = () => tick(g.room, g.clock.now, g.rng);
+  const left = () => g.s.endsAt - g.clock.now;
+  wake(a);
+  // Laget med mobil bestämmer själv när nästa sak ska komma, och ingen väntar på en stämpel som inte kan komma.
+  g.until((s) => s.step === 'ride');
+  g.clock.add(S.READ_MS);
+  g.as(a, { t: 'hurry' });
+  assert.equal(left(), S.HURRY_MS);
+  g.wait();
+  g.ticket(a);
+  assert.equal(left(), S.ASK_MS);
+  // Tullen. När båda är med går klockan som den ska.
+  wake(a, b);
+  g.until((s) => s.step === 'hide');
+  g.as(a, { t: 'hide', bag: 'portfolj' });
+  assert.equal(check(), false);
+  assert.equal(left(), HIDE_MS);
+  wake(a);
+  assert.equal(check(), true);
+  assert.equal(left(), GONE_MS);
+  assert.equal(g.admin({ t: 'hide', team: b, bag: 'ryggsack' }), null, 'värden gömmer åt laget');
+  g.wait();
+  g.as(a, { t: 'open', bag: 'portfolj' });
+  check();
+  assert.equal(g.s.endsAt, Math.max(g.clock.now + GONE_MS, g.s.since + STARE_MS), 'förhöret får sin tid');
+  // Mobilen somnar medan laget väljer: då väntar tåget åtta sekunder till, och klockan på skärmen visar det.
+  g.until((s) => s.step === 'ride');
+  wake(a, b);
+  g.as(a, { t: 'brake' });
+  assert.equal(check(), false);
+  assert.equal(left(), S.ANSWER_MS);
+  wake(b);
+  assert.equal(check(), true);
+  assert.deepEqual([left(), g.see(null).stop.until - g.clock.now], [GONE_MS, GONE_MS]);
+  g.clock.add(3000);
+  assert.equal(check(), false, 'klockan börjar inte om');
+  assert.equal(left(), GONE_MS - 3000);
+  // Frågan på plats.
+  g.until((s) => s.step === 'quiz');
+  wake(a);
+  g.s.answers[a] = { n: 1 };
+  g.as(a, { t: 'done' });
+  assert.equal(check(), true);
+  assert.equal(left(), GONE_MS);
+  // Har inget lag en mobil sköter värden allt, och då går klockan som den går.
+  const alone = game({ set: vuxna });
+  alone.room.online = [];
+  alone.until((s) => s.step === 'hide');
+  alone.admin({ t: 'hide', team: alone.ids[0], bag: 'portfolj' });
+  assert.equal(tick(alone.room, alone.clock.now, alone.rng), false);
+  assert.equal(alone.s.endsAt - alone.clock.now, HIDE_MS);
 });
 
 test('ett lag som inte hinner trycka klart får det som de flesta har valt, och utan val en tom biljett', () => {
@@ -276,6 +358,7 @@ test('ombokningen: en gång per kväll, vid en senare station, och den som har s
   assert.deepEqual(g.s.stamps, {}, 'stämpeln på den gamla biljetten är tillbaka');
   assert.equal(g.s.tickets[a].station, 1);
   assert.equal(g.s.stop.line.kind, 'change');
+  assert.equal(g.as(a, { t: 'done' }), 'välj en ny biljett först', 'den gamla orten för färre poäng är inget nytt svar');
   g.as(a, { t: 'pick', id: g.right() });
   g.as(a, { t: 'done' });
   assert.deepEqual(g.see(b).mine.stampable, [a]);

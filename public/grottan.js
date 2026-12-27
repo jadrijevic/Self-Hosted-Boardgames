@@ -91,25 +91,32 @@ function camps(s, g) {
   }).join('')}</ol>`;
 }
 
-// De som är kvar där nere, i en eller två rader. Namnen står under så länge det längsta ordet i dem ryms.
+// De som är kvar där nere, i en eller två rader med namnen under. Ryms de inte bredvid varandra står vartannat ett
+// snäpp lägre. När alla går in i grottan finns det plats för fler rader, så då får alla sitt namn.
+const CHAR = 2.15; // så bred är en bokstav i namnen, i snitt
 function rows(s, g, up) {
   const ids = g.step === 'bust' ? g.bust.ids : g.crew.filter((e) => e.in || (g.step === 'turn' && g.left.ids.includes(e.id))).map((e) => e.id);
-  const many = ids.length > 14;
-  const per = up ? (many ? 9 : 7) : 14;
+  const all = g.step === 'enter';
+  const many = !all && ids.length > 14;
+  const per = all ? (up ? 5 : 9) : up ? (many ? 9 : 7) : 14;
   const deep = Math.max(1, Math.ceil(ids.length / per));
   const cols = Math.max(1, Math.ceil(ids.length / deep));
   const width = (up ? 86 : 152) / cols;
-  const size = Math.min(deep > 1 ? (up ? 11 : 9.4) : 14.4, width - (up && many ? 1.2 : 2.4));
-  const word = Math.max(0, ...ids.flatMap((id) => nameOf(s, by(g, id)).split(/[ -]/).map((w) => w.length)));
-  return { ids, many, cols, width, size, names: deep === 1 && width >= 2.4 + 2.3 * Math.max(6, word) };
+  const size = Math.min(all ? [14.4, 13, 12, 11][deep - 1] ?? 9 : deep > 1 ? (up ? 11 : 9.4) : 14.4, width - (up && many ? 1.2 : 2.4));
+  const words = ids.map((id) => nameOf(s, by(g, id)));
+  const longest = (list) => Math.max(0, ...list.map((w) => w.length));
+  const names = deep > 1 && !all ? '' : width >= 2.4 + 2.3 * Math.max(6, longest(words.flatMap((w) => w.split(/[ -]/)))) ? ' namn' : 2 * width >= 1.6 + CHAR * longest(words) ? ' namn vartannat' : '';
+  return { ids, many, cols, width, size, names };
 }
 // Var och en lyser med sin lampa.
 function crew(s, g, { ids, cols, width, size, names }) {
   const up = upright();
-  return `<ol class="gr-folk${names ? ' namn' : ''}" data-k="folk" data-bred${['turn', 'bust'].includes(g.step) ? ' data-clip' : ''} style="--s:${size.toFixed(1)};--b:${Math.min(width, up ? 30 : 32).toFixed(1)};--kol:${cols}">${ids.map((id) => {
+  // Ett namn som är bredare än sin plats dras in från skärmens kant.
+  const inset = (i, name) => { const over = (CHAR * name.length + 1) / 2 - width / 2 - 1.4; const at = i % cols; return names.includes('vartannat') && over > 0 && (at === 0 || at === cols - 1) ? `;--in:${(at ? -over : over).toFixed(1)}` : ''; };
+  return `<ol class="gr-folk${names}" data-k="folk" data-bred${['turn', 'bust'].includes(g.step) ? ' data-clip' : ''} style="--s:${size.toFixed(1)};--b:${Math.min(width, up ? 30 : 32).toFixed(1)};--kol:${cols}">${ids.map((id, i) => {
     const e = by(g, id);
     const going = g.step === 'turn' && g.left.ids.includes(id);
-    return `<li data-k="k:${esc(id)}" class="${going ? 'hem' : ''}${e.done && g.step === 'choose' ? ' klar' : ''} ${e.asleep ? 'sover' : ''}" style="--at:${s.teams.findIndex((t) => t.id === e.team) % 2 ? 1 : -1}"><i class="gr-stral" aria-hidden="true"></i>${figure(s, e)}${names ? `<b>${esc(nameOf(s, e))}</b>` : ''}</li>`;
+    return `<li data-k="k:${esc(id)}" class="${going ? 'hem' : ''}${e.done && g.step === 'choose' ? ' klar' : ''} ${e.asleep ? 'sover' : ''}" style="--at:${s.teams.findIndex((t) => t.id === e.team) % 2 ? 1 : -1}${inset(i, nameOf(s, e))}"><i class="gr-stral" aria-hidden="true"></i>${figure(s, e)}${names ? `<b>${esc(nameOf(s, e))}</b>` : ''}</li>`;
   }).join('')}</ol>`;
 }
 
@@ -144,10 +151,13 @@ const bust = (s, g) => { const t = tell(g, s); return `<div class="gr-odjur" dat
 const tent = (s, g, id, cls, under, extra = '') => `<li class="${cls}" data-k="talt:${esc(id)}" style="--c:${col(s, id)}"><p class="gr-hemma" data-bred>${CAMP}<b>${g.tent[id]}</b>${extra}</p><h3>${esc(s.teams.find((t) => t.id === id)?.name)}</h3>${under}</li>`;
 // Uppe vid tälten: vad var och en bar hem ur grottan, och det som de hemma såg. Nu syns det vem som ljög.
 const carried = (s, g, id, max) => { const all = g.crew.filter((e) => e.team === id).sort((a, b) => (b.haul ?? 0) - (a.haul ?? 0)); return `<div class="gr-bar-hem">${all.slice(0, max).map((e) => `<span class="${e.haul ? '' : 'noll'}" data-k="b:${esc(e.id)}">${visage(s, e)}<b>${e.haul ? `+${e.haul}` : 0}</b></span>`).join('')}</div>`; };
-const seen = (s, g, max) => g.crew.filter((e) => e.saw).slice(0, max).map((e) => `<li data-k="sag:${esc(e.id)}">${figure(s, e)}<p><b>${esc(nameOf(s, e))}</b><span>såg ${esc(cardName(e.saw))}</span></p><img src="${picture(e.saw)}" alt=""></li>`).join('');
+// En i taget: först vem det är, och strax därefter vad den såg. Surfplattan och mobilerna går i takt.
+const TOLD = { ms: 900, each: 1400, saw: 800, max: 6 };
+const toldAt = (i) => TOLD.ms + TOLD.each * Math.min(i, TOLD.max);
+const seen = (s, g, max) => g.crew.filter((e) => e.saw).slice(0, max).map((e, i) => `<li data-k="sag:${esc(e.id)}" style="--d:${toldAt(i)}ms;--saw:${toldAt(i) + TOLD.saw}ms">${figure(s, e)}<p><b>${esc(nameOf(s, e))}</b><span>såg ${esc(cardName(e.saw))}</span></p><img src="${picture(e.saw)}" alt=""></li>`).join('');
 function camp(s, g, now) {
   const next = CAVE_LIST[g.cave + 1];
-  const told = seen(s, g, 6);
+  const told = seen(s, g, TOLD.max);
   return `<section class="gr-camp" data-k="camp:${g.cave}"><ol class="gr-by" data-solo>${s.teams.map((t) => tent(s, g, t.id, '', carried(s, g, t.id, { 2: 8, 3: 6, 4: 5 }[s.teams.length] ?? 4))).join('')}</ol>
     ${told ? `<div class="gr-ljog" data-solo><header><h2>Vem ljög?</h2><p>Det här såg de som gick hem</p></header><ol>${told}</ol></div>` : ''}
     <div class="gr-nasta" data-solo>${go(next ? `In i ${next.name.toLowerCase()}` : 'Till slutet')}${ring(g.endsAt, 20_000, now)}</div></section>`;
@@ -331,6 +341,12 @@ export function onStage(s, now = Date.now()) {
     if (g.left.ids.length && !g.left.gold) L.coins(t(2300), 6);
   });
   if (g.step === 'bust') once(`ras:${g.at}`, g.at, now, (t) => { L.beast(t(), g.bust.hazard); L.rumble(t(500)); L.gasp(t(700), true); L.gems(t(2300), 3); });
-  if (g.step === 'camp') once(`uppe:${g.cave}`, g.at, now, (t) => L.camp(t()));
+  if (g.step === 'camp') once(`uppe:${g.cave}`, g.at, now, (t) => {
+    L.camp(t());
+    g.crew.filter((e) => e.saw).slice(0, TOLD.max).forEach(({ saw }, i) => {
+      const at = t(toldAt(i) + TOLD.saw);
+      if (saw.kind === 'hazard') L.beast(at, saw.hazard); else if (saw.kind === 'statue') L.gold(at); else L.gems(at, 5);
+    });
+  });
   if (g.step === 'end') once('slut', g.at, now, (t) => { L.fanfare(t(200)); L.applause(t(700), 5); });
 }

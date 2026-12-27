@@ -36,7 +36,8 @@ function lagkort(s, t) {
   return `<section class="fo-lagkort${online(t) ? ' med' : ''}" data-k="lag:${esc(t.id)}" style="--c:${esc(t.color)}" data-solo><b${longName(s, t.id) ? ' class="lang"' : ''}>${s.teams.length > 2 || longName(s, t.id) ? '' : 'Lag '}${esc(t.name)}</b><small data-clip>${status}</small>${faces(s, t.id, { max: s.teams.length > 4 ? 4 : 9 })}</section>`;
 }
 
-export function foaje(s, now, { url = '', ssid = null } = {}) {
+// ask är laget som någon har tryckt bort fast det sitter folk i det: då frågar plattan först.
+export function foaje(s, now, { url = '', ssid = null, ask = '' } = {}) {
   const v = s.vote;
   const spin = lottas(s, now);
   const id = framme(s, now);
@@ -46,11 +47,16 @@ export function foaje(s, now, { url = '', ssid = null } = {}) {
   const votes = v ? Object.values(v.counts).reduce((a, b) => a + b, 0) : 0;
   const [min, max] = g.teams;
   const fits = n >= min && n <= max;
-  const row = spin ? 'Lika många röster. Lotten avgör …'
+  const less = s.fewer; // laget som försvinner om det blir ett färre
+  const asked = Boolean(less && ask === less.id);
+  const count = Boolean(v?.first && !v.endsAt); // rösterna pekar på ett annat spel, så de räknas innan det går att starta
+  const row = asked ? `Ta bort lag ${esc(s.teams.find((t) => t.id === less.id)?.name)}?<i> Det sitter folk där.</i>` : spin ? 'Lika många röster. Lotten avgör …'
     : v?.result ? 'Ni har valt<i>. Starta när alla är med</i>'
       : v?.endsAt ? `Rösta! Stänger om <b data-ends="${v.endsAt}">${Math.max(0, Math.ceil((v.endsAt - now) / 1000))}</b>`
         : votes ? 'Rösta i mobilen<i>, eller tryck på en affisch</i>' : 'Tryck på en affisch<i>, eller rösta i mobilen</i>';
   const audience = s.audience.some((d) => d.online);
+  const antal = asked ? `<div class="fo-antal fraga"><button data-rum="setTeamCount" data-n="${n - 1}" data-sure="1">Ta bort</button><button data-ask="">Behåll</button></div>`
+    : `<div class="fo-antal"><button ${less?.used ? `data-ask="${esc(less.id)}"` : `data-rum="setTeamCount" data-n="${n - 1}"`}${n <= 2 ? ' disabled' : ''} aria-label="Färre lag">−</button><span>${n} lag${audience ? ' + publik' : ''}</span><button data-rum="setTeamCount" data-n="${n + 1}"${n >= 6 ? ' disabled' : ''} aria-label="Fler lag">+</button></div>`;
   return `<div class="fo lag${n}${ssid ? ' wifi' : ''}${spin ? ' lottas' : ''}">
     <div class="fo-vagg" aria-hidden="true"></div>
     <section class="fo-stor" data-solo><div class="fo-ram">${LAMPOR}<div class="fo-nu" data-k="nu:${esc(g.id)}">${affisch(g)}</div></div></section>
@@ -64,9 +70,10 @@ export function foaje(s, now, { url = '', ssid = null } = {}) {
       <div class="fo-lag">${s.teams.map((t) => lagkort(s, t)).join('')}</div>
     </section>
     <section class="fo-rad">
-      <div class="fo-rubrik"><p>${row}</p><div class="fo-antal"><button data-rum="setTeamCount" data-n="${n - 1}"${n <= 2 ? ' disabled' : ''} aria-label="Färre lag">−</button><span>${n} lag${audience ? ' + publik' : ''}</span><button data-rum="setTeamCount" data-n="${n + 1}"${n >= 6 ? ' disabled' : ''} aria-label="Fler lag">+</button></div></div>
+      <div class="fo-rubrik"><p>${row}</p>${antal}</div>
       <div class="fo-tummar">${s.games.map((x) => `<button class="fo-tumme${x.id === g.id ? ' vald' : ''}" data-k="t:${esc(x.id)}" data-rum="setGame" data-game="${esc(x.id)}" aria-label="${esc(x.name)}">${affisch(x, { inner: v?.counts[x.id] ? `<span class="fo-roster"><em>${dots(v.dots[x.id])}</em><b>${v.counts[x.id]}</b></span>` : '' })}</button>`).join('')}</div>
-      <div class="fo-disk">${votes && !v.endsAt && !v.result ? '<button class="fo-biljett rosta" data-k="rosta" data-rum="voteClose"><b>Räkna röster</b></button>' : ''}
-        <button class="fo-biljett" data-k="starta" data-rum="start"${spin || !ready || !fits || v?.endsAt ? ' disabled' : ''}><small>${!ready ? 'Väntar på mobil' : !fits ? `För ${min}–${max} lag` : 'Alla med?'}</small><b>Starta</b></button></div>
+      <div class="fo-disk">${count ? '<button class="fo-biljett rakna" data-k="rakna" data-rum="voteClose"><small>Ni har röstat</small><b>Räkna rösterna</b></button>'
+        : `${votes && !v.endsAt && !v.result ? '<button class="fo-biljett rosta" data-k="rosta" data-rum="voteClose"><b>Räkna röster</b></button>' : ''}
+        <button class="fo-biljett" data-k="starta" data-rum="start"${spin || !ready || !fits || v?.endsAt ? ' disabled' : ''}><small>${!ready ? 'Väntar på mobil' : !fits ? `För ${min}–${max} lag` : v?.endsAt ? 'Ni röstar' : 'Alla med?'}</small><b>Starta</b></button>`}</div>
     </section></div>`;
 }

@@ -5,7 +5,8 @@ Ritar varje läge från states.js på storbilden, mobilen och värdsidan och mä
 - storbilden: inget hamnar utanför bilden, inget innehåll är bredare än sin ruta och
   ingen text är mindre än 3,5 % av bildhöjden (i 16:9 och 16:10, och på surfplattor liggande och stående,
   där gränsen följer enheten --u i style.css)
-- skyltar och paneler märkta data-solo rymmer sitt innehåll och ligger inte över varandra, och ingen text ligger på annan text
+- skyltar och paneler märkta data-solo rymmer sitt innehåll och ligger inte över varandra, ingen text ligger på annan text,
+  och inget ord bryts mitt i
 - foajén på storbilden och i mobilen: två till sex lag, tom och full, med och utan wifi-kod, i omröstningen, lottningen
   och när spelet är valt, och hur breda koderna blir
 - mobilen, värdsidan och startsidan: ingenting sticker ut i sidled
@@ -163,6 +164,23 @@ MEASURE = """
       }
     }
   }
+  // Ett ord får inte brytas mitt i utan bindestreck, som när ett lagnamn har fått för lite plats bredvid sin poäng.
+  for (const el of root.querySelectorAll('*')) {
+    if (el.ownerSVGElement || el.closest('[aria-hidden=true], [data-clip]')) continue;
+    const c = getComputedStyle(el);
+    if ((c.overflowWrap === 'normal' && c.wordBreak === 'normal') || c.hyphens === 'auto' || c.visibility === 'hidden') continue;
+    for (const n of el.childNodes) {
+      if (n.nodeType !== 3) continue;
+      for (const m of n.textContent.matchAll(/[\\p{L}\\p{N}]{2,}/gu)) {
+        if (/[@_./]/.test(n.textContent.slice(m.index - 1, m.index + m[0].length + 1).trim().replace(/[.]$/, ''))) continue; // en adress eller ett användarnamn
+        const range = document.createRange();
+        range.setStart(n, m.index);
+        range.setEnd(n, m.index + m[0].length);
+        const rows = [...range.getClientRects()].filter((r) => r.width > 1);
+        if (rows.some((r) => r.top > rows[0].top + rows[0].height / 2)) bad.add(`${label(el)}: ordet ${m[0].slice(0, 24)} bryts mitt i`);
+      }
+    }
+  }
   // Text får inte ligga på annan text. Varje rad blir en ruta lika hög som bokstäverna, vriden som texten är vriden,
   // och prövas mot alla andra rader i ett rutnät av punkter.
   const lines = [];
@@ -258,7 +276,7 @@ async ({ state, now, host }) => {
   app.innerHTML = '';
   app.innerHTML = host
     ? '<h1>Värd</h1>' + m.admin(state, now, false)
-    : m.player(state, now) + '<button class="link" data-do="leave">Byt lag eller roll</button>' + (await import('/slut.js')).slutfraga(state);
+    : m.player(state, now) + (await import('/lamna.js')).lamna(state, Boolean(state.leaving)) + (await import('/slut.js')).slutfraga(state);
   app.querySelectorAll('[data-ends]').forEach((el) => el.removeAttribute('data-ends'));
   await document.fonts.ready;
   return (%s)(app, false);
@@ -390,6 +408,15 @@ REDRAW = """async (cases) => {
   root.remove();
   return wrong;
 }"""
+# Byter en surfplatta spel gäller bara det nya spelets stilmall, också när två hämtas samtidigt.
+SHEETS = """async () => {
+  const { loadGame } = await import('/common.js');
+  const on = () => [...document.querySelectorAll('link[rel=stylesheet]')].filter((l) => l.media !== 'not all').map((l) => l.href.split('/').pop().split('.')[0]).filter((n) => !['style', 'foaje'].includes(n)).join(' ');
+  const seen = [];
+  for (const id of ['slutstation', 'rummet', 'slutstation']) { await loadGame(id); seen.push(on()); }
+  await Promise.all(['kludd', 'syna'].map(loadGame));
+  return [...seen, on()];
+}"""
 REDRAWS = [["ABC", "BC", ""], ["ABC", "AC", ""], ["ABC", "XABC", ""], ["ABC", "AXC", ""], ["A B C", " B C", ""], ["A B C D", "A  C D", ""],
            ["A BiC", "A C", ""], ["iAB", "AB", ""], ["AB", "iAB", ""], ["ABC", "BAC", "B"], ["ABCD", "XBYD", ""], ["A B", "C D", ""]]
 
@@ -415,7 +442,7 @@ def part(kind, w, h, statefile):
                 # Med wifi-kod, det vanliga fallet, och utan. Nätets namn är så långt som det får vara.
                 for ssid in (WIFI["WIFI_SSID"], None):
                     label = f"{c['name']}{' med wifi-kod' if ssid else ''}"
-                    res = page.evaluate(FOYER, {"state": c["stage"], "now": c["now"], "net": {"url": "syna.example-hemma.ts.net", "ssid": ssid}})
+                    res = page.evaluate(FOYER, {"state": c["stage"], "now": c["now"], "net": {"url": "syna.example-hemma.ts.net", "ssid": ssid, **c.get("net", {})}})
                     failures += [f"storbild {size}, {label}: {b}" for b in res["bad"]]
                     lobby[bool(ssid)] = min(res["margin"], lobby.get(bool(ssid), 100))
                     codes[f"{len(c['stage']['teams'])}{'w' if ssid else ''}"] = res["codes"]
@@ -479,11 +506,14 @@ def fingers(browser, open_page, errors, tmp, data):
     measure(phones[0], "valet av lag")
     for phone, team in zip(phones, ("rod", "bla")):
         phone.tap(f"button[data-role=team][data-team={team}]")
-        phone.wait_for_selector(".mf-folk .ny")
+        phone.wait_for_selector("text=Vem är du?")  # mobilen frågar direkt, utan att någon letar efter det
     first = phones[0]
-    first.tap("[data-do=mf-ny]")
-    first.wait_for_selector(".mf-blad")
-    measure(first, "en ny person")
+    measure(first, "vem är du")
+    phones[1].tap("text=Hoppa över")
+    phones[1].wait_for_selector(".mf-blad", state="detached")
+    phones[1].tap("[data-do=mf-ny]")
+    phones[1].wait_for_selector(".mf-blad")
+    phones[1].tap("[data-do=mf-stang] >> nth=-1")
     first.fill("#mf-namn", "Maja")
     first.tap(".mf-blad .mf-knapp >> nth=0")
     first.wait_for_selector(".mf-blad.person")
@@ -502,6 +532,8 @@ def fingers(browser, open_page, errors, tmp, data):
         phone.wait_for_selector(f".mitt[data-game={game}]")
     measure(first, "omröstningen")
     table.wait_for_function("document.querySelectorAll('.fo-roster').length === 2")
+    if table.query_selector("[data-rum=start]"):
+        failures.append("surfplattan: det går att starta ett spel som ingen har röstat på, utan att rösterna räknas")
     table.tap("[data-rum=voteClose]")
     table.wait_for_selector(".fo.lottas", timeout=20000)
     measure(first, "lottningen")
@@ -545,6 +577,8 @@ def fingers(browser, open_page, errors, tmp, data):
 
     page = open_page("/start", 1280, 720, "h1", False)
     failures += [f"omritningen, {b}" for b in page.evaluate(REDRAW, REDRAWS)]
+    if (sheets := page.evaluate(SHEETS)) != ["slutstation", "rummet", "slutstation", "syna"]:
+        failures.append(f"stilmallarna: fel spels regler gäller efter ett byte av spel ({sheets})")
     page.context.close()
 
     # Sist, eftersom det startar spel.
@@ -659,6 +693,28 @@ def fingers(browser, open_page, errors, tmp, data):
     table.wait_for_function("document.querySelector('.tg-fraga .stamplat')")
     if SHOTS:
         table.screenshot(path=str(SHOTS / "platta-slutstation-stopp.png"))
+    # Nästa resa är allas, och orterna väljs ur en lista som är längre än skärmen. Klara-knappen får inte ligga över
+    # den: då gav ett tryck på en ort långt ner det som redan var valt. Listan stängs när en ort är vald.
+    for _ in range(60):
+        if phone.query_selector("text=Resa 2 av") and phone.query_selector("[data-hold=brake]"):
+            break
+        host.click("button[data-do=next]")
+        phone.wait_for_timeout(120)
+    box = phone.locator("[data-hold=brake]").bounding_box()
+    phone.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+    phone.mouse.down()
+    phone.wait_for_timeout(1300)
+    phone.mouse.up()
+    phone.tap("[data-ui=letter][data-l=S]")
+    phone.wait_for_selector(".tm-lista")
+    covered = phone.evaluate("""() => { const k = document.querySelector('.tm-klar').getBoundingClientRect();
+      return [...document.querySelectorAll('.tm-lista button')].filter((b) => { const r = b.getBoundingClientRect(); return r.bottom > k.top + 1 && r.top < k.bottom - 1; }).map((b) => b.innerText.split('\\n')[0]); }""")
+    if covered:
+        failures.append(f"mobilen när laget väljer ort: Klara-knappen ligger över {', '.join(covered)}")
+    phone.tap(".tm-lista [data-do=pick] >> nth=-1")
+    phone.wait_for_selector(".tm-roster .vald")
+    phone.wait_for_selector(".tm-lista", state="detached", timeout=3000)
+    phone.wait_for_selector("button[data-do=done]:not([disabled])")
     table.context.close()
     phone.context.close()
     host.click("button[data-do=endGame]")
@@ -726,7 +782,6 @@ def fingers(browser, open_page, errors, tmp, data):
     phone.on("pageerror", lambda e: errors.append(f"/ (Kludd): {e}"))
     phone.goto(URL + "/")
     phone.click("button[data-role=team][data-team=rod]")
-    phone.tap("[data-do=mf-ny]")
     phone.fill("#mf-namn", "Signe")
     phone.tap(".mf-blad .mf-knapp >> nth=0")
     phone.tap(".mf-blad.person .mf-falt .mf-knapp")
@@ -765,6 +820,27 @@ def fingers(browser, open_page, errors, tmp, data):
         phone.screenshot(path=str(SHOTS / "mobil-kludd-ritar.png"), full_page=True)
     phone.tap("button[data-do=done]")
     phone.wait_for_selector("text=Väntar på de andra")
+
+    # Svaren: frågan byts mitt under fingret. Ett tryck till direkt efteråt får inte bli ett svar på nästa fråga.
+    for _ in range(12):
+        if phone.query_selector(".kp-svar"):
+            break
+        host.click("button[data-do=next]")
+        phone.wait_for_timeout(250)
+    question = "document.querySelector('.kp-fraga')?.innerText"
+    box = phone.locator(".kp-svar button >> nth=0").bounding_box()
+    spot = (box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+    phone.wait_for_timeout(600)
+    asked = phone.evaluate(question)
+    phone.touchscreen.tap(*spot)
+    phone.wait_for_function(f"{question} !== {json.dumps(asked)}")
+    asked = phone.evaluate(question)
+    phone.touchscreen.tap(*spot)
+    phone.wait_for_timeout(600)
+    if phone.evaluate(question) != asked:
+        failures.append(f"mobilen: ett tryck i samma ögonblick som frågan i Kludd byttes blev ett svar på nästa fråga ({asked})")
+    phone.touchscreen.tap(*spot)
+    phone.wait_for_function(f"{question} !== {json.dumps(asked)}", timeout=3000)
     phone.context.close()
     host.context.close()
     return failures

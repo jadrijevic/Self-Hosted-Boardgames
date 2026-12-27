@@ -5,11 +5,11 @@ Viskleken, fast med bilder. En tokig bild går genom laget, ritad ur minnet av e
 ## En runda
 
 1. **Bilden.** Varje lag får en egen bild: någon som åker på något, med något på huvudet. I andra rundan håller figuren något i handen, och i tredje är den på en plats. Tre, fyra och fem saker att minnas.
-2. **Första tecknaren** tar lagets mobil och tittar på bilden i fem sekunder. Sedan är den borta, och tecknaren har 35 sekunder på sig att rita av den ur minnet.
+2. **Första tecknaren** bestämmer laget själv. Den tar lagets mobil och tittar på bilden i fem sekunder. Sedan är den borta, och tecknaren har 35 sekunder på sig att rita av den ur minnet.
 3. **Plumpen.** Varje lag ger motståndarna en plump, en av tre på mobilen. Den gäller deras nästa tecknare.
-4. **Nästa tecknare** får mobilen, tittar på teckningen i fem sekunder och ritar av den. Så fortsätter det tills alla i kedjan har ritat. Två, tre eller fyra ritar varje bild. Det ställs in på surfplattan.
+4. **Nästa tecknare** får mobilen, tittar på teckningen i fem sekunder och ritar av den. Mobilen visar vilka som redan har sett bilden, och är det bara en kvar säger den vems tur det är. Så fortsätter det tills alla i kedjan har ritat. Två, tre eller fyra ritar varje bild. Det ställs in på surfplattan.
 5. **Vad är det här?** Den sista teckningen visas för alla. Laget säger högt vad det ser och svarar i mobilen med bilder: vem, vad den åker på, vad den har på huvudet. Sex svar att välja bland för varje del, 45 sekunder. Den som ritade först håller tyst.
-6. **Kedjan visas** på surfplattan: bilden, varje teckning som ritas upp på nytt, konstkritikerns utlåtande och till sist vad laget såg.
+6. **Kedjan visas** på surfplattan: bilden, varje teckning som ritas upp på nytt, konstkritikerns utlåtande och till sist vad laget såg. Rummet får leta efter var i kedjan en sak försvann, inte efter vem som ritade fel.
 
 Med två lag är två bilder i gång samtidigt i varje lag, om båda lagen har minst två mobiler anslutna. Då har fler något att göra. En mobil per lag räcker annars.
 
@@ -57,6 +57,8 @@ Sakerna står i `SAKER` i `public/kludd-bilder.js`: 16 figurer, 12 fordon, 10 hu
 ## När något blir fel
 
 - Tar ingen i laget bilden på 30 sekunder går kedjan vidare utan den tecknaren. Har laget ingen mobil ansluten väntar spelet i 12 sekunder.
+- Ett lag utan ansluten mobil håller inte kvar de andra när plumpar väljs och svar ges. När alla lag med mobil är klara går det 8 sekunder till, så att värden hinner svara åt laget.
+- När någon svarar byts frågan i lagets alla mobiler. De nya svaren går att trycka på först efter en halv sekund, så att ett tryck på förra frågan inte hamnar på nästa.
 - En tom teckning räknas inte, och nästa får se samma bild en gång till.
 - Laddas en mobil om mitt i ritandet är teckningen kvar.
 - Värden kan låna ut sin egen mobil till ett lag utan, bryta en omgång som drar ut på tiden och gå vidare från sin sida.

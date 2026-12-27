@@ -10,6 +10,7 @@
 //
 // En bra fråga har ett svar som ingen vet säkert, leder till en historia och går att svara på inför släkten.
 // Inget om hälsa, pengar, kropp eller tro, och inget som bara kan peka ut en person på ett tråkigt sätt.
+// De små är med: inget som avslöjar var julklapparna kommer ifrån.
 
 const HANDS = [
   ['ute', '🔑', 'har', 'låst sig ute någon gång', 'Hur kom du in igen?'],
@@ -43,7 +44,7 @@ const HANDS = [
   ['lander', '🌍', 'har', 'varit i fler än tio länder', 'Vem har varit i flest?'],
   ['numret', '☎️', 'har', 'kvar ett telefonnummer från barndomen i huvudet', 'Säg det!', 'v'],
   ['detsamma', '🙃', 'har', 'svarat ”tack detsamma” när det blev helt fel', 'Vad hade den andra sagt?'],
-  ['julklapp', '🎁', 'har', 'hittat en gömd julklapp i förväg', 'Vad gjorde du då?'],
+  ['bussen', '🏃', 'har', 'sprungit efter en buss och missat den ändå', 'Vad gjorde du då?'],
   ['pannkakor', '🥞', 'har', 'ätit fler än åtta pannkakor på en gång', 'Vem har rekordet?'],
   ['samma-film', '📼', 'har', 'sett samma film fler än tio gånger', 'Vilken?'],
   ['vilse', '🛒', 'har', 'gått vilse i en affär', 'Vem hittade dig?'],

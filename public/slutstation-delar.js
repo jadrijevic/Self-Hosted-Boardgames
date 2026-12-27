@@ -2,7 +2,7 @@
 // Plattan (slutstation-scen.js) och mobilen (slutstation-mobil.js) bygger sina vyer av dem.
 import { esc } from './common.js';
 import { face, faces, names, person } from './ansikten.js';
-import { col, longName, team } from './vy.js';
+import { col, initial, longName, team } from './vy.js';
 import { LAND, LAKES } from './slutstation-karta.js';
 import { project, kmToUnits } from './slutstation-projektion.js';
 import { GLIDE_MS, NEAR_MS, scene } from './slutstation-landskap.js';
@@ -35,8 +35,9 @@ export const teamName = (s, id) => esc(team(s, id)?.name ?? '');
 export const chip = (s, id, cls = '') => `<b class="tg-lag ${cls}${longName(s, id) ? ' lang' : ''}" style="--c:${col(s, id)}">${teamName(s, id)}</b>`;
 export const chips = (s, ids, cls = '') => ids.map((id) => chip(s, id, cls)).join(' ');
 export const saker = (id, cls = '') => `<img class="tg-sak ${cls}" src="/saker/${esc(id)}.webp" alt="" draggable="false">`;
-// Texten på flaggan när den bara rymmer en bokstav.
-export const initial = (s, id) => esc([...(team(s, id)?.name ?? '?')][0].toUpperCase());
+export { initial };
+// Lagets namn där det är ont om plats: hela namnet när alla lagens är korta (Röd, Blå, Grön, Gul), annars märket.
+export const brief = (s, id) => (s.teams.every((t) => t.name.length <= 5) ? teamName(s, id) : initial(s, id));
 
 // ---- tåget på linjen ----
 
@@ -96,7 +97,7 @@ export function rideView(g, { id = 'tg', withSign = true } = {}) {
   const tunnel = fresh && g.station > 0 && done < TUNNEL_MS ? `<div class="tg-tunnel" style="--p:${-Math.round(done)}ms"></div>` : '';
   const key = `land:${id}:${g.departed}:${g.station}:${land}:${g.stop ? `s${g.stop.at}` : `r${g.resumed?.n ?? ''}`}`;
   return standing(key, 'tg-utsikt', () => scene({
-    land, progress: g.station + done / g.stationMs, rolled: run, moving, glide, id,
+    land, progress: g.station + done / g.stationMs, rolled: run, moving, glide, id, clock: g.trip.sky,
     sun: { from: g.station, to: g.station + 1, ms: g.stationMs, done },
     extra: `${withSign ? sign(g, done, moving, glide) : ''}${tunnel}`,
   }));
@@ -190,7 +191,7 @@ export function votesOn(s, votes = []) {
 export function tickets(list, { pick = null, chosen = null, votes = {} } = {}) {
   return `<ul class="tg-sex">${list.map((t) => {
     const who = votes[t.id];
-    const inner = `<i class="pic">${t.pic}</i><b${t.name.length > 7 ? ' class="lang"' : ''}>${esc(t.name)}</b>${who?.faces || who?.count ? `<span class="tm-rost">${who.faces || `<i>${who.count}</i>`}</span>` : ''}`;
+    const inner = `<i class="pic">${t.pic}</i><b${t.name.length > 7 ? ' class="lang"' : ''}>${esc(t.name)}</b>${who?.faces || who?.count ? `<span class="tm-rost" data-bred>${who.faces || `<i>${who.count}</i>`}</span>` : ''}`;
     const cls = `${t.crossed ? 'struken' : ''}${chosen === t.id ? ' vald' : ''}`;
     return `<li data-k="b:${esc(t.id)}" class="${cls}" style="--bg:${esc(t.bg)}">${pick && !t.crossed ? `<button ${pick(t.id)}>${inner}</button>` : `<div>${inner}</div>`}</li>`;
   }).join('')}</ul>`;

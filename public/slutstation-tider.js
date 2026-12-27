@@ -42,6 +42,12 @@ export function threadPlan(text, station = 0) {
 }
 
 // ---- ankomsten ----
+// Namnet klickar fram en bokstav i taget på flipptavlan. Kartan, vykortet och avståndet kommer när hela namnet står
+// där, så att de inte säger svaret före tavlan.
+export const NAME_AT = 1500;
+export const NAME_STEP = 70;
+export const namedAt = (name) => NAME_AT + String(name).replace(/ /g, '').length * NAME_STEP + 700;
+
 // Biljetterna vänds en i taget. En som de andra har stämplat tar längre tid: först vart laget trodde, sedan om det
 // var rätt, och sist vad kontrollanterna hade sagt. Är lagen många går det fortare.
 export const REVEAL = {

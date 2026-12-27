@@ -4,7 +4,7 @@
 import { esc } from './common.js';
 import { buzz, konfetti, onceAt, ring } from './kit.js';
 import { face, faces, names, person } from './ansikten.js';
-import { anyLong, col, endButton, lag, longName, tall, team, wide, winners } from './vy.js';
+import { anyLong, col, endButton, initial, lag, longName, tall, team, wide, winners } from './vy.js';
 import { COIN, HEN, LOCK, NOTE, SIREN, cover, decadeName, decadeOf, floor, record, sky, world } from './latlinjen-bild.js';
 import { CHOICE_MS, DIGITS, LOST_MS, NEXT_AFTER_MS, RUSH_AFTER_MS, VERDICT_MS } from './latlinjen-tider.js';
 import * as L from './latlinjen-ljud.js';
@@ -106,7 +106,7 @@ export function stage(s, now) {
   const up = upright();
   const turns = g.steal && ['listen', 'steal', 'reveal'].includes(g.step);
   const mid = g.step === 'intro' ? intro(s, g, up) : g.step === 'end' ? end(s, g, up) : turns ? turn(s, g, now, up) : together(s, g, now, up);
-  return `<div class="ll s-${g.step} ${g.steal ? 'tur' : 'alla'} n${s.teams.length}${slim(s, up) ? ' smal' : ''}${up ? ' upp' : ''}${anyLong(s) ? ' langa' : ''}${g.foto ? ' foto' : ''}${done(g, now)}">${night(up)}${g.step === 'reveal' ? theWorld(g, up) : ''}${mid}${hurry(s, g)}</div>`;
+  return `<div class="ll s-${g.step} ${g.steal ? 'tur' : 'alla'} n${s.teams.length}${slim(s, up) ? ' smal' : ''}${up ? ' upp' : ''}${anyLong(s) ? ' langa' : ''}${g.foto ? ' foto' : ''}${g.choice === 'pick' ? ' rosta' : ''}${done(g, now)}">${night(up)}${g.step === 'reveal' ? theWorld(g, up) : ''}${mid}${hurry(s, g)}</div>`;
 }
 
 // Skivan går upp som en sol bakom linjen, och kanten är klockan. Med foton hänger fotot där i stället.
@@ -156,7 +156,8 @@ function signs(s, g, up) {
 function space(s, up, line) {
   const n = s.teams.length;
   const rows = Math.ceil(n / (up ? 2 : n === 4 ? 4 : 3));
-  return tall() - 2.4 - (!slim(s, up) ? 17 : rows * (up && anyLong(s) ? 9.6 : 8) + (rows - 1) * 1.8) - (n === 2 ? 0 : 2.6) - line - (up ? 24 : 13);
+  const vote = up && s.latlinjen.choice === 'pick' ? 10 : 0; // på en stående platta tar röstsedeln två rader
+  return tall() - 2.4 - (!slim(s, up) ? 17 : rows * (up && anyLong(s) ? 9.6 : 8) + (rows - 1) * 1.8) - (n === 2 ? 0 : 2.6) - line - (up ? 24 + vote : 13);
 }
 const clamp = (min, x, max) => r2(Math.max(min, Math.min(max, x)));
 const lines = (text, size, width) => Math.max(1, Math.ceil((text.length * size * 0.56) / width));
@@ -251,7 +252,7 @@ function shelf(s, g, up, f, q) {
   const bets = coins.map((t) => {
     const win = Boolean(home && g.result[t.id]?.stole);
     const at = queue(g.picks[t.id].slot);
-    return `<div class="ll-bud${open ? (win ? ' glider' : ' bort') : ''}" data-k="b:${esc(t.id)}" style="${xy({ x: at.x(at.n - 1), y: at.y - 3.4 })}${win ? goal({ x: home.x, y: home.y + f.size / 2 - 4 }) : ''};--c:${esc(t.color)}">${COIN}<b>${esc(t.name.slice(0, 1).toUpperCase())}</b></div>`;
+    return `<div class="ll-bud${open ? (win ? ' glider' : ' bort') : ''}" data-k="b:${esc(t.id)}" style="${xy({ x: at.x(at.n - 1), y: at.y - 3.4 })}${win ? goal({ x: home.x, y: home.y + f.size / 2 - 4 }) : ''};--c:${esc(t.color)}">${COIN}<b>${initial(s, t.id)}</b></div>`;
   }).join('');
   // Platsen där låten hörde hemma. Snodde någon den landar den där först, och annars ligger den kvar som en skugga.
   const stole = thief(s, g);
@@ -302,10 +303,16 @@ function heard(s, g) {
   return `<p class="ll-visste" data-k="visste:${g.round}" data-solo>${ids.length ? voters(s, by, g.choice === 'pick' ? 5 : 8) : ''}<span>${text[0].toUpperCase()}${text.slice(1)}</span></p>`;
 }
 const wishes = (g, what) => (g.wish?.votes ?? []).filter((v) => v.id === what).flatMap((v) => v.by);
+// Vem laget väntar på när de andra har röstat. Är det fler än två säger namnen inget.
+function waitsFor(s, g) {
+  const list = g.wish?.waits ?? [];
+  if (!list.length || list.length > 2) return '';
+  return `Väntar på ${list.every((by) => by.ids.length) ? esc(names(s, list.flatMap((by) => by.ids))) : list.length > 1 ? 'två mobiler' : 'en mobil'}`;
+}
 function foot(s, g, now) {
   const n = loose(g);
   const right = g.choice === 'pick'
-    ? `<div class="ll-val" data-k="val:${g.round}" data-solo style="--c:${col(s, g.spot)}">${g.endsAt ? ring(g.endsAt, g.total ?? 10_000, now, 'll-liten') : '<p>Vågar ni?</p>'}<span class="mer">En till${voters(s, wishes(g, 'more'), 3)}</span><span class="las">${LOCK}Lås ${n}${voters(s, wishes(g, 'bank'), 3)}</span></div>`
+    ? `<div class="ll-val" data-k="val:${g.round}" data-solo style="--c:${col(s, g.spot)}">${g.endsAt ? ring(g.endsAt, g.total ?? 10_000, now, 'll-liten') : ''}<p>${g.wish?.split ? 'Lika! Enas nu!' : waitsFor(s, g) || 'Rösta i mobilen'}</p><i></i><span class="mer">En till${voters(s, wishes(g, 'more'), 3)}</span><span class="las">Lås ${n}${voters(s, wishes(g, 'bank'), 3)}</span></div>`
     : `<button class="ll-knapp sen" data-k="nasta:${g.round}" data-stage="lok">${g.over ? 'Till slutet' : `Nästa ${o(g).en}`}</button>`;
   return `${heard(s, g)}${right}`;
 }
@@ -568,8 +575,9 @@ function pchoice(s, g, now, mine, isSpot) {
   if (!isSpot) return `<section class="lm-ruta lm-vantar lm-val" data-k="vantar">${tick}<p>${lag(s, g.spot)} väljer: ta en till, eller låsa ${many(g, n)}?</p></section>${rushBar(g, now, mine)}`;
   const more = wishes(g, 'more');
   const bank = wishes(g, 'bank');
+  const wait = g.wish?.split ? '' : g.wish?.mine ? waitsFor(s, g) : g.wish?.waits?.length === 1 ? 'De andra väntar på dig!' : '';
   const risk = n === 1 ? `Har ni fel på nästa är den här ${o(g).den} borta.` : `Har ni fel på nästa är alla ${n} olåsta borta.`;
-  return `<div class="lm-fot tva lm-val" data-k="valj:${g.round}"><div class="lm-varfor">${tick}<p><b>${g.wish?.split ? 'Ni står lika. Enas!' : 'Vågar ni ta en till?'}</b>${risk}</p></div>
+  return `<div class="lm-fot tva lm-val" data-k="valj:${g.round}"><div class="lm-varfor">${tick}<p>${wait ? `<b class="vem">${wait}</b>` : `<b>${g.wish?.split ? 'Ni står lika. Enas!' : 'Vågar ni ta en till?'}</b>`}${risk}</p></div>
     <button class="lm-stor mer${g.wish?.mine === 'more' ? ' min' : ''}" data-do="more"><b>En till</b><small>${g.tempo === 'lugn' ? 'allt eller inget' : `på ${g.moreMs / 1000} sekunder`}</small>${more.length ? voters(s, more, 4) : ''}</button>
     <button class="lm-stor bank${g.wish?.mine === 'bank' ? ' min' : ''}" data-do="bank">${LOCK}<b>Lås ${n}</b><small>${n === 1 ? 'säker för alltid' : 'säkra för alltid'}</small>${bank.length ? voters(s, bank, 4) : ''}</button></div>`;
 }

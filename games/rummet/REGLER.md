@@ -5,8 +5,8 @@ Frågor om dem som är i rummet. Alla svarar med kroppen på samma gång, och la
 ## En fråga
 
 1. **Kortet** visar hur rummet ska svara den här gången. Fem sekunder.
-2. **Lagen gissar** i mobilen, 35 sekunder. Gissningarna är hemliga. När alla lag har låst går det vidare direkt. Den som har ställt in ett tal men inte låst får det talet.
-3. **Rummet svarar** på samma gång, efter en nedräkning. Alla är med, också de som inte har något lag.
+2. **Lagen gissar** i mobilen, 35 sekunder. Gissningarna är hemliga. När alla lag har låst går det vidare direkt. Den som har ställt in ett tal men inte låst får det talet. I Peka räcker ett tryck, och laget kan ändra sig tills alla har svarat och fyra sekunder till.
+3. **Rummet svarar** på samma gång, efter en nedräkning. Frågan står kvar hela tiden, också när alla blundar. Alla är med, också de som inte har något lag.
 4. **Räknaren** sitter vid surfplattan och trycker en gång för varje hand. Det är den yngsta som kan räkna.
 5. **Svaret** visas med poängen, och plattan ber någon berätta. Den som är vid plattan trycker fram nästa fråga när historien är slut.
 
@@ -19,7 +19,7 @@ Frågor om dem som är i rummet. Alla svarar med kroppen på samma gång, och la
 | Peka | Vem av oss …? | Alla pekar på den de tänker på. | vilket lag den med flest fingrar hör till |
 | Blunda | Hur många här har …? | Alla blundar och räcker upp handen om det stämmer. Bara räknaren tittar. | antalet händer |
 
-- I Peka känner den som fick flest fingrar det själv, och går fram och trycker på sitt lag. Är det jämnt trycker man på Lika många, och då får ingen poäng.
+- I Peka känner den som fick flest fingrar det själv, och går fram och trycker på sitt lag. Är det jämnt trycker man på Lika många, och är den utpekade inte med i något lag på Jag har inget lag. Då får ingen poäng.
 - I Blunda får rummet bara veta hur många det var, aldrig vilka. Skärmarna är svarta medan handen är uppe.
 
 ## Poäng
@@ -44,7 +44,7 @@ Frågor om dem som är i rummet. Alla svarar med kroppen på samma gång, och la
 
 Frågorna står i `questions.js`, 152 stycken. Att lägga till en fråga är att lägga till en rad där. En fråga som har varit framme kommer inte tillbaka förrän de andra av samma sort har varit det, inte heller nästa kväll.
 
-En bra fråga har ett svar som ingen vet säkert, leder till en historia och går att svara på inför släkten. Inget om hälsa, pengar, kropp eller tro, och inget som bara kan peka ut en person på ett tråkigt sätt.
+En bra fråga har ett svar som ingen vet säkert, leder till en historia och går att svara på inför släkten. Inget om hälsa, pengar, kropp eller tro, och inget som bara kan peka ut en person på ett tråkigt sätt. De små är med, så inget får avslöja var julklapparna kommer ifrån.
 
 I lobbyn väljer värden Blandat, Bara vuxna eller Bara barn. Med barn i rummet är högst en av tre frågor något som bara vuxna har hunnit med.
 
@@ -52,6 +52,7 @@ I lobbyn väljer värden Blandat, Bara vuxna eller Bara barn. Med barn i rummet 
 
 - Värden kan gissa åt ett lag utan mobil, räkna, peka ut och gå vidare från sin sida.
 - En mobil som laddas om eller byts ut får tillbaka sin gissning.
+- Har ett lags mobiler somnat får laget åtta sekunder på sig när de andra är klara. Sedan går det vidare utan lagets gissning.
 - Medan lagen gissar går det inte att byta lag, eftersom gissningarna är hemliga.
 - Spelet går att pausa. Då står klockan stilla.
 

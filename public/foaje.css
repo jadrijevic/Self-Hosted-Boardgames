@@ -91,6 +91,8 @@
 .fo-antal span{white-space:nowrap}
 .fo-antal button{width:calc(6.4*var(--u));height:calc(6.4*var(--u));border-radius:50%;background:rgba(255,243,220,.16);font-size:calc(4.6*var(--u));font-weight:800;line-height:1}
 .fo-antal button:disabled{opacity:.3}
+.fo-antal.fraga button{width:auto;padding:0 calc(3*var(--u));border-radius:calc(3.2*var(--u));font-size:calc(3.8*var(--u))}
+.fo-antal.fraga button:first-child{background:#FFD67A;color:#3A0A12}
 
 /* Raden med affischer och biljetten som startar. */
 .fo-rad{grid-area:rad;display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto;gap:calc(1.2*var(--u)) calc(3*var(--u));align-items:center}
@@ -110,6 +112,7 @@
 .fo .fo-biljett{flex:1;min-width:0;display:grid;align-content:center;justify-items:center;gap:calc(.2*var(--u));height:calc(var(--tumme)*1.3333);padding:0 calc(2.6*var(--u));color:#3A0A12;font-weight:800;background:radial-gradient(circle at 0 50%,transparent calc(2.4*var(--u)),#FFD67A calc(2.5*var(--u))) 0 0/51% 100% no-repeat,radial-gradient(circle at 100% 50%,transparent calc(2.4*var(--u)),#FFD67A calc(2.5*var(--u))) 100% 0/51% 100% no-repeat;-webkit-filter:drop-shadow(0 calc(.8*var(--u)) calc(1.4*var(--u)) rgba(0,0,0,.45));filter:drop-shadow(0 calc(.8*var(--u)) calc(1.4*var(--u)) rgba(0,0,0,.45));transition:transform .2s}
 .fo-biljett b{font:400 calc(9.4*var(--u))/1 "Foaje Skylt",Georgia,serif}
 .fo-biljett.rosta b,.fo-biljett.rosta+.fo-biljett b{font-size:calc(4.4*var(--u));line-height:1.1;text-align:center}
+.fo-biljett.rakna b{font-size:calc(5.8*var(--u));line-height:1.05;text-align:center}
 .fo-biljett small{font-size:var(--min);font-weight:800}
 .fo .fo-biljett:disabled{color:rgba(58,10,18,.6);-webkit-filter:grayscale(.75) brightness(.8);filter:grayscale(.75) brightness(.8)}
 .fo-biljett:active{transform:scale(.97)}

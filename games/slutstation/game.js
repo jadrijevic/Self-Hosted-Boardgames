@@ -7,7 +7,7 @@
 // Inget ger minus. Reglerna står i REGLER.md.
 
 import { ljus } from '../ljus.js';
-import { draw, elected, holder, pick, ranking, remember, seatedIn, shuffle } from '../kit.js';
+import { draw, elected, holder, phones, pick, ranking, remember, seatedIn, shuffle, skipGone } from '../kit.js';
 import { RESMAL } from './resmal.js';
 import { BARNMAL } from './barn.js';
 import { PROGRAM } from './program.js';
@@ -37,7 +37,7 @@ export const STATION_MS = { barn: 20_000, vuxen: 25_000, written: 30_000 }; // w
 export const INTRO_MS = 30_000;
 export const ANSWER_MS = 20_000; // så länge har ett lag på sig att välja resmål efter nödbromsen. Tåget står stilla.
 export const CONTROL_MS = 10_000; // och så länge har de andra minst på sig att stämpla biljetten
-export const ASK_MS = 6000; // och så länge efter att laget har valt, så att någon hinner fråga om de är säkra
+export const ASK_MS = 6000; // och så länge efter att laget har valt, så att alla hinner fråga om de är säkra. Alltid, också när de andra redan har stämplat
 export const BRAKE_MS = 3000; // så länge står tåget minst, så att alla hinner se vem som drog
 export const SEEN_MS = 1200; // och så länge efter det sista som hände
 export const RESUME_MS = 2000; // så länge rullar tåget minst efter ett stopp innan nästa station kommer
@@ -218,12 +218,16 @@ function stampable(g, team) {
   return Object.entries(g.tickets).filter(([id, t]) => id !== team && !t.auto && t.at >= g.stop.at).map(([id]) => id);
 }
 
-// Har alla som bromsade svarat, och alla som kan stämpla stämplat eller haft tid på sig, rullar tåget vidare.
-function settle(g, now) {
+// Har alla som bromsade svarat, och alla som kan stämpla stämplat eller haft tid på sig, rullar tåget vidare. Körs när
+// ett lag blir klart och när ett lag sätter sin stämpel. En stämpel som ändras flyttar inte avgången: då kunde en
+// mobil hålla kvar tåget hur länge som helst. Ett lag utan ansluten mobil väntar ingen på.
+function settle(room, now) {
+  const g = room.slutstation;
   if (!g.stop || waiting(g).length) return;
   const mine = (id) => { const t = g.tickets[id]; return t && (t.auto || t.at >= g.stop.at) ? t.doneAt ?? 0 : 0; }; // laget var självt upptaget till dess
-  let until = Math.max(now + SEEN_MS, g.stop.at + BRAKE_MS, ...Object.values(g.tickets).map((t) => (t.at ?? 0) + BRAKE_MS));
-  for (const id of Object.keys(g.scores)) for (const on of stampable(g, id)) until = Math.max(until, Math.max(g.tickets[on].at, mine(id)) + CONTROL_MS, (g.tickets[on].doneAt ?? now) + ASK_MS);
+  const chosen = Object.values(g.tickets).filter((t) => !t.auto && t.at >= g.stop.at); // de som bromsade vid det här stoppet
+  let until = Math.max(now + SEEN_MS, g.stop.at + BRAKE_MS, ...Object.values(g.tickets).map((t) => (t.at ?? 0) + BRAKE_MS), ...chosen.map((t) => (t.doneAt ?? now) + ASK_MS));
+  for (const id of Object.keys(g.scores).filter((x) => phones(room, x).length)) for (const on of stampable(g, id)) until = Math.max(until, Math.max(g.tickets[on].at, mine(id)) + CONTROL_MS);
   g.stop.until = until;
   g.endsAt = until;
 }
@@ -376,8 +380,23 @@ function step(room, now, rng) {
 
 export function tick(room, now = Date.now(), rng = Math.random) {
   const g = room.slutstation;
-  if (!g || g.endsAt == null || now < g.endsAt) return false;
-  return step(room, now, rng);
+  if (!g || g.endsAt == null) return false;
+  return now < g.endsAt ? alone(room, now) : step(room, now, rng);
+}
+// Ett lag vars mobiler har tappat kontakten ska inte hålla kvar tåget, tullen eller frågan.
+function alone(room, now) {
+  const g = room.slutstation;
+  switch (g.step) {
+    case 'ride': {
+      if (!g.stop || !skipGone(room, g, (id) => g.tickets[id]?.done !== false, now)) return false;
+      g.stop.until = g.endsAt;
+      return true;
+    }
+    case 'hide': return skipGone(room, g, (id) => g.bags[id]?.hid, now);
+    case 'search': return skipGone(room, g, (id) => Object.values(g.bags).find((b) => b.by === id)?.opened, now, g.since + STARE_MS);
+    case 'quiz': return skipGone(room, g, (id) => g.done[id], now);
+    default: return false;
+  }
 }
 
 // ---- meddelandena ----
@@ -446,8 +465,9 @@ export function apply(room, ctx, msg, now = Date.now(), rng = Math.random) {
         if (!ticket) return 'dra i nödbromsen först';
         if (ticket.done) return 'ni har redan svarat';
         if (!ticket.id) return 'välj först vart tåget ska';
+        if (ticket.re && !Object.keys(ticket.votes).length) return 'välj en ny biljett först'; // den gamla är inget nytt svar
         Object.assign(ticket, { done: true, doneAt: now });
-        settle(g, now);
+        settle(room, now);
         return null;
       }
       if (g.step !== 'quiz') return 'det är ingen fråga nu';
@@ -465,16 +485,16 @@ export function apply(room, ctx, msg, now = Date.now(), rng = Math.random) {
       const onto = typeof msg.on === 'string' ? msg.on : mine?.on ?? stampable(g, team)[0];
       if (mine ? !(g.stop && mine.on === onto && g.tickets[onto].at >= g.stop.at) : !stampable(g, team).includes(onto)) return mine ? 'ni har redan stämplat' : 'det finns ingen biljett att stämpla nu';
       g.stamps[team] = { on: onto, ok: msg.ok };
-      settle(g, now);
+      if (!mine) settle(room, now);
       return null;
     }
-    // Lagen som inte har någon biljett vill ha nästa ledtråd. När alla vill gasar tåget.
+    // Lagen som inte har någon biljett vill ha nästa ledtråd. När alla som har en mobil vill det gasar tåget.
     case 'hurry': {
       if (g.step !== 'ride' || g.stop || g.rush) return 'det går inte nu';
       if (!team) return 'bara ett lag kan be om nästa ledtråd';
       if (ticket) return 'ni har redan en biljett';
       g.hurry[team] = true;
-      if (open(g).every((id) => g.hurry[id])) {
+      if (open(g).every((id) => g.hurry[id] || !phones(room, id).length)) {
         const done = stationMs(g) - (g.endsAt - now);
         g.endsAt = Math.min(g.endsAt, now + Math.max(HURRY_MS, READ_MS - done));
       }

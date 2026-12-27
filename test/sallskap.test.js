@@ -4,11 +4,12 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { addDevice, apply, viewFor, tick, normalize, newRoom, atEnd, FIGURES, MAX_PEOPLE, NIGHT_MS, OVER_MS } from '../server/room.js';
+import { addDevice, apply, viewFor, tick, normalize, newRoom, atEnd, FIGURES, MAX_PEOPLE, NIGHT_MS, OVER_MS, VOTE_MS } from '../server/room.js';
 import { GAMES } from '../server/games.js';
 import { createLog, evenings, liked, parse, summary } from '../server/log.js';
 import { startServer } from '../server/server.js';
 import { foaje } from '../public/foaje.js';
+import { foajeMobil, lagetValt, tryck } from '../public/sallskap.js';
 import { slutfraga, slutrad } from '../public/slut.js';
 import { client, setup } from './helpers.js';
 
@@ -71,7 +72,9 @@ test('de som sitter i laget följer med när mobilen byter lag, och reser sig n�
   assert.deepEqual(names(g.room, 'rod'), ['Viggo'], 'den andra mobilens folk sitter kvar');
   assert.equal(g.as('rod', { t: 'choose', role: 'team', team: 'gron' }), null);
   assert.deepEqual(names(g.room, 'gron'), ['Siri']);
-  assert.equal(g.admin({ t: 'setTeamCount', count: 2 }), null);
+  assert.equal(g.admin({ t: 'setTeamCount', count: 2 }), `det sitter folk i lag ${g.room.teams[2].name}`);
+  assert.deepEqual(names(g.room, 'gron'), ['Siri'], 'inget händer förrän någon har svarat ja');
+  assert.equal(g.admin({ t: 'setTeamCount', count: 2, sure: true }), null);
   assert.deepEqual(names(g.room, 'gron'), []);
   assert.equal(g.room.people.length, 2, 'de finns kvar till nästa gång');
 });
@@ -143,6 +146,86 @@ test('foajén skriver Lag framför ett kort namn, och ett långt namn får stå 
   assert.deepEqual(names(), [`Lag ${g.room.teams[0].name}`, 'Mormors gänget']);
   g.admin({ t: 'setTeamCount', count: 3 });
   assert.deepEqual(names().slice(0, 2), [g.room.teams[0].name, 'Mormors gänget'], 'med tre lag är korten mindre, och då står bara namnen');
+});
+
+test('Starta räknar först rösterna, om de pekar på ett annat spel än det som är valt', () => {
+  const g = setup(2);
+  const online = new Set(Object.keys(g.room.devices));
+  const table = () => foaje(viewFor(g.room, null, 'stage', online), g.clock.now);
+  g.admin({ t: 'setGame', game: 'kludd' });
+  assert.match(table(), /data-rum="start"/);
+  g.as('rod', { t: 'vote', game: 'kludd' });
+  assert.match(table(), /data-rum="start"/, 'alla röster är på det valda spelet');
+  g.as('bla', { t: 'vote', game: 'syna' });
+  assert.doesNotMatch(table(), /data-rum="start"/);
+  assert.match(table(), /data-rum="voteClose"/);
+  assert.equal(g.admin({ t: 'start' }), 'räkna rösterna först, eller välj ett spel');
+  assert.equal(g.room.phase, 'lobby');
+  // Den som väljer ett spel för hand efter rösterna får starta det, tills någon röstar igen.
+  g.admin({ t: 'setGame', game: 'grottan' });
+  assert.match(table(), /data-rum="start"/);
+  assert.match(table(), /data-rum="voteClose"/, 'rösterna går att räkna ändå');
+  g.as('rod', { t: 'vote', game: 'syna' });
+  assert.doesNotMatch(table(), /data-rum="start"/);
+  assert.equal(g.admin({ t: 'voteClose' }), null);
+  assert.equal(g.admin({ t: 'start' }), 'rösterna räknas just nu');
+  g.clock.add(VOTE_MS);
+  tick(g.room, g.clock.now, g.rng);
+  assert.equal(g.room.game, 'syna');
+  assert.equal(g.admin({ t: 'start' }), null);
+  assert.equal(g.room.phase, 'game');
+});
+
+test('ett lag färre: först ett som ingen har satt sig i, och är alla upptagna frågar plattan innan någon mister sin plats', () => {
+  const g = setup(4);
+  const teams = () => g.room.teams.map((t) => t.id);
+  const [, second, third, fourth] = teams();
+  const table = (ask) => foaje(viewFor(g.room, null, 'stage'), g.clock.now, { ask });
+  apply(g.room, `tok-${second}`, { t: 'leave' });
+  assert.deepEqual(viewFor(g.room, null, 'stage').fewer, { id: second, used: false });
+  assert.match(table(), /data-rum="setTeamCount" data-n="3"/);
+  assert.equal(g.admin({ t: 'setTeamCount', count: 3 }), null);
+  assert.ok(!teams().includes(second) && teams().includes(third) && teams().includes(fourth), 'de som sitter där sitter kvar');
+  // Nu sitter det folk i alla lag.
+  assert.deepEqual(viewFor(g.room, null, 'admin').fewer, { id: fourth, used: true });
+  assert.equal(viewFor(g.room, `tok-${third}`, 'player').fewer, undefined);
+  assert.doesNotMatch(table(), /data-n="2"/);
+  assert.match(table(), new RegExp(`data-ask="${fourth}"`));
+  assert.match(table(fourth), /Ta bort lag .*data-n="2" data-sure="1"/s);
+  assert.match(table(third), new RegExp(`data-ask="${fourth}"`), 'frågan gäller bara det lag som står på tur');
+  assert.match(g.admin({ t: 'setTeamCount', count: 2 }), /^det sitter folk i lag /);
+  assert.equal(g.admin({ t: 'setTeamCount', count: 2, sure: true }), null);
+  assert.equal(g.room.devices[`tok-${fourth}`].team, null);
+  assert.equal(viewFor(g.room, null, 'stage').fewer, null, 'färre än två lag går inte');
+});
+
+test('mobilen frågar vem man är när laget är valt, och den som redan har sagt det slipper', () => {
+  const g = setup(2);
+  const page = () => foajeMobil(viewFor(g.room, 'tok-rod', 'player'), g.clock.now);
+  const press = (what) => tryck({ do: what }, viewFor(g.room, 'tok-rod', 'player'), { send() {} }, () => {});
+  assert.doesNotMatch(page(), /Vem är du\?<\/h2>/);
+  lagetValt();
+  assert.match(page(), /<h2>Vem är du\?<\/h2>/);
+  assert.match(page(), /Hoppa över/);
+  press('mf-stang');
+  assert.doesNotMatch(page(), /mf-blad/);
+  g.as('rod', { t: 'person', name: 'Signe' });
+  lagetValt();
+  assert.doesNotMatch(page(), /mf-blad/, 'Signe sitter redan på mobilen');
+  // Ett tryck på ansiktet räcker för den som är ensam om mobilen. Är de fler står rutan kvar.
+  const face = (name) => { const sent = []; tryck({ do: 'mf-satt', id: id(g.room, name) }, viewFor(g.room, 'tok-bla', 'player'), { send: (m) => sent.push(m) }, () => {}); for (const m of sent) assert.equal(g.as('bla', m), null); };
+  for (const name of ['Tage', 'Tyra', 'Bo']) { g.as('bla', { t: 'person', name }); g.as('bla', { t: 'seat', id: id(g.room, name), on: false }); }
+  const other = () => foajeMobil(viewFor(g.room, 'tok-bla', 'player'), g.clock.now);
+  lagetValt();
+  assert.match(other(), /Tage<\/span>/);
+  face('Tage');
+  assert.doesNotMatch(other(), /mf-blad/);
+  press('mf-ny');
+  assert.match(other(), /Är ni fler om mobilen\?/);
+  face('Tyra');
+  assert.match(other(), /Är ni fler om mobilen\?/);
+  assert.deepEqual(names(g.room, 'bla'), ['Tage', 'Tyra']);
+  press('mf-stang');
 });
 
 test('alla spel går att spela en gång till när de är slut', () => {

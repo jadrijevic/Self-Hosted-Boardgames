@@ -71,7 +71,7 @@ test('mobilen visar allt som surfplattan visar i varje steg, för alla roller', 
 
   assert.equal(g.s.step, 'ready');
   all('redo', '8 grodhopp på 15 sekunder');
-  assert.ok(phone(g, a).includes('Kör!') && phone(g, b).includes('Ni dömer. Räkna högt'));
+  assert.ok(phone(g, a).includes('Kör!') && /Ni dömer\. En av er räknar högt\. Jag räknar/.test(phone(g, b)));
   g.as(a, { t: 'go' });
   for (const text of ['3', '2', '1', 'Kör!']) all('nedräkningen', text);
   g.next();

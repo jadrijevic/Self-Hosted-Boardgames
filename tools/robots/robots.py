@@ -4,7 +4,8 @@
 Varje mobil är en egen webbläsare med en roll: den snabba, den långsamma, sexåringen som trycker
 på allt, den som tappar kontakten och laddar om, och publiken. Värden spelar från värdsidan, och
 storbilden är en surfplatta som någon vid bordet trycker på då och då. Robotarna trycker bara på
-det som syns på skärmen.
+det som syns på skärmen. Värden väntar oftast in lagen innan hen går vidare, och är ibland för snabb.
+Sist står vilka knappar som syntes men som ingen robot tryckte på.
 
 Kontrolleras hela tiden:
 - inga fel i sidornas skript
@@ -22,8 +23,8 @@ Skärmbilder sparas för varje steg och roll, en per steg, till granskning.
 
     python3 tools/robots/robots.py [spel ...]          (standard: alla)
 
-Miljövariabler: CHROME, PORT (8098), BILDER (mapp för skärmbilderna), FRO (frö), LAG (antal lag, 4),
-STOLD=1 (Låtlinjen spelas en i taget, med stöld), MAL (Låtlinjens mål: 6, 8 eller 10),
+Miljövariabler: CHROME, PORT (8098), BILDER (mapp för skärmbilderna), FRO (frö), LAG (antal lag, 2),
+STOLD (Låtlinjen: 1 är en i taget med stöld, 0 är alla samtidigt), MAL (Låtlinjens mål: 6, 8 eller 10),
 RESOR (Slutstation: 2, 4 eller 6 resor), PROGRAM (Slutstation spelas med kvällens program, till exempel
 jul2026) och FOTO (en bildfil som får vara programmets foton; annars en ritad toning).
 
@@ -49,7 +50,7 @@ PORT = os.environ.get("PORT", "8098")
 URL = f"http://127.0.0.1:{PORT}"
 SHOTS = pathlib.Path(os.environ.get("BILDER") or tempfile.mkdtemp(prefix="robotar-"))
 RNG = random.Random(int(os.environ.get("FRO", "2026")))
-TEAMS = ["rod", "bla", "gron", "gul", "lila", "rosa"][: int(os.environ.get("LAG", "4"))]
+TEAMS = ["rod", "bla", "gron", "gul", "lila", "rosa"][: int(os.environ.get("LAG", "2"))]
 GAMES = sys.argv[1:] or ["syna", "grottan", "rummet", "kludd", "slutstation", "latlinjen"]
 LIMIT_S = {"syna": 420, "grottan": 480, "rummet": 300, "kludd": 420, "slutstation": 600, "latlinjen": 600}
 
@@ -102,6 +103,11 @@ def press(page, button, rep, who, finger=False):
     return False
 
 
+def patience():
+    """Så länge väntar värden innan hen trycker på stora knappen: oftast tills lagen har hunnit, ibland för tidigt."""
+    return RNG.uniform(4, 12) if RNG.random() < 0.3 else RNG.uniform(20, 45)
+
+
 def lage():
     with urllib.request.urlopen(URL + "/lage", timeout=2) as r:
         return json.loads(r.read())
@@ -113,6 +119,16 @@ class Report:
         self.examples = {}
         self.toasts = Counter()
         self.counts = Counter()
+        self.seen = {}  # vilka knappar som har synts på mobilerna och värdsidan, per spel
+        self.used = {}  # och vilka som har tryckts
+
+    def note(self, where, page, button=None):
+        """Minns vilka knappar som syns, och den som trycks, så att en körning visar vad den inte har provat."""
+        game = (page.evaluate("document.documentElement.dataset.step || ''")).split(":")[0]
+        if button is None:
+            self.seen.setdefault((game, where), set()).update(page.evaluate("[...document.querySelectorAll('button[data-do]')].filter((b) => b.offsetParent && !b.disabled).map((b) => b.dataset.do)"))
+        elif button:
+            self.used.setdefault((game, where), set()).add(button)
 
     def fail(self, kind, detail):
         self.errors[kind] += 1
@@ -144,7 +160,8 @@ class Phone:
     def people(self, n):
         """Den som håller i mobilen skriver in vilka som sitter vid den, och den första tar en bild av sig."""
         for k in range(n):
-            self.page.tap("[data-do=mf-ny]")
+            if k or not self.page.query_selector(".mf-blad"):  # rutan öppnas själv när laget är valt
+                self.page.tap("[data-do=mf-ny]")
             self.page.fill("#mf-namn", NAMES.pop(0))
             self.page.tap(".mf-blad .mf-knapp >> nth=0")
             self.page.wait_for_selector(".mf-blad.person")
@@ -197,8 +214,16 @@ class Phone:
             if link and link.is_visible():
                 if not press(self.page, link, self.rep, self.name):
                     return
-                self.rep.counts["bytte plats"] += 1
                 self.page.wait_for_timeout(300)
+                # Mitt i ett spel frågar mobilen först. Ibland ångrar sig sexåringen.
+                yes = RNG.random() < 0.6
+                if self.page.query_selector(".lamna"):
+                    self.click("[data-do=leaveYes]" if yes else ".lamna [data-do=stay]")
+                    self.page.wait_for_timeout(300)
+                    if not yes:
+                        self.rep.counts["stannade i laget"] += 1
+                        return
+                self.rep.counts["bytte plats"] += 1
                 if RNG.random() < 0.3 and self.role == "team":
                     other = RNG.choice(TEAMS)
                     self.click(f"button[data-role=team][data-team={other}]")
@@ -230,8 +255,13 @@ class Phone:
                 self.rep.counts["spaken"] += 1
                 return
         bs = self.buttons()
-        if bs and press(self.page, RNG.choice(bs), self.rep, self.name):
-            self.rep.counts["tryck"] += 1
+        self.rep.note("mobilen", self.page)
+        if bs:
+            b = RNG.choice(bs)
+            what = b.get_attribute("data-do")
+            if press(self.page, b, self.rep, self.name):
+                self.rep.counts["tryck"] += 1
+                self.rep.note("mobilen", self.page, what or "")
         toast = self.page.query_selector("#toast:not([hidden])")
         if toast:
             self.rep.toasts[toast.inner_text()] += 1
@@ -433,9 +463,9 @@ def main():
                 vote()
                 host.click(f"button[data-do=setGame][data-game={game}]")
                 host.wait_for_selector(f"button.game.on[data-game={game}]")
-                if game == "latlinjen" and os.environ.get("STOLD") == "1":
-                    host.click("button[data-do=setSteal][data-on='1']")
-                    host.wait_for_selector("button.on[data-do=setSteal][data-on='1']")
+                if game == "latlinjen" and os.environ.get("STOLD") in ("0", "1"):
+                    host.click(f"button[data-do=setSteal][data-on='{os.environ['STOLD']}']")
+                    host.wait_for_selector(f"button.on[data-do=setSteal][data-on='{os.environ['STOLD']}']")
                 if game == "latlinjen" and os.environ.get("MAL"):
                     host.click(f"button[data-do=setMal][data-n='{os.environ['MAL']}']")
                     host.wait_for_selector(f"button.on[data-do=setMal][data-n='{os.environ['MAL']}']")
@@ -450,7 +480,7 @@ def main():
                 host.click("button[data-do=start]")
                 started = time.time()
                 last_v, last_change = -1, time.time()
-                last_step, step_since = '', time.time()
+                last_asked, asked_since, wait = '', time.time(), patience()
                 clicks = 0
                 while True:
                     step = host.evaluate("document.documentElement.dataset.step || ''")
@@ -469,17 +499,22 @@ def main():
                         continue
                     # Värden väntar in lagen: stora knappen trycks först när steget har stått en stund,
                     # som en värd som ser att alla är klara. Ibland trycker värden på något annat.
-                    if step != last_step:
-                        last_step, step_since = step, time.time()
-                    patient = time.time() - step_since > RNG.uniform(4, 12)
+                    # Ett steg kan ha flera klockor efter varandra, som ritarna i Kludd. Då börjar väntan om.
+                    asked = step + host.evaluate("[...document.querySelectorAll('[data-ends]')].map((e) => e.dataset.ends).join()")
+                    if asked != last_asked:
+                        last_asked, asked_since, wait = asked, time.time(), patience()
+                    patient = time.time() - asked_since > wait
                     if RNG.random() < 0.35 and (patient or RNG.random() < 0.1):
                         big = next(iter(usable(host, "button.big2[data-do]")), None)
                         others = usable(host)
                         target = big if big and RNG.random() < 0.75 else (RNG.choice(others) if others else None)
+                        rep.note("värdsidan", host)
                         if target:
                             try:
+                                what = target.get_attribute("data-do")
                                 target.click(timeout=1500)
                                 clicks += 1
+                                rep.note("värdsidan", host, what or "")
                             except Exception:
                                 pass
                     for act in [*(ph.act for ph in phones), *([table] if RNG.random() < 0.15 else [])]:
@@ -544,6 +579,11 @@ def main():
         print("Fel som servern svarade mobilerna (oftast tryck som kom efter att läget ändrats):")
         for text, n in rep.toasts.most_common(12):
             print(f"  {n:4}  {text}")
+    for game in results:
+        for where in ("mobilen", "värdsidan"):
+            left = rep.seen.get((game, where), set()) - rep.used.get((game, where), set()) - DANGER
+            if left:
+                print(f"Syntes på {where} i {game} men trycktes aldrig: {', '.join(sorted(left))}")
     if not rep.errors:
         print("Inga fel.")
         return 0

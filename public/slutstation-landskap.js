@@ -6,8 +6,8 @@
 // att rita om den. Var i rörelsen ett lager är räknas ur den tid tåget har rullat, så att landskapet
 // inte hoppar när sidan ritas om, står stilla när tåget står och fortsätter där det var.
 //
-// Himlen följer resan och inte klockan: gryning vid första stationen, middag i mitten och skymning
-// när tåget är framme. Annars vore de flesta resor på julafton en resa genom natten.
+// Himlen är den på resmålet just nu: dag, skymning eller natt. Den är en ledtråd, och tavlan säger samma sak i ord.
+// Den rör sig under resan, så att det syns att tiden går. På natten lyser månen, och det är ljus i fönstren.
 //
 // Allt ritas ur fasta frön, så att samma landskap ser likadant ut varje gång.
 
@@ -32,7 +32,7 @@ function rng(seed) {
 
 // ---- himlen ----
 
-// Sex lägen under resan: gryning, morgon, middag, eftermiddag, kväll och skymning.
+// Lägena: gryning, morgon, middag, eftermiddag, kväll och skymning, och sedan början och slutet av en natt.
 const SKY = [
   { top: '#27386B', bottom: '#F6AE8C', sun: '#FFD9A0', haze: '#F2B49A', dark: 0.2 },
   { top: '#4C9BE0', bottom: '#CFEBFB', sun: '#FFF3BF', haze: '#DCEFFB', dark: 0 },
@@ -40,20 +40,29 @@ const SKY = [
   { top: '#3E8FDD', bottom: '#F6E4BC', sun: '#FFEBAE', haze: '#F1E4C6', dark: 0 },
   { top: '#D9773F', bottom: '#FFD49C', sun: '#FFC76B', haze: '#FFCB96', dark: 0.14 },
   { top: '#232A5C', bottom: '#EE8F70', sun: '#FFB37A', haze: '#C98383', dark: 0.34 },
+  { top: '#101A4A', bottom: '#4A5AA6', sun: '#F7F3DC', haze: '#5A6BB4', dark: 0.5 },
+  { top: '#0A1138', bottom: '#33428C', sun: '#F7F3DC', haze: '#46569E', dark: 0.56 },
 ];
+// Hur långt himlen hinner under en resa. Utan klocka går den hela vägen från gryning till skymning.
+const SPAN = { dag: [1, 3.3], skymning: [4, 5], natt: [6, 7] };
+const share = (progress) => Math.min(1, Math.max(0, progress / 5));
 const hex = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
 const mix = (a, b, u) => `#${hex(a).map((v, i) => Math.round(v + (hex(b)[i] - v) * u).toString(16).padStart(2, '0')).join('')}`;
-export function sky(progress) {
-  const p = Math.min(5, Math.max(0, progress));
-  const i = Math.min(4, Math.floor(p));
+export function sky(progress, clock) {
+  const [from, to] = SPAN[clock] ?? [0, 5];
+  const p = from + (to - from) * share(progress);
+  const i = Math.min(SKY.length - 2, Math.floor(p));
   const u = p - i;
   const a = SKY[i];
   const b = SKY[i + 1];
   return { top: mix(a.top, b.top, u), bottom: mix(a.bottom, b.bottom, u), sun: mix(a.sun, b.sun, u), haze: mix(a.haze, b.haze, u), dark: n(a.dark + (b.dark - a.dark) * u) };
 }
-// Solens plats i procent av bilden: upp i öster, högst mitt på resan och ner i väster.
-export function sunAt(progress) {
-  const u = Math.min(1, Math.max(0, progress / 5));
+// Solens plats i procent av bilden: upp i öster, högst mitt på resan och ner i väster. I skymningen är den på väg ner,
+// och på natten är det månen som går över himlen.
+export function sunAt(progress, clock) {
+  const u = share(progress);
+  if (clock === 'skymning') return [n(58 + 20 * u), n(36 + 20 * u)];
+  if (clock === 'natt') return [n(16 + 68 * u), n(30 - 12 * Math.sin(Math.PI * u))];
   return [n(10 + 80 * u), n(56 - 44 * Math.sin(Math.PI * u))];
 }
 
@@ -284,12 +293,13 @@ function art(land, lit) {
 
 // Hela bilden. land: landskapet. progress: var på resan tåget är, 0 till 5. rolled: tiden tåget har
 // rullat, i ms. moving: om tåget rullar. glide: en inbromsning eller start (se motion). sun: solens
-// väg under stationen, { from, to, ms, done }, eller inget för en sol som står still. extra: det som
-// ska ligga i bilden ovanpå landskapet (stationsskylt, tunnel).
-export function scene({ land = 'skog', progress = 0, rolled = 0, moving = true, glide = null, sun = null, extra = '', id = 'tg' } = {}) {
+// väg under stationen, { from, to, ms, done }, eller inget för en sol som står still. clock: dag, skymning eller
+// natt, efter klockan på resmålet. extra: det som ska ligga i bilden ovanpå landskapet (stationsskylt, tunnel).
+export function scene({ land = 'skog', progress = 0, rolled = 0, moving = true, glide = null, sun = null, clock = null, extra = '', id = 'tg' } = {}) {
   const key = Object.hasOwn(ART, land) ? land : 'skog';
-  const c = sky(progress);
-  const lit = c.dark >= 0.12 ? '#FFD86B' : '#CFE0F0';
+  const c = sky(progress, clock);
+  const night = clock === 'natt';
+  const lit = night ? '#FFF1A8' : clock === 'skymning' || c.dark >= 0.12 ? '#FFD86B' : '#CFE0F0';
   const a = art(key, lit);
   const layer = (name) => {
     const { y, h, t } = LAYERS[name];
@@ -297,12 +307,12 @@ export function scene({ land = 'skog', progress = 0, rolled = 0, moving = true, 
     const ref = `${id}-${name}`;
     return `<div class="tg-lay${m.cls}" style="top:${n(y / 9)}%;height:${n(h / 9)}%;${m.style}"><svg viewBox="0 ${y} ${TILE * 3} ${h}" preserveAspectRatio="none"><g id="${ref}">${a[name]}</g><use href="#${ref}" x="${TILE}"/><use href="#${ref}" x="${TILE * 2}"/></svg></div>`;
   };
-  const [sx, sy] = sunAt(sun ? sun.from : progress);
-  const [tx, ty] = sunAt(sun ? sun.to : progress);
+  const [sx, sy] = sunAt(sun ? sun.from : progress, clock);
+  const [tx, ty] = sunAt(sun ? sun.to : progress, clock);
   const sunStyle = sun ? `--sx0:${sx};--sy0:${sy};--sx1:${tx};--sy1:${ty};--sd:${sun.ms}ms;--sp:${-Math.round(sun.done)}ms` : `--sx0:${sx};--sy0:${sy};--sx1:${sx};--sy1:${sy};--sd:1s;--sp:0ms`;
   const stars = c.dark >= 0.25 ? `<svg class="tg-stars" viewBox="0 0 1600 400" preserveAspectRatio="none">${Array.from({ length: 40 }, (_, i) => `<circle cx="${(i * 397) % 1600}" cy="${(i * 151) % 330 + 10}" r="${i % 3 ? 2.2 : 3.4}" fill="#FFFFFF" opacity="${n((c.dark - 0.2) * 4)}"/>`).join('')}</svg>` : '';
   const flakes = key === 'sno' ? `<svg class="tg-snow" viewBox="0 0 1600 900" preserveAspectRatio="none">${Array.from({ length: 50 }, (_, k) => { const secs = 7 + (k % 6); return `<circle cx="${(k * 211) % 1700}" cy="-20" r="${k % 3 ? 5 : 8}" fill="#FFFFFF" class="tg-flake2" style="--t:${secs}s;--p:${-(((rolled + k * 997) % (secs * 1000)) + secs * 1000) % (secs * 1000)}ms"/>`; }).join('')}</svg>` : '';
-  return `<div class="tg-scene${moving && !glide ? ' moving' : ''}" data-clip aria-hidden="true"><div class="tg-world" style="background:linear-gradient(${c.top},${c.bottom} 60%)">${stars}
+  return `<div class="tg-scene${moving && !glide ? ' moving' : ''}${night ? ' natt' : ''}" data-clip aria-hidden="true"><div class="tg-world" style="background:linear-gradient(${c.top},${c.bottom} 60%)">${stars}
     <div class="tg-sun${moving ? '' : ' still'}" style="${sunStyle};--c:${c.sun}"></div>${layer('moln')}${layer('fjarran')}<div class="tg-haze" style="--c:${c.haze}"></div>${layer('mitten')}${layer('nara')}${layer('stolpar')}${flakes}
     <div class="tg-dusk" style="opacity:${c.dark}"></div>${extra}</div></div>`;
 }

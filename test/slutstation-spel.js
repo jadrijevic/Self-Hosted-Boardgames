@@ -17,8 +17,9 @@ export function game({ teams = 2, seed = 2, set = [], folk = null } = {}) {
   out.wait = () => { g.clock.add(Math.max(0, out.s.endsAt - g.clock.now)); tick(g.room, g.clock.now, g.rng); };
   // Värden trycker tills villkoret är uppfyllt.
   out.until = (ok) => { for (let i = 0; !ok(out.s); i++) { assert.ok(i < 300, 'kom aldrig dit'); g.admin({ t: 'next' }); } };
-  // Hela läget som en sida får det: plattan (null), en mobil eller värden.
-  out.state = (who) => ({ ...viewFor(g.room, who == null || who === 'admin' ? null : `tok-${who}`, who == null ? 'stage' : who === 'admin' ? 'admin' : 'player'), now: g.clock.now });
+  // Hela läget som en sida får det: plattan (null), en mobil eller värden. Alla mobiler är anslutna om inget annat är sagt.
+  const on = () => new Set(Object.entries(g.room.devices).filter(([, d]) => !g.room.online || g.room.online.includes(d.id)).map(([token]) => token));
+  out.state = (who) => ({ ...viewFor(g.room, who == null || who === 'admin' ? null : `tok-${who}`, who == null ? 'stage' : who === 'admin' ? 'admin' : 'player', on()), now: g.clock.now });
   out.see = (who) => out.state(who).slutstation;
   out.right = () => out.s.trip.id;
   out.wrong = () => (out.s.trip.kind === 'barn' ? out.s.trip.tickets.find((id) => id !== out.s.trip.id && !out.s.trip.clues.slice(0, out.s.station).some((c) => c.rules.includes(id))) : ['rom', 'oslo'].find((id) => id !== out.s.trip.id));

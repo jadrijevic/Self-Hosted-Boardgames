@@ -23,11 +23,17 @@ test('okänt lag och okänd roll avvisas', () => {
 });
 
 test('bara värden får ändra antal lag, och lag som tas bort tömmer sina mobiler', () => {
-  const room = roomWith('a');
+  const room = roomWith('a', 'b', 'c');
   apply(room, 'a', { t: 'choose', role: 'team', team: 'gul' });
   assert.equal(apply(room, 'a', { t: 'setTeamCount', count: 3 }), 'bara värden får göra det');
   assert.equal(apply(room, null, { t: 'setTeamCount', count: 3 }, true), null);
-  assert.deepEqual(room.teams.map((t) => t.id), ['rod', 'bla', 'gron']);
+  assert.deepEqual(room.teams.map((t) => t.id), ['rod', 'bla', 'gul'], 'ett lag utan folk går först');
+  assert.equal(room.devices.a.team, 'gul');
+  apply(room, 'b', { t: 'choose', role: 'team', team: 'rod' });
+  apply(room, 'c', { t: 'choose', role: 'team', team: 'bla' });
+  assert.equal(apply(room, null, { t: 'setTeamCount', count: 2 }, true), 'det sitter folk i lag Gul');
+  assert.equal(apply(room, null, { t: 'setTeamCount', count: 2, sure: true }, true), null);
+  assert.deepEqual(room.teams.map((t) => t.id), ['rod', 'bla']);
   assert.equal(room.devices.a.role, null);
   assert.equal(apply(room, null, { t: 'setTeamCount', count: 7 }, true), 'antal lag måste vara 2–6');
   assert.equal(apply(room, null, { t: 'setTeamCount', count: 6 }, true), null);

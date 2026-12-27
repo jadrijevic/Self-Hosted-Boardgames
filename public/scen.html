@@ -75,10 +75,12 @@ game.addEventListener('click', (e) => {
 });
 // Foajén: välja affisch, antal lag, räkna röster och starta. Servern släpper bara fram det som plattan får göra.
 document.addEventListener('click', (e) => {
-  const b = e.target.closest('[data-rum]');
+  const b = e.target.closest('[data-rum],[data-ask]');
   if (!b || b.disabled) return;
-  const { rum, game: id, n } = b.dataset;
-  link.send({ t: rum, ...(id ? { game: id } : {}), ...(n ? { count: Number(n) } : {}) });
+  const { rum, game: id, n, sure, ask = '' } = b.dataset;
+  if (rum) link.send({ t: rum, ...(id ? { game: id } : {}), ...(n ? { count: Number(n) } : {}), ...(sure ? { sure: true } : {}) });
+  net.ask = ask; // laget som någon vill ta bort fast det sitter folk där. Ett tryck på något annat avbryter
+  redraw();
 });
 const link = connect('stage', {
   onState(s) {

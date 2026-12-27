@@ -10,8 +10,8 @@ Det här fungerar:
 
 - Startsida som länkar till allt och visar hur kvällen startas (`/start`). Det är den enda adressen att minnas.
 - Lobbyn är en biofoajé: varje spel har en affisch, och surfplattan visar koden, lagen och vilka som är med. Där väljer man affisch och antal lag och startar, med fingret. Värdsidan kan göra samma sak.
-- Sällskapet: de som sitter vid en mobil skriver in sina namn och tar en bild av sig, eller får en egen figur. Ansiktena följer med in i spelen. De ligger kvar till nästa kväll och går att ta bort på värdsidan.
-- Omröstning om spelet: i lobbyn röstar varje mobil på en affisch, och surfplattan visar en prick per röst i lagets färg. Någon trycker på Räkna röster. Flest röster vinner; vid lika lottar servern. Vem som röstade på vad syns inte.
+- Sällskapet: mobilen frågar vem man är så fort laget är valt. De som sitter vid den skriver in sina namn och tar en bild av sig, eller får en egen figur. Ansiktena följer med in i spelen. De ligger kvar till nästa kväll, så att ett tryck på det egna ansiktet räcker då, och går att ta bort på värdsidan.
+- Omröstning om spelet: i lobbyn röstar varje mobil på en affisch, och surfplattan visar en prick per röst i lagets färg. Pekar rösterna på ett annat spel än det valda står det Räkna rösterna där Starta annars står. Flest röster vinner; vid lika lottar servern. Den som hellre väljer en affisch för hand gör det, och då gäller den tills någon röstar igen. Vem som röstade på vad syns inte.
 - Efter varje spel frågar mobilerna om man vill spela det igen: ja, kanske eller nej. Svaren syns på surfplattan, som har två knappar: En gång till och Välj spel. De sparas per spel, och `/logg` visar vilka spel som går hem.
 - Syna: en auktion på vad lagen klarar. Ett nummer ropas ut, lagen höjer varandra tills någon synar, och den som gapade störst får visa det på scenen. 31 nummer med kroppen, rösten och huvudet, varav flera för de yngsta. Två lag räcker. Reglerna står i `games/syna/REGLER.md`.
 - Grottan: alla i sällskapet kryper ner i samma grotta, var och en för sig, och bär hem ädelstenar till sitt lag. Efter varje fynd väljer man i hemlighet: djupare, eller hem med det man bär. Samma fara två gånger, och då rasar allt för dem som är kvar. Den som är hemma har sett något av det som väntar, och får berätta eller ljuga, och skrämma dem som är kvar. Fyra grottor med var sin färg, och en guldstaty som bara den får som går hem ensam. Reglerna står i `games/grottan/REGLER.md`.
@@ -21,7 +21,7 @@ Det här fungerar:
 - Låtlinjen: en låt spelas i husets högtalare och lagen lägger den på rätt plats i en tidslinje, som i Hitster. Två sätt att spela: alla lag samtidigt i var sin linje, eller ett lag i taget medan de andra kan lägga en pollett på en annan plats och sno låten. Varje mobil i laget har en röst, och ansiktena visar vem som tror vad. Ett lag i taget: de som väntar gissar i smyg, och varje lag får hetsa laget i tur en gång per tur. Den som har hört rätt flest gånger blir kvällens öra. Rätt artist bland fyra ger en pollett, och tre polletter köper en låt. 560 låtar från 1950-talet till 2025. Blandat, bara vuxna eller bara barn, och först till 6, 8 eller 10. Tempot är lugnt, snabbt eller hets, där laget i tur får kortare tid för varje låt i rad. En låt som har spelats kommer inte tillbaka förrän de andra har spelats. Utan högtalare står låten som text och lagen gissar året. Med familjens foton i stället för låtar gissar lagen året fotot togs och var. Reglerna står i `games/latlinjen/REGLER.md`.
 - Storbild med QR-kod och lagens status (`/scen`), för en eller flera surfplattor, tv eller projektor. Med ett gästnät inställt visar den två koder: först wifi, sedan spelet.
 - Mobilvy där man väljer lag eller publik (`/`). I lobbyn väljer varje lag sitt eget namn. Två lag är det vanliga.
-- Värdvy bakom pinkod: antal lag (2–6), rätta ett namn, ta bort mobiler och personer, nollställ (`/admin`).
+- Värdvy bakom pinkod: antal lag (2–6), rätta ett namn, ta bort mobiler och personer, nollställ (`/admin`). Ett lag färre tar i första hand bort ett lag utan folk, och frågar om det sitter folk i alla.
 - En mobil som tappar kontakten eller laddas om får tillbaka sin plats.
 - Läget sparas på disk och överlever en omstart.
 - Servern för en händelselogg: en rad per steg med tid, bud, syn och resultat. `/logg` visar den som text, med tid per steg för varje kväll.
@@ -60,7 +60,7 @@ Startsidan `/start` är den enda adressen att minnas. På Unraid öppnas den ock
 
 1. Öppna `/scen` på surfplattan och tryck på skärmen. Då blir den helskärm, hålls tänd och får spela ljud. Fler plattor går bra: den första låter, de andra är tysta.
 2. Öppna värdpanelen från surfplattans meny (tryck på strecket längst upp), eller skanna startsidans kod och styr från en mobil. Med en dator öppnas värdsidan i ett eget fönster.
-3. Skanna koden på storbilden och välj lag. Skriv in vilka som sitter vid mobilen, med namn och gärna en bild. Den som inte vill spela väljer att titta på.
+3. Skanna koden på storbilden och välj lag. Mobilen frågar vem du är: tryck på ditt ansikte om du varit med förut, annars skriv ditt namn och ta gärna en bild. Är ni flera om mobilen lägger ni till resten. Den som inte vill spela väljer att titta på.
 4. Välj affisch på surfplattan, eller rösta i mobilerna och räkna rösterna. Tryck på Starta.
 
 Efter kvällen, eller efter ett provspel, finns händelseloggen på `/logg`, med en länk från startsidan. Den visar hur lång tid varje steg tog, vad lagen budade och vad de klarade. Texten går att markera och klistra in där den ska läsas.
@@ -177,7 +177,7 @@ Servern skyddar sig mot en klient som bråkar: en förbindelse kan bara säga he
 
 ### Robotspelare
 
-`python3 tools/robots/robots.py` spelar hela kvällar i alla spel genom sidorna, i riktiga webbläsare mot en riktig server. Varje mobil har en roll: den snabba, den långsamma, en sexåring som trycker på allt och byter plats, och en som laddar om och tappar nätet. De skriver in sig med namn och bild, röstar och svarar på om de vill spela igen. Värden väntar in lagen och trycker ibland fel, och storbilden står på. Robotarna kontrollerar att inga skript fel uppstår, att alla skärmar kommer ikapp serverns läge inom tre sekunder, att kvällen aldrig står still, att en mobil får tillbaka sin plats och att mobilens sida ryms i bredd. De sparar en skärmbild per steg och roll. CI kör dem på varje pull request och sparar bilderna i en artefakt i 14 dagar. Robotarna säger inget om spelet går att förstå eller är roligt.
+`python3 tools/robots/robots.py` spelar hela kvällar i alla spel genom sidorna, i riktiga webbläsare mot en riktig server. Varje mobil har en roll: den snabba, den långsamma, en sexåring som trycker på allt och byter plats, och en som laddar om och tappar nätet. De skriver in sig med namn och bild, röstar och svarar på om de vill spela igen. Värden väntar oftast in lagen, går ibland vidare för tidigt och trycker ibland fel, och någon trycker på storbilden då och då. Robotarna kontrollerar att inga skriptfel uppstår, att alla skärmar kommer ikapp serverns läge inom tre sekunder, att kvällen aldrig står still, att en mobil får tillbaka sin plats och att mobilens sida ryms i bredd. De sparar en skärmbild per steg och roll. Sist skriver de ut vilka knappar som syntes men aldrig trycktes. CI kör dem på varje pull request, i sex delar samtidigt med två och fyra lag, och sparar bilderna i 14 dagar. Robotarna säger inget om spelet går att förstå eller är roligt.
 
 ### Layout
 

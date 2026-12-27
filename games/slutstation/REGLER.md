@@ -29,7 +29,7 @@ Det här är allt som visas och läses upp före avgång. Resten lär man sig n�
 2. Stationerna är värda 10, 8, 6, 4 och 2 poäng. Sakerna och ledtrådarna går från svåra till lätta.
 3. En station är 25 sekunder i allas resa och 20 sekunder i barnens. I kvällens program, där ledtrådarna är längre, är den 30 sekunder.
 4. Ett telegram med flera meningar kommer en mening i taget, i den takt rösten läser. Den som läser fort får inget försprång.
-5. Vill laget hellre ha nästa sak trycker det på ⏩. När alla lag utan biljett har gjort det gasar tåget, men varje telegram syns i minst 8 sekunder.
+5. Vill laget hellre ha nästa sak trycker det på ⏩. När alla lag utan biljett som har en mobil ansluten har gjort det gasar tåget, men varje telegram syns i minst 8 sekunder.
 
 ### Nödbromsen
 
@@ -42,7 +42,7 @@ Det här är allt som visas och läses upp före avgång. Resten lär man sig n�
 ### Kontrollanterna
 
 1. Medan tåget står är de andra lagen kontrollanter. De ska titta på laget med biljetten, fråga ut dem och stämpla **Giltig** eller **Tjuvåkare**.
-2. Kontrollanterna har minst 10 sekunder på sig, och minst 6 sekunder efter att laget har valt. Stämpeln går att ändra tills tåget går.
+2. Kontrollanterna har minst 10 sekunder på sig, och alltid 6 sekunder efter att laget har valt, också när de redan har stämplat. Då hinner bordet fråga laget om det är säkert. Stämpeln går att ändra tills tåget går, men en ändrad stämpel flyttar inte avgången.
 3. Varje lag har en stämpel per resa. Har flera lag fått biljett vid samma stopp väljer kontrollanten en av dem.
 4. Tåget rullar vidare när alla har valt och stämplat, eller när tiden är slut. Då är det lika mycket kvar av stationen som före bromsen.
 
@@ -178,7 +178,7 @@ En resa utan eget foto får sitt foto ur Kiwix (Wikipedia offline) om det finns 
 - Surfplattan visar resan genom tågfönstret, väskan på bordet, telegrammet och vad varje lag gör. Allt går att sköta med fingret, liggande och stående.
 - Mobilen visar samma sak för laget, och nödbromsen, biljetten och stämpeln. Spelet går att spela utan surfplatta.
 - Landskapet är skog tills resmålets eget landskap kommer: från 6 poäng i barnens resor och från 4 poäng i allas. Himlen är dag, skymning eller natt efter vad klockan är på resmålet just nu, och tavlan säger det.
-- Ett lag utan mobil får hjälp från värdsidan, under Ett lag utan mobil: bromsa, välja, stämpla, gömma, öppna och peka.
+- Ett lag utan mobil får hjälp från värdsidan, under Ett lag utan mobil: bromsa, välja, stämpla, gömma, öppna och peka. Har ett lags mobiler tappat kontakten säger surfplattan det, och de andra väntar högst 8 sekunder på det laget när de själva är klara.
 - Värdsidan visar att ett lag har valt, men inte vad. Värden kan alltså spela med.
 - En mobil i publiken visar telegrammen och ber den som håller i den att läsa högt, om ingen högtalare gör det.
 - Medan någon har en hemlighet, en biljett eller en gömd sak, går det inte att byta lag i mobilen.

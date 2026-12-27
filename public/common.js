@@ -85,10 +85,19 @@ export function popups() {
 const modules = {};
 export function loadGame(id) {
   if (!/^[a-z]+$/.test(String(id))) return Promise.reject(new Error('okänt spel'));
-  return (modules[id] ??= import(`/${id}.js`).then((m) => (m.css ? sheet(`/${id}.css`).then(() => m) : m)));
+  wanted = id;
+  modules[id] ??= import(`/${id}.js`).then((m) => (m.css ? sheet(id).then(() => m) : m));
+  return modules[id].then((m) => {
+    // Bara det valda spelets stilmall gäller. Spelen delar namn som s-end och n4, och en surfplatta byter spel flera
+    // gånger under en kväll utan att laddas om. Då ändrade det förra spelets regler det nya.
+    for (const [k, l] of Object.entries(sheets)) l.media = k === wanted ? 'all' : 'not all';
+    return m;
+  });
 }
-const sheet = (href) => new Promise((resolve) => {
-  const l = Object.assign(document.createElement('link'), { rel: 'stylesheet', href });
+let wanted = null;
+const sheets = {};
+const sheet = (id) => new Promise((resolve) => {
+  const l = (sheets[id] = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: `/${id}.css` }));
   l.onload = l.onerror = resolve; // utan stilmall går spelet ändå att spela
   document.head.append(l);
 });

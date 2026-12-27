@@ -134,10 +134,13 @@ body[data-spel=grottan]{--titel:"Grottan Titel",Impact,sans-serif;--svart:#12060
 /* ---- de som är kvar, var och en med sin lampa ---- */
 .gr-folk{position:relative;z-index:3;grid-row:3;display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-end;gap:calc(1*var(--u)) 0;margin:0 calc(2*var(--u))!important;padding:0 0 calc(1.4*var(--u))!important}
 .gr-folk li{position:relative;display:grid;justify-items:center;gap:calc(.4*var(--u));width:calc(var(--b)*var(--u));animation:gr-hoppin .5s both}
-.gr-folk li>b{position:relative;max-width:96%;padding:calc(.3*var(--u)) calc(.8*var(--u)) calc(.2*var(--u));border-radius:calc(1.6*var(--u));background:rgba(18,6,15,.86);font-size:calc(3.8*var(--u));line-height:1.05;text-align:center;overflow-wrap:anywhere}
+.gr-folk li>b{position:relative;max-width:99%;padding:calc(.3*var(--u)) calc(.5*var(--u)) calc(.2*var(--u));border-radius:calc(1.6*var(--u));background:rgba(18,6,15,.86);font-size:calc(3.8*var(--u));line-height:1.05;text-align:center;overflow-wrap:anywhere}
 .gr-stral{position:absolute;left:50%;bottom:70%;width:calc(var(--s)*var(--u)*1.5);height:calc(34*var(--u));margin-left:calc(var(--s)*var(--u)*-.75);background:linear-gradient(0deg,rgba(255,249,201,.5),rgba(255,249,201,0));-webkit-clip-path:polygon(46% 100%,54% 100%,100% 0,0 0);clip-path:polygon(46% 100%,54% 100%,100% 0,0 0);opacity:.75;pointer-events:none}
 .gr-folk .klar .gr-fig::after{content:"✓";position:absolute;right:-6%;bottom:-4%;display:grid;place-items:center;width:46%;height:42%;border-radius:50%;background:#3FA773;box-shadow:0 0 0 calc(.4*var(--u)) #fff;color:#fff;font-size:calc(var(--s)*var(--u)*.34);font-weight:900;line-height:1;animation:gr-hoppin .3s cubic-bezier(.3,1.7,.5,1) both}
 .gr-folk.namn{align-items:flex-start}
+.gr-folk.vartannat li{grid-template-columns:100%}
+.gr-folk.vartannat li>b{max-width:none;left:calc(var(--in,0)*var(--u));font-size:calc(3.6*var(--u));white-space:nowrap}
+.gr-folk.vartannat li:nth-child(even)>b{margin-top:calc(4.5*var(--u))}
 .gr-folk .sover{opacity:.62}
 .gr-folk .sover .gr-fig::before{content:"zz";position:absolute;z-index:1;right:-10%;top:0;color:#fff;font-size:calc(var(--s)*var(--u)*.36);font-weight:900;line-height:1;text-shadow:0 0 calc(1*var(--u)) #12060F}
 .s-turn .gr-folk .gr-fig{animation:gr-darr .16s linear 8}
@@ -247,8 +250,9 @@ body[data-spel=grottan]{--titel:"Grottan Titel",Impact,sans-serif;--svart:#12060
 .gr-ljog header p{font-size:calc(4.4*var(--u))}
 .gr-ljog .gr-fig{--s:9}
 .gr-ljog ol{display:flex;flex-wrap:wrap;justify-content:center;gap:calc(.8*var(--u)) calc(2.4*var(--u))}
-.gr-ljog li{display:grid;grid-template-columns:auto auto auto;align-items:center;gap:calc(1.2*var(--u));animation:gr-hoppin .4s both}
-.gr-ljog li:nth-child(1){animation-delay:.7s}.gr-ljog li:nth-child(2){animation-delay:1.2s}.gr-ljog li:nth-child(3){animation-delay:1.7s}.gr-ljog li:nth-child(n+4){animation-delay:2.2s}
+.gr-ljog li{display:grid;grid-template-columns:auto auto auto;align-items:center;gap:calc(1.2*var(--u))}
+.gr-ljog li,.gm-ljog li{animation:gr-hoppin .4s var(--d) both}
+.gr-ljog li p span,.gr-ljog li>img,.gm-ljog li p span,.gm-ljog li>img{animation:gr-smack .35s var(--saw) cubic-bezier(.2,1.5,.4,1) both}
 .gr-ljog li p{display:grid;gap:calc(.3*var(--u));font-size:calc(4.2*var(--u));line-height:1.05}
 .gr-ljog li p b{font-weight:900}
 .gr-ljog li p span{font-size:calc(4*var(--u))}
@@ -373,7 +377,7 @@ body[data-spel=grottan]{--titel:"Grottan Titel",Impact,sans-serif;--svart:#12060
 .c-natt .gm-bak::after{background:linear-gradient(180deg,rgba(14,6,30,.3),rgba(14,6,30,.72))}
 .gm-topp{display:flex;align-items:center;gap:calc(2*var(--u));min-height:calc(11*var(--u))}
 .gm-topp>b{flex:1;min-width:0;padding:calc(1.4*var(--u)) calc(2.4*var(--u)) calc(1.2*var(--u));border-radius:calc(2.4*var(--u));background:var(--c);color:#fff;font-size:calc(5.6*var(--u));font-weight:900;line-height:1.05;text-align:center;overflow-wrap:anywhere}
-.gm-topp>b.langt{font-size:calc(4.6*var(--u))}
+.gm-topp>b.langt{padding-left:calc(1.4*var(--u));padding-right:calc(1.4*var(--u));font-size:calc(4.6*var(--u))}
 .gm-topp>span{display:flex;align-items:center;gap:calc(1*var(--u));padding:calc(1.2*var(--u)) calc(2.2*var(--u)) calc(1.2*var(--u)) calc(1.6*var(--u));border-radius:calc(5*var(--u));background:rgba(18,6,15,.82);color:var(--guld);font-size:calc(7*var(--u));font-weight:900;line-height:1;font-variant-numeric:tabular-nums}
 .gm-topp .gr-ikon .f{fill:var(--c)}.gm-topp .gr-ikon .s{stroke:#FFE9C9}
 .gm-topp span+span{color:#fff}.gm-topp span+span .f{fill:#D9782F}.gm-topp span+span .m{fill:#FFC98A}
@@ -483,10 +487,10 @@ body[data-spel=grottan]{--titel:"Grottan Titel",Impact,sans-serif;--svart:#12060
 .gm-kort h2{margin-bottom:calc(1.8*var(--u));font-size:calc(8.6*var(--u));color:#A8341F;text-align:center}
 .gm-ljog>p{margin:calc(-1*var(--u)) 0 calc(1.8*var(--u));font-size:calc(4.4*var(--u));text-align:center}
 .gm-stall{display:grid;gap:calc(1.2*var(--u))}
-.gm-stall li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:calc(2.4*var(--u));padding:calc(1.3*var(--u)) calc(2.8*var(--u));border-radius:calc(2.6*var(--u));background:var(--c);color:#fff;font-size:calc(5.4*var(--u))}
+.gm-stall li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:calc(1.8*var(--u));padding:calc(1.3*var(--u)) calc(2.6*var(--u));border-radius:calc(2.6*var(--u));background:var(--c);color:#fff;font-size:calc(5.2*var(--u))}
 .gm-stall li b{font-weight:900;overflow-wrap:anywhere}
 .gm-stall li em{font-style:normal;font-size:calc(4.8*var(--u))}
-.gm-stall li strong{min-width:2.2em;font-size:calc(7.6*var(--u));font-weight:900;text-align:right;font-variant-numeric:tabular-nums}
+.gm-stall li strong{min-width:2em;font-size:calc(7.6*var(--u));font-weight:900;text-align:right;font-variant-numeric:tabular-nums}
 .gm-ljog ol{display:grid;gap:calc(1.4*var(--u))}
 .gm-ljog li{--s:11;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:calc(2.4*var(--u))}
 .gm-ljog li p{display:grid;font-size:calc(5*var(--u))}
