@@ -118,7 +118,7 @@ body[data-spel=kludd]{--hand:"Kludd Hand","Comic Sans MS",cursive;--black:#221E2
 .kl-atelje.n5 .ring,.kl-atelje.n5 .kl-bock,.kl-atelje.n6 .ring,.kl-atelje.n6 .kl-bock{grid-column:3}
 .kl-atelje.n5 .kl-lapp,.kl-atelje.n6 .kl-lapp{grid-column:2;grid-row:2;padding:calc(.6*var(--u))}
 .kl-atelje.n5 .kl-lapp b,.kl-atelje.n6 .kl-lapp b{display:none}
-.kl-atelje.n5 .kl-staffli>b,.kl-atelje.n6 .kl-staffli>b{padding:0 calc(.9*var(--u)) calc(.2*var(--u));font-size:calc(4.4*var(--u))}
+.kl-atelje.n5 .kl-staffli>b,.kl-atelje.n6 .kl-staffli>b{padding:0 calc(.9*var(--u)) calc(.2*var(--u));font-size:calc(4.2*var(--u))}
 
 /* plumparna */
 .kl-ger{display:grid;gap:calc(1.8*var(--u))}
@@ -167,7 +167,7 @@ body[data-spel=kludd]{--hand:"Kludd Hand","Comic Sans MS",cursive;--black:#221E2
 .kl-vagg.n5 .antal,.kl-vagg.n6 .antal{display:none}
 .kl-vagg.n5 figure,.kl-vagg.n6 figure{padding:0 calc(.4*var(--u))}
 .kl-vagg.n5 .kl-ark,.kl-vagg.n6 .kl-ark{width:calc(var(--b)*var(--u))}
-.kl-vagg.n5 figcaption,.kl-vagg.n6 figcaption{font-size:calc(4.6*var(--u))}
+.kl-vagg.n5 figcaption,.kl-vagg.n6 figcaption{font-size:calc(4.3*var(--u))}
 
 /* kedjan: den stora bilden, de förra i en rad, och konstkritikern */
 .kl-visa{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-areas:"ark remsa" "ark bred";align-content:center;justify-items:center;align-items:center;gap:calc(2.4*var(--u)) calc(4*var(--u));width:100%}
@@ -228,7 +228,7 @@ body[data-spel=kludd]{--hand:"Kludd Hand","Comic Sans MS",cursive;--black:#221E2
 .kl-ram small{font-size:calc(3.9*var(--u));line-height:1.1}
 .kl .kl-ramar.n1 .kl-ram{--r:calc(56*var(--u))}
 .kl.n2.langa .kl-ramar .kl-ram,.kl.n3.langa .kl-ramar .kl-ram{--r:calc(42*var(--u));--x:8}
-.kl.n5 .kl-ramar .kl-ram,.kl.n6 .kl-ramar .kl-ram{--r:calc(38*var(--u));--x:6;gap:calc(.8*var(--u))}
+.kl.n5 .kl-ramar .kl-ram,.kl.n6 .kl-ramar .kl-ram{--r:calc(36.4*var(--u));--x:6;gap:calc(.8*var(--u))}
 .kl.n5 .kl-ramar figcaption,.kl.n6 .kl-ramar figcaption{font-size:calc(4.6*var(--u))}
 .kl-tavla{display:flex;flex-wrap:wrap;justify-content:center;gap:calc(1.4*var(--u))}
 .kl-tavla>div{position:relative;display:flex;align-items:baseline;gap:calc(1.6*var(--u));padding:calc(.8*var(--u)) calc(2*var(--u)) calc(1*var(--u));border-radius:calc(2*var(--u)) calc(3*var(--u)) calc(1.8*var(--u)) calc(2.6*var(--u));background:var(--c);color:#fff;font-size:calc(5.4*var(--u));line-height:1.05;white-space:nowrap}

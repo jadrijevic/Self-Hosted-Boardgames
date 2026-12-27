@@ -24,8 +24,10 @@ Kräver Python med Playwright och en Chrome eller Chromium. Körs från repots r
 Lägena mäts en skärmstorlek per process, så många åt gången som datorn har kärnor.
 
 Miljövariabler: CHROME (sökväg till webbläsaren), SHOTS (mapp för skärmbilder), PORT.
-Ett omprov efter en rättning går fortare med STORLEK (till exempel 820x1180,600x960) och LAGEN (ett uttryck
-som lägenas namn ska matcha, till exempel slutstation|latlinjen). Utan dem mäts allt.
+Ett omprov efter en rättning går fortare med STORLEK (till exempel 820x1180,390x844, eller finger för proven med
+riktiga tryck) och LAGEN (ett uttryck som lägenas namn ska matcha, till exempel slutstation|latlinjen). Utan dem
+provas allt. LUFT=102 ritar bokstäverna två procent större, så att det som ryms här också ryms i en webbläsare som
+ritar texten bredare.
 """
 import concurrent.futures
 import json
@@ -48,11 +50,12 @@ URL = f"http://127.0.0.1:{PORT}"
 SHOTS = pathlib.Path(os.environ["SHOTS"]) if os.environ.get("SHOTS") else None
 STAGE_SIZES = [(1920, 1080), (1280, 720), (1280, 800), (1180, 820), (1024, 768), (820, 1180), (600, 960)]
 TABLETS = STAGE_SIZES[3:]
-if os.environ.get("STORLEK"):
-    STAGE_SIZES = [s for s in STAGE_SIZES if f"{s[0]}x{s[1]}" in os.environ["STORLEK"].split(",")]
 # Spelen som ännu inte är ritade för surfplattan mäts bara på de breda skärmarna.
 NOT_ON_TABLETS = ("grottan",)
 PHONE_SIZES = [(390, 844), (360, 640)]
+ONLY = os.environ["STORLEK"].split(",") if os.environ.get("STORLEK") else None
+if ONLY:
+    STAGE_SIZES, PHONE_SIZES = ([s for s in sizes if f"{s[0]}x{s[1]}" in ONLY] for sizes in (STAGE_SIZES, PHONE_SIZES))
 
 MEASURE = """
 (root, big) => {
@@ -325,6 +328,13 @@ def jpeg_size(body):
 WIFI = {"WIFI_SSID": "Gästnätet på övervåningen jul 26", "WIFI_PASSWORD": "ett-langt-losenord-for-provet-0123456789"}
 
 
+# LUFT=102 ritar alla bokstäver två procent större. Webbläsare och plattor ritar text olika brett: det som bara nätt och
+# jämnt får plats här får det inte överallt.
+def roomy(route):
+    sheet = (ROOT / "public" / route.request.url.split("/")[-1].split("?")[0]).read_text()
+    route.fulfill(content_type="text/css", body=re.sub(r"@font-face\s*{", f"@font-face{{size-adjust:{os.environ['LUFT']}%;", sheet))
+
+
 # Medan lägena mäts ritar bara kontrollen i sidan. Servern skickar ett nytt läge varje gång någon annan sida ansluter,
 # och sidans eget skript hann ibland byta vy mellan ritningen och måttet.
 SOCKETS = "window.sockets = []; window.WebSocket = class extends WebSocket { constructor(url) { super(url); window.sockets.push(this); } };"
@@ -337,6 +347,8 @@ def opener(browser, errors):
         page = browser.new_context(viewport={"width": w, "height": h}).new_page()
         page.on("pageerror", lambda e: errors.append(f"{path}: {e}"))
         page.add_init_script(SOCKETS)
+        if os.environ.get("LUFT"):
+            page.route("**/*.css", roomy)
         if not wifi:
             page.route("**/wifi", lambda route: route.fulfill(json={"ssid": None}))
         page.route("**/ansikte/*", lambda route: route.fulfill(content_type="image/svg+xml", body=PORTRAIT) if route.request.method == "GET" and "v=1" in route.request.url[-4:] else route.continue_())
@@ -437,6 +449,322 @@ def part(kind, w, h, statefile):
     print(json.dumps({"failures": failures, "lobby": [lobby.get(True), lobby.get(False)], "codes": codes, "tightest": tightest, "tall": [[size, label, name, height] for label, (name, height) in tall.items()]}))
 
 
+def fingers(browser, open_page, errors, tmp, data):
+    """Sidorna som de är, med riktiga tryck: foajén, startsidan, värdens knappar och spelen med fingret. Ger felen."""
+    failures = []
+    # Foajén med fingret, på en liggande surfplatta och två mobiler.
+    def touch(path, w, h):
+        page = browser.new_context(viewport={"width": w, "height": h}, has_touch=True, reduced_motion="reduce").new_page()
+        page.on("pageerror", lambda e: errors.append(f"{path} (foajén): {e}"))
+        page.goto(URL + path)
+        return page
+
+    table = touch("/scen", 1180, 820)
+    table.tap("#borja")
+    for n in (5, 4, 3, 2):
+        table.tap("[data-rum=setTeamCount] >> nth=0")
+        table.wait_for_selector(f".fo.lag{n}")
+    table.tap(".fo-tumme[data-game=kludd]")
+    table.wait_for_selector(".fo-nu .aff-kludd")
+    if table.is_enabled("[data-rum=start]"):
+        failures.append("surfplattan: spelet går att starta fast ingen mobil är med")
+    phones = [touch("/", 390, 844) for _ in range(2)]
+    measure = lambda page, label: failures.extend(f"mobil 390x844, {label}: {b}" for b in page.evaluate(PAGE)["bad"])
+    phones[0].wait_for_selector("button.big")
+    measure(phones[0], "valet av lag")
+    for phone, team in zip(phones, ("rod", "bla")):
+        phone.tap(f"button[data-role=team][data-team={team}]")
+        phone.wait_for_selector(".mf-folk .ny")
+    first = phones[0]
+    first.tap("[data-do=mf-ny]")
+    first.wait_for_selector(".mf-blad")
+    measure(first, "en ny person")
+    first.fill("#mf-namn", "Maja")
+    first.tap(".mf-blad .mf-knapp >> nth=0")
+    first.wait_for_selector(".mf-blad.person")
+    measure(first, "en person i laget")
+    first.set_input_files("input[data-foto] >> nth=1", files=[{"name": "ansikte.png", "mimeType": "image/png", "buffer": png(400, 300)}])
+    first.wait_for_selector(".mf-blad.person img.foto")
+    faces = list(pathlib.Path(tmp, "ansikten").glob("*.jpg"))
+    if len(faces) != 1 or jpeg_size(faces[0].read_bytes()) != (256, 256):
+        failures.append(f"servern har sparat ansiktet som {[(f.name, jpeg_size(f.read_bytes())) for f in faces]}")
+    first.tap(".mf-blad.person .mf-falt .mf-knapp")
+    table.wait_for_selector(".fo-lagkort.med img.foto")
+    if "Maja" not in table.inner_text(".fo-lagkort.med >> nth=0"):
+        failures.append(f"surfplattan: laget visas som {table.inner_text('.fo-lagkort.med >> nth=0')!r}")
+    for phone, game in zip(phones, ("rummet", "slutstation")):
+        phone.tap(f"[data-do=vote][data-game={game}]")
+        phone.wait_for_selector(f".mitt[data-game={game}]")
+    measure(first, "omröstningen")
+    table.wait_for_function("document.querySelectorAll('.fo-roster').length === 2")
+    table.tap("[data-rum=voteClose]")
+    table.wait_for_selector(".fo.lottas", timeout=20000)
+    measure(first, "lottningen")
+    table.wait_for_function("!document.querySelector('.fo.lottas') && /Ni har valt/.test(document.querySelector('.fo-rubrik').innerText)", timeout=10000)
+    chosen = table.get_attribute(".fo-tumme.vald", "data-game")
+    if chosen not in ("rummet", "slutstation"):
+        failures.append(f"surfplattan: lotten föll på {chosen}")
+    table.tap("[data-rum=start]")
+    table.wait_for_selector(".stage.ingame")
+    first.wait_for_selector(".player.ingame")
+    host = open_page("/admin", 390, 844, "#pinform")
+    host.fill("#pinform input", "1234")
+    host.click("#pinform button")
+    host.click("button[data-do=endGame]")
+    host.click("button[data-do=endGame]")
+    first.wait_for_selector(".mf-ruta")
+    for phone in phones:  # resten av kontrollen spelar utan mobiler
+        phone.tap("button[data-do=leave]")
+        phone.wait_for_selector("button.big")
+    host.click("button[data-do=setGame][data-game=syna]")
+    host.wait_for_selector("button.game.on[data-game=syna]")
+    for page in [table, host, *phones]:
+        page.context.close()
+
+    # Länkarna som gör att bara startsidans adress behöver kommas ihåg.
+    for path, link, target in (("/start", "a[href='/admin']", "/admin"), ("/start", "a[href='/scen']", "/scen")):
+        page = open_page(path, 1280, 720, link)
+        with page.expect_popup() as opened:
+            page.click(link)
+        if not opened.value.url.endswith(target):
+            failures.append(f"länken {link} på {path} öppnade {opened.value.url}")
+        page.context.close()
+
+    for w, h in PHONE_SIZES + [(1280, 720)]:
+        for label, wifi in (("startsidan med gästnät", True), ("startsidan", False)):
+            page = open_page("/start", w, h, "#wifistep:not([hidden])" if wifi else "h1", wifi)
+            failures += [f"{label} {w}x{h}: {b}" for b in page.evaluate(PAGE)["bad"]]
+            if SHOTS and w != 360:
+                page.screenshot(path=str(SHOTS / f"{label.replace(' ', '-')}-{w}x{h}.png"), full_page=True)
+            page.context.close()
+
+    page = open_page("/start", 1280, 720, "h1", False)
+    failures += [f"omritningen, {b}" for b in page.evaluate(REDRAW, REDRAWS)]
+    page.context.close()
+
+    # Sist, eftersom det startar spel.
+    host = open_page("/admin", 390, 844, "#pinform")
+    host.fill("#pinform input", "1234")
+    host.click("#pinform button")
+
+    # Fotona till kvällens program i Slutstation: knappen i lobbyn hämtar dem från Wikimedia Commons (här
+    # ett låtsat), webbläsaren gör sex versioner av varje foto och servern sparar dem.
+    # Det första fotot är ett panorama, 2,5 gånger så brett som högt: i bredden 1920 blir det för lågt, så
+    # webbläsaren ska fråga en gång till efter den större versionen. De andra tre är vanliga foton.
+    cors = {"access-control-allow-origin": "*"}
+    meta = {"Artist": {"value": "<a href='//commons.wikimedia.org/wiki/User:A'>Astrid Andersson</a>"}, "LicenseShortName": {"value": "CC BY-SA 4.0"}}
+    asked = []
+
+    def commons(route):
+        url = route.request.url
+        asked.append(url)
+        big = "iiurlwidth=3840" in url
+        wide = url.split("titles=")[1] == asked[0].split("titles=")[1]
+        # Adresserna ser ut som Commons egna: en annan värd än API:et, och en fråga efter filnamnet.
+        thumb = lambda name, w: f"https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1a/{name}.jpg/{w}px-{name}.jpg?utm_source=commons.wikimedia.org&utm_content=thumbnail"
+        info = ({"width": 6000, "height": 2400, "thumbwidth": 3840 if big else 1920, "thumbheight": 1536 if big else 768, "thumburl": thumb("stor" if big else "panorama", 3840 if big else 1920)} if wide
+                else {"width": 4000, "height": 3000, "thumbwidth": 1920, "thumbheight": 1440, "thumburl": thumb("vanlig", 1920)})
+        route.fulfill(json={"query": {"pages": {"1": {"imageinfo": [{**info, "extmetadata": meta}]}}}}, headers=cors)
+
+    pictures = {"panorama": png(960, 384), "stor": png(1920, 768), "vanlig": png(960, 720)}
+    fetched = []
+
+    def upload(route):
+        name = route.request.url.split("px-")[1].split(".")[0]
+        fetched.append(name)
+        route.fulfill(content_type="image/png", body=pictures[name], headers=cors)
+
+    host.route("https://commons.wikimedia.org/w/api.php*", commons)
+    host.route("https://thumb.wikimedia.org/**", upload)
+    host.click("button[data-do=setGame][data-game=slutstation]")
+    host.wait_for_selector("button.game.on[data-game=slutstation]")
+    host.click("button[data-do=setProgram][data-id=jul2026]")
+    host.wait_for_selector("[data-ui=foton]")
+    if "0 av 4 foton finns" not in host.inner_text("#tg-fotolage"):
+        failures.append(f"värdsidan: lobbyn säger {host.inner_text('#tg-fotolage')!r} innan något foto är hämtat")
+    failures += [f"värdsidan i Slutstations lobby: {b}" for b in host.evaluate(PAGE)["bad"]]
+    host.click("[data-ui=foton]")
+    try:
+        host.wait_for_function("document.querySelector('#tg-fotolage')?.textContent.startsWith('Alla 4 foton')", timeout=30000)
+    except Exception:
+        failures.append(f"fotona hämtades inte: {host.inner_text('#tg-fotolage')!r}")
+    if len(asked) != 5 or fetched != ["stor", "vanlig", "vanlig", "vanlig"]:
+        failures.append(f"Commons fick {len(asked)} frågor om fyra foton och lämnade ut {fetched}: panoramat ska hämtas i den större bredden")
+    host.wait_for_timeout(600)  # läget sparas strax efter den sista uppladdningen
+    for n in range(1, 5):
+        sizes = []
+        for level in range(6):
+            f = pathlib.Path(tmp, "foton", f"jul2026-{n}", f"{level}.jpg")
+            sizes.append(jpeg_size(f.read_bytes()) if f.exists() else None)
+        # Fem små versioner för stationerna, i de bredder programmet säger, och den skarpa. Alla är
+        # beskurna till 16:10 kring mitten.
+        small = [(w, max(1, int(w / 1.6 + 0.5))) for w in data["fotosteg"][n - 1]]
+        if sizes != small + [(1229, 768) if n == 1 else (960, 600)]:
+            failures.append(f"fotot till resa {n} har versionerna {sizes}")
+    saved = json.loads(pathlib.Path(tmp, "room.json").read_text())
+    if sorted(saved.get("foton", {})) != [f"jul2026-{n}" for n in range(1, 5)] or any(f.get("by") != "Astrid Andersson" or f.get("licens") != "CC BY-SA 4.0" for f in saved.get("foton", {}).values()):
+        failures.append(f"servern har sparat fotona som {saved.get('foton')}")
+    if "Hämta fotona igen" not in host.inner_text("[data-ui=foton]"):
+        failures.append("värdsidan: knappen säger inte att fotona redan finns")
+    if SHOTS:
+        host.screenshot(path=str(SHOTS / "vard-slutstation-foton.png"), full_page=True)
+    host.unroute("https://commons.wikimedia.org/w/api.php*")
+    host.unroute("https://thumb.wikimedia.org/**")
+    host.click("button[data-do=setProgram][data-id='']")
+
+    # Slutstation med fingret: avgång från surfplattan, ett lag drar i nödbromsen i sin mobil genom att hålla in
+    # den, väljer biljett, och värden stämplar åt laget utan mobil.
+    phone = browser.new_context(viewport={"width": 390, "height": 844}, has_touch=True, reduced_motion="reduce").new_page()
+    phone.on("pageerror", lambda e: errors.append(f"/ (Slutstation): {e}"))
+    phone.goto(URL + "/")
+    phone.click("button[data-role=team][data-team=rod]")
+    host.click("button[data-do=start]")
+    table = browser.new_context(viewport={"width": 800, "height": 1280}, has_touch=True, reduced_motion="reduce").new_page()
+    table.on("pageerror", lambda e: errors.append(f"/scen (Slutstation): {e}"))
+    table.goto(URL + "/scen")
+    table.tap("#borja")
+    table.wait_for_timeout(2600)  # knappen tar emot tryck när alla har hunnit läsa de tre bilderna
+    table.tap("[data-stage=lok]")
+    table.wait_for_selector(".s-ride")
+    # Det som står kvar när sidan ritas om får inte flyttas: en flyttad sak börjar om sin rörelse, och då hoppade
+    # saken ur väskan en gång till varje gång någon bromsade.
+    for page in (table, phone):
+        page.evaluate("""() => { window.moved = new Set(); new MutationObserver((list) => list.forEach((r) => r.removedNodes.forEach((n) => { if (n.isConnected) moved.add(n.dataset?.k ?? n.className ?? n.nodeName); }))).observe(document.querySelector('.tg').parentElement, { childList: true, subtree: true }); }""")
+    lever = phone.locator("[data-hold=brake]")
+    box = lever.bounding_box()
+    for hold in (300, 1300):  # ett kort tryck räknas inte
+        phone.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+        phone.mouse.down()
+        phone.wait_for_timeout(hold)
+        phone.mouse.up()
+        phone.wait_for_timeout(300)
+        if bool(table.query_selector(".tg-larm")) != (hold > 1000):
+            failures.append(f"nödbromsen: {hold} ms ger {'inget stopp' if hold > 1000 else 'ett stopp'}")
+    phone.wait_for_selector(".tm-valj button[data-do=pick]")
+    for page, where in ((table, "surfplattan"), (phone, "mobilen")):
+        if moved := page.evaluate("[...moved]"):
+            failures.append(f"{where} när någon bromsar: {', '.join(map(str, moved))} flyttades och började om")
+    failures += [f"mobilen när laget väljer biljett: {b}" for b in phone.evaluate(PAGE)["bad"]]
+    if SHOTS:
+        phone.screenshot(path=str(SHOTS / "mobil-slutstation-valjer.png"), full_page=True)
+    phone.tap(".tm-valj button[data-do=pick] >> nth=0")
+    phone.tap("button[data-do=done]")
+    host.click("[data-ui=lag][data-team=bla]")
+    host.click(".tm-vard button[data-do=stamp] >> nth=1")
+    table.wait_for_function("document.querySelector('.tg-fraga .stamplat')")
+    if SHOTS:
+        table.screenshot(path=str(SHOTS / "platta-slutstation-stopp.png"))
+    table.context.close()
+    phone.context.close()
+    host.click("button[data-do=endGame]")
+    host.click("button[data-do=endGame]")
+    host.wait_for_selector("button[data-do=setGame][data-game=syna]")
+    host.click("button[data-do=setGame][data-game=syna]")
+    host.wait_for_selector("button.game.on[data-game=syna]")
+
+    # Syna med fingret på surfplattan: ridån upp, ett kort och en ändrad dom. Ingen har en mobil, så värden
+    # byter numret, bjuder och synar åt lagen.
+    host.click("button[data-do=start]")
+    # Knappar som andas utan slut blir aldrig stilla, och webbläsarstyrningen väntar på att de ska bli det.
+    table = browser.new_context(viewport={"width": 1180, "height": 820}, has_touch=True, reduced_motion="reduce").new_page()
+    table.on("pageerror", lambda e: errors.append(f"/scen (Syna): {e}"))
+    table.goto(URL + "/scen")
+    table.tap("#borja")
+    table.tap("[data-stage=go]")
+    table.wait_for_selector(".sy-kort button")
+    table.wait_for_timeout(1200)  # korten delas ut
+    table.tap(".sy-kort button >> nth=1")
+    table.wait_for_selector(".sy-namn")
+    first = table.inner_text(".sy-namn")
+    host.click("button[data-do=redeal]")  # då väljer laget om, bland tre nya kort
+    table.wait_for_selector(".sy-kort button")
+    table.wait_for_timeout(1200)
+    table.tap(".sy-kort button >> nth=0")
+    table.wait_for_function("n => document.querySelector('.sy-namn') && document.querySelector('.sy-namn').innerText !== n", arg=first)
+    host.click("button[data-do=next]")
+    host.click("button[data-do=raise][data-team=rod]")
+    host.click("button[data-do=call][data-team=bla]")
+    table.wait_for_selector(".sy.synad")
+    for _ in range(12):
+        if host.query_selector("button[data-do=verdict]"):
+            break
+        host.click("button[data-do=next]")
+        host.wait_for_timeout(250)
+    host.click("button[data-do=verdict][data-made='1']")
+    table.wait_for_selector(".sy-stampel.guld")
+    table.wait_for_timeout(600)
+    table.tap("[data-stage=flip]")
+    table.wait_for_selector(".sy-stampel.dov")
+    # I ett nummer med saker eller ord står poängen bara på lagets spade, så det är där den läses av.
+    gained = table.evaluate("Object.fromEntries([...document.querySelectorAll('.sy-plus')].map((e) => [e.closest('.sy-spade').querySelector('b').textContent, e.textContent]))")
+    if gained != {"Kusinerna Berg": "+3"}:
+        failures.append(f"surfplattan: den ändrade domen ger poängen {gained}")
+    if SHOTS:
+        table.screenshot(path=str(SHOTS / "platta-syna-dom.png"))
+    table.context.close()
+
+    # Att avsluta kräver två tryck, och ett tryck på något annat avbryter.
+    quit = "button[data-do=endGame]"
+    host.click(quit)
+    if host.inner_text(quit) != "Säker? Tryck igen":
+        failures.append("värdsidan: första trycket på Avsluta spelet ber inte om ett till")
+    host.click("button[data-do=verdict][data-made='1']")
+    host.wait_for_function(f"document.querySelector('{quit}')?.textContent === 'Avsluta spelet'")
+
+    # Valet av spel och ritytan i Kludd, med riktiga knappar och ett riktigt finger.
+    host.click("button[data-do=endGame]")
+    host.click("button[data-do=endGame]")
+    host.wait_for_selector("button[data-do=setGame][data-game=kludd]")
+    host.click("button[data-do=setGame][data-game=kludd]")
+    host.wait_for_selector("button.game.on[data-game=kludd]")
+    phone = browser.new_context(viewport={"width": 390, "height": 844}, has_touch=True, reduced_motion="reduce").new_page()
+    phone.on("pageerror", lambda e: errors.append(f"/ (Kludd): {e}"))
+    phone.goto(URL + "/")
+    phone.click("button[data-role=team][data-team=rod]")
+    phone.tap("[data-do=mf-ny]")
+    phone.fill("#mf-namn", "Signe")
+    phone.tap(".mf-blad .mf-knapp >> nth=0")
+    phone.tap(".mf-blad.person .mf-falt .mf-knapp")
+    phone.wait_for_selector(".mf-ruta")
+    host.click("button[data-do=start]")
+    for _ in range(2):  # början och kortet
+        host.wait_for_selector("button[data-do=next]")
+        host.click("button[data-do=next]")
+        host.wait_for_timeout(200)
+    phone.wait_for_selector("[data-do=open][data-person]")
+    failures += [f"mobilen när laget väljer vem som ritar: {b}" for b in phone.evaluate(PAGE)["bad"]]
+    phone.tap("[data-do=open][data-person] >> nth=0")
+    phone.wait_for_selector(".kp-titt .kb")
+    failures += [f"mobilen när bilden i Kludd visas: {b}" for b in phone.evaluate(PAGE)["bad"]]
+    phone.wait_for_selector("[data-pad]", timeout=8000)
+    if phone.query_selector(".kp-titt"):
+        failures.append("mobilen: bilden i Kludd syns fortfarande när ritandet har börjat")
+    drawn = "document.querySelectorAll('[data-pad] .ink path').length"
+    box = phone.locator("[data-pad]").bounding_box()
+    for stroke in range(2):
+        y = box["y"] + box["height"] * (0.3 + 0.3 * stroke)
+        phone.tap(f"[data-ink='{stroke + 1}']")
+        phone.mouse.move(box["x"] + 20, y)
+        phone.mouse.down()
+        for k in range(1, 20):
+            phone.mouse.move(box["x"] + 20 + k * (box["width"] - 40) / 19, y + (k % 4) * 6)
+        phone.mouse.up()
+        phone.wait_for_function(f"{drawn} === {stroke + 1}")
+    inks = phone.evaluate("[...document.querySelectorAll('[data-pad] .ink path')].map((p) => p.getAttribute('stroke'))")
+    if len(set(inks)) != 2:
+        failures.append(f"mobilen: de två strecken i Kludd har färgerna {inks}")
+    phone.tap("[data-undo]")
+    phone.wait_for_function(f"{drawn} === 1")
+    failures += [f"mobilen när Kludd ritas: {b}" for b in phone.evaluate(PAGE)["bad"]]
+    if SHOTS:
+        phone.screenshot(path=str(SHOTS / "mobil-kludd-ritar.png"), full_page=True)
+    phone.tap("button[data-do=done]")
+    phone.wait_for_selector("text=Väntar på de andra")
+    phone.context.close()
+    host.context.close()
+    return failures
+
+
 def main():
     data = json.loads(subprocess.check_output(["node", "tools/layoutcheck/states.js"], cwd=ROOT))
     cases = data["cases"]
@@ -473,317 +801,8 @@ def main():
                         lobby[f"{w}x{h}"], codes[f"{w}x{h}"] = part["lobby"], part["codes"]
                     tightest.update(part["tightest"])
                     tall.update({(size, label): (name, height) for size, label, name, height in part["tall"]})
-
-            # Foajén med fingret, på en liggande surfplatta och två mobiler.
-            def touch(path, w, h):
-                page = browser.new_context(viewport={"width": w, "height": h}, has_touch=True, reduced_motion="reduce").new_page()
-                page.on("pageerror", lambda e: errors.append(f"{path} (foajén): {e}"))
-                page.goto(URL + path)
-                return page
-
-            table = touch("/scen", 1180, 820)
-            table.tap("#borja")
-            for n in (5, 4, 3, 2):
-                table.tap("[data-rum=setTeamCount] >> nth=0")
-                table.wait_for_selector(f".fo.lag{n}")
-            table.tap(".fo-tumme[data-game=kludd]")
-            table.wait_for_selector(".fo-nu .aff-kludd")
-            if table.is_enabled("[data-rum=start]"):
-                failures.append("surfplattan: spelet går att starta fast ingen mobil är med")
-            phones = [touch("/", 390, 844) for _ in range(2)]
-            measure = lambda page, label: failures.extend(f"mobil 390x844, {label}: {b}" for b in page.evaluate(PAGE)["bad"])
-            phones[0].wait_for_selector("button.big")
-            measure(phones[0], "valet av lag")
-            for phone, team in zip(phones, ("rod", "bla")):
-                phone.tap(f"button[data-role=team][data-team={team}]")
-                phone.wait_for_selector(".mf-folk .ny")
-            first = phones[0]
-            first.tap("[data-do=mf-ny]")
-            first.wait_for_selector(".mf-blad")
-            measure(first, "en ny person")
-            first.fill("#mf-namn", "Maja")
-            first.tap(".mf-blad .mf-knapp >> nth=0")
-            first.wait_for_selector(".mf-blad.person")
-            measure(first, "en person i laget")
-            first.set_input_files("input[data-foto] >> nth=1", files=[{"name": "ansikte.png", "mimeType": "image/png", "buffer": png(400, 300)}])
-            first.wait_for_selector(".mf-blad.person img.foto")
-            faces = list(pathlib.Path(tmp, "ansikten").glob("*.jpg"))
-            if len(faces) != 1 or jpeg_size(faces[0].read_bytes()) != (256, 256):
-                failures.append(f"servern har sparat ansiktet som {[(f.name, jpeg_size(f.read_bytes())) for f in faces]}")
-            first.tap(".mf-blad.person .mf-falt .mf-knapp")
-            table.wait_for_selector(".fo-lagkort.med img.foto")
-            if "Maja" not in table.inner_text(".fo-lagkort.med >> nth=0"):
-                failures.append(f"surfplattan: laget visas som {table.inner_text('.fo-lagkort.med >> nth=0')!r}")
-            for phone, game in zip(phones, ("rummet", "slutstation")):
-                phone.tap(f"[data-do=vote][data-game={game}]")
-                phone.wait_for_selector(f".mitt[data-game={game}]")
-            measure(first, "omröstningen")
-            table.wait_for_function("document.querySelectorAll('.fo-roster').length === 2")
-            table.tap("[data-rum=voteClose]")
-            table.wait_for_selector(".fo.lottas", timeout=20000)
-            measure(first, "lottningen")
-            table.wait_for_function("!document.querySelector('.fo.lottas') && /Ni har valt/.test(document.querySelector('.fo-rubrik').innerText)", timeout=10000)
-            chosen = table.get_attribute(".fo-tumme.vald", "data-game")
-            if chosen not in ("rummet", "slutstation"):
-                failures.append(f"surfplattan: lotten föll på {chosen}")
-            table.tap("[data-rum=start]")
-            table.wait_for_selector(".stage.ingame")
-            first.wait_for_selector(".player.ingame")
-            host = open_page("/admin", 390, 844, "#pinform")
-            host.fill("#pinform input", "1234")
-            host.click("#pinform button")
-            host.click("button[data-do=endGame]")
-            host.click("button[data-do=endGame]")
-            first.wait_for_selector(".mf-ruta")
-            for phone in phones:  # resten av kontrollen spelar utan mobiler
-                phone.tap("button[data-do=leave]")
-                phone.wait_for_selector("button.big")
-            host.click("button[data-do=setGame][data-game=syna]")
-            host.wait_for_selector("button.game.on[data-game=syna]")
-            for page in [table, host, *phones]:
-                page.context.close()
-
-            # Länkarna som gör att bara startsidans adress behöver kommas ihåg.
-            for path, link, target in (("/start", "a[href='/admin']", "/admin"), ("/start", "a[href='/scen']", "/scen")):
-                page = open_page(path, 1280, 720, link)
-                with page.expect_popup() as opened:
-                    page.click(link)
-                if not opened.value.url.endswith(target):
-                    failures.append(f"länken {link} på {path} öppnade {opened.value.url}")
-                page.context.close()
-
-            for w, h in PHONE_SIZES + [(1280, 720)]:
-                for label, wifi in (("startsidan med gästnät", True), ("startsidan", False)):
-                    page = open_page("/start", w, h, "#wifistep:not([hidden])" if wifi else "h1", wifi)
-                    failures += [f"{label} {w}x{h}: {b}" for b in page.evaluate(PAGE)["bad"]]
-                    if SHOTS and w != 360:
-                        page.screenshot(path=str(SHOTS / f"{label.replace(' ', '-')}-{w}x{h}.png"), full_page=True)
-                    page.context.close()
-
-            page = open_page("/start", 1280, 720, "h1", False)
-            failures += [f"omritningen, {b}" for b in page.evaluate(REDRAW, REDRAWS)]
-            page.context.close()
-
-            # Sist, eftersom det startar spel.
-            host = open_page("/admin", 390, 844, "#pinform")
-            host.fill("#pinform input", "1234")
-            host.click("#pinform button")
-
-            # Fotona till kvällens program i Slutstation: knappen i lobbyn hämtar dem från Wikimedia Commons (här
-            # ett låtsat), webbläsaren gör sex versioner av varje foto och servern sparar dem.
-            # Det första fotot är ett panorama, 2,5 gånger så brett som högt: i bredden 1920 blir det för lågt, så
-            # webbläsaren ska fråga en gång till efter den större versionen. De andra tre är vanliga foton.
-            cors = {"access-control-allow-origin": "*"}
-            meta = {"Artist": {"value": "<a href='//commons.wikimedia.org/wiki/User:A'>Astrid Andersson</a>"}, "LicenseShortName": {"value": "CC BY-SA 4.0"}}
-            asked = []
-
-            def commons(route):
-                url = route.request.url
-                asked.append(url)
-                big = "iiurlwidth=3840" in url
-                wide = url.split("titles=")[1] == asked[0].split("titles=")[1]
-                # Adresserna ser ut som Commons egna: en annan värd än API:et, och en fråga efter filnamnet.
-                thumb = lambda name, w: f"https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1a/{name}.jpg/{w}px-{name}.jpg?utm_source=commons.wikimedia.org&utm_content=thumbnail"
-                info = ({"width": 6000, "height": 2400, "thumbwidth": 3840 if big else 1920, "thumbheight": 1536 if big else 768, "thumburl": thumb("stor" if big else "panorama", 3840 if big else 1920)} if wide
-                        else {"width": 4000, "height": 3000, "thumbwidth": 1920, "thumbheight": 1440, "thumburl": thumb("vanlig", 1920)})
-                route.fulfill(json={"query": {"pages": {"1": {"imageinfo": [{**info, "extmetadata": meta}]}}}}, headers=cors)
-
-            pictures = {"panorama": png(960, 384), "stor": png(1920, 768), "vanlig": png(960, 720)}
-            fetched = []
-
-            def upload(route):
-                name = route.request.url.split("px-")[1].split(".")[0]
-                fetched.append(name)
-                route.fulfill(content_type="image/png", body=pictures[name], headers=cors)
-
-            host.route("https://commons.wikimedia.org/w/api.php*", commons)
-            host.route("https://thumb.wikimedia.org/**", upload)
-            host.click("button[data-do=setGame][data-game=slutstation]")
-            host.wait_for_selector("button.game.on[data-game=slutstation]")
-            host.click("button[data-do=setProgram][data-id=jul2026]")
-            host.wait_for_selector("[data-ui=foton]")
-            if "0 av 4 foton finns" not in host.inner_text("#tg-fotolage"):
-                failures.append(f"värdsidan: lobbyn säger {host.inner_text('#tg-fotolage')!r} innan något foto är hämtat")
-            failures += [f"värdsidan i Slutstations lobby: {b}" for b in host.evaluate(PAGE)["bad"]]
-            host.click("[data-ui=foton]")
-            try:
-                host.wait_for_function("document.querySelector('#tg-fotolage')?.textContent.startsWith('Alla 4 foton')", timeout=30000)
-            except Exception:
-                failures.append(f"fotona hämtades inte: {host.inner_text('#tg-fotolage')!r}")
-            if len(asked) != 5 or fetched != ["stor", "vanlig", "vanlig", "vanlig"]:
-                failures.append(f"Commons fick {len(asked)} frågor om fyra foton och lämnade ut {fetched}: panoramat ska hämtas i den större bredden")
-            host.wait_for_timeout(600)  # läget sparas strax efter den sista uppladdningen
-            for n in range(1, 5):
-                sizes = []
-                for level in range(6):
-                    f = pathlib.Path(tmp, "foton", f"jul2026-{n}", f"{level}.jpg")
-                    sizes.append(jpeg_size(f.read_bytes()) if f.exists() else None)
-                # Fem små versioner för stationerna, i de bredder programmet säger, och den skarpa. Alla är
-                # beskurna till 16:10 kring mitten.
-                small = [(w, max(1, int(w / 1.6 + 0.5))) for w in data["fotosteg"][n - 1]]
-                if sizes != small + [(1229, 768) if n == 1 else (960, 600)]:
-                    failures.append(f"fotot till resa {n} har versionerna {sizes}")
-            saved = json.loads(pathlib.Path(tmp, "room.json").read_text())
-            if sorted(saved.get("foton", {})) != [f"jul2026-{n}" for n in range(1, 5)] or any(f.get("by") != "Astrid Andersson" or f.get("licens") != "CC BY-SA 4.0" for f in saved.get("foton", {}).values()):
-                failures.append(f"servern har sparat fotona som {saved.get('foton')}")
-            if "Hämta fotona igen" not in host.inner_text("[data-ui=foton]"):
-                failures.append("värdsidan: knappen säger inte att fotona redan finns")
-            if SHOTS:
-                host.screenshot(path=str(SHOTS / "vard-slutstation-foton.png"), full_page=True)
-            host.unroute("https://commons.wikimedia.org/w/api.php*")
-            host.unroute("https://thumb.wikimedia.org/**")
-            host.click("button[data-do=setProgram][data-id='']")
-
-            # Slutstation med fingret: avgång från surfplattan, ett lag drar i nödbromsen i sin mobil genom att hålla in
-            # den, väljer biljett, och värden stämplar åt laget utan mobil.
-            phone = browser.new_context(viewport={"width": 390, "height": 844}, has_touch=True, reduced_motion="reduce").new_page()
-            phone.on("pageerror", lambda e: errors.append(f"/ (Slutstation): {e}"))
-            phone.goto(URL + "/")
-            phone.click("button[data-role=team][data-team=rod]")
-            host.click("button[data-do=start]")
-            table = browser.new_context(viewport={"width": 800, "height": 1280}, has_touch=True, reduced_motion="reduce").new_page()
-            table.on("pageerror", lambda e: errors.append(f"/scen (Slutstation): {e}"))
-            table.goto(URL + "/scen")
-            table.tap("#borja")
-            table.wait_for_timeout(2600)  # knappen tar emot tryck när alla har hunnit läsa de tre bilderna
-            table.tap("[data-stage=lok]")
-            table.wait_for_selector(".s-ride")
-            # Det som står kvar när sidan ritas om får inte flyttas: en flyttad sak börjar om sin rörelse, och då hoppade
-            # saken ur väskan en gång till varje gång någon bromsade.
-            for page in (table, phone):
-                page.evaluate("""() => { window.moved = new Set(); new MutationObserver((list) => list.forEach((r) => r.removedNodes.forEach((n) => { if (n.isConnected) moved.add(n.dataset?.k ?? n.className ?? n.nodeName); }))).observe(document.querySelector('.tg').parentElement, { childList: true, subtree: true }); }""")
-            lever = phone.locator("[data-hold=brake]")
-            box = lever.bounding_box()
-            for hold in (300, 1300):  # ett kort tryck räknas inte
-                phone.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
-                phone.mouse.down()
-                phone.wait_for_timeout(hold)
-                phone.mouse.up()
-                phone.wait_for_timeout(300)
-                if bool(table.query_selector(".tg-larm")) != (hold > 1000):
-                    failures.append(f"nödbromsen: {hold} ms ger {'inget stopp' if hold > 1000 else 'ett stopp'}")
-            phone.wait_for_selector(".tm-valj button[data-do=pick]")
-            for page, where in ((table, "surfplattan"), (phone, "mobilen")):
-                if moved := page.evaluate("[...moved]"):
-                    failures.append(f"{where} när någon bromsar: {', '.join(map(str, moved))} flyttades och började om")
-            failures += [f"mobilen när laget väljer biljett: {b}" for b in phone.evaluate(PAGE)["bad"]]
-            if SHOTS:
-                phone.screenshot(path=str(SHOTS / "mobil-slutstation-valjer.png"), full_page=True)
-            phone.tap(".tm-valj button[data-do=pick] >> nth=0")
-            phone.tap("button[data-do=done]")
-            host.click("[data-ui=lag][data-team=bla]")
-            host.click(".tm-vard button[data-do=stamp] >> nth=1")
-            table.wait_for_function("document.querySelector('.tg-fraga .stamplat')")
-            if SHOTS:
-                table.screenshot(path=str(SHOTS / "platta-slutstation-stopp.png"))
-            table.context.close()
-            phone.context.close()
-            host.click("button[data-do=endGame]")
-            host.click("button[data-do=endGame]")
-            host.wait_for_selector("button[data-do=setGame][data-game=syna]")
-            host.click("button[data-do=setGame][data-game=syna]")
-            host.wait_for_selector("button.game.on[data-game=syna]")
-
-            # Syna med fingret på surfplattan: ridån upp, ett kort och en ändrad dom. Ingen har en mobil, så värden
-            # byter numret, bjuder och synar åt lagen.
-            host.click("button[data-do=start]")
-            # Knappar som andas utan slut blir aldrig stilla, och webbläsarstyrningen väntar på att de ska bli det.
-            table = browser.new_context(viewport={"width": 1180, "height": 820}, has_touch=True, reduced_motion="reduce").new_page()
-            table.on("pageerror", lambda e: errors.append(f"/scen (Syna): {e}"))
-            table.goto(URL + "/scen")
-            table.tap("#borja")
-            table.tap("[data-stage=go]")
-            table.wait_for_selector(".sy-kort button")
-            table.wait_for_timeout(1200)  # korten delas ut
-            table.tap(".sy-kort button >> nth=1")
-            table.wait_for_selector(".sy-namn")
-            first = table.inner_text(".sy-namn")
-            host.click("button[data-do=redeal]")  # då väljer laget om, bland tre nya kort
-            table.wait_for_selector(".sy-kort button")
-            table.wait_for_timeout(1200)
-            table.tap(".sy-kort button >> nth=0")
-            table.wait_for_function("n => document.querySelector('.sy-namn') && document.querySelector('.sy-namn').innerText !== n", arg=first)
-            host.click("button[data-do=next]")
-            host.click("button[data-do=raise][data-team=rod]")
-            host.click("button[data-do=call][data-team=bla]")
-            table.wait_for_selector(".sy.synad")
-            for _ in range(12):
-                if host.query_selector("button[data-do=verdict]"):
-                    break
-                host.click("button[data-do=next]")
-                host.wait_for_timeout(250)
-            host.click("button[data-do=verdict][data-made='1']")
-            table.wait_for_selector(".sy-stampel.guld")
-            table.wait_for_timeout(600)
-            table.tap("[data-stage=flip]")
-            table.wait_for_selector(".sy-stampel.dov")
-            # I ett nummer med saker eller ord står poängen bara på lagets spade, så det är där den läses av.
-            gained = table.evaluate("Object.fromEntries([...document.querySelectorAll('.sy-plus')].map((e) => [e.closest('.sy-spade').querySelector('b').textContent, e.textContent]))")
-            if gained != {"Kusinerna Berg": "+3"}:
-                failures.append(f"surfplattan: den ändrade domen ger poängen {gained}")
-            if SHOTS:
-                table.screenshot(path=str(SHOTS / "platta-syna-dom.png"))
-            table.context.close()
-
-            # Att avsluta kräver två tryck, och ett tryck på något annat avbryter.
-            quit = "button[data-do=endGame]"
-            host.click(quit)
-            if host.inner_text(quit) != "Säker? Tryck igen":
-                failures.append("värdsidan: första trycket på Avsluta spelet ber inte om ett till")
-            host.click("button[data-do=verdict][data-made='1']")
-            host.wait_for_function(f"document.querySelector('{quit}')?.textContent === 'Avsluta spelet'")
-
-            # Valet av spel och ritytan i Kludd, med riktiga knappar och ett riktigt finger.
-            host.click("button[data-do=endGame]")
-            host.click("button[data-do=endGame]")
-            host.wait_for_selector("button[data-do=setGame][data-game=kludd]")
-            host.click("button[data-do=setGame][data-game=kludd]")
-            host.wait_for_selector("button.game.on[data-game=kludd]")
-            phone = browser.new_context(viewport={"width": 390, "height": 844}, has_touch=True, reduced_motion="reduce").new_page()
-            phone.on("pageerror", lambda e: errors.append(f"/ (Kludd): {e}"))
-            phone.goto(URL + "/")
-            phone.click("button[data-role=team][data-team=rod]")
-            phone.tap("[data-do=mf-ny]")
-            phone.fill("#mf-namn", "Signe")
-            phone.tap(".mf-blad .mf-knapp >> nth=0")
-            phone.tap(".mf-blad.person .mf-falt .mf-knapp")
-            phone.wait_for_selector(".mf-ruta")
-            host.click("button[data-do=start]")
-            for _ in range(2):  # början och kortet
-                host.wait_for_selector("button[data-do=next]")
-                host.click("button[data-do=next]")
-                host.wait_for_timeout(200)
-            phone.wait_for_selector("[data-do=open][data-person]")
-            failures += [f"mobilen när laget väljer vem som ritar: {b}" for b in phone.evaluate(PAGE)["bad"]]
-            phone.tap("[data-do=open][data-person] >> nth=0")
-            phone.wait_for_selector(".kp-titt .kb")
-            failures += [f"mobilen när bilden i Kludd visas: {b}" for b in phone.evaluate(PAGE)["bad"]]
-            phone.wait_for_selector("[data-pad]", timeout=8000)
-            if phone.query_selector(".kp-titt"):
-                failures.append("mobilen: bilden i Kludd syns fortfarande när ritandet har börjat")
-            drawn = "document.querySelectorAll('[data-pad] .ink path').length"
-            box = phone.locator("[data-pad]").bounding_box()
-            for stroke in range(2):
-                y = box["y"] + box["height"] * (0.3 + 0.3 * stroke)
-                phone.tap(f"[data-ink='{stroke + 1}']")
-                phone.mouse.move(box["x"] + 20, y)
-                phone.mouse.down()
-                for k in range(1, 20):
-                    phone.mouse.move(box["x"] + 20 + k * (box["width"] - 40) / 19, y + (k % 4) * 6)
-                phone.mouse.up()
-                phone.wait_for_function(f"{drawn} === {stroke + 1}")
-            inks = phone.evaluate("[...document.querySelectorAll('[data-pad] .ink path')].map((p) => p.getAttribute('stroke'))")
-            if len(set(inks)) != 2:
-                failures.append(f"mobilen: de två strecken i Kludd har färgerna {inks}")
-            phone.tap("[data-undo]")
-            phone.wait_for_function(f"{drawn} === 1")
-            failures += [f"mobilen när Kludd ritas: {b}" for b in phone.evaluate(PAGE)["bad"]]
-            if SHOTS:
-                phone.screenshot(path=str(SHOTS / "mobil-kludd-ritar.png"), full_page=True)
-            phone.tap("button[data-do=done]")
-            phone.wait_for_selector("text=Väntar på de andra")
-            phone.context.close()
-            host.context.close()
+            if not ONLY or "finger" in ONLY:
+                failures += fingers(browser, open_page, errors, tmp, data)
             browser.close()
             failures += [f"fel i sidan: {e}" for e in errors]
     finally:

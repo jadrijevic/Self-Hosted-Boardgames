@@ -48,7 +48,7 @@ export function foaje(s, now, { url = '', ssid = null } = {}) {
   const fits = n >= min && n <= max;
   const row = spin ? 'Lika många röster. Lotten avgör …'
     : v?.result ? 'Ni har valt<i>. Starta när alla är med</i>'
-      : v?.endsAt ? `Röstningen stänger om <b data-ends="${v.endsAt}">${Math.max(0, Math.ceil((v.endsAt - now) / 1000))}</b>`
+      : v?.endsAt ? `Rösta! Stänger om <b data-ends="${v.endsAt}">${Math.max(0, Math.ceil((v.endsAt - now) / 1000))}</b>`
         : votes ? 'Rösta i mobilen<i>, eller tryck på en affisch</i>' : 'Tryck på en affisch<i>, eller rösta i mobilen</i>';
   const audience = s.audience.some((d) => d.online);
   return `<div class="fo lag${n}${ssid ? ' wifi' : ''}${spin ? ' lottas' : ''}">

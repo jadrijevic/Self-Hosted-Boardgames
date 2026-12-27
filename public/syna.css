@@ -110,7 +110,7 @@ body[data-spel=syna]{--guld:#F2C14E;--gradde:#FFF3DC;--natt:#1D0309;--vin:#3A061
 .sy-upprop h2,.sy-domen p{margin:0}
 .sy-upprop.rad,.sy-domen.rad{flex-direction:row;justify-content:center;gap:calc(3*var(--u))}
 .sy-upprop.rad h2{text-align:left}
-.sy-upprop.rad .sy-stjarnor{--a:calc(16*var(--u));flex:none}
+.sy-upprop.rad .sy-stjarnor{--a:calc(14*var(--u));flex:none}
 .sy-upprop.rad .n3,.sy-upprop.rad .n4{--a:calc(13*var(--u));gap:0}
 .sy-domen{padding:0 calc(2*var(--u))}
 .sy-domen:not(.rad){margin-bottom:calc(1.6*var(--u))}
@@ -122,14 +122,19 @@ body[data-spel=syna]{--guld:#F2C14E;--gradde:#FFF3DC;--natt:#1D0309;--vin:#3A061
 .sy-mal{padding:calc(1*var(--u)) calc(3*var(--u));border-radius:calc(1.8*var(--u));background:var(--guld);color:var(--vin);font-size:calc(7*var(--u));font-weight:900;line-height:1.15;text-wrap:balance}
 .sy-mal.lang{font-size:calc(5.8*var(--u))}
 .s-ready .sy-mitt,.s-verdict .sy-mitt,.s-play .sy-mitt{gap:calc(1.4*var(--u))}
+.s-ready .sy-upprop:not(.rad) .sy-stjarnor{--a:calc(15*var(--u))}
 @media (orientation:landscape){ /* plats för den höjda spaden under texten */
   .s-verdict .sy-mitt,.s-play .sy-mitt{padding-bottom:calc(3.4*var(--u))}
+  .s-ready .sy-mitt{padding-bottom:calc(5*var(--u))}
+  /* Två lag: breda spadar under texten, så att den höjda inte hamnar framför Klubbans knapp. */
+  .n2 .sy-spadar{padding-right:calc(47*var(--u))}
+  .n2 .sy-spade{flex-basis:calc(52*var(--u))}
   .sy.s-play .ring.jatte{--ring:calc(34*var(--u))}
   .s-verdict .sy-stampel:not(.dov):not(.liten){font-size:calc(18.5*var(--u))}
   .s-verdict .sy-fick{font-size:calc(6.2*var(--u))}
 }
 .sy-regler li{text-wrap:balance}
-.sy-regler{display:grid;gap:calc(.6*var(--u));margin:0;padding:0;list-style:none;font-size:calc(4.6*var(--u));line-height:1.16}
+.sy-regler{display:grid;gap:calc(.5*var(--u));margin:0;padding:0;list-style:none;font-size:calc(4.5*var(--u));line-height:1.12}
 .sy-regler.lang{font-size:calc(4.1*var(--u))}
 .sy-tips{font-size:calc(4.6*var(--u));color:var(--guld)}
 .sy-tre{position:relative;width:100%;height:100%}
@@ -244,6 +249,9 @@ body[data-spel=syna]{--guld:#F2C14E;--gradde:#FFF3DC;--natt:#1D0309;--vin:#3A061
   .sy-namn{font-size:calc(9.4*var(--u))!important}
   .sy-stampel{font-size:calc(17*var(--u))}
   .sy-stampel.dov,.sy-stampel.liten{font-size:calc(9.6*var(--u))}
+  .s-verdict .sy-stampel:not(.dov):not(.liten){font-size:calc(15*var(--u))}
+  .s-verdict .sy-stjarnor:not(.rad):not(.n3):not(.n4){--a:calc(16*var(--u))}
+  .s-verdict .sy-fick{font-size:calc(6*var(--u))}
   .sy-rakna{gap:calc(2*var(--u))}
   .sy-rakna strong{font-size:calc(28*var(--u))}
   .sy-ropare{flex-direction:row;align-items:center;justify-content:center;gap:calc(4*var(--u));padding:0 calc(5*var(--u)) calc(3*var(--u))}
@@ -261,7 +269,7 @@ body[data-spel=syna]{--guld:#F2C14E;--gradde:#FFF3DC;--natt:#1D0309;--vin:#3A061
   .sy-kort{grid-template-columns:minmax(0,1fr);gap:calc(1.6*var(--u))}
   .sy-kort button,.sy-kort button:nth-child(n){grid-template:none;grid-template-columns:auto minmax(0,1fr) auto;gap:calc(3*var(--u));height:calc(16*var(--u));padding:0 calc(3*var(--u));text-align:left;justify-items:start;transform:none}
   .sy-kort i{font-size:calc(11*var(--u))}
-  .sy-kort b{font-size:calc(6.4*var(--u))}
+  .sy-kort b{font-size:calc(6.2*var(--u))}
   .sy-saker{grid-template-columns:repeat(4,minmax(0,1fr));width:calc(80*var(--u))}
   .s-verdict .sy-saker{grid-template-columns:repeat(6,minmax(0,1fr))}
   /* Fem och sex lag: spadarna i två rader, och Klubban lite mindre. */

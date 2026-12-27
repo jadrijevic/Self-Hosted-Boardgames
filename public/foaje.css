@@ -118,6 +118,7 @@
 @media (orientation:landscape) and (max-aspect-ratio:29/20){
   .fo-text h1{font-size:calc(7.4*var(--u))}
   .fo-text h1.lang{font-size:calc(6.2*var(--u))}
+  .wifi:not(.lag5):not(.lag6) .fo-lagkort b.lang{font-size:calc(3.6*var(--u))}
   .fo{--kod:calc(28*var(--u))}
   .fo.wifi.lag5,.fo.wifi.lag6{--kod:calc(24*var(--u))}
 }
@@ -126,6 +127,7 @@
 @media (orientation:portrait){
   .fo{--stor:calc(30*var(--u));--kod:calc(22*var(--u));--tumme:calc(12.6*var(--u));grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:"stor text" "in in" "rad rad";padding:calc(5*var(--u)) calc(3.6*var(--u)) calc(3*var(--u));gap:calc(2.2*var(--u)) calc(3.4*var(--u))}
   .fo:not(.wifi){--kod:calc(26*var(--u))}
+  .fo.wifi{--stor:calc(27*var(--u))}
   .fo:not(.wifi) .fo-kod b{font-size:calc(3.6*var(--u))}
   .lag5 .fo-lagkort .ansikten,.lag6 .fo-lagkort .ansikten{width:calc(6.4*var(--u))}
   /* Med två koder bredvid räcker bredden till namnet, inte till ansiktena också. */
@@ -134,7 +136,7 @@
   .fo-text{align-self:center;padding:0}
   .fo-text h1{font-size:calc(7.2*var(--u))}
   .fo-text h1.lang{font-size:calc(5.8*var(--u))}
-  .fo-text p{flex-direction:column;align-items:flex-start}
+  .fo-text p{flex-direction:column;align-items:flex-start;gap:calc(1*var(--u))}
   .fo-in{gap:calc(2.6*var(--u))}
   .fo-lagkort{--a:calc(6.4*var(--u));padding:calc(1*var(--u)) calc(1.6*var(--u))}
   .fo-lagkort b{font-size:calc(4.2*var(--u))}
