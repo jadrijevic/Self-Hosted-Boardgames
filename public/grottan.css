@@ -276,7 +276,7 @@ body[data-spel=grottan]{--titel:"Grottan Titel",Impact,sans-serif;--svart:#12060
 .gr-pris li{flex:0 1 auto;max-width:calc(72*var(--u))}
 .gr-pris li p,.gm-alla li p,.gm-pris li p{display:grid;gap:calc(.1*var(--u));line-height:1.1}
 .gr-pris li b,.gm-alla li b{font:400 calc(5.4*var(--u))/1 var(--titel);color:#A8341F}
-.gr-pris li p span,.gm-alla li p span{font-size:calc(4*var(--u))}
+.gr-pris li p span,.gm-alla li p span{font-size:calc(4*var(--u));text-wrap:balance}
 
 /* ---- surfplattan på höjden ---- */
 @media (orientation:portrait){
@@ -497,7 +497,7 @@ body[data-spel=grottan]{--titel:"Grottan Titel",Impact,sans-serif;--svart:#12060
 .gm-pris li{--s:17;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:calc(3*var(--u));padding:calc(2*var(--u)) calc(3.4*var(--u)) calc(2*var(--u)) calc(2.4*var(--u));border-radius:calc(4*var(--u));background:linear-gradient(135deg,#FFE9A6,#F0B93A 60%,#D99A1E);color:#3A1E06;animation:gr-in .5s 1s both}
 .gm-pris li p{gap:calc(.8*var(--u))}
 .gm-pris li b{font:400 calc(7.6*var(--u))/1 var(--titel)}
-.gm-pris li p span{font-size:calc(4.6*var(--u))}
+.gm-pris li p span{font-size:calc(4.6*var(--u));text-wrap:balance}
 .gm-alla li{--s:11;margin-top:calc(1.4*var(--u));padding:calc(.6*var(--u)) calc(1*var(--u));background:none;animation:none}
 .gm-alla li b{font-size:calc(5.8*var(--u))}.gm-alla li p span{font-size:calc(4.3*var(--u))}
 .gm .gr-skram{position:fixed}
