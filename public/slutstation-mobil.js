@@ -9,7 +9,7 @@ import { col } from './vy.js';
 import { LETTERS, PLACE, PLACES, letterOf } from './slutstation-platser.js';
 import { unproject } from './slutstation-projektion.js';
 import { playMelody } from './slutstation-ljud.js';
-import { THING_AT, revealEnd, revealOrder, threadPlan } from './slutstation-tider.js';
+import { THING_AT, namedAt, revealEnd, revealOrder, threadPlan } from './slutstation-tider.js';
 import { CALLS, answerText, kindName, kindRule } from './slutstation-repliker.js';
 import * as D from './slutstation-delar.js';
 import * as S from './slutstation-scen.js';
@@ -69,14 +69,19 @@ function ride(s, g, mine) {
     <section class="tg-vaska" data-k="vaska">${D.suitcase(t.things, { fresh: t.things.length - 1, at: THING_AT - done, key: g.departed })}</section>
     ${kids && !choosing ? `<section class="tm-lappar" data-k="lappar">${D.tickets(t.tickets)}</section>` : ''}${map ? `<section class="tm-karta" data-k="karta">${map}</section>` : ''}${photo}
     ${older ? `<ul class="tm-aldre" data-k="aldre">${older}</ul>` : ''}<section class="tm-lagen" data-k="lagen">${S.status(s, g, false)}</section>
-    ${mine && !k && !g.rush ? lever(g) : ''}`;
+    ${mine && !k && !g.rush ? lever(s, g, mine) : ''}`;
 }
 
-// Nödbromsen, och knappen för laget som hellre vill ha nästa sak. När alla lag vill det gasar tåget.
-function lever(g) {
+// Nödbromsen, och knappen för laget som hellre vill ha nästa sak. När alla lag vill det gasar tåget. På plattan står
+// det vem i laget som har uppdraget att bromsa. Det står på spaken också, men den går att dra i alla lagets mobiler:
+// någon kan ha somnat med uppdraget i knät.
+function lever(s, g, mine) {
   const asked = g.mine.hurry;
+  const p = person(s, g.crew?.brake?.[mine]);
+  const alone = (s.people ?? []).filter((x) => x.mine).length === 1;
+  const whose = p ? `<u class="${p.name.length > 8 ? 'lang' : ''}">${p.mine && alone ? 'Du' : esc(p.name)} bromsar</u>` : '';
   return `<div class="tm-fot" data-k="fot">${g.stop ? '' : `<button class="tm-nasta${asked ? ' vald' : ''}" data-do="hurry" data-k="nasta"${asked ? ' disabled' : ''}><b>⏩</b><small>${asked ? 'Ni vill vidare' : 'Nästa sak'}</small></button>`}
-    <button class="tm-broms" data-hold="brake" data-k="broms"><i></i><span><b>${g.stop ? 'Vi också!' : 'Nödbroms'}</b><small>håll in, ${g.points[g.station]} poäng</small><em>Håll kvar längre!</em></span></button></div>`;
+    <button class="tm-broms${p ? ' vems' : ''}" data-hold="brake" data-k="broms"><i></i><span><b>${g.stop ? 'Vi också!' : 'Nödbroms'}</b><small>${whose}håll in, ${g.points[g.station]} poäng</small><em>Håll kvar längre!</em></span></button></div>`;
 }
 
 // Värden svarar åt ett lag utan mobil: då följer lagets id med.
@@ -140,9 +145,10 @@ function arrive(s, g) {
   const end = revealEnd(a.guesses, s.teams, a.stamps);
   const since = g.now - g.since;
   const pins = order.filter((o) => a.guesses[o.team]?.lat != null && !a.guesses[o.team].right && since > o.at).map((o) => ({ lat: a.guesses[o.team].lat, lon: a.guesses[o.team].lon, color: col(s, o.team) }));
+  const later = `style="--d:${T('efter', namedAt(a.name))}"`;
   return `${S.arrivalBoard(g, T)}<ol class="tg-vand" data-k="vand">${order.map((o) => S.turned(s, g, o.team, o, T, true)).join('')}</ol>${S.unpacked(g, end, T)}
-    ${g.photo || g.foto ? `<div class="tm-foto" data-k="foto" data-clip>${D.photo(g)}</div>${g.foto && D.photoBy(g) ? `<p class="tm-liten" data-k="av">${D.photoBy(g)}</p>` : ''}` : ''}
-    <section class="tm-karta" data-k="karta">${D.map({ points: [a, D.HOME, ...pins], pins: [{ ...a, target: true }, ...pins], labels: [{ ...a, text: a.name, big: true }], lines: [{ from: D.HOME, to: a, draw: since < 6000 }], aspect: 1.3, minKm: a.kind === 'barn' ? 3000 : 1200, thick: 1.2 })}</section>${driver(s, g, 'Kör vidare')}`;
+    ${g.photo || g.foto ? `<div class="tm-foto efter" ${later} data-k="foto" data-clip>${D.photo(g)}</div>${g.foto && D.photoBy(g) ? `<p class="tm-liten" data-k="av">${D.photoBy(g)}</p>` : ''}` : ''}
+    <section class="tm-karta efter" ${later} data-k="karta">${D.map({ points: [a, D.HOME, ...pins], pins: [{ ...a, target: true }, ...pins], labels: [{ ...a, text: a.name, big: true }], lines: [{ from: D.HOME, to: a, draw: since < 6000 }], aspect: 1.3, minKm: a.kind === 'barn' ? 3000 : 1200, thick: 1.2 })}</section>${driver(s, g, 'Kör vidare')}`;
 }
 
 // ---- tullen ----

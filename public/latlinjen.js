@@ -4,7 +4,7 @@
 import { esc } from './common.js';
 import { buzz, konfetti, onceAt, ring } from './kit.js';
 import { face, faces, names, person } from './ansikten.js';
-import { anyLong, col, endButton, lag, longName, tall, team, wide, winners } from './vy.js';
+import { anyLong, col, endButton, initial, lag, longName, tall, team, wide, winners } from './vy.js';
 import { COIN, HEN, LOCK, NOTE, SIREN, cover, decadeName, decadeOf, floor, record, sky, world } from './latlinjen-bild.js';
 import { CHOICE_MS, DIGITS, LOST_MS, NEXT_AFTER_MS, RUSH_AFTER_MS, VERDICT_MS } from './latlinjen-tider.js';
 import * as L from './latlinjen-ljud.js';
@@ -251,7 +251,7 @@ function shelf(s, g, up, f, q) {
   const bets = coins.map((t) => {
     const win = Boolean(home && g.result[t.id]?.stole);
     const at = queue(g.picks[t.id].slot);
-    return `<div class="ll-bud${open ? (win ? ' glider' : ' bort') : ''}" data-k="b:${esc(t.id)}" style="${xy({ x: at.x(at.n - 1), y: at.y - 3.4 })}${win ? goal({ x: home.x, y: home.y + f.size / 2 - 4 }) : ''};--c:${esc(t.color)}">${COIN}<b>${esc(t.name.slice(0, 1).toUpperCase())}</b></div>`;
+    return `<div class="ll-bud${open ? (win ? ' glider' : ' bort') : ''}" data-k="b:${esc(t.id)}" style="${xy({ x: at.x(at.n - 1), y: at.y - 3.4 })}${win ? goal({ x: home.x, y: home.y + f.size / 2 - 4 }) : ''};--c:${esc(t.color)}">${COIN}<b>${initial(s, t.id)}</b></div>`;
   }).join('');
   // Platsen där låten hörde hemma. Snodde någon den landar den där först, och annars ligger den kvar som en skugga.
   const stole = thief(s, g);

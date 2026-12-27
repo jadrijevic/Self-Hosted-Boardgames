@@ -23,6 +23,10 @@ body[data-spel=slutstation]{--natt:#0E1B2E;--vin:#6B1D2A;--massing:#E0B25A;--lju
 @keyframes tg-sol{from{transform:translate(calc(var(--sx0)*var(--cw)),calc(var(--sy0)*var(--ch)))}to{transform:translate(calc(var(--sx1)*var(--cw)),calc(var(--sy1)*var(--ch)))}}
 .tg-haze{position:absolute;left:0;right:0;top:42%;height:24%;background:linear-gradient(rgba(255,255,255,0),var(--c));opacity:.5}
 .tg-dusk{position:absolute;top:0;right:0;bottom:0;left:0;background:#0B1630;pointer-events:none}
+/* Natten: månen i stället för solen, svaga moln, och mörkret ligger över marken men inte över himlen. */
+.natt .tg-sun{background:radial-gradient(circle at 56% 44%,rgba(160,170,200,.6) 0 2.4%,rgba(160,170,200,0) 3%),radial-gradient(circle at 44% 55%,rgba(160,170,200,.55) 0 3.4%,rgba(160,170,200,0) 4%),radial-gradient(circle at 47% 41%,rgba(160,170,200,.5) 0 1.8%,rgba(160,170,200,0) 2.4%),radial-gradient(circle,var(--c) 0 17%,rgba(205,216,255,.4) 18.5%,rgba(170,190,255,0) 60%)}
+.natt .tg-dusk{background:linear-gradient(rgba(11,22,48,0) 16%,#0B1630 52%)}
+.natt .tg-sun+.tg-lay{opacity:.28}
 .tg-stars,.tg-snow{position:absolute;left:0;top:0;width:100%;pointer-events:none}
 .tg-stars{height:44%}
 .tg-snow{height:100%}
@@ -176,6 +180,10 @@ body[data-spel=slutstation]{--natt:#0E1B2E;--vin:#6B1D2A;--massing:#E0B25A;--lju
 .tg-cirkel{fill:rgba(216,53,42,.16);stroke:var(--rod)}
 .tg-rutt{fill:none;stroke:var(--rod);stroke-linecap:round}
 .tg-rutt.ritas{stroke-dasharray:1;animation:tg-rita 1.8s .6s ease-in-out both}
+/* Det som skulle säga resmålet före flipptavlan väntar tills namnet står där (namedAt i slutstation-tider.js). */
+.efter{animation:tg-efter .5s var(--d) both}
+.efter .ritas{animation-delay:var(--d)}
+@keyframes tg-efter{from{opacity:0}}
 @keyframes tg-rita{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
 .tg-malet{fill:rgba(255,255,255,.7);stroke:var(--rod)}
 .tg-hem{fill:#1E4E8C;stroke:#fff}
@@ -327,7 +335,7 @@ body[data-spel=slutstation]{--natt:#0E1B2E;--vin:#6B1D2A;--massing:#E0B25A;--lju
 @keyframes tg-luck{99%{visibility:visible}to{transform:scaleY(0);visibility:hidden}}
 .tg-vand .utan{opacity:.72}
 .tg-vand .utan h3{font-size:calc(6*var(--u));color:#6B4A2A}
-@media (orientation:landscape){.s-arrive.n3,.s-arrive.n4{grid-template-columns:calc(42*var(--u)) minmax(0,1fr)}.s-arrive.n5,.s-arrive.n6{grid-template-columns:0 minmax(0,1fr);column-gap:0}}
+@media (orientation:landscape){.s-arrive.n4 .tg-innehall .tg-sak{width:calc(9.6*var(--u));height:calc(9.6*var(--u))}.s-arrive.n4 .tg-inne{gap:calc(.2*var(--u));padding-top:calc(.8*var(--u))}.s-end.lang .tg-pass.n4 p small,.s-end.langst .tg-pass.n4 p small{display:none}.s-arrive.n3,.s-arrive.n4{grid-template-columns:calc(42*var(--u)) minmax(0,1fr)}.s-arrive.n5,.s-arrive.n6{grid-template-columns:0 minmax(0,1fr);column-gap:0}}
 .n5 .tg-framkarta,.n6 .tg-framkarta,.n4 .tg-vand footer,.n5 .tg-vand footer,.n6 .tg-vand footer{display:none}
 .n3 .tg-vand header .tg-lag{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .n4 .tg-vand li,.n5 .tg-vand li,.n6 .tg-vand li{border-radius:calc(1.2*var(--u))}
@@ -350,6 +358,7 @@ body[data-spel=slutstation]{--natt:#0E1B2E;--vin:#6B1D2A;--massing:#E0B25A;--lju
 .tg-innehall li b,.tg-innehall li span{grid-area:2/1;max-width:100%;font:900 calc(4.2*var(--u))/1.04 var(--skylt);letter-spacing:.01em;text-transform:uppercase;overflow-wrap:anywhere;-webkit-hyphens:auto;hyphens:auto}
 .tg-innehall li .lang{font-size:calc(3.7*var(--u))}
 .tg-innehall li b{animation:tg-ut .3s var(--d) both}
+.tg-innehall .sen{animation:tg-pop .45s var(--e) cubic-bezier(.2,1.6,.4,1) both}
 .tg-innehall li span{animation:tg-upp .4s var(--d) both;color:#FFE9AE}
 @keyframes tg-ut{to{opacity:0}}
 .tg-varfor{position:absolute;z-index:3;top:0;right:0;bottom:0;left:0;display:flex;align-items:center;gap:calc(2.4*var(--u));padding:calc(1.4*var(--u)) calc(3*var(--u))!important;border-radius:calc(1.4*var(--u));background:linear-gradient(100deg,#FBF1D6,#F3E1B6);color:var(--svart);font:400 calc(5*var(--u))/1.14 var(--tele);animation:tg-varfor var(--ms) var(--d) linear both}
@@ -595,7 +604,8 @@ body[data-spel=slutstation]{--natt:#0E1B2E;--vin:#6B1D2A;--massing:#E0B25A;--lju
 .tg-pass.n4 .tg-sak,.tg-pass.n5 .tg-sak,.tg-pass.n6 .tg-sak{width:calc(8*var(--u))}
 .tg-pass.n4 p b,.tg-pass.n5 p b,.tg-pass.n6 p b,.tg-pass.n3 p b{font-size:calc(4.1*var(--u))}
 .tg-pass.n3 p small{font-size:calc(3.5*var(--u))}
-.tg-pass.n4 p small,.tg-pass.n5 p small,.tg-pass.n6 p small{display:none}
+.tg-pass.n5 p small,.tg-pass.n6 p small{display:none}
+.tg-pass.n4 p small{font-size:calc(3.6*var(--u))}
 .tg-pass.n4 header .tg-lag,.tg-pass.n5 header .tg-lag,.tg-pass.n6 header .tg-lag,.tg-pass.n3 header .tg-lag{font-size:calc(3.6*var(--u))}
 .tg-pass.n3 header .tg-lag.lang{font-size:calc(3.5*var(--u));letter-spacing:-.03em}
 .tg-pass.n3 header>b:last-child{font-size:calc(5.6*var(--u))}
@@ -822,7 +832,14 @@ body[data-spel=slutstation]{--natt:#0E1B2E;--vin:#6B1D2A;--massing:#E0B25A;--lju
 .tg-pass.n4 header .tg-lag,.tg-pass.n5 header .tg-lag,.tg-pass.n6 header .tg-lag{overflow:visible;padding:.1em .3em;font-size:calc(3.5*var(--u));letter-spacing:-.02em;line-height:1.1;white-space:normal}
 .tg-pass.n4 header>b:last-child,.tg-pass.n5 header>b:last-child,.tg-pass.n6 header>b:last-child{font-size:calc(4.4*var(--u))}
 .tg-pass.n4 li,.tg-pass.n5 li,.tg-pass.n6 li{padding:calc(.6*var(--u)) calc(1*var(--u))}
-.tg-pass.n4 .tg-sak,.tg-pass.n5 .tg-sak,.tg-pass.n6 .tg-sak{width:calc(7*var(--u))}
+.tg-pass.n5 .tg-sak,.tg-pass.n6 .tg-sak{width:calc(7*var(--u))}
+/* Fyra pass på en stående skärm är höga: bilden överst, och under den titeln och vad laget fick den för. */
+.tg-pass.n4 li{grid-template:"huvud" auto "sak" minmax(0,1fr) "text" auto/minmax(0,1fr);justify-items:center;gap:calc(.8*var(--u));padding:calc(1*var(--u)) calc(1.2*var(--u)) calc(1.6*var(--u))}
+.tg-pass.n4 header{justify-self:stretch}
+.tg-pass.n4 .tg-sak{width:auto;height:100%;max-height:calc(15*var(--u));min-height:0;object-fit:contain}
+.tg-pass.n4 p{text-align:center}
+.tg-pass.n4 p b{font-size:calc(4.8*var(--u))}
+.tg-pass.n4 p small{font-size:calc(3.8*var(--u))}
 }
 
 /* ---- mobilen ---- */
@@ -946,6 +963,9 @@ body[data-spel=slutstation]{--natt:#0E1B2E;--vin:#6B1D2A;--massing:#E0B25A;--lju
 .tm-broms.haller i::after{transform:translateY(calc(6*var(--u)))}
 .tm-broms b{display:block;font:900 calc(8.7*var(--u))/.95 var(--skylt);text-transform:uppercase;white-space:nowrap}
 .tm-broms small,.tm-broms em{font-size:calc(3.8*var(--u));font-style:normal;font-weight:800}
+.tm-broms.vems b{font-size:calc(7.6*var(--u))}
+.tm-broms small u{display:block;color:#FFE9AE;text-decoration:none;white-space:nowrap}
+.tm-broms small u.lang{font-size:calc(3.4*var(--u));letter-spacing:-.02em;line-height:1.3}
 .tm-broms em,.tm-byt em,.slappte small{display:none}
 .slappte em{display:block;color:#FFE08A;font-style:normal}
 .tm-broms::after,.tm-byt::after{content:"";position:absolute;top:0;right:0;bottom:0;left:0;background:#fff;opacity:.42;transform:scaleX(0);transform-origin:0 50%;pointer-events:none}
@@ -955,7 +975,7 @@ body[data-spel=slutstation]{--natt:#0E1B2E;--vin:#6B1D2A;--massing:#E0B25A;--lju
 @keyframes tm-darr{25%{transform:translate(calc(.4*var(--u)),calc(-.3*var(--u)))}75%{transform:translate(calc(-.4*var(--u)),calc(.3*var(--u)))}}
 .tm-nasta{flex:none;display:grid;place-items:center;align-content:center;gap:calc(.6*var(--u));width:calc(19*var(--u));height:calc(21*var(--u));padding:0;border:calc(.8*var(--u)) solid var(--massing);border-radius:calc(3*var(--u));background:linear-gradient(180deg,#24508A,#12294A);color:#fff}
 .tm-nasta b{font-size:calc(7*var(--u));line-height:1}
-.tm-nasta small{font-size:calc(3.6*var(--u));font-weight:800;line-height:1.05}
+.tm-nasta small{padding:0 calc(2*var(--u));font-size:calc(3.6*var(--u));font-weight:800;line-height:1.05}
 .tm-nasta.vald{opacity:.6}
 .tm-foto .tg-foto,.tm-foto{border-radius:calc(1.2*var(--u))}
 .tm-foto{overflow:hidden;border:calc(1.2*var(--u)) solid #fff;background:#0E1B2E;box-shadow:0 calc(1*var(--u)) calc(2.6*var(--u)) rgba(0,0,0,.5)}
@@ -1051,6 +1071,15 @@ body[data-spel=slutstation]{--natt:#0E1B2E;--vin:#6B1D2A;--massing:#E0B25A;--lju
 .tm .tg-pass header>b:last-child{font-size:calc(6.6*var(--u))}
 .tm .tg-pass p b{font-size:calc(4.9*var(--u))}
 .tm .tg-pass p small{display:block;font-size:calc(3.9*var(--u))}
+
+/* En kort mobil (360x640): fönstret och väskan blir lägre, så att alla sex biljetterna syns ovanför bromsen. */
+@media (min-aspect-ratio:1/2){
+.tm-kupe{padding-top:calc(9*var(--u))}
+.tm .tg-vaska{height:calc(25*var(--u))}
+.tm .tg-lock{top:calc(1.2*var(--u))}
+.tm .tg-saker .tg-sak{height:calc(13*var(--u))}
+.tm .tg-saker .tom i{bottom:calc(11.4*var(--u));font-size:calc(9*var(--u))}
+}
 
 /* värden svarar åt ett lag utan mobil */
 .tg.tm-vard{--u:calc(min(100vw - 72px,430px)/91);--skylt:"Slutstation Skylt",Impact,sans-serif;--tele:"Slutstation Telegram",Rockwell,Georgia,serif;--stampel:"Slutstation Stampel",Impact,sans-serif;--massing:#E0B25A;--ljus:#F7D98A;--papper:#F8EBCB;--svart:#1C130D;--rod:#D8352A;--gron:#2C8A57;margin:0 0 10px;padding:calc(3*var(--u));border-radius:14px;background:#4A1E12}

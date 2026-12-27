@@ -48,6 +48,24 @@ export const seatedIn = (room, team) => (room.people ?? []).filter((p) => p.team
 // Vem som håller i en mobil: de i laget som satte sig med den, annars mobilens eget namn. Flera kan dela på en mobil.
 export const holder = (room, dev) => ({ ids: seatedIn(room, dev.team).filter((p) => p.dev === dev.id).map((p) => p.id), name: dev.name ?? '' });
 
+// Mobilerna som är med just nu. Servern håller room.online aktuell, och utan den räknas alla.
+export const online = (room, dev) => !room.online || room.online.includes(dev.id);
+export const phones = (room, team) => Object.values(room.devices ?? {}).filter((d) => d.role === 'team' && d.team === team && online(room, d));
+
+// Ett lag utan ansluten mobil ska inte få hela rummet att vänta ut klockan. När alla lag som har en mobil är klara
+// kortas tiden till GONE_MS, så länge kan värden svara åt de andra. Den blir aldrig längre av det, och aldrig kortare
+// än till least. Har inget lag en mobil sköter värden allt, och då går klockan som vanligt.
+export const GONE_MS = 8_000;
+export function skipGone(room, g, ready, now, least = 0) {
+  const ids = room.teams.map((t) => t.id);
+  const late = ids.filter((id) => !ready(id));
+  const ends = Math.max(now + GONE_MS, least);
+  if (!late.length || g.endsAt == null || g.endsAt <= ends) return false;
+  if (late.some((id) => phones(room, id).length) || !ids.some((id) => phones(room, id).length)) return false;
+  g.endsAt = ends;
+  return true;
+}
+
 // Rösterna i ett lag, { mobil: { id, at } }: det som flest har valt, och vid lika det som valdes senast.
 export function elected(votes) {
   const sum = new Map();

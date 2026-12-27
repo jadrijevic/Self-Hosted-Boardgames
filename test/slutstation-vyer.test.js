@@ -10,7 +10,7 @@ import * as V from '../public/slutstation.js';
 import * as D from '../public/slutstation-delar.js';
 import { counted } from '../public/slutstation-scen.js';
 import { readable } from '../public/slutstation-mobil.js';
-import { BAG, REVEAL, bagPlan, bagsEnd, gains, revealEnd, revealOrder, threadPlan } from '../public/slutstation-tider.js';
+import { BAG, REVEAL, bagPlan, bagsEnd, gains, namedAt, revealEnd, revealOrder, threadPlan } from '../public/slutstation-tider.js';
 import { GLIDE_MS, LANDS, TILE, motion, scene, sky, sunAt } from '../public/slutstation-landskap.js';
 import { PLACE } from '../public/slutstation-platser.js';
 
@@ -72,7 +72,9 @@ test('mobilen visar det laget kan göra nu: bromsen, listan, stämplarna och bil
   const [a, b] = g.ids;
   g.until((s) => s.step === 'ride');
   assert.match(phone(g, a), /data-hold="brake"/);
-  assert.match(plain(phone(g, a)), /Nödbroms håll in, 10 poäng/);
+  // Spaken går att dra i hos alla i laget, och där står vem som har uppdraget den här resan.
+  const mine = g.room.people.find((p) => p.id === g.s.crew.brake[a]).name;
+  assert.match(plain(phone(g, a)), new RegExp(`Nödbroms ${mine} bromsar håll in, 10 poäng`));
   assert.match(phone(g, a), /data-do="hurry"/);
   assert.doesNotMatch(phone(g, 'aud'), /data-hold|data-do="(hurry|pick|stamp)"/, 'publiken har inget att trycka på');
   g.as(a, { t: 'brake' });
@@ -83,7 +85,7 @@ test('mobilen visar det laget kan göra nu: bromsen, listan, stämplarna och bil
   assert.doesNotMatch(phone(g, a), /data-hold="brake"/);
   // De andra får frågan om laget är säkert, och kan dra i bromsen de också medan tåget står.
   assert.match(plain(phone(g, b)), new RegExp(`Är ${g.room.teams[0].name} säkra\\? De drog vid 10 poäng`));
-  assert.match(plain(phone(g, b)), /Vi också! håll in, 10 poäng/);
+  assert.match(plain(phone(g, b)), /Vi också! \S+ bromsar håll in, 10 poäng/);
   assert.doesNotMatch(phone(g, b), /data-do="hurry"/, 'tåget står, så ingen nästa sak');
   g.as(a, { t: 'pick', id: 'paris' });
   assert.match(phone(g, a), /data-do="done"[^>]*>Klara! Paris</);
@@ -159,6 +161,23 @@ test('mobilen läser bara upp de meningar som har visats', () => {
   assert.equal(at(0), 'Första meningen är här.');
   assert.equal(at(plan[1].at + 50), 'Första meningen är här. Andra meningen kommer sedan.');
   assert.equal(at(plan[2].at + 50), g.s.trip.clues[0].text);
+});
+
+test('ett lag vars mobiler har tappat kontakten: plattan säger det, så att ingen väntar i onödan', () => {
+  const g = game();
+  const [a] = g.ids;
+  g.room.online = [g.room.devices[`tok-${a}`].id];
+  const said = () => (plain(stage(g)).match(/ingen mobil|📵/g) ?? []).length;
+  g.until((s) => s.step === 'ride');
+  assert.equal(said(), 1);
+  g.until((s) => s.step === 'hide');
+  assert.equal(said(), 1);
+  g.until((s) => s.step === 'search');
+  assert.equal(said(), 1);
+  g.until((s) => s.step === 'quiz');
+  assert.equal(said(), 1);
+  g.room.online = undefined;
+  assert.equal(said(), 0);
 });
 
 test('vem som kör tåget: knappen finns hos lokföraren när den gäller, och de andra ser vem de väntar på', () => {
@@ -339,12 +358,71 @@ test('landskapet: varje landskap går att rita i varje läge av himlen, och ser 
   // Ett landskap som inte finns blir skog.
   assert.equal(scene({ land: 'finns-inte', rolled: 5 }), scene({ land: 'skog', rolled: 5 }));
   assert.equal(scene({ land: '__proto__', rolled: 5 }), scene({ land: 'skog', rolled: 5 }));
-  // Himlen följer resan: gryning först, ljust mitt på resan, skymning med stjärnor och tända fönster sist.
+  // Utan klocka går himlen hela dygnet runt: gryning först, ljust mitt på resan, skymning med stjärnor och tända fönster sist.
   assert.deepEqual([sky(0).dark > 0, sky(2).dark, sky(5).dark > sky(0).dark], [true, 0, true]);
   assert.ok(scene({ land: 'stad', progress: 5 }).includes('tg-stars') && !scene({ land: 'stad', progress: 2 }).includes('tg-stars'));
   // Solen går upp i öster, står högst mitt på resan och går ner i väster.
   const [[x0, y0], [x1, y1], [x2, y2]] = [sunAt(0), sunAt(2.5), sunAt(5)];
   assert.ok(x0 < x1 && x1 < x2 && y1 < y0 && y1 < y2 && y0 === y2);
+});
+
+test('himlen utanför fönstret är den på resmålet just nu, och tavlan säger samma sak', () => {
+  for (const progress of [0, 2, 4.9]) {
+    assert.equal(sky(progress, 'dag').dark, 0, 'ljust hela dagen');
+    assert.ok(sky(progress, 'skymning').dark >= 0.1 && sky(progress, 'natt').dark >= 0.5);
+    const night = scene({ land: 'sno', progress, clock: 'natt' });
+    assert.match(night, /class="tg-scene moving natt"/);
+    assert.match(night, /tg-stars/);
+    assert.doesNotMatch(night, /NaN|undefined/);
+  }
+  const g = game({ set: vuxna });
+  g.admin({ t: 'next' });
+  for (const [clock, text] of [['dag', 'Där är det dag'], ['skymning', 'Där skymmer det'], ['natt', 'Där är det natt']]) {
+    g.s.trip.sky = clock;
+    g.s.departedAt += 1; // en ny bild av landskapet
+    const html = stage(g);
+    assert.ok(html.includes(text), text);
+    assert.equal(/tg-scene[^"]* natt"/.test(html), clock === 'natt', clock);
+  }
+});
+
+test('när laget har valt säger skylten åt de andra att fråga, och åt laget att hålla masken', () => {
+  const g = game({ set: vuxna });
+  const [a, b] = g.ids;
+  g.admin({ t: 'next' });
+  g.as(a, { t: 'brake' });
+  assert.doesNotMatch(stage(g), /har valt\. Fråga dem!/);
+  g.as(a, { t: 'pick', id: g.right() });
+  g.as(a, { t: 'done' });
+  assert.match(stage(g), /Lag Röd har valt\. Fråga dem!/);
+  assert.match(phone(g, b), /Lag Röd har valt\. Fråga dem!/);
+  assert.match(phone(g, a), /Ni har valt\. Håll masken!/);
+  // Flera lag vid samma stopp: då räcker det med hur många de är, och de kan fråga varandra när alla sitter på en biljett.
+  g.ticket(b);
+  assert.match(stage(g), /Alla har valt\. Fråga varandra!/);
+  const h = game({ teams: 4, set: vuxna });
+  h.admin({ t: 'next' });
+  for (const id of h.ids.slice(0, 3)) h.as(id, { t: 'brake' });
+  for (const id of h.ids.slice(0, 3)) { h.as(id, { t: 'pick', id: 'rom' }); h.as(id, { t: 'done' }); }
+  assert.match(stage(h), /Tre lag har valt\. Fråga dem!/);
+});
+
+test('kartan, avståndet och sakerna som inte kom fram väntar tills namnet står på flipptavlan', () => {
+  const g = game({ set: vuxna });
+  g.admin({ t: 'next' });
+  for (const id of g.ids) g.ticket(id);
+  while (g.s.step === 'ride') g.wait();
+  assert.equal(g.s.step, 'arrive');
+  assert.equal(g.s.station, 0, 'alla bromsade vid den första saken');
+  const name = g.see(null).arrived.name;
+  for (const html of [stage(g), phone(g, g.ids[0])]) {
+    const waits = [...html.matchAll(/class="(?:tg-framkarta|tm-karta) efter" style="--d:(\d+)ms"/g)].map((m) => Number(m[1]));
+    assert.deepEqual(waits, [namedAt(name)]);
+    assert.ok(waits[0] >= 1500 + 420 + 70 * (name.replace(/ /g, '').length - 1), 'sista bokstaven har stannat');
+    assert.ok(waits[0] < REVEAL.first, 'och det är före den första biljetten');
+    assert.match(html, /<p class="efter"[^>]*>[^<]*från Säffle/);
+    assert.equal(html.match(/<li data-k="i:\d" class="sen"/g).length, 4, 'fyra av fem saker hade inte kommit fram');
+  }
 });
 
 test('landskapet står stilla där tåget står: inbromsning, stopp och start hänger ihop utan hopp', () => {

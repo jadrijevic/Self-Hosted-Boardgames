@@ -19,6 +19,8 @@ h1{margin:0;font-size:2rem;font-weight:800;letter-spacing:-.02em}
 .big small{font-size:.95rem;font-weight:600;opacity:.9}
 
 .link{align-self:center;padding:12px 18px;color:var(--muted);font-weight:700;text-decoration:underline}
+/* Lagets märke med två bokstäver, när två lag börjar på samma (initial i vy.js). */
+.tva{font-size:.88em;letter-spacing:-.06em;text-decoration:none}
 /* Frågan innan en mobil lämnar sitt lag mitt i ett spel (lamna.js). */
 .lamna-skugga{position:fixed;z-index:60;top:0;right:0;bottom:0;left:0;background:rgba(8,11,26,.7)}
 .lamna{position:fixed;z-index:61;left:0;right:0;bottom:0;display:grid;gap:16px;padding:24px 18px calc(24px + env(safe-area-inset-bottom));border-radius:28px 28px 0 0;background:#fff;color:#1B2430;font-family:Syna,system-ui,sans-serif;text-align:center;animation:lamna-upp .22s ease-out}

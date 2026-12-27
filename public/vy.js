@@ -7,6 +7,14 @@ export const mute = (t) => !t?.devices.some((d) => d.online);
 // Ett lagnamn får vara 14 tecken. Med två och tre lag är namnen stora, och då behöver ett långt namn egna mått.
 export const longName = (s, id) => (team(s, id)?.name ?? '').length > 10;
 export const anyLong = (s) => s.teams.some((t) => longName(s, t.id));
+// Lagets märke där namnet inte får plats: första bokstaven, eller två när ett annat lag börjar på samma (Grön och Gul).
+export function initial(s, id) {
+  const first = (t, n) => [...(t?.name ?? '?').trim()].slice(0, n).join('').toLowerCase();
+  const mine = team(s, id);
+  const n = [1, 2].find((k) => !s.teams.some((t) => t.id !== id && first(t, k) === first(mine, k)));
+  const text = n ? first(mine, n) : `${first(mine, 1)}${s.teams.findIndex((t) => t.id === id) + 1}`;
+  return text.length > 1 ? `<s class="tva">${esc(text[0].toUpperCase() + text.slice(1))}</s>` : esc(text.toUpperCase());
+}
 export const lag = (s, id) => `Lag ${esc(team(s, id)?.name)}`;
 export const col = (s, id) => esc(team(s, id)?.color ?? '#1B2430');
 export const fmt = (n) => (n == null ? '–' : String(n).replace('.', ',').replace('-', '−'));

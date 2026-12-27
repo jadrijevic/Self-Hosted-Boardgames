@@ -33,7 +33,8 @@ function setup(...args) {
 function snap(g, name, more = {}) {
   const { room, clock } = g;
   if (atEnd(room) && !room.fun) { tick(room, clock.now, g.rng); g.as(room.teams[0].id, { t: 'fun', a: 'yes' }); } // frågan om en gång till
-  const online = new Set(Object.keys(room.devices));
+  // Alla mobiler är anslutna, om läget inte säger vilka som är det.
+  const online = new Set(Object.entries(room.devices).filter(([, d]) => !room.online || room.online.includes(d.id)).map(([token]) => token));
   const as = (id) => viewFor(room, `tok-${id}`, 'player', online);
   const phones = { publik: viewFor(room, 'tok-aud', 'player', online), lag: as(room.teams[0].id) };
   // Låtlinjen en i taget: också ett lag som inte står i tur, och ett som står utan pollett.

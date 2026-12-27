@@ -23,19 +23,24 @@ const longWhy = Object.values(VASKA).flat().map((x) => x.why).sort((a, b) => row
 // Sakerna med de längsta namnen.
 const LONG_THINGS = ['forstoringsglas', 'frihetsgudinnan', 'solglasogon', 'bergodalbana', 'spelkontroll'];
 
+// Det sista lagets mobiler har tappat kontakten.
+const tyst = (g, on) => { const last = g.room.teams.at(-1).id; g.room.online = on ? Object.values(g.room.devices).filter((d) => d.team !== last).map((d) => d.id) : undefined; };
+
 export function slutstation({ setup, snap, longNames }) {
   // Två lag är det vanliga: en barnresa och en resa för alla, med tullen och musiken emellan. Lagen har långa namn, för
-  // det är då det blir trångt. De korta namnen provas på sista resan och i kvällens program.
-  for (const n of [2, 3, 6]) {
+  // det är då det blir trångt. De korta namnen provas på sista resan och i kvällens program, och med fyra lag där två
+  // börjar på samma bokstav. Av de fyra lagen provas bara de steg som ser annorlunda ut än med tre och sex.
+  const FOUR = /-(broms|kontroll|station3|framme-klar)$|^(tull-oppnar|tull-klar|slut)$|perrong|musik|melodi/;
+  for (const n of [2, 3, 4, 6]) {
     const g = setup(n, 4);
-    longNames(g);
+    if (n !== 4) longNames(g);
     const name = `${n}lag`;
     g.admin({ t: 'setGame', game: 'slutstation' });
     if (n === 3) { g.room.speakers = [SPEAKER]; g.admin({ t: 'setHogtalare', id: SPEAKER.id }); }
     g.admin({ t: 'start' });
     const ids = g.room.teams.map((t) => t.id);
     const s = g.room.slutstation;
-    const look = (what, ms = 0) => { g.clock.add(ms); snap(g, `${name}-${what}`); };
+    const look = (what, ms = 0) => { g.clock.add(ms); if (n !== 4 || FOUR.test(what)) snap(g, `${name}-${what}`); };
     look('intro', 2000);
     g.admin({ t: 'next' });
     for (let k = 0; k < 2; k++) {
@@ -62,6 +67,14 @@ export function slutstation({ setup, snap, longNames }) {
       look(`${kind}-station2`, 6000);
       g.admin({ t: 'next' });
       look(`${kind}-station3`, 6000);
+      if (kind === 'vuxen') {
+        const { sky } = s.trip;
+        s.trip.sky = 'skymning';
+        tyst(g, true);
+        look('vuxen-skymning-tyst');
+        s.trip.sky = sky;
+        tyst(g, false);
+      }
       if (n !== 6) {
         g.as(ids[1], { t: 'brake' });
         g.as(ids[1], { t: 'pick', id: s.trip.id });
@@ -94,11 +107,15 @@ export function slutstation({ setup, snap, longNames }) {
       g.admin({ t: 'next' });
       if (s.step === 'hide') {
         g.as(ids[0], { t: 'hide', bag: 'ryggsack' });
+        tyst(g, n === 3);
         look('tull-gommer', 3000);
+        tyst(g, false);
         for (const id of ids.slice(1)) g.as(id, { t: 'hide', bag: 'portfolj' });
         g.admin({ t: 'next' });
         g.as(ids[0], { t: 'open', bag: 'portfolj' });
+        tyst(g, n === 2);
         look('tull-letar', 5000);
+        tyst(g, false);
         for (const id of ids.slice(1)) g.as(id, { t: 'open', bag: 'portfolj' });
         g.admin({ t: 'next' });
         look('tull-oppnar', 4200);
@@ -186,7 +203,9 @@ function quiz(g, ids, look, name) {
     else g.as(id, { t: 'answer', lat: q.answer.lat + (i - 1) * 2.4, lon: q.answer.lon + (i - 0.6) * 4 });
   });
   g.as(ids[1], { t: 'done' });
+  tyst(g, ids.length > 2);
   look(`${name}-fraga`, 5000);
+  tyst(g, false);
   g.admin({ t: 'next' });
   look(`${name}-svar`, 7000);
 }
