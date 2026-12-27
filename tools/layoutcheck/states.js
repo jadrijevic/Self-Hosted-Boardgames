@@ -10,6 +10,7 @@ import { slutstation } from './slutstation.js';
 import { grottan } from './grottan.js';
 import { latlinjen } from './latlinjen.js';
 import { CATS, SAKER } from '../../public/kludd-bilder.js';
+import { QUIPS } from '../../public/kludd-repliker.js';
 import { STEG } from '../../public/foto.js';
 
 const LONG = ['Mormors gänget', 'Kusinerna Berg', 'Farfars pojkar', 'Tomtenissarna', 'Glöggmästarna', 'Pepparkakorna'];
@@ -39,8 +40,8 @@ function snap(g, name, more = {}) {
   const phones = { publik: viewFor(room, 'tok-aud', 'player', online), lag: as(room.teams[0].id) };
   // Låtlinjen en i taget: också ett lag som inte står i tur, och ett som står utan pollett.
   if (room.latlinjen?.steal) { phones.rival = as(room.teams[1].id); if (room.teams[2]) phones.pank = as(room.teams[2].id); }
-  // Kludd: lagets andra mobil, och en mobil i det andra laget.
-  if (room.kludd) { phones.rival = as(room.teams[1].id); if (room.devices[`tok-${room.teams[0].id}2`]) phones.andra = as(`${room.teams[0].id}2`); }
+  // Kludd: lagets andra och tredje mobil, och en mobil i det andra laget.
+  if (room.kludd) { phones.rival = as(room.teams[1].id); for (const [label, k] of [['andra', 2], ['tredje', 3]]) if (room.devices[`tok-${room.teams[0].id}${k}`]) phones[label] = as(`${room.teams[0].id}${k}`); }
   // Slutstation: också laget som inte bromsade eller som öppnar väskan, och en mobil till i laget.
   if (room.slutstation) phones.rival = as(room.teams[1].id);
   // Grottan: också en mobil med en enda grottkrypare.
@@ -223,9 +224,14 @@ grottan({ setup, snap, longNames });
 }
 
 // 7. Kludd med två, fyra och sex lag: varje steg, bilderna med de längsta orden, teckningar som fyller hela papperet
-// och den längsta kedjan. Med två lag har lagen två mobiler var, så att två bilder är i gång samtidigt i varje lag.
+// och den längsta kedjan. Med två lag har lagen två mobiler var, så att två bilder är i gång samtidigt i varje lag. Det
+// första laget har dessutom en mobil till, som aldrig ritar: den smygtittar, röstar och får egna frågor.
 {
   const longest = Object.fromEntries(CATS.map((c) => [c, [...SAKER[c]].sort((a, b) => b.name.length - a.name.length).slice(0, 6).map((x) => x.id)]));
+  const said = QUIPS.filter((q) => !q.blot);
+  const word = (q) => Math.max(...q.text.split(/[^\p{L}]+/u).map((x) => x.length));
+  const [wordy] = [...said].sort((a, b) => word(b) - word(a));
+  const [lengthy] = [...said].sort((a, b) => b.text.length - a.text.length);
   // En teckning: ett huvud, en kropp, två hjul och ett streck som går kant till kant.
   const wheel = (x, y, r, k) => Array.from({ length: 42 }, (_, i) => Math.round(i % 2 ? y + (r + k) * Math.sin(i / 6.2) : x + r * Math.cos(i / 6.2)));
   const sketch = (k) => [
@@ -238,7 +244,10 @@ grottan({ setup, snap, longNames });
     const g = setup(teams, 3);
     if (teams !== 4) longNames(g);
     const ids = g.room.teams.map((t) => t.id);
-    if (phones === 2) for (const id of ids) { addDevice(g.room, `tok-${id}2`, `dev-${id}2`); g.as(`${id}2`, { t: 'choose', role: 'team', team: id }); }
+    const extra = `${ids[0]}${phones + 1}`;
+    for (const [id, tok] of [...(phones === 2 ? ids.map((id) => [id, `${id}2`]) : []), [ids[0], extra]]) { addDevice(g.room, `tok-${tok}`, `dev-${tok}`); g.as(tok, { t: 'choose', role: 'team', team: id }); }
+    // De som ritar först sitter vid var sin mobil, och resten delar på den som är över.
+    for (const id of ids) g.room.people.filter((p) => p.team === id).forEach((p, k) => { p.dev = `dev-${k === 0 ? id : phones === 2 && k === 2 ? `${id}2` : id === ids[0] ? extra : id}`; });
     const all = phones === 2 ? ids.flatMap((id) => [id, `${id}2`]) : ids;
     g.admin({ t: 'setGame', game: 'kludd' });
     g.admin({ t: 'start' });
@@ -277,21 +286,38 @@ grottan({ setup, snap, longNames });
           // Den plump som har längst namn och den som har längst text, och en till.
           Object.values(s.blots).forEach((b, i) => { b.offer = i % 2 ? ['line', 'nose', 'ghost'] : ['voice', 'ghost', 'line']; });
           show('plump');
+          // Mobilerna i det första laget är inte överens, och sedan är de det.
           g.as(ids[0], { t: 'blot', id: s.blots[ids[0]].offer[0] });
+          g.as(extra, { t: 'blot', id: s.blots[ids[0]].offer[1] });
+          show('plump-oense');
+          for (const id of [ids[0], extra, ...(phones === 2 ? [`${ids[0]}2`] : [])]) g.as(id, { t: 'blot', id: s.blots[ids[0]].offer[0] });
           show('plump-vald');
-          for (const id of ids) g.as(id, { t: 'blot', id: s.blots[id].offer[0] });
+          for (const id of [...ids, ...(phones === 2 ? ids.map((x) => `${x}2`) : [])]) g.as(id, { t: 'blot', id: s.blots[id.replace(/2$/, '')].offer[0] });
           show('plask');
           g.admin({ t: 'next' });
         }
       }
       show('guess');
-      s.papers.forEach((p, i) => { for (const [j, c] of Object.keys(p.picture).entries()) if (i || j) p.answers[c] = longest[c][(i + (j % 2)) % 6]; });
+      // Var och en har svarat på sin fråga, utom en i det första laget. Sedan får alla hjälpa till, och till sist är allt klart.
+      s.papers.forEach((p, i) => { for (const [j, c] of Object.keys(p.picture).entries()) { if (i || j) p.answers[c] = longest[c][(i + (j % 2)) % 6]; if (i || j) p.by[c] = p.asks[c]?.person ?? null; } });
       show('guess-svarat');
+      s.open = true;
+      show('guess-hjälp');
+      s.open = false;
+      const [first] = Object.keys(s.papers[0].picture);
+      s.papers[0].answers[first] = longest[first][0];
+      show('guess-klart');
+      delete s.papers[0].answers[first];
       g.admin({ t: 'next' });
       for (let i = 0; i < 60 && s.step === 'show'; i++) {
         const last = g.room.kludd.show.paper === 0;
         const v = viewFor(g.room, null, 'stage').kludd.show;
-        if (v.kind === 'sheet') g.as(ids.find((id) => id !== v.team), { t: 'heart', i: v.sheets.at(-1).i });
+        if (v.kind === 'sheet') {
+          g.as(ids.find((id) => id !== v.team), { t: 'heart', i: v.sheets.at(-1).i });
+          // Konstkritikern säger det som har längst ord och det som är längst.
+          const d = s.papers.find((p) => p.team === v.team && p.drawings.some(Boolean) && p.drawings[v.sheets.at(-1).i]?.quip === v.sheets.at(-1).quip)?.drawings[v.sheets.at(-1).i];
+          if (d && d.blot === null) d.quip = (v.frame % 2 ? wordy : lengthy).id;
+        }
         g.clock.add(3000);
         if (last && (v.kind !== 'sheet' || v.frame === 1 || v.frame === v.frames - 2)) show(v.kind === 'sheet' ? `bild${v.frame}` : v.kind);
         g.admin({ t: 'next' });

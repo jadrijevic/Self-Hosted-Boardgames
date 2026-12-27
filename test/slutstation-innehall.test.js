@@ -8,7 +8,7 @@ import { seeded, setup } from './helpers.js';
 import { RESMAL } from '../games/slutstation/resmal.js';
 import { BARNMAL, EGENSKAPER } from '../games/slutstation/barn.js';
 import { PROGRAM } from '../games/slutstation/program.js';
-import { BAGS, JUNK, SAKER, VASKA, isFlag, label, thingName } from '../games/slutstation/vaska.js';
+import { BAGS, FLAGS, JUNK, SAKER, VASKA, isFlag, label, thingName } from '../games/slutstation/vaska.js';
 import { LATAR, MELODIER, PEKA, parseNotes } from '../games/slutstation/platsfragor.js';
 import { FACTS, FACT_WORDS, POINTS, adultLadder, choose, drawable, kidsLadder, makeTrip, programLadder } from '../games/slutstation/ledtradar.js';
 import { drawnQuestion, judge, readAnswer, writtenQuestion } from '../games/slutstation/plats.js';
@@ -18,6 +18,7 @@ import { PLACE, PLACES, LETTERS, letterOf } from '../public/slutstation-platser.
 import { project } from '../public/slutstation-projektion.js';
 import { threads, threadPlan } from '../public/slutstation-tider.js';
 import { BRAKES, CALLS } from '../public/slutstation-repliker.js';
+import { PICTURES } from '../public/latlinjen.js';
 
 const JULAFTON = Date.UTC(2026, 11, 24, 14, 0);
 const words = (s) => s.trim().split(/\s+/).length;
@@ -163,8 +164,10 @@ test('varje resmål har fem saker i väskan, med bild, namn och ett skäl, från
   // Ingen bild ligger kvar utan att användas.
   const used = new Set([...Object.values(VASKA).flat().map((t) => t.id), ...BAGS.map((b) => b.id), ...Object.keys(JUNK), 'tullare', 'tullhund', 'tjuvakare', 'kontrollant']);
   const awards = ['raket', 'kompass', 'medalj', 'rullvaska', 'portfolj'];
-  const cave = ['spoke', 'fladdermus', 'sten']; // de som skräms i Grottan
-  for (const f of pics) if (f.endsWith('.webp')) assert.ok([...used, ...awards, ...cave].includes(f.slice(0, -5)), `${f} används inte`);
+  const tickets = Object.values(FLAGS).map((x) => `flagga-${x}`); // biljetterna till de resmål som inte har sin flagga i väskan
+  for (const id of tickets) assert.ok(pics.has(`${id}.webp`), id);
+  const cave = ['spoke', 'fladdermus', 'sten']; // de som skräms i Grottan. PICTURES är bilderna till Låtlinjens barnlåtar
+  for (const f of pics) if (f.endsWith('.webp')) assert.ok([...used, ...awards, ...tickets, ...cave, ...Object.keys(PICTURES)].includes(f.slice(0, -5)), `${f} används inte`);
 });
 
 // ---- repliker ----

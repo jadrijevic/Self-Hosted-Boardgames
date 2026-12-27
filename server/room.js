@@ -103,7 +103,7 @@ export function normalize(room) {
   if (!Object.hasOwn(GAMES, room.game)) { room.phase = 'lobby'; room.game = DEFAULT_GAME; }
   if (room.syna && room.syna.v !== 3) room.syna = null; // ett spel som sparats i en äldre form går inte att spela vidare
   if (room.rummet && !GAMES.rummet.readable(room.rummet)) room.rummet = null; // och inte Rummet svarar från före seriestilen, eller med en fråga som är borttagen
-  if (room.kludd && room.kludd.v !== 2) room.kludd = null; // Kludd från före ansiktena
+  if (room.kludd && room.kludd.v !== 3) room.kludd = null; // Kludd från när den som var snabbast svarade för laget
   if (room.slutstation && room.slutstation.v !== 2) room.slutstation = null; // och Slutstation från före resväskan
   if (room.grottan && room.grottan.v !== 2) room.grottan = null; // och Grottan från när laget valde som ett
   if (room.latlinjen && room.latlinjen.v !== 2) room.latlinjen = null; // och Låtlinjen från när första trycket i laget gällde

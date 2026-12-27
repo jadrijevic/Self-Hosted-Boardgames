@@ -83,7 +83,7 @@ export function line(g, teams) {
     case 'draw': return { key: `draw:${r}:${g.link}`, text: g.link === 0 ? '' : g.link === g.links - 1 ? 'Sista tecknaren! Ge mobilen till någon som inte har sett bilden.' : 'Skicka vidare! Ge mobilen till någon som inte har sett bilden.' };
     case 'blot': return { key: `blot:${r}`, text: teams.length > 2 ? 'Dags för en plump! Välj hur nästa lag ska få rita.' : 'Dags för en plump! Välj hur det andra laget ska få rita.' };
     case 'splat': return { key: `splat:${r}`, text: Object.entries(g.splat).map(([id, x]) => `${cap(lag(id))}: ${blotById(x.blot)?.name.toLowerCase()}!`).join(' ') };
-    case 'guess': return { key: `guess:${r}`, text: 'Vad är det här? Säg vad ni ser, och svara i mobilen. Den som ritade först håller tyst!' };
+    case 'guess': return { key: `guess:${r}`, text: 'Vad är det här? Var och en får en fråga i mobilen. Den som såg den riktiga bilden håller tyst!' };
     case 'show': {
       const x = g.show;
       const key = `show:${r}:${x.paper}:${x.frame}`;
