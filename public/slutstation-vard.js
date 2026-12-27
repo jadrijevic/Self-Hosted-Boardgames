@@ -4,7 +4,7 @@ import { paint } from './kit.js';
 import { fetchAll } from './foto.js';
 import { col, endButton, lag, winners } from './vy.js';
 import { answerText, kindName } from './slutstation-repliker.js';
-import { answerBox, bagKeys, choose, pressed, resetLetter, stampCards } from './slutstation-mobil.js';
+import { answerBox, bagKeys, choose, pressed, resetLetter, stampCards, stamped } from './slutstation-mobil.js';
 import { counted } from './slutstation-scen.js';
 
 const PROGRAMS = { jul2026: 'Julafton 2026' }; // bestämda resor med skrivna ledtrådar, games/slutstation/program.js
@@ -110,7 +110,7 @@ function move(s, g) {
   if (g.step === 'ride') {
     const k = g.host.tickets[team];
     const m = { team, stamp: g.host.stamps[team] ?? null, stampable: others(g, team) };
-    return `${k && !k.done ? choose(s, g, k, team) : ''}${stampCards(s, g, m, team)}${k ? '' : `<button class="tm-broms" data-do="brake" data-team="${esc(team)}"><i></i><span><b>Nödbroms</b><small>tryck, ${g.points[g.station]} poäng</small></span></button>`}`;
+    return `${k && !k.done ? choose(s, g, k, team) : ''}${stampCards(s, g, m, team)}${stamped(s, g, m)}${k ? '' : `<button class="tm-broms" data-do="brake" data-team="${esc(team)}"><i></i><span><b>Nödbroms</b><small>tryck, ${g.points[g.station]} poäng</small></span></button>`}`;
   }
   if (g.step === 'hide') return `<p class="tm-text">Göm ${esc(g.bags[team].thing.name)} i en väska.</p>${bagKeys('hide', g.host.bags[team].hid, team)}`;
   if (g.step === 'search') {

@@ -93,7 +93,7 @@ export function start(room, now = Date.now(), rng = Math.random) {
     trip: null,
     station: 0,
     tickets: {}, // lagens biljetter: { station, id, votes, done, doneAt, at, auto, re }
-    stamps: {}, // kontrollanternas stämplar under resan: lag -> { on, ok }
+    stamps: {}, // kontrollanternas stämplar under resan: lag -> { on, ok, by }
     rebooked: {}, // lag som har bytt biljett i kväll. Det går en gång
     hurry: {}, // vilka av lagets mobiler som vill ha nästa ledtråd nu
     stop: null, // tåget står stilla: { at, left, until, final, line }
@@ -516,7 +516,7 @@ export function apply(room, ctx, msg, now = Date.now(), rng = Math.random) {
       const mine = g.stamps[team];
       const onto = typeof msg.on === 'string' ? msg.on : mine?.on ?? stampable(g, team)[0];
       if (mine ? !(g.stop && mine.on === onto && g.tickets[onto].at >= g.stop.at) : !stampable(g, team).includes(onto)) return mine ? 'ni har redan stämplat' : 'det finns ingen biljett att stämpla nu';
-      g.stamps[team] = { on: onto, ok: msg.ok };
+      g.stamps[team] = { on: onto, ok: msg.ok, by: from };
       if (!mine) settle(room, now);
       return null;
     }
@@ -558,7 +558,7 @@ export function apply(room, ctx, msg, now = Date.now(), rng = Math.random) {
       if (g.step !== 'search') return 'väskorna är inte framme än';
       if (!team) return 'bara ett lag kan öppna';
       if (!isBag(msg.bag)) return 'okänd väska';
-      Object.values(g.bags).find((b) => b.by === team).opened = msg.bag;
+      Object.assign(Object.values(g.bags).find((b) => b.by === team), { opened: msg.bag, openedBy: from });
       if (Object.values(g.bags).every((b) => b.opened)) g.endsAt = Math.min(g.endsAt, Math.max(now + 2000, g.since + STARE_MS));
       hurryLast(room, g, (id) => Object.values(g.bags).find((b) => b.by === id)?.opened, now, { least: g.since + STARE_MS });
       return null;
@@ -712,8 +712,8 @@ export function view(room, ctx) {
       const sum = (list) => list.reduce((n, dev) => n + voice(dev), 0);
       return { me: devs.includes(ctx.device.id), n: sum(here.filter((dev) => devs.includes(dev))), of: sum(here), all: eager(room, id) };
     };
-    if (out.mine) Object.assign(out.mine, { ticket: secret(own), stamp: g.stamps[own] ?? null, stampable: stampable(g, own), hurry: wanted(own), tooted: Boolean(g.tooted?.[own]) });
-    if (ctx.isAdmin) out.host = { tickets: each(secret), stamps: g.stamps };
+    if (out.mine) Object.assign(out.mine, { ticket: secret(own), stamp: g.stamps[own] ? { ...g.stamps[own], by: who(g.stamps[own].by) } : null, stampable: stampable(g, own), hurry: wanted(own), tooted: Boolean(g.tooted?.[own]) });
+    if (ctx.isAdmin) out.host = { tickets: each(secret), stamps: Object.fromEntries(Object.entries(g.stamps).map(([id, x]) => [id, { ...x, by: who(x.by) }])) };
   }
   if (g.step === 'arrive') {
     const r = g.results.at(-1);
@@ -740,7 +740,7 @@ export function view(room, ctx) {
     }]));
     if (out.mine) {
       const [target] = Object.entries(g.bags).find(([, b]) => b.by === own);
-      out.mine.bags = { hid: g.bags[own].hid, packed: Boolean(g.bags[own].auto), target, opened: g.bags[target].opened };
+      out.mine.bags = { hid: g.bags[own].hid, hidBy: who(g.bags[own].who), packed: Boolean(g.bags[own].auto), target, opened: g.bags[target].opened, openedBy: who(g.bags[target].openedBy) };
     }
     if (ctx.isAdmin) out.host = { bags: each((id) => ({ hid: g.bags[id].hid, opened: g.bags[id].opened })) };
   }

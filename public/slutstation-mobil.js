@@ -63,12 +63,15 @@ function ride(s, g, mine) {
   const photo = g.photo || g.foto ? `<div class="tm-foto" data-k="foto" data-clip>${D.photo(g)}</div>` : '';
   const slips = six && !choosing ? `<section class="tm-lappar" data-k="lappar">${D.tickets(six)}</section>` : '';
   const older = t.clues.slice(0, -1).map((c, i) => `<li data-k="c:${i}"><b>${g.points[i]}</b>${esc(c.text)}</li>`).reverse().join('');
-  // Laget som väljer har klockan på sitt eget kort, och behöver ingen larmskylt om sig självt.
-  const alarm = g.stop && !choosing;
-  return `${flash}<div class="tm-tavla${alarm ? ' larm' : ''}" data-k="tavla">${alarm ? S.alarm(s, g) : D.track(s, g) + D.toot(s, g)}</div>${act}
-    <section class="tm-kupe" data-k="kupe"><div class="tg-fonster" data-clip>${D.rideView(g, { id: 'tm' })}<i class="tg-gardin v"></i><i class="tg-gardin h"></i></div>${S.telegram(g, say)}</section>
-    ${t.six ? slips : ''}<section class="tg-vaska" data-k="vaska">${D.suitcase(t.things, { fresh: t.things.length - 1, at: THING_AT - done, key: g.departed })}</section>
-    ${t.six ? '' : slips}${map ? `<section class="tm-karta" data-k="karta">${map}</section>` : ''}${photo}
+  // När tåget står är telegrammet en remsa högst upp, så att ingen behöver leta efter ledtråden medan klockan går. Laget
+  // som väljer har klockan på sitt eget kort, och behöver ingen larmskylt om sig självt.
+  const still = Boolean(g.stop) || choosing;
+  const board = choosing ? '' : `<div class="tm-tavla${still ? ' larm' : ''}" data-k="tavla">${still ? S.alarm(s, g) : D.track(s, g) + D.toot(s, g)}</div>`;
+  const strip = still ? `<section class="tm-remsa ${D.sizeOf(t.clues.at(-1).text)}" data-k="remsa">${say}<p>${D.clueText(g)}</p></section>` : '';
+  const cab = still ? '' : `<section class="tm-kupe${six ? ' med' : ''}" data-k="kupe"><div class="tg-fonster" data-clip>${D.rideView(g, { id: 'tm' })}<i class="tg-gardin v"></i><i class="tg-gardin h"></i></div>${S.telegram(g, say)}</section>`;
+  return `${flash}${board}${strip}${act}${cab}
+    ${t.six ? slips : ''}<section class="tg-vaska${t.tickets ? ' med' : ''}" data-k="vaska">${D.suitcase(t.things, { fresh: t.things.length - 1, at: THING_AT - done, key: g.departed })}</section>
+    ${t.six ? '' : slips}${map ? `<section class="tm-karta" data-k="karta">${map}</section>` : ''}${photo}${stamped(s, g, g.mine)}
     ${older ? `<ul class="tm-aldre" data-k="aldre">${older}</ul>` : ''}<section class="tm-lagen" data-k="lagen">${S.status(s, g, false)}</section>
     ${!mine || g.rush ? '' : !k ? lever(s, g, mine) : k.done && !g.stop ? steam(s, g) : ''}`;
 }
@@ -109,14 +112,14 @@ export function choose(s, g, k, team = '') {
   const ready = k.id && (!k.re || k.votes?.length);
   return `<section class="tm-kort tm-valj${letter && !six ? ' oppen' : ''}" data-k="valj"><header><p><b>Vart ska väskan?</b><small>${k.auto ? 'Sista chansen' : k.re ? 'Ny biljett' : 'Er biljett'}, ${g.points[k.station]} poäng</small></p>${st ? ring(st.until, Math.max(1000, st.until - Math.max(st.at, k.at ?? 0)), g.now) : ''}</header>
     ${six ? D.tickets(six, { pick: (id) => `data-do="pick" data-id="${esc(id)}"${by(team)}`, chosen: k.id, votes }) : picker(k, votes, team)}${said ? `<p class="tm-sager" data-k="sager">${said}</p>` : ''}
-    <button class="tm-klar" data-do="done" data-k="klar"${by(team)}${ready ? '' : ' disabled'}>${ready ? `Klara! ${esc(k.name)}` : `Välj en ${k.re ? 'ny ' : ''}${six ? 'biljett' : 'ort'}`}</button></section>`;
+    <button class="tm-klar${ready && k.name.length > 9 ? ' lang' : ''}" data-do="done" data-k="klar"${by(team)}${ready ? '' : ' disabled'}>${ready ? `Klara! ${esc(k.name)}` : `Välj en ${k.re ? 'ny ' : ''}${six ? 'biljett' : 'ort'}`}</button></section>`;
 }
 // Orterna: första bokstaven, sedan orten. Listan stängs när en ort är vald, och det laget har föreslagit ligger överst,
 // ett tryck bort. När listan är öppen följer Klara-knappen inte med på skärmen, så att den inte ligger över orterna.
 let letter = '';
 function picker(k, votes, team) {
   const said = Object.entries(votes).map(([id, who]) => `<button data-do="pick" data-id="${esc(id)}"${by(team)} data-k="r:${esc(id)}" class="${id === k.id ? 'vald' : ''}"><b>${esc(PLACE[id]?.name ?? '')}</b><small>${esc(who.names || (who.count > 1 ? `${who.count} röster` : who.count ? 'En röst' : ''))}</small>${who.faces ? `<span class="tm-rost">${who.faces}</span>` : ''}</button>`).join('');
-  return `${said ? `<div class="tm-roster" data-k="roster">${said}</div>` : ''}<div class="tm-orter" data-k="orter" data-team="${esc(team)}">${places(team)}</div>`;
+  return `${said ? `<div class="tm-roster${Object.keys(votes).length > 1 ? ' tva' : ''}" data-k="roster">${said}</div>` : ''}<div class="tm-orter" data-k="orter" data-team="${esc(team)}">${places(team)}</div>`;
 }
 function places(team) {
   if (!letter) return `<div class="tm-bokstaver">${LETTERS.map((l) => `<button data-ui="letter" data-l="${esc(l)}">${esc(l)}</button>`).join('')}</div>`;
@@ -129,17 +132,19 @@ function stampable(g, m) {
   const again = m.stamp && g.stop && (g.tickets[m.stamp.on]?.at ?? 0) >= g.stop.at ? [m.stamp.on] : [];
   return [...new Set([...again, ...(m.stampable ?? [])])];
 }
+// När tåget har gått igen står det vad laget stämplade.
+export const stamped = (s, g, m) => (m?.stamp && !stampable(g, m).length ? `<p class="tm-text" data-k="stamplat">Ni stämplade ${D.chip(s, m.stamp.on)}: ${m.stamp.ok ? 'giltig' : 'tjuvåkare'}.</p>` : '');
 export function stampCards(s, g, m, team = '') {
   const list = stampable(g, m);
   // I barnens resa stämplar de vuxna. Är sällskapet blandat stämplar barnen i de andra, annars den som har fått uppdraget.
   const p = person(s, g.crew?.stamp?.[m.team]);
   const who = p ? `${esc(p.name)} stämplar. ` : g.lage !== 'blandat' ? '' : g.kind === 'barn' ? 'De vuxna stämplar. ' : 'Barnen stämplar. ';
-  if (!list.length) return m.stamp ? `<p class="tm-text" data-k="stamplat">Ni stämplade ${D.chip(s, m.stamp.on)}: ${m.stamp.ok ? 'giltig' : 'tjuvåkare'}.</p>` : '';
+  const last = m.stamp?.by ? D.voterNames(s, [m.stamp.by]) : ''; // den som tryckte sist
   return list.map((id) => {
     const on = m.stamp?.on === id ? m.stamp.ok : null;
     const key = (ok) => `<button class="${ok ? 'giltig' : 'falsk'}${on === ok ? ' vald' : on == null ? '' : ' inte'}" data-do="stamp" data-ok="${ok ? 1 : 0}" data-on="${esc(id)}"${by(team)}>${D.stampMark(ok)}<small>${ok ? 'de vet' : 'de bluffar'}</small>${S.coin(ok ? g.stamp.valid : g.stamp.trick)}</button>`;
-    return `<section class="tm-kort tm-kontroll" data-k="kontroll:${esc(id)}" style="--c:${col(s, id)}"><header><p><b>Är ${D.teamName(s, id)} säkra?</b><small>De drog vid ${g.points[g.tickets[id].station]} poäng. Titta på dem!</small></p>${D.crowd(s, id, 3)}</header>
-      <div class="tm-stamplar">${key(true)}${key(false)}</div><p class="tm-liten">${on == null ? `${who}Poängen får ni om ni har rätt.` : 'Ni kan ändra er tills tåget går.'}</p></section>`;
+    return `<section class="tm-kort tm-kontroll" data-k="kontroll:${esc(id)}" style="--c:${col(s, id)}"><header><p><b>Är ${D.teamName(s, id)} säkra?</b></p>${D.crowd(s, id, 3)}</header><p class="tm-drog">De drog vid ${g.points[g.tickets[id].station]} poäng. Titta på dem!</p>
+      <div class="tm-stamplar">${key(true)}${key(false)}</div><p class="tm-liten">${on == null ? `${who}Rätt ger poäng.` : `${last ? `${esc(last)} stämplade. ` : ''}Ni kan ändra er tills tåget går.`}</p></section>`;
   }).join('');
 }
 
@@ -176,15 +181,17 @@ function hide(s, g) {
   const m = g.mine?.bags;
   if (!m) return `${sign(g, 20_000)}<p class="tm-text" data-k="t">Lagen gömmer sina saker. Titta på dem, så ser ni vem som är nervös.</p><div class="tg-disk" data-k="disk">${S.bagCards(s, g, true)}</div>`;
   const { thing, points } = g.bags[g.mine.team];
-  return `${sign(g, 20_000)}<section class="tm-kort tm-gomma" data-k="gomma"><h2>Göm ${esc(their(thing.name))}!</h2>${saker(thing.id, 'stor')}<p>Håll mobilen så att ingen annan ser.</p>${bagKeys('hide', m.hid)}<p class="tm-liten">${m.hid ? `Den ligger i ${inBag[m.hid]}. Säg inget!` : `Kommer den genom tullen får ni ${points} poäng.`}</p></section>`;
+  return `${sign(g, 20_000)}<section class="tm-kort tm-gomma" data-k="gomma"><h2>Göm ${esc(their(thing.name))}!</h2>${saker(thing.id, 'stor')}<p>Håll mobilen så att ingen annan ser.</p>${bagKeys('hide', m.hid)}<p class="tm-liten">${m.hid ? `${whose(s, m.hidBy, 'la den i', 'Den ligger i')} ${inBag[m.hid]}. Säg inget!` : `Kommer den genom tullen får ni ${points} poäng.`}</p></section>`;
 }
+// Vem i laget som tryckte sist, när det är känt: "Signe la den i", annars "Den ligger i".
+const whose = (s, by, does, else_) => { const name = by ? D.voterNames(s, [by]) : ''; return name ? `${esc(name)} ${does}` : else_; };
 const their = (name) => name.replace(/^(en|ett|två|några) /, 'er ').replace(/^er par /, 'ert par ');
 
 function search(s, g) {
   const m = g.mine?.bags;
   if (!m) return `${sign(g, 30_000)}<div class="tg-disk" data-k="disk">${S.bagCards(s, g, true)}</div>`;
   const b = g.bags[m.target];
-  return `${sign(g, 30_000)}<section class="tm-kort tm-gomma" data-k="leta" style="--c:${col(s, m.target)}"><header>${D.crowd(s, m.target, 5)}${D.chip(s, m.target)}</header><h2>De smugglar ${esc(b.thing.name)}</h2>${saker(b.thing.id, 'stor')}<p>Fråga dem. Titta dem i ögonen. Vilken väska?</p>${bagKeys('open', m.opened)}<p class="tm-liten">${m.opened ? `Ni öppnar ${inBag[m.opened]}. Ni kan ändra er.` : `Hittar ni den får ni ${b.points} poäng.`}</p></section>
+  return `${sign(g, 30_000)}<section class="tm-kort tm-gomma" data-k="leta" style="--c:${col(s, m.target)}"><header>${D.crowd(s, m.target, 5)}${D.chip(s, m.target)}</header><h2>De smugglar ${esc(b.thing.name)}</h2>${saker(b.thing.id, 'stor')}<p>Fråga dem. Titta dem i ögonen. Vilken väska?</p>${bagKeys('open', m.opened)}<p class="tm-liten">${m.opened ? `${whose(s, m.openedBy, 'valde', 'Ni öppnar')} ${inBag[m.opened]}. Ni kan ändra er.` : `Hittar ni den får ni ${b.points} poäng.`}</p></section>
     ${m.packed ? `<p class="tm-text" data-k="packad">Ni hann inte gömma er sak. Tullen la den i ${inBag[m.hid]}.</p>` : ''}`;
 }
 const bags = (s, g) => `${sign(g)}<div class="tg-disk" data-k="disk">${S.bagCards(s, g, true)}</div>${driver(s, g, 'Till perrongen')}`;

@@ -56,11 +56,14 @@ function ride(s, g) {
   const list = kids ? D.tickets(t.tickets) : own ? `<div class="tg-bildkarta">${own}${map}</div>` : map ? `<div class="tg-kartram ${cover}">${map}${pic}</div>`
     : g.journey < 2 && !g.station && s.teams.length < 5 ? '<p class="tg-tips">Vet ni redan? Dra i nödbromsen!</p>' : '';
   const tight = Boolean(kids || map || own); // då finns bara plats för en rad om lagen, och bara om de är två
+  // Barnens biljetter ligger kvar när någon har bromsat. Telegrammet delar då plats med frågan om biljetten är giltig,
+  // för ledtråden behövs som mest när laget väljer.
+  const still = kids && stop ? `<div class="tg-still" data-k="still">${letter}${stop}</div>` : '';
   // Mot slutet av allas resa ligger det sex biljetter med flaggor på bordet, och väskan tar mindre plats.
   const six = t.six ? `<section class="tg-sexrad" data-solo>${D.tickets(t.six)}</section>` : '';
-  return `<div class="tg s-ride n${s.teams.length} ${t.kind}${six ? ' sexan' : ''}${g.stop ? ' stopp' : ''}${flash ? ` skak${last % 2}` : ''}">${wood}
+  return `<div class="tg s-ride n${s.teams.length} ${t.kind}${six ? ' sexan' : ''}${six || still ? ' lagvaska' : ''}${g.stop ? ' stopp' : ''}${flash ? ` skak${last % 2}` : ''}">${wood}
     <div class="tg-fonster" data-clip>${kids && g.foto ? `<div class="tg-bak">${D.photo(g, 'fyll')}</div>` : D.rideView(g)}<i class="tg-gardin v"></i><i class="tg-gardin h"></i></div><i class="tg-bord"></i>
-    ${g.stop ? alarm(s, g) : board(s, g)}${kids && stop ? stop : letter}${kids ? pic : ''}
+    ${g.stop ? alarm(s, g) : board(s, g)}${still || letter}${kids && !still ? pic : ''}
     <section class="tg-sida${list || stop ? '' : ' bara'}" data-solo>${!kids && stop ? stop : `${list}${tight && s.teams.length > 2 ? '' : status(s, g, tight)}`}</section>
     ${six}<section class="tg-vaska" data-solo>${D.suitcase(t.things, { fresh: t.things.length - 1, at: THING_AT - done, key: g.departed })}</section>
     ${flash ? `<i class="tg-blixt" data-fix="blixt:${last}" style="--c:${col(s, Object.entries(g.tickets).find(([, k]) => k?.at === last)[0])}"></i>` : ''}</div>`;
@@ -104,7 +107,7 @@ function stopPanel(s, g) {
   const here = atStop(s, g);
   const open = g.stamp.open;
   const done = Object.keys(g.stamp.done).filter((by) => here.includes(g.stamp.done[by]));
-  const cards = here.map((id) => `<li data-k="har:${esc(id)}" class="${g.tickets[id].done ? 'klar' : 'valjer'}" style="--c:${col(s, id)}">${here.length > 1 || s.teams.length > 2 || (g.kind === 'barn' && longName(s, id)) ? '' : crowd(s, id, longName(s, id) ? 3 : 4)}<p><b class="${longName(s, id) ? 'lang' : ''}">${here.length > 2 ? D.brief(s, id) : D.teamName(s, id)}</b>${here.length > 2 ? '' : `<small>${g.tickets[id].done ? 'har valt' : 'väljer vart …'}</small>`}</p><em>${g.points[g.tickets[id].station]}<small>poäng</small></em></li>`).join('');
+  const cards = here.map((id) => `<li data-k="har:${esc(id)}" class="${g.tickets[id].done ? 'klar' : 'valjer'}" style="--c:${col(s, id)}">${here.length > 1 || s.teams.length > 2 || (g.kind === 'barn' && longName(s, id)) ? '' : crowd(s, id, longName(s, id) ? 3 : 4)}<p><b class="${longName(s, id) ? 'lang' : ''}">${here.length > 2 ? D.brief(s, id) : D.teamName(s, id)}</b>${here.length > 2 ? '' : `<small>${g.tickets[id].done ? 'har valt' : 'väljer …'}</small>`}</p><em>${g.points[g.tickets[id].station]}<small>poäng</small></em></li>`).join('');
   // Är lagen många räcker det med hur många som har stämplat.
   const jurors = s.teams.map((t) => t.id).filter((id) => open.includes(id) || done.includes(id));
   const who = jurors.length > 1 ? `<i class="antal">${done.length} av ${jurors.length} har stämplat</i>` : jurors.map((id) => `<i class="${done.includes(id) ? 'stamplat' : ''}" data-k="j:${esc(id)}" style="--c:${col(s, id)}">${D.teamName(s, id)}${longName(s, id) ? done.includes(id) ? ' är klara' : ' stämplar' : done.includes(id) ? ' har stämplat' : ' stämplar i mobilen'}</i>`).join('');
