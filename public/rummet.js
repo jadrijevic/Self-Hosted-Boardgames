@@ -2,7 +2,7 @@
 // Varje funktion tar hela läget och ger tillbaka HTML. Berättarens text står i rummet-repliker.js.
 import { face, medal, names, person as guest, voters } from './ansikten.js';
 import { esc } from './common.js';
-import { aloud, buzz, canSpeak, konfetti, onceAt, pall, ring } from './kit.js';
+import { aloud, buzz, canSpeak, grip, konfetti, onceAt, pall, ring } from './kit.js';
 import { anyLong, endButton, mute, wide } from './vy.js';
 import { KINDS, caption, line } from './rummet-repliker.js';
 import * as L from './ljud.js';
@@ -363,6 +363,7 @@ export function after(app, s, link) {
   latest = s;
   if (!bound.has(app)) {
     bound.add(app);
+    grip(app, '[data-dra]');
     let dragging = false;
     const at = (e) => {
       const box = app.querySelector('[data-dra]');

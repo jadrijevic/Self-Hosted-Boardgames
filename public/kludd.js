@@ -1,7 +1,7 @@
 // Vyerna för Kludd: ett kollegieblock på surfplattan, med staffli och tavelvägg, och en rityta i mobilen.
 // Varje funktion tar hela läget och ger tillbaka HTML. Bilderna är i kludd-bilder.js och texterna i kludd-repliker.js.
 import { esc } from './common.js';
-import { buzz, konfetti, onceAt, paint, pall, ring } from './kit.js';
+import { buzz, grip, konfetti, onceAt, paint, pall, ring } from './kit.js';
 import { anyLong, col, endButton, mute, wide } from './vy.js';
 import { face, faceUrl, inTeam, medal, names, person, tint, voters } from './ansikten.js';
 import { ASK, artist, artistFace, blotIcon, critic, describe, nameOf, piece, picture } from './kludd-bilder.js';
@@ -448,6 +448,7 @@ const trace = (app) => {
 function bind(app, link) {
   if (bound.has(app)) return;
   bound.add(app);
+  grip(app, '[data-pad]');
   let point = null; // fingrets senaste plats på skärmen
   const at = (x, y) => {
     const box = app.querySelector('[data-pad]');
