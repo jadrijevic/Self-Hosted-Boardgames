@@ -1,54 +1,23 @@
-// Vyerna för Låtlinjen: storbild, mobil och värd. Varje funktion tar hela läget och ger tillbaka HTML.
-// Storbilden visar lagens tidslinjer som kort med år. När svaret kommer virvlar trummorna, året vänds
-// fram och den nya låten glider in där den hör hemma, eller faller ur linjen där laget lade den.
+// Vyerna för Låtlinjen: skivorna på dansgolvet på surfplattan, och platserna, artisten och valet på mobilen. Varje
+// funktion tar hela läget och ger tillbaka HTML. Bilderna görs i latlinjen-bild.js, ljuden i latlinjen-ljud.js och
+// tiderna i svaret står i latlinjen-tider.js.
 import { esc } from './common.js';
-import { lag, col, fmt, clock, winners, endButton } from './vy.js';
-import * as SFX from './slutstation-ljud.js';
-import { tick as tickSound } from './ljud.js';
+import { buzz, konfetti, onceAt, ring } from './kit.js';
+import { face, faces, names, person } from './ansikten.js';
+import { anyLong, col, endButton, lag, longName, tall, team, wide, winners } from './vy.js';
+import { COIN, HEN, LOCK, NOTE, SIREN, cover, decadeName, decadeOf, floor, record, sky, world } from './latlinjen-bild.js';
+import { CHOICE_MS, DIGITS, LOST_MS, NEXT_AFTER_MS, RUSH_AFTER_MS, VERDICT_MS } from './latlinjen-tider.js';
+import * as L from './latlinjen-ljud.js';
 
-
-const DRUM_MS = 1600; // trumvirvel innan året syns
-const CARDS_MS = 2300; // korten rör sig
-const STAGGER_MS = 300; // lag för lag
-const NEXT_AFTER_MS = 6000; // samma som spelets NEXT_AFTER_MS
-
-// Färgen följer året, från 1950-talets rött till 2020-talets lila.
-const hue = (y) => (CUR?.foto ? Math.round(Math.max(0, Math.min(1, (y - 2010) / 17)) * 290) : Math.round(Math.max(0, Math.min(1, (y - 1950) / 76)) * 290));
-const ms = (at, now, plus = 0) => `${(at ?? now) + plus - now}ms`;
-const head = (g) => `Låt ${g.round + 1}`;
-// Klockan. Har laget bråttom blir den röd de sista sekunderna.
-const fast = (g) => (g.tempo ?? 'lugn') !== 'lugn';
-const crowd = (s) => (s.teams.length > 3 ? ' ll-crowd' : ''); // många lag: mindre foto på en stående surfplatta
-const ur = (g, now) => (fast(g) ? clock(g.endsAt, now).replace('"clockw"', '"clockw ll-fast"') : clock(g.endsAt, now));
-const count = (g, id) => g.lines[id]?.length ?? 0;
-
-const RULES = (g) => (g.foto ? PHOTO_RULES(g) : g.steal ? [
-  `${g.music ? 'En låt spelas.' : 'En låt står på skärmen.'} Laget i tur lägger den i sin tidslinje, och alla ser var.`,
-  `Rätt? Fortsätt med en låt till${g.tempo === 'hets' ? ' på kortare tid' : ''}, eller lås. Fel? Då försvinner allt ni inte har låst.`,
-  'Tror ni att det andra laget har fel? Lägg en pollett där låten hör hemma och sno den.',
-  `${g.music ? 'Rätt artist ger laget i tur en pollett.' : 'Varje lag har två polletter.'} Först till ${g.target} låtar vinner.`,
-] : RULES_ALL(g));
-const PHOTO_RULES = (g) => [
-  g.steal ? 'Ett foto ur familjens album visas. Laget i tur lägger det efter året det togs, och alla ser var.' : 'Ett foto ur familjens album visas. Lägg det efter året det togs, i er tidslinje på mobilen.',
-  ...(g.steal ? [`Rätt? Fortsätt med ett foto till${g.tempo === 'hets' ? ' på kortare tid' : ''}, eller lås. Fel? Då försvinner allt ni inte har låst.`] : []),
-  g.steal ? 'Tror ni att det andra laget har fel? Lägg en pollett där fotot hör hemma och sno det.' : `Hamnar det rätt stannar det kvar. Först till ${g.target} foton vinner.`,
-  g.steal ? `Rätt plats ger laget i tur en pollett. Först till ${g.target} foton vinner.` : 'Gissa var fotot togs också. Rätt ger en pollett, och tre polletter köper ett foto.',
-];
-const RULES_ALL = (g) => [
-  'En låt spelas i högtalaren. Lägg den där den hör hemma i er tidslinje på mobilen.',
-  `Hamnar den rätt stannar den kvar. Först till ${g.target} låtar vinner.`,
-  g.music ? 'Gissa artisten också. Rätt ger en pollett, och tre polletter köper en låt.' : 'Ingen högtalare är vald, så låten står på skärmen. Gissa året.',
-];
+export const css = true; // stilmallen ligger i latlinjen.css
 
 export function action(d) {
   switch (d.do) {
     case 'place': return { t: 'place', slot: Number(d.slot), team: d.team };
     case 'artist': return { t: 'artist', name: d.name, team: d.team };
     case 'buy': return { t: 'buy', on: d.on === '1', team: d.team };
-    case 'lock': return { t: 'lock', team: d.team };
-    case 'steal': return { t: 'steal', slot: Number(d.slot), team: d.team };
-    case 'pass': return { t: 'pass', team: d.team };
-    case 'more': case 'bank': return { t: d.do, team: d.team };
+    case 'steal': return { t: 'steal', ...(d.slot === undefined ? {} : { slot: Number(d.slot) }), team: d.team };
+    case 'lock': case 'hold': case 'pass': case 'more': case 'bank': case 'rush': return { t: d.do, team: d.team };
     case 'setSteal': return { t: 'setSteal', on: d.on === '1' };
     case 'setTempo': return { t: 'setTempo', tempo: d.tempo };
     case 'next': case 'replay': case 'skip': case 'endGame': return { t: d.do };
@@ -58,522 +27,700 @@ export function action(d) {
     default: return null;
   }
 }
-
-export function locked(s) {
-  return s.me?.role === 'team' && ['listen', 'steal'].includes(s.latlinjen?.step);
-}
-
-export function speech() {
-  return null; // låten spelar, så storbilden tiger
-}
-
-// ---- delar ----
-
-// Med fler än åtta kort i en linje står året kort (’87), så att det får plats i full storlek.
-const card = (c, cls = '', extra = '', short = false) => `<div class="ll-card${cls}" style="--h:${hue(c.year)}${extra}"><b>${short ? `’${String(c.year).slice(2)}` : c.year}</b></div>`;
-const tokens = (n) => (n ? `<span class="ll-tok" title="polletter">${n}</span>` : '');
-// Spelet som ritas just nu. Med familjens foton är skivan fotot och orden handlar om bilder (se ord nedan).
-let CUR = null;
-const vinyl = (spin, label = '?') => (CUR?.foto
-  ? `<div class="ll-photo${CUR.photo ? '' : ' empty'}" aria-hidden="true">${CUR.photo ? `<img src="/fotolinjen/${esc(CUR.photo)}.jpg" alt="">` : '<span>📷</span>'}</div>`
-  : `<div class="ll-vinyl${spin ? ' spin' : ''}" aria-hidden="true"><div class="ll-label">${esc(label)}</div></div>`);
-const eq = () => `<div class="ll-eq" aria-hidden="true">${Array.from({ length: 7 }, (_, k) => `<i style="--k:${k}"></i>`).join('')}</div>`;
-const between = (line, k) => {
-  if (!line.length) return 'Var som helst';
-  if (k === 0) return `Före ${line[0].year}`;
-  if (k === line.length) return `Efter ${line.at(-1).year}`;
-  return `Mellan ${line[k - 1].year} och ${line[k].year}`;
-};
-const songLine = (c) => (CUR?.foto ? esc(c.artist ?? 'Okänd plats') : `${esc(c.title)} · ${esc(c.artist)}`);
-
-// Lagens linjer under svaret: den nya låten med där laget lade den, och om det var rätt.
-function revealLine(g, id) {
-  const line = g.lines[id] ?? [];
-  const r = g.result?.[id];
-  const short = line.length + (r?.placed || r?.right ? 1 : 0) > 8;
-  const cards = line.map((c) => card(c, '', '', short));
-  if (r?.right) cards.splice(r.at, 0, card(g.song, ` ll-new ok${r.bought ? ' bought' : ''}`, ';--d:var(--dd)', short));
-  else if (r?.placed) cards.splice(r.slot, 0, card(g.song, ' ll-new miss', ';--d:var(--dd)', short));
-  return cards.join('');
-}
-
-function rows(s, g, now) {
-  const many = s.teams.length > 4 ? ' many' : '';
-  return `<div class="ll-rows${many}">${s.teams.map((t, k) => {
-    const p = g.picks[t.id];
-    const r = g.result?.[t.id];
-    // Statusen är ett tecken före antalet: klar medan lagen lyssnar, rätt eller fel när svaret kommer.
-    let mark = '';
-    let line;
-    if (g.step === 'reveal') {
-      line = revealLine(g, t.id);
-      mark = r?.right ? '✓' : '✕';
-    } else {
-      const l = g.lines[t.id] ?? [];
-      line = l.map((c) => card(c, '', '', l.length > 8)).join('');
-      if (g.step === 'listen' && p?.locked) mark = '✓';
-    }
-    const was = count(g, t.id);
-    const n = g.step === 'reveal' && r?.right ? `<span class="was">${was}/${g.target}</span><span class="now">${was + 1}/${g.target}</span>` : `${was}/${g.target}`;
-    const award = g.step === 'end' ? `<span class="ll-award">${esc(g.awards?.[t.id]?.text ?? '')}</span>` : '';
-    const dd = ms(g.revealAt, now, CARDS_MS + k * STAGGER_MS);
-    return `<div class="ll-row${g.step === 'reveal' && r ? (r.right ? ' ok' : r.placed ? ' miss' : '') : ''}${p?.locked && g.step === 'listen' ? ' done' : ''}" style="--c:${col(s, t.id)};--dd:${dd}">
-      <div class="ll-team">${lag(s, t.id)}</div>
-      <div class="ll-line">${line}</div>
-      <div class="ll-st">${mark ? `<span class="ll-mark">${mark}</span>` : ''}<b class="ll-n">${n}</b>${tokens(g.tokens[t.id])}</div>${award}
-    </div>`;
-  }).join('')}</div>`;
-}
-
-function stageButton(g, now) {
-  if (g.step === 'intro') return '<button class="stage-next ll-lok" data-stage="lok" style="--p:0ms">Starta</button>';
-  if (g.step !== 'reveal' || g.choice === 'pick') return ''; // laget väljer på mobilen
-  return `<button class="stage-next ll-lok" data-stage="lok" style="--p:${ms(g.revealAt, now, NEXT_AFTER_MS)}">${g.over ? 'Till slutet' : 'Nästa låt'}</button>`;
-}
-
-const after = (g, id) => count(g, id) + (g.result?.[id]?.right ? 1 : 0) - (g.result?.[id]?.lost ?? 0); // låtarna i linjen när svaret är inräknat
-// Lagen som vinner när spelet är slut: de som har nått målet och har flest.
-const reached = (s, g) => {
-  const top = Math.max(...s.teams.map((t) => after(g, t.id)));
-  return top < g.target ? [] : s.teams.filter((t) => after(g, t.id) === top);
-};
-// En i taget: ett lag har nått målet, men ett annat kan komma ikapp eller står lika.
-const finalText = (s, g) => (!g.final ? '' : g.final.lika ? `Lika! Nu gäller det att nå ${g.target}.` : `${lag(s, g.final.chans)} har en sista chans att komma ikapp.`);
-// Startkorten: varje lag har sitt eget.
-const firsts = (s, g) => s.teams.map((t) => ({ id: t.id, c: g.lines[t.id]?.[0] })).filter((x) => x.c);
-
-// ---- storbild ----
-
-function stage0(s, now) {
-  const g = s.latlinjen;
-  if (g.steal && ['listen', 'steal', 'reveal'].includes(g.step)) return turStage(s, g, now);
-  if (g.step === 'intro') {
-    const start = firsts(s, g);
-    return `<div class="ll${crowd(s)} ll-intro"><div class="ll-hero">${vinyl(true, '♪')}<div><div class="ll-big">Låtlinjen</div><p class="ll-sub">Vilket år kom låten?</p></div></div>
-      <ol class="ll-rules">${RULES(g).map((r) => `<li>${esc(r)}</li>`).join('')}</ol>
-      <div class="ll-first${start.length > 3 ? ' many' : ''}">${start.map(({ id, c }) => `<div class="ll-fteam" style="--c:${col(s, id)}">${card(c)}<span><b>${lag(s, id)}</b>${start.length > 3 ? '' : `<br>${songLine(c)}`}</span></div>`).join('')}</div>${g.nextSpot ? `<p class="ll-starts">${lag(s, g.nextSpot)} börjar.</p>` : ''}${stageButton(g, now)}</div>`;
-  }
-  if (g.step === 'end') {
-    return `<div class="ll${crowd(s)} ll-end"><div class="ll-winner">${winners(s, g.standings)}</div>${rows(s, g, now)}${confetti()}</div>`;
-  }
-  if (g.step === 'listen') {
-    const text = g.textOnly && g.song ? `<p class="ll-song">${esc(g.song.title)}</p><p class="ll-artist">${esc(g.song.artist)}</p>` : `<p class="ll-q">Vilket år kom den?</p>${g.music ? eq() : ''}`;
-    return `<div class="ll${crowd(s)} ll-listen"><div class="ll-top">${vinyl(!g.textOnly)}<div class="ll-now"><p class="ll-kicker">${head(g)}${g.textOnly && g.music ? ' · musiken hörs inte' : ''}</p>${text}</div>${ur(g, now)}</div>${rows(s, g, now)}</div>`;
-  }
-  // Svaret
-  const d = ms(g.revealAt, now, DRUM_MS);
-  const win = g.over ? reached(s, g) : [];
-  const who = win.length === 1 ? lag(s, win[0].id) : win.length === s.teams.length ? 'Alla lag' : `${win.length} lag`;
-  const over = win.length ? `<div class="ll-over" style="--d:${ms(g.revealAt, now, CARDS_MS + s.teams.length * STAGGER_MS + 600)}">${who} når ${g.target}!</div>` : '';
-  const top = `<div class="ll-top ll-ans" style="--d:${d}">${vinyl(true, '♪')}<div class="ll-yearbox"><span class="ll-qm">?</span><span class="ll-y">${g.song.year}</span></div>
-    <div class="ll-now ll-stack"><div class="ll-info"><p class="ll-song">${esc(g.song.title)}</p><p class="ll-artist">${esc(g.song.artist)}</p></div>${over}</div></div>`;
-  return `<div class="ll${crowd(s)} ll-reveal">${top}${rows(s, g, now)}${stageButton(g, now)}</div>`;
-}
-
-const confetti = () => `<span class="ll-conf" aria-hidden="true">${Array.from({ length: 36 }, (_, k) => `<i style="--k:${k};--x:${(k * 37) % 95}vw;--h:${(k * 47) % 290}"></i>`).join('')}</span>`;
-
 export function stageKey(key, s) {
   const g = s.latlinjen;
-  if (!g || ![' ', 'Enter', 'lok'].includes(key) || !['intro', 'reveal'].includes(g.step)) return null;
-  return { t: 'lok' };
+  return g && [' ', 'Enter', 'lok'].includes(key) && ['intro', 'reveal'].includes(g.step) ? { t: 'lok' } : null;
+}
+export const locked = (s) => s.me?.role === 'team' && ['listen', 'steal'].includes(s.latlinjen?.step);
+export const speech = () => null; // låten spelar, så storbilden tiger
+
+// ---------------- det som skärmarna delar ----------------
+// Med familjens foton är korten bilder: samma spel, andra ord. "Bild" är en-ord som "låt", så meningarna håller.
+const LAT = { name: 'Låtlinjen', en: 'låt', den: 'låten', er: 'låtar', erna: 'låtarna', En: 'Låt', Den: 'Låten', kom: 'kom', vem: 'Vem är det?', ratt: 'Rätt artist', ask: 'Vilket år kom låten?' };
+const BILD = { name: 'Fotolinjen', en: 'bild', den: 'bilden', er: 'bilder', erna: 'bilderna', En: 'Bild', Den: 'Bilden', kom: 'togs', vem: 'Var togs den?', ratt: 'Rätt plats', ask: 'Vilket år togs bilden?' };
+const o = (g) => (g.foto ? BILD : LAT);
+const many = (g, n) => `${n} ${n === 1 ? o(g).en : o(g).er}`;
+const upright = () => typeof innerWidth !== 'undefined' && innerHeight > innerWidth;
+const count = (g, id) => g.lines[id]?.length ?? 0;
+const tokens = (g, id) => g.tokens[id] ?? 0;
+const tally = (g, id) => count(g, id) + (g.result?.[id]?.right ? 1 : 0) - (g.result?.[id]?.lost ?? 0); // låtarna när svaret är inräknat
+const rivals = (s, g) => s.teams.filter((t) => t.id !== g.spot);
+// Ett långt lagnamn står utan "Lag", så att raden ryms: "Mormors gänget tar låten!".
+const brief = (s, id) => (longName(s, id) ? esc(team(s, id)?.name) : lag(s, id));
+const thief = (s, g) => s.teams.find((t) => g.result?.[t.id]?.stole);
+const loose = (g) => g.loose.length + (g.step === 'reveal' && g.result?.[g.spot]?.right ? 1 : 0);
+// Lagen som vinner när spelet är slut: de som har nått målet och har flest.
+const reached = (s, g) => { const top = Math.max(...s.teams.map((t) => tally(g, t.id))); return top < g.target ? [] : s.teams.filter((t) => tally(g, t.id) === top); };
+const between = (line, k) => (!line.length ? 'var som helst' : k === 0 ? `före ${line[0].year}` : k === line.length ? `efter ${line[k - 1].year}` : line[k - 1].year === line[k].year ? `${line[k].year}` : `mellan ${line[k - 1].year} och ${line[k].year}`);
+function freeGaps(s, g) {
+  const taken = new Set(s.teams.map((t) => g.picks[t.id]?.slot).filter(Number.isInteger));
+  return Array.from({ length: count(g, g.spot) + 1 }, (_, k) => k).filter((k) => !taken.has(k));
+}
+// Svaret har stått en stund: den som laddar om sidan då slipper vänta på siffrorna en gång till (.klar i stilmallen).
+const done = (g, now) => (g.step === 'reveal' && now - g.revealAt > NEXT_AFTER_MS ? ' klar' : '');
+
+// Ett skivomslag i årtiondets stil, med året i årtiondets bokstäver. Ett foto är sitt eget omslag.
+// Ett litet omslag visar årets två sista siffror i stället: ’87, och 87 på det allra minsta. size är sidan i --u.
+function disc(c, { size = 99, cls = '', k = '' } = {}) {
+  const dec = decadeOf(c.year);
+  const y = String(c.year);
+  return `<span class="ll-omslag d${dec} v${c.i % 3}${c.file ? ' foto' : ''}${size < 9 ? ' pytte' : size < 12 ? ' trangt' : ''}${cls}"${k ? ` data-k="${k}"` : ''}><img src="${c.file ? `/fotolinjen/${esc(c.file)}.jpg` : cover(dec, c.i % 3)}" alt="" draggable="false"><b>${size < 9 ? y.slice(2) : size < 12 ? `’${y.slice(2)}` : y}</b></span>`;
+}
+const songName = (g, c) => (g.foto ? esc(c.artist ?? 'Okänd plats') : esc(c.title));
+// Titeln utan det som står inom parentes, där det är ont om plats: I Wanna Dance with Somebody.
+const songShort = (g, c) => (g.foto ? songName(g, c) : esc(c.title.replace(/\s*\([^)]*\)\s*/g, ' ').trim() || c.title));
+// Vem som gjorde något: namnen på dem som sitter vid mobilen, om de har sagt vilka de är.
+const who = (s, by) => (by?.ids?.length ? esc(names(s, by.ids)) : by?.name === 'Värden' ? 'Värden' : 'Någon');
+// Ansiktena på dem som har röstat, och en not för den som inte har sagt vem hen är.
+function voters(s, by, max = 6) {
+  const list = [...by.flatMap((b) => b.ids).map((id) => person(s, id)).filter(Boolean).map((p) => `<i data-k="r:${esc(p.id)}">${face(p)}</i>`), ...by.filter((b) => !b.ids.length).map((_, i) => `<i data-k="r:nn${i}"><span class="ans nn">${NOTE}</span></i>`)];
+  const shown = list.length > max ? list.slice(0, max - 1) : list;
+  return `<span class="ll-roster" data-clip>${shown.join('')}${list.length > shown.length ? `<i class="fler" data-k="r:fler">+${list.length - shown.length}</i>` : ''}</span>`;
+}
+// Ett tal som byts när svaret har kommit: det gamla står kvar tills dess, så att det inte avslöjar något.
+const amount = (key, was, is) => (was === is ? `<b data-k="${key}">${is}</b>` : `<b class="ll-byt" data-k="${key}"><i class="bort">${was}</i><i class="ny">${is}</i></b>`);
+const coins = (n) => (n ? `<span class="ll-mynten" data-clip>${COIN.repeat(n)}</span>` : '');
+
+// Året som rullar fram en siffra i taget. Den tredje siffran säger vilket årtionde det är, och då byter allt stil.
+const STRIP = '0\n1\n2\n3\n4\n5\n6\n7\n8\n9\n0';
+function odometer(g, size) {
+  const y = String(g.song.year);
+  return `<div class="ll-ar" data-k="ar:${g.round}"${size ? ` style="--ar:calc(${size}*var(--u))"` : ''} data-bild data-clip><span class="ll-ar1" aria-hidden="true">${[0, 1, 2, 3].map((k) => `<i style="--d:${DIGITS[k]}ms"><u>${STRIP}</u><b>${k < 2 ? y[k] : ''}</b></i>`).join('')}</span><span class="ll-ar2 d${decadeOf(g.song.year)}">${y.slice(0, 3)}<i style="--d:${DIGITS[3]}ms"><u aria-hidden="true">${STRIP}</u><b>${y[3]}</b></i></span></div>`;
+}
+const theWorld = (g, up) => { const d = decadeOf(g.song.year); return `<div class="ll-varld d${d}" data-k="varld:${g.round}" data-clip aria-hidden="true"><img src="${world(d, up)}" alt=""></div>`; };
+const night = (up) => `<div class="ll-natt" data-k="natt" data-clip aria-hidden="true"><img src="${sky(up)}" alt=""><img src="${floor(0, up)}" alt=""><img class="takt" src="${floor(1, up)}" alt=""><img class="takt av" src="${floor(2, up)}" alt=""></div>`;
+
+// Hetsar någon laget just nu? Sirenen från lyssningen ska inte bli en höna när svaret kommer.
+const heckled = (g) => Boolean(g.rush) && (g.step !== 'reveal' || g.rush.at > g.revealAt);
+// En siren medan laget lägger, och en höna när laget inte bestämmer sig.
+function hurry(s, g) {
+  if (!heckled(g)) return '';
+  const hen = g.step === 'reveal';
+  const by = g.rush.by.ids.length ? who(s, g.rush.by) : g.rush.team === 'publik' ? 'Publiken' : lag(s, g.rush.team);
+  return `<div class="ll-hets ${hen ? 'hona' : 'siren'}" data-k="hets:${g.round}:${g.rush.n}:${hen ? 1 : 0}" data-over data-clip aria-hidden="true">${hen ? HEN : SIREN}<p><b>${hen ? 'Vågar ni inte?' : 'Skynda på!'}</b><span>${by} hetsar</span></p></div>`;
 }
 
-// Storbildens ljud, en gång per händelse. Det som hände för mer än några sekunder sedan spelas inte i efterhand.
-const heard = new Set();
-function once(key, at, now, play, within = 4000) {
-  if (heard.has(key)) return;
-  heard.add(key);
-  if (at != null && now - at > within) return;
-  play((plus = 0) => Math.max(0, ((at ?? now) + plus - now) / 1000));
-}
-// De sista fem sekunderna tickar när laget har bråttom. Slagen hörs bara om klockan fortfarande syns,
-// så ett lag som låser i tid tystar dem.
-let ticking = null;
-function countdown(g, now) {
-  if (!fast(g) || g.step === 'steal' || g.endsAt == null || g.endsAt === ticking || typeof document === 'undefined') return;
-  ticking = g.endsAt;
-  for (let k = 5; k >= 1; k--) {
-    const wait = g.endsAt - k * 1000 - now;
-    if (wait > 0) setTimeout(() => { if (document.querySelector(`[data-ends="${g.endsAt}"]`)) tickSound(0, k === 1); }, wait);
-  }
-}
-export function onStage(s, now = Date.now()) {
+// ---------------- surfplattan ----------------
+export function stage(s, now) {
   const g = s.latlinjen;
-  if (!g) return;
-  countdown(g, now);
-  if (g.step === 'intro') heard.clear();
-  if (g.step === 'listen') for (const [id, p] of Object.entries(g.picks)) if (p.locked) once(`lock:${g.round}:${id}`, p.at, now, (t) => SFX.clack(t()));
-  if (g.step === 'steal') {
-    once(`open:${g.round}`, g.stealAt, now, (t) => SFX.dingdong(t()));
-    for (const [id, p] of Object.entries(g.picks)) if (id !== g.spot && p.locked && Number.isInteger(p.slot)) once(`tok:${g.round}:${id}`, p.at, now, (t) => SFX.clack(t()));
-  }
-  if (g.step === 'reveal' && g.steal) {
-    // En i taget: trumvirvel, sedan rätt (klang), stöld (gnissel och klang) eller ingen (ett klack).
-    once(`drum:${g.round}`, g.revealAt, now, (t) => SFX.drumroll(t(), DRUM_MS / 1000 - 0.1));
-    const stole = s.teams.some((tm) => g.result?.[tm.id]?.stole);
-    once(`res:${g.round}`, g.revealAt, now, (t) => {
-      if (g.result?.[g.spot]?.right) SFX.chime(t(CARDS_MS));
-      else if (stole) { SFX.screech(t(CARDS_MS)); SFX.chime(t(CARDS_MS + 700)); } else SFX.clack(t(CARDS_MS));
-    }, 8000);
-    if (g.over) once(`over:${g.round}`, g.revealAt, now, (t) => SFX.fanfare(t(CARDS_MS + 1600)), 10000);
-  } else if (g.step === 'reveal') {
-    once(`drum:${g.round}`, g.revealAt, now, (t) => SFX.drumroll(t(), DRUM_MS / 1000 - 0.1));
-    s.teams.forEach((tm, k) => {
-      const r = g.result?.[tm.id];
-      if (!r) return;
-      once(`res:${g.round}:${tm.id}`, g.revealAt, now, (t) => (r.right ? SFX.chime(t(CARDS_MS + k * STAGGER_MS)) : r.placed ? SFX.clack(t(CARDS_MS + k * STAGGER_MS)) : null), 8000);
-    });
-    if (g.over) once(`over:${g.round}`, g.revealAt, now, (t) => SFX.fanfare(t(CARDS_MS + s.teams.length * STAGGER_MS + 600)), 10000);
-  }
-  if (g.step === 'end') once('end', null, now, (t) => SFX.fanfare(t()));
+  const up = upright();
+  const turns = g.steal && ['listen', 'steal', 'reveal'].includes(g.step);
+  const mid = g.step === 'intro' ? intro(s, g, up) : g.step === 'end' ? end(s, g, up) : turns ? turn(s, g, now, up) : together(s, g, now, up);
+  return `<div class="ll s-${g.step} ${g.steal ? 'tur' : 'alla'} n${s.teams.length}${slim(s, up) ? ' smal' : ''}${up ? ' upp' : ''}${anyLong(s) ? ' langa' : ''}${g.foto ? ' foto' : ''}${done(g, now)}">${night(up)}${g.step === 'reveal' ? theWorld(g, up) : ''}${mid}${hurry(s, g)}</div>`;
 }
 
-// ---- mobil ----
+// Skivan går upp som en sol bakom linjen, och kanten är klockan. Med foton hänger fotot där i stället.
+const clock = (g, now) => ring(g.endsAt, g.total ?? 60_000, now, 'll-tid');
+const sun = (g, now, size, cls = '') => (g.foto
+  ? `<div class="ll-kort${cls}" data-k="foto:${g.round}"${size ? ` style="--ph:calc(${size}*var(--u))"` : ''}>${g.photo ? `<img src="/fotolinjen/${esc(g.photo)}.jpg" alt="">` : ''}</div>${g.step === 'reveal' ? '' : clock(g, now)}`
+  : `<div class="ll-skiva${g.textOnly ? '' : ' snurrar'}" data-k="skiva" data-bred${size ? ` style="--sk:calc(${size}*var(--u))"` : ''}><img src="${record()}" alt="" draggable="false">${clock(g, now)}</div>`);
 
-function slots(g, line, p, team) {
-  const t = team ? ` data-team="${esc(team)}"` : '';
-  const out = [];
-  for (let k = 0; k <= line.length; k++) {
-    const on = p?.slot === k;
-    out.push(`<button class="ll-slot${on ? ' on' : ''}" data-do="place" data-slot="${k}"${t}>${on ? `<b>♪ Här lägger vi den</b><small>${between(line, k)}</small>` : between(line, k)}</button>`);
-    if (k < line.length) out.push(pcard(line[k]));
-  }
-  return out.join('');
+const RULES = (g) => (g.steal ? [
+  [`<span class="ll-tre"><em class="ll-okand">?</em></span>`, `Lägg ${o(g).den} där den hör hemma`],
+  [LOCK, 'Rätt? Ta en till, eller lås det ni har'],
+  [COIN, 'Fel? Då kan de andra sno den'],
+  [SIREN, 'Ni som väntar får hetsa'],
+] : [
+  [`<span class="ll-tre"><em class="ll-okand">?</em></span>`, `Lägg ${o(g).den} rätt i er linje`],
+  [NOTE, `Rätt? Då är ${o(g).den} er`],
+  ...(g.music || g.foto ? [[COIN, g.foto ? 'Vet ni var den togs? Då får ni en pollett' : 'Vet ni vem det är? Då får ni en pollett'], [`${COIN}${COIN}${COIN}`, `Tre polletter köper en ${o(g).en}`]] : []),
+]);
+function intro(s, g, up) {
+  const n = s.teams.length;
+  const size = up ? (n > 4 ? 9 : 13) : n > 4 ? 9 : n > 3 ? 12 : 16;
+  return `<section class="ll-start" data-k="intro"><h1 class="ll-neon">${o(g).name}</h1><p class="ll-mal" data-solo>${o(g).ask} Först till ${g.target} vinner.</p>
+    <ol class="ll-sa" data-solo>${RULES(g).map(([pic, text]) => `<li><span class="${pic.startsWith(COIN + COIN) ? 'tre' : ''}">${pic}</span><p>${esc(text)}</p></li>`).join('')}</ol>
+    <ol class="ll-borjan" data-solo style="--e:${size}">${s.teams.map((t) => `<li style="--c:${esc(t.color)}" class="${longName(s, t.id) ? 'langt' : ''}">${disc(g.lines[t.id][0], { size })}<p><b>${esc(t.name)}</b>${n > 2 ? '' : `<small>${songShort(g, g.lines[t.id][0])}</small>`}${n > 3 ? '' : faces(s, t.id, { max: 6 })}</p></li>`).join('')}</ol>
+    <button class="ll-knapp" data-stage="lok">${g.nextSpot ? `${brief(s, g.nextSpot)} börjar` : 'Starta'}</button></section>`;
 }
-const pcard = (c, cls = '') => `<div class="ll-pc${cls}" style="--h:${hue(c.year)}"><b>${c.year}</b><span>${songLine(c)}</span></div>`;
 
-function result(g, mine) {
-  const r = g.result?.[mine];
-  const c = g.song;
-  if (!r) return '';
-  const what = r.right
-    ? `<p class="ll-good">${r.bought ? 'Köpt!' : 'Rätt!'}</p><p class="txt">${esc(c.title)} kom ${c.year}${r.bought ? '. Det kostade tre polletter.' : ' och stannar i er linje.'}</p>`
-    : r.placed ? `<p class="ll-bad">Fel plats</p><p class="txt">${esc(c.title)} kom ${c.year}. Ni lade den ${between(g.lines[mine] ?? [], r.slot).toLowerCase()}.</p>`
-      : `<p class="ll-bad">Ingen plats vald</p><p class="txt">${esc(c.title)} kom ${c.year}.</p>`;
-  const art = (g.music || g.foto) && !g.textOnly ? (r.artist ? `<p class="txt">Rätt artist${r.token ? ': en pollett till' : ', men ni har redan fem polletter'}.</p>` : `<p class="txt">Det var ${esc(g.right)}.</p>`) : '';
-  return `${what}${art}`;
+// Med många lag är skyltarna låga: namnet, låtarna och polletterna på en rad.
+const slim = (s, up) => s.teams.length > (up ? 2 : 3);
+// Lagens neonskyltar: laget i tur lyser. Under namnet står låtarna, polletterna och vad laget gör just nu.
+function signs(s, g, up) {
+  const open = g.step === 'reveal';
+  const n = s.teams.length;
+  const low = slim(s, up);
+  return `<ol class="ll-skyltar" data-k="skyltar">${s.teams.map((t) => {
+    const p = g.picks[t.id] ?? {};
+    const r = g.result?.[t.id];
+    const spot = t.id === g.spot;
+    const mark = spot ? '' : g.step === 'steal' ? (Number.isInteger(p.slot) ? 'snor!' : !p.locked ? '<i class="ll-tanker"></i>' : !tokens(g, t.id) && p.pass ? 'pank' : 'pass') : g.step === 'listen' && p.phones ? `<span class="ll-smyg" data-clip>${Array.from({ length: Math.min(8, Math.max(p.phones, p.guesses)) }, (_, i) => `<i class="${i < p.guesses ? 'pa' : ''}"></i>`).join('')}</span>` : '';
+    return `<li data-k="l:${esc(t.id)}" style="--c:${esc(t.color)}" class="${spot ? 'tur' : ''}${longName(s, t.id) ? ' langt' : ''}${open && r?.stole ? ' tjuv' : ''}" data-solo><h3>${esc(t.name)}</h3>
+      <p class="ll-antal">${amount(`n:${g.round}:${open ? 1 : 0}`, count(g, t.id), open ? tally(g, t.id) : count(g, t.id))}<small>av ${g.target}</small></p>${low ? (tokens(g, t.id) ? `<span class="ll-mynten en">${COIN}<b>${tokens(g, t.id)}</b></span>` : '<span></span>') : coins(tokens(g, t.id))}
+      ${!low ? `<div class="ll-under">${mark ? `<em>${mark}</em>` : ''}${faces(s, t.id, { max: n === 2 ? 6 : 5 })}</div>` : mark ? `<div class="ll-under"><em>${mark}</em></div>` : ''}</li>`;
+  }).join('')}</ol>`;
 }
 
-function player0(s, now) {
+// Hur högt det är mellan skyltarna och linjen, i --u. Skyltarnas och nederkantens höjd står i stilmallen.
+function space(s, up, line) {
+  const n = s.teams.length;
+  const rows = Math.ceil(n / (up ? 2 : n === 4 ? 4 : 3));
+  return tall() - 2.4 - (!slim(s, up) ? 17 : rows * (up && anyLong(s) ? 9.6 : 8) + (rows - 1) * 1.8) - (n === 2 ? 0 : 2.6) - line - (up ? 24 : 13);
+}
+const clamp = (min, x, max) => r2(Math.max(min, Math.min(max, x)));
+const lines = (text, size, width) => Math.max(1, Math.ceil((text.length * size * 0.56) / width));
+
+// En i taget: linjen hos laget i tur står på golvet. Alla ser var laget vill lägga låten, och vem som tror vad.
+function turn(s, g, now, up) {
+  const open = g.step === 'reveal';
+  const p = g.picks[g.spot] ?? {};
+  const r = g.result?.[g.spot];
+  const q = Number.isInteger(p.slot) && !p.buy ? p.slot : open && r?.bought ? r.at : null; // platsen i linjen där låten ligger
+  const f = spots(count(g, g.spot) + (q == null && !(open && r && !r.right) ? 0 : 1), up);
+  const free = space(s, up, f.high);
+  return `${signs(s, g, up)}<section class="ll-mitt" data-k="mitt:${g.round}:${open ? 1 : 0}">${open ? answer(s, g, up, free) : question(s, g, now, up, free)}</section>${shelf(s, g, up, f, q)}<footer class="ll-fot" data-k="fot:${g.round}:${g.step}">${open ? foot(s, g, now) : hint(s, g)}</footer>`;
+}
+function question(s, g, now, up, free) {
+  const p = g.picks[g.spot] ?? {};
+  const spot = brief(s, g.spot);
+  const others = rivals(s, g);
+  const laid = Number.isInteger(p.slot); // annars hann ingen i laget rösta
+  const small = g.step === 'steal' ? `${others.length === 1 ? brief(s, others[0].id) : 'Ni andra'}, ${laid ? 'vad tror ni' : 'vet ni'}?` : g.final ? (g.final.lika ? 'Lika i topp' : `Sista chansen för ${spot}`) : g.loose.length ? `${many(g, g.loose.length)} på spel` : s.teams.length > 3 ? `Först till ${g.target}. ${spot} spelar` : `${spot} spelar`;
+  const big = p.locking ? `${who(s, p.locking.by)} ${p.buy ? 'köper' : 'låser'}` : g.step === 'steal' ? (laid ? 'Har de rätt?' : 'De hann inte!') : p.buy ? `Köper ${o(g).den}!` : p.held && !p.locked && now - p.held.at < 4000 ? `${who(s, p.held.by)}: Vänta!` : 'Var hamnar den?';
+  const song = g.textOnly && g.song ? `<p class="ll-latnamn"><b>${esc(g.song.title)}</b><span>${esc(g.song.artist)}</span></p>` : '';
+  // Skivan får stå med en fjärdedel bakom linjen, men ett foto ska synas helt.
+  const left = free - (up ? 21 : s.teams.length === 2 ? 0 : 13.5);
+  return `<div class="ll-fraga" data-solo><p>${small}</p><h2 class="${big.replace(/<[^>]*>/g, '').length > 19 ? 'lang' : ''}">${big}</h2></div>${sun(g, now, g.foto ? clamp(16, left - 2, up ? 58 : 46) : clamp(18, left + 6, up ? 52 : 46))}${song}`;
+}
+const hint = (s, g) => {
+  const others = rivals(s, g);
+  const text = g.step === 'steal' ? `${Number.isInteger(g.picks[g.spot]?.slot) ? 'Fel plats? Lägg en pollett på rätt' : 'Lägg en pollett på rätt plats'}, och ${o(g).den} är er.` : `${others.length === 1 ? brief(s, others[0].id) : 'De andra'} gissar i smyg på mobilen, och får hetsa.`;
+  return `<p class="ll-tips" data-solo>${g.step === 'steal' ? COIN : SIREN}<span>${text}</span></p>`;
+};
+
+// Skivornas platser: en rad på en liggande platta, och rader om högst fem eller sex på en stående. Måtten är i --u,
+// x från mitten och y från golvet. Skivorna glider dit de ska, så att linjen gör plats när laget väljer.
+const ROW = 8.2; // mellan raderna, där ansiktena står
+function spots(n, up) {
+  const W = wide();
+  const rows = up ? Math.max(1, Math.ceil(n / 6)) : 1;
+  const per = Math.max(1, Math.ceil(n / rows));
+  const gap = up ? 1.7 : n > 8 ? 1.4 : 2.2;
+  const size = Math.min([22, 13.6, 12.5][Math.min(rows, 3) - 1], (W - (up ? 7 : 12)) / per - gap);
+  const pitch = size + gap;
+  const step = size + ROW;
+  const most = Math.floor((W - (up ? 7 : 12) + gap) / pitch + 0.01);
+  // Platserna när raden har count skivor. Färre än n ligger mitt på golvet, på så få rader som får plats.
+  const grid = (count) => {
+    const deep = Math.min(rows, Math.max(1, Math.ceil(count / Math.min(6, most))));
+    const across = Math.max(1, rows > 1 ? Math.ceil(count / deep) : count);
+    const at = (i) => ({ x: ((i % across) - (across - 1) / 2) * pitch, y: (deep - 1 - Math.floor(i / across) + (rows - deep) / 2) * step });
+    // Luckan före skiva nummer i. Efter den sista skivan ligger den vid skivans högra kant.
+    const edge = (i) => (i < count ? { x: at(i).x - pitch / 2, y: at(i).y } : { x: at(count - 1).x + pitch / 2, y: at(count - 1).y });
+    return { at, edge };
+  };
+  return { size, pitch, rows, grid, high: rows * size + (rows - 1) * ROW };
+}
+const r2 = (n) => Math.round(n * 100) / 100;
+const xy = ({ x, y }) => `--x:${r2(x)};--y:${r2(y)}`;
+function shelf(s, g, up, f, q) {
+  const open = g.step === 'reveal';
+  const line = g.lines[g.spot] ?? [];
+  const p = g.picks[g.spot] ?? {};
+  const r = g.result?.[g.spot];
+  // Hade laget fel faller låten, och de olåsta skivorna med den. Resten glider ihop och gör plats där låten hör hemma.
+  const wrong = Boolean(open && r && !r.right);
+  const lost = (c) => Boolean(wrong && r.lost && g.loose.includes(c.i));
+  const kept = line.filter((c) => !lost(c));
+  const right = wrong ? (r.at === q ? q : homeGap(line, g.song.year, r.at)) : 0;
+  const hole = kept.filter((c) => line.indexOf(c) < right).length;
+  const before = f.grid(line.length + (q == null ? 0 : 1));
+  const after = f.grid(kept.length + 1);
+  const gap = (k) => (k === q ? before.at(k) : before.edge(k + (q != null && k > q ? 1 : 0)));
+  const home = wrong ? after.at(hole) : null;
+  const goal = ({ x, y }) => `;--x2:${r2(x)};--y2:${r2(y)}`;
+  const cards = line.map((c, i) => {
+    const k = kept.indexOf(c);
+    const to = wrong && k >= 0 ? goal(after.at(k < hole ? k : k + 1)) : '';
+    return `<div class="ll-plats${g.loose.includes(c.i) ? ' los' : ''}${lost(c) ? ' faller' : to ? ' glider' : ''}" data-k="c:${c.i}"${lost(c) ? ' data-clip' : ''} style="${xy(before.at(q != null && i >= q ? i + 1 : i))}${to};--n:${i % 5}">${disc(c, { size: f.size })}</div>`;
+  });
+  // Låten ligger som ett frågetecken tills svaret kommer. Då vänds den: den stannar, eller faller.
+  const song = q == null ? '' : `<div class="ll-plats ll-lat${open ? (r.right ? ' ratt' : ' fel') : ''}${p.locked ? ' last' : ''}" data-k="lat:${g.round}"${wrong ? ' data-clip' : ''} style="${xy(before.at(q))};--c:${col(s, g.spot)}"><em class="ll-okand">?</em>${open ? disc(g.song, { size: f.size, cls: ' vands' }) : ''}</div>`;
+  // Rösterna i laget står vid sin lucka, och ansiktet glider när någon ändrar sig. En tjuvs pollett står sist i samma lucka.
+  const a = up && f.rows > 1 ? 6.4 : 7.4;
+  const coins = rivals(s, g).filter((t) => Number.isInteger(g.picks[t.id]?.slot));
+  const votes = (g.steal ? (p.votes ?? []) : []).map(({ id, by }) => ({ id, list: by.flatMap((b) => (b.ids.length ? b.ids.map((x) => person(s, x)).filter(Boolean) : [null])) }));
+  const queue = (k) => {
+    const n = (votes.find((v) => v.id === k)?.list.length ?? 0) + (coins.some((t) => g.picks[t.id].slot === k) ? 1 : 0);
+    const step = n > 1 ? Math.min(a * 0.8, Math.max(2, (f.pitch - a) / (n - 1))) : 0;
+    return { n, x: (j) => gap(k).x + (j - (n - 1) / 2) * step, y: gap(k).y + f.size };
+  };
+  const small = votes.flatMap(({ id, list }) => list.map((x, j) => ({ key: x ? x.id : `nn${id}:${j}`, html: x ? face(x) : `<span class="ans nn">${NOTE}</span>`, x: queue(id).x(j), y: queue(id).y + 0.9, lead: id === p.slot })))
+    .map((v) => `<i class="ll-rost${v.lead ? ' ledar' : ''}" data-k="v:${esc(v.key)}" style="${xy(v)}">${v.html}</i>`).join('');
+  const bets = coins.map((t) => {
+    const win = Boolean(home && g.result[t.id]?.stole);
+    const at = queue(g.picks[t.id].slot);
+    return `<div class="ll-bud${open ? (win ? ' glider' : ' bort') : ''}" data-k="b:${esc(t.id)}" style="${xy({ x: at.x(at.n - 1), y: at.y - 3.4 })}${win ? goal({ x: home.x, y: home.y + f.size / 2 - 4 }) : ''};--c:${esc(t.color)}">${COIN}<b>${esc(t.name.slice(0, 1).toUpperCase())}</b></div>`;
+  }).join('');
+  // Platsen där låten hörde hemma. Snodde någon den landar den där först, och annars ligger den kvar som en skugga.
+  const stole = thief(s, g);
+  const place = home ? `<div class="ll-hemma" data-k="hemma:${g.round}" style="${xy(home)};--c:${stole ? esc(stole.color) : '#FFD166'}"><div class="${stole ? 'll-snodd' : 'll-hade'}"${stole ? ` data-clip style="${away(s, stole.id, home, f.size, up)}"` : ''}>${disc(g.song, { size: f.size })}</div></div>` : '';
+  return `<section class="ll-golv" data-k="golv" data-bred style="--e:${r2(f.size)};--hh:${r2(f.high)};--a:calc(${a}*var(--u))">${cards.join('')}${song}${place}${bets}${small ? `<div class="ll-rosterna${open ? ' klart' : ''}" data-k="roster:${g.round}" data-clip>${small}</div>` : ''}</section>`;
+}
+// Vägen från platsen i linjen till ett lags skylt, i --u. Skyltarna ligger i spalter: se .ll-skyltar i stilmallen.
+function away(s, id, from, size, up) {
+  const n = s.teams.length;
+  const k = s.teams.findIndex((t) => t.id === id);
+  const W = wide();
+  const cols = up || n === 2 ? 2 : n === 4 ? 4 : 3;
+  const x = n === 2 ? (k ? 1 : -1) * (W / 2 - 23) : ((k % cols) - (cols - 1) / 2) * ((W - 6) / cols);
+  return `--tx:${r2(x - from.x)};--ty:${r2(from.y + size / 2 + (up ? 32 : 23) + Math.floor(k / cols) * 9.8 - tall())}`;
+}
+const homeGap = (line, year, at) => { let k = at; while (k > 0 && line[k - 1].year === year) k -= 1; return k; };
+
+// Svaret: året, låten och domen.
+function answer(s, g, up, free) {
+  const r = g.result?.[g.spot];
+  const stole = thief(s, g);
+  const win = g.over ? reached(s, g) : [];
+  const got = r?.right ? team(s, g.spot) : stole;
+  const what = r?.right ? `${brief(s, g.spot)} ${r.bought ? 'köpte' : 'tar'} ${o(g).den}` : stole ? `${brief(s, stole.id)} snor ${o(g).den}` : 'Ingen fick den';
+  const tail = win.length && win.some((t) => t.id === got?.id) ? ' och vinner!' : win.length ? `. ${brief(s, win[0].id)} vinner!` : got ? '!' : '.';
+  const more = g.final ? (g.final.lika ? `Lika! Nu gäller det att nå ${g.target}.` : `${brief(s, g.final.chans)} får en sista chans.`) : r?.lost ? `${r.lost === 1 ? `Den olåsta ${o(g).den} är` : `${r.lost} olåsta ${o(g).er} är`} borta.` : '';
+  // Året tar det som blir kvar när låten och domen har fått sina rader.
+  const W = wide() - 16;
+  const verdict = `${what}${tail}`;
+  const long = verdict.length > (up ? 21 : 27);
+  const title = g.foto ? g.song.artist ?? '' : up ? `${g.song.title}, ${g.song.artist}` : g.song.title;
+  const text = lines(title, up ? 5.2 : title.length > 26 ? 5.4 : 6.4, W) * (up ? 6 : 6.6) + (up || g.foto ? 2.4 : 7.6) + lines(verdict, up ? (long ? 5.6 : 7.6) : long ? 5.8 : 7.4, W) * (long ? 6.2 : 8.2) + 6.6 + (more ? lines(more, 4.6, W) * 5.4 + 2.6 : 0);
+  const room = free + (s.teams.length === 2 && !up ? 15 : 0);
+  // Fotot står bredvid svaret på en liggande platta, och bredvid året på en stående.
+  const beside = g.foto && (!up || room - text < 44); // får inte fotot och året plats över varandra står de sida vid sida
+  const year = !g.foto ? clamp(12, room - text, up ? Math.min(31, (wide() - 6) / 3) : s.teams.length === 2 ? Math.min(27, (wide() - 88) / 3) : 27) : up ? (beside ? 14 : 16) : clamp(12, room - Math.max(text, 27), 27);
+  const height = g.foto ? clamp(16, up ? room - text - (beside ? 0 : 20) : room - year * 1.06 - 2.4, up && !beside ? 46 : up ? 29 : 34) : 0;
+  return `${g.foto ? sun(g, null, height, up && !beside ? ' over' : '') : ''}${odometer(g, year)}<div class="ll-svar" data-solo><p class="ll-latnamn"><b class="${(g.song.title ?? '').length > 26 ? 'lang' : ''}">${songName(g, g.song)}</b>${g.foto ? '' : `<span>${esc(g.song.artist)}</span>`}</p><h2 class="ll-dom${win.length ? ' vinst' : ''}${long ? ' lang' : ''}" style="--c:${got ? esc(got.color) : '#6B5A86'}">${verdict}</h2>${more ? `<p class="ll-mer">${more}</p>` : ''}</div>`;
+}
+// Vilka som hade hört rätt, i alla lag. Den som var ensam om det när laget hade fel får stå med namn.
+const knew = (g) => [...new Set(Object.values(g.knew?.teams ?? {}).flatMap((x) => x.ids))];
+function heard(s, g) {
+  const ids = knew(g).filter((id) => person(s, id));
+  const crowd = g.knew?.crowd?.n ?? 0;
+  if (!ids.length && !crowd) return '<span></span>';
+  const by = [...ids.map((id) => ({ ids: [id] }))];
+  const text = ids.length > 2 ? 'hade rätt' : `${[...(ids.length ? [esc(names(s, ids))] : []), ...(crowd ? ['publiken'] : [])].join(' och ')} hade rätt`;
+  return `<p class="ll-visste" data-k="visste:${g.round}" data-solo>${ids.length ? voters(s, by, g.choice === 'pick' ? 5 : 8) : ''}<span>${text[0].toUpperCase()}${text.slice(1)}</span></p>`;
+}
+const wishes = (g, what) => (g.wish?.votes ?? []).filter((v) => v.id === what).flatMap((v) => v.by);
+function foot(s, g, now) {
+  const n = loose(g);
+  const right = g.choice === 'pick'
+    ? `<div class="ll-val" data-k="val:${g.round}" data-solo style="--c:${col(s, g.spot)}">${g.endsAt ? ring(g.endsAt, g.total ?? 10_000, now, 'll-liten') : '<p>Vågar ni?</p>'}<span class="mer">En till${voters(s, wishes(g, 'more'), 3)}</span><span class="las">${LOCK}Lås ${n}${voters(s, wishes(g, 'bank'), 3)}</span></div>`
+    : `<button class="ll-knapp sen" data-k="nasta:${g.round}" data-stage="lok">${g.over ? 'Till slutet' : `Nästa ${o(g).en}`}</button>`;
+  return `${heard(s, g)}${right}`;
+}
+
+// Alla samtidigt: en rad för varje lag. När svaret kommer syns var varje lag lade låten, och sedan vänds den.
+function together(s, g, now, up) {
+  const open = g.step === 'reveal';
+  const n = s.teams.length;
+  const W = wide();
+  const placed = (t) => open && (g.result[t.id].right || g.result[t.id].placed);
+  const most = Math.max(3, ...s.teams.map((t) => count(g, t.id) + (placed(t) ? 1 : 0)));
+  // Överst står frågan och svaret, som behöver lika mycket plats i båda stegen, så att raderna inte flyttar sig.
+  const rest = (n > 4 ? 2 : 2.8) + (up ? (n > 4 ? 7.4 : 8.3) : 0); // det som inte är skivor i en rad
+  const high = (tall() - 18.2 - (up ? 31 : 28)) / n - rest;
+  const size = Math.max(5.8, Math.min(high, up ? 17 : 19, (W - (up ? 9 : n > 4 ? 64 : 55)) / most - 1.1));
+  const rows = s.teams.map((t, k) => {
+    const p = g.picks[t.id] ?? {};
+    const r = g.result?.[t.id];
+    const cells = (g.lines[t.id] ?? []).map((c) => `<span data-k="c:${c.i}">${disc(c, { size })}</span>`);
+    if (placed(t)) cells.splice(r.right && !r.placed ? r.at : r.slot ?? r.at, 0, `<span class="ll-lat ${r.right ? 'ratt' : 'fel'}" data-k="lat:${g.round}"${r.right ? '' : ' data-clip'} style="--k:${k}"><em class="ll-okand">${r.bought ? COIN : '?'}</em>${disc(g.song, { size: size, cls: ' vands' })}</span>`);
+    const win = open && g.over && reached(s, g).some((x) => x.id === t.id);
+    return `<li data-k="l:${esc(t.id)}" class="${open ? (r.right ? 'ratt' : 'fel') : p.locked ? 'last' : ''}${longName(s, t.id) ? ' langt' : ''}" style="--c:${esc(t.color)};--k:${k}"><div class="ll-lagrad" data-solo><h3>${esc(t.name)}</h3><p class="ll-antal">${amount(`n:${g.round}:${open ? 1 : 0}`, count(g, t.id), open ? tally(g, t.id) : count(g, t.id))}<small>av ${g.target}</small></p>${tokens(g, t.id) ? `<span class="ll-mynten en">${COIN}<b>${tokens(g, t.id)}</b></span>` : ''}<span class="ll-tecken">${open ? (r.right ? (win ? '🏆' : '✓') : '✕') : p.locked ? LOCK : ''}</span></div><div class="ll-rad" data-bred>${cells.join('')}</div></li>`;
+  }).join('');
+  const win = open && g.over ? reached(s, g) : [];
+  const left = tall() - 18.2 - n * (size + rest);
+  const name = `${g.foto ? '' : `${g.song?.title}, `}${g.song?.artist ?? ''}`;
+  const year = up ? clamp(11, (left - lines(name, 4.8, W - 14) * 5.6 - 4) / 1.06, win.length || g.foto ? 14 : Math.min(30, (W - 6) / 3)) : clamp(12, left - 3, 24);
+  const lead = open
+    ? `${g.foto ? sun(g) : ''}${odometer(g, year)}<p class="ll-latnamn" data-solo><b class="${(g.song.title ?? '').length > 26 ? 'lang' : ''}">${songName(g, g.song)}</b>${g.foto ? '' : `<span>${esc(g.song.artist)}</span>`}</p>${win.length ? `<h2 class="ll-dom vinst" data-solo>${win.length === 1 ? `${brief(s, win[0].id)} vinner!` : 'Flera lag når målet!'}</h2>` : ''}`
+    : `${sun(g, now)}<div class="ll-fraga" data-solo><p>${g.textOnly && g.music ? 'Musiken hörs inte' : `Först till ${g.target}`}</p><h2>${g.textOnly ? o(g).ask : 'Var hamnar den?'}</h2>${g.textOnly && g.song ? `<p class="ll-latnamn"><b class="${g.song.title.length > 26 ? 'lang' : ''}">${esc(g.song.title)}</b><span>${esc(g.song.artist)}</span></p>` : ''}</div>`;
+  return `<section class="ll-mitt${win.length ? ' med' : ''}" data-k="mitt:${g.round}:${open ? 1 : 0}">${lead}</section><ol class="ll-rader" data-k="rader" style="--e:${r2(size)}">${rows}</ol>${open ? `<footer class="ll-fot" data-k="fot:${g.round}">${heard(s, g)}<button class="ll-knapp sen" data-stage="lok">${g.over ? 'Till slutet' : `Nästa ${o(g).en}`}</button></footer>` : ''}`;
+}
+
+// ---------------- slutet ----------------
+// Rubriken, meningen efter namnet eller "Du", och samma sak kort till väggen på plattan.
+const SPECIAL = {
+  ensam: ['Lyssna på mig!', (g, n) => `hade rätt ${n === 1 ? 'en gång' : `${n} gånger`} när laget hade fel`, (g, n) => `ensam rätt ${n === 1 ? 'en gång' : `${n} gånger`}`],
+  tjuv: ['Låttjuven', (g, n) => `snodde ${many(g, n)}`, (g, n) => `snodde ${many(g, n)}`],
+  artist: ['Artistkoll', (g, n) => (g.foto ? `visste var ${n} bilder togs` : `kände igen ${n} artister`), (g, n) => `${n} ${g.foto ? 'platser' : 'artister'}`],
+  hets: ['Hetsaren', (g, n) => `hetsade ${n} gånger`, (g, n) => `hetsade ${n} gånger`],
+  mod: ['Vågade mest', (g, n) => `ville ta en till ${n} gånger`, (g, n) => `en till, ${n} gånger`],
+};
+const lover = (f, several) => decadeName(f.dec).replace('-talet', several ? '-talister' : '-talist');
+const badge = (f) => `<span class="ll-omslag d${decadeOf(f.dec)} v0 marke" data-clip data-bild><img src="${cover(decadeOf(f.dec), 0)}" alt=""><b>${decadeOf(f.dec)}</b></span>`;
+function ear(s, g) {
+  const b = g.ears?.best;
+  const ids = (b?.ids ?? []).filter((id) => person(s, id));
+  const n = ids.length;
+  if (!n) return '';
+  const title = g.foto ? (n > 1 ? 'Kvällens minnen' : 'Kvällens minne') : n > 1 ? 'Kvällens öron' : 'Kvällens öra';
+  const score = `${b.right} rätt av ${b.n}`;
+  const name = n > 6 ? `${esc(names(s, ids.slice(0, 1)))} och ${n - 1} till` : esc(names(s, ids));
+  if (n > 1) return `<li class="guld bred" data-k="ora"><span class="ll-pers rad">${ids.slice(0, 6).map((id) => face(person(s, id))).join('')}</span><p><b>${name}</b><span>${title}, <em>${score}</em></span></p></li>`;
+  return `<li class="guld" data-k="ora"><span class="ll-pers utan">${face(person(s, ids[0]))}</span><p><b class="${name.length > 9 ? 'lang' : ''}">${name}</b><span>${title}</span><small>${score}</small></p></li>`;
+}
+// Var och en på väggen: ansiktet framför en skiva från årtiondet hen kan bäst, och det hen utmärkte sig med.
+function wall(s, g, max, brief = false) {
+  const best = new Set(g.ears?.best?.ids ?? []);
+  const one = new Map((g.ears?.folk ?? []).filter((f) => !best.has(f.id)).map((f) => [f.id, { id: f.id, f }]));
+  for (const x of g.ears?.special ?? []) one.set(x.id, { ...one.get(x.id), id: x.id, x });
+  return [...one.values()].filter((e) => person(s, e.id)).sort((a, b) => Boolean(b.x) - Boolean(a.x)).slice(0, max).map((e) => {
+    const p = person(s, e.id);
+    const [title, long, short] = e.x ? SPECIAL[e.x.kind] : [g.foto ? 'Gott minne' : lover(e.f)];
+    const line = e.x ? (brief ? short : long)(g, e.x.n) : `${e.f.right} rätt`;
+    return `<li data-k="f:${esc(e.id)}" style="--c:${col(s, p.team)}"><span class="ll-pers${e.f && !g.foto ? '' : ' utan'}">${e.f && !g.foto ? badge(e.f) : ''}${face(p)}</span><p><b class="${p.name.length > 9 ? 'lang' : ''}">${esc(p.name)}</b><span>${esc(title)}</span><small>${esc(line)}</small></p></li>`;
+  }).join('');
+}
+function end(s, g, up) {
+  const top = g.standings.filter((r) => r.place === 1);
+  const champs = top.map((r) => `<span style="color:${col(s, r.team)}">${brief(s, r.team)}</span>`);
+  const title = champs.length > 1 ? `${champs.slice(0, -1).join(', ')} och ${champs[champs.length - 1]} delar segern!` : `${champs[0]} vinner!`;
+  const n = s.teams.length;
+  const line = g.lines[top[0].team] ?? [];
+  const size = Math.min(up ? 14 : 15, (wide() - 14) / Math.max(4, up ? Math.ceil(line.length / 2) : line.length) - 1.2);
+  const gold = ear(s, g);
+  const cells = !gold ? 0 : gold.includes('guld bred') ? 3 : 1; // en delad titel tar en hel rad
+  const people = wall(s, g, (n > 3 && !up ? 8 : 12) - Math.max(1, cells), true);
+  const crowd = people.split('<li ').length - 1 + cells; // hur många rutor det är på väggen
+  return `${konfetti('slut', s.teams.map((t) => t.color).concat('#FFD166', '#4DE8FF', '#FF5FA8'), 56)}<section class="ll-slut" data-k="slut"><h1 data-solo class="${top.length > 1 ? (title.replace(/<[^>]*>/g, '').length > 44 ? 'flera lang' : 'flera') : ''}">${title}</h1>
+    <div class="ll-vinnare" data-bred style="--e:${r2(size)};--c:${col(s, top[0].team)}">${line.map((c, i) => `<span style="--n:${i}">${disc(c, { size })}</span>`).join('')}</div>
+    ${crowd
+      ? `<ol class="ll-stall" data-solo>${g.standings.map((r) => `<li style="--c:${col(s, r.team)}" class="p${Math.min(3, r.place)}"><b>${esc(team(s, r.team)?.name)}</b><strong>${r.score}</strong></li>`).join('')}</ol><ol class="ll-folk${crowd > 9 || n > 3 ? ' manga' : ''}" data-solo>${gold}${people}</ol>`
+      : `<ol class="ll-pris" data-solo>${g.standings.map((r) => `<li style="--c:${col(s, r.team)}" class="p${Math.min(3, r.place)}"><strong>${r.score}</strong><p><b>${esc(team(s, r.team)?.name)}</b><span>${esc(g.awards[r.team].text)}</span></p></li>`).join('')}</ol>`}</section>`;
+}
+
+// ---------------- mobilen ----------------
+export function player(s, now) {
   const g = s.latlinjen;
   const mine = s.me.role === 'team' ? s.me.team : null;
-  const sub = g.step === 'intro' ? 'snart börjar det' : g.step === 'end' ? 'slut' : `${head(g)}${mine ? ` · ${count(g, mine)} av ${g.target} låtar` : ''}`;
-  const top = `<div class="phead ll-phead" style="--c:${mine ? col(s, mine) : '#1B2430'}"><b>${mine ? lag(s, mine) : 'Publik'}</b><span>Låtlinjen · ${sub}</span>${mine && g.tokens[mine] ? `<span class="ll-ptok">${tokens(g.tokens[mine])} ${g.tokens[mine] === 1 ? 'pollett' : 'polletter'}</span>` : ''}</div>`;
-  if (g.steal && ['listen', 'steal', 'reveal'].includes(g.step)) return turPlayer(s, g, now, mine, top);
-  if (g.step === 'intro') {
-    const start = firsts(s, g);
-    const own = start.find((x) => x.id === mine);
-    const others = start.filter((x) => x.id !== mine);
-    return `${top}<section class="card2"><p class="lbl">Vilket år kom låten?</p>${RULES(g).map((r) => `<p class="txt">${esc(r)}</p>`).join('')}${own ? `<p class="txt">Er startlåt:</p>${pcard(own.c)}` : ''}${others.map((x) => `<p class="txt">${lag(s, x.id)} börjar med ${songLine(x.c)}, ${x.c.year}.</p>`).join('')}${g.nextSpot ? `<p class="lbl">${g.nextSpot === mine ? 'Ni börjar.' : `${lag(s, g.nextSpot)} börjar.`}</p>` : ''}</section>`;
-  }
-  if (g.step === 'end') {
-    const aw = mine ? g.awards?.[mine]?.text : '';
-    return `${top}<section class="card2"><p class="lbl">${winners(s, g.standings)}</p>${aw ? `<p class="ll-good">${esc(aw)}</p>` : ''}</section>
-      ${mine ? `<section class="card2 ll-pline">${(g.lines[mine] ?? []).map((c) => pcard(c)).join('')}</section>` : board(s, g)}`;
-  }
-  const now2 = g.textOnly && g.song && g.step === 'listen' ? `<p class="ll-ptitle">${songLine(g.song)}</p><p class="txt">${g.music ? 'Låten hörs inte, så den står här.' : 'Vilket år kom den?'}</p>` : '';
-  if (g.step === 'listen') {
-    const nowCard = `<section class="card2 ll-pnow">${vinyl(!g.textOnly)}<p class="lbl">${head(g)}: var i linjen hamnar den?</p>${now2}${ur(g, now)}</section>`;
-    if (!mine) return `${top}${nowCard}${board(s, g)}`;
-    const p = g.picks[mine];
-    const line = g.lines[mine] ?? [];
-    const ready = Object.values(g.picks).filter((x) => x.locked).length;
-    if (p.locked) {
-      return `${top}${nowCard}<section class="card2"><p class="lbl">Låst</p><p class="txt">${p.buy ? 'Ni köper låten för tre polletter.' : `${between(line, p.slot)}.`}${p.artist ? ` Artist: ${esc(p.artist)}.` : ''}</p>
-        <p class="txt">${ready} av ${Object.keys(g.picks).length} lag är klara.</p></section>`;
-    }
-    const opts = g.options.length && !g.textOnly ? `<section class="card2"><p class="lbl">Vem är det? Rätt ger en pollett.</p><div class="ll-opts">${g.options.map((o) => `<button class="${p.artist === o ? 'on' : ''}" data-do="artist" data-name="${esc(o)}">${esc(o)}</button>`).join('')}</div></section>` : '';
-    const canBuy = (g.tokens[mine] ?? 0) >= g.buy;
-    const buy = canBuy ? `<button class="btn ghost ll-buy${p.buy ? ' on' : ''}" data-do="buy" data-on="${p.buy ? 0 : 1}">${p.buy ? 'Vi köper låten. Tryck för att placera själva' : 'Köp låten för tre polletter'}</button>` : '';
-    const can = Number.isInteger(p.slot) || p.buy;
-    return `${top}${nowCard}${p.buy ? '' : `<section class="card2 ll-pline"><p class="lbl">Tryck där den ska ligga</p>${slots(g, line, p)}</section>`}${opts}${buy}
-      <button class="go" data-do="lock"${can ? '' : ' disabled'}>${can ? 'Lås' : 'Välj en plats först'}</button>`;
-  }
-  // Svaret, i samma takt som storbilden: trumvirveln, året och sedan om laget hade rätt.
-  const d = ms(g.revealAt, now, DRUM_MS);
-  const later = ms(g.revealAt, now, CARDS_MS);
-  const songCard = `<section class="card2 ll-pnow ll-ans" style="--d:${d}"><p class="ll-pyear"><span class="ll-qm">?</span><span class="ll-y">${g.song.year}</span></p><p class="ll-ptitle">${songLine(g.song)}</p></section>`;
-  if (!mine) return `${top}${songCard}<div class="ll-later" style="--d:${later}">${board(s, g)}</div>`;
-  const r = g.result?.[mine];
-  const line = (g.lines[mine] ?? []).map((c) => pcard(c));
-  if (r?.right) line.splice(r.at, 0, pcard(g.song, ' ok'));
-  const win = g.over ? reached(s, g) : [];
-  return `${top}${songCard}<div class="ll-later" style="--d:${later}"><section class="card2">${result(g, mine)}${win.length ? `<p class="lbl">${win.length === 1 ? lag(s, win[0].id) : `${win.length} lag`} når ${g.target}!</p>` : ''}</section>
-    <section class="card2 ll-pline">${line.join('')}</section></div>`;
+  const open = g.step === 'reveal';
+  // En lång linje tar plats: då får fotot vara mindre.
+  const long = g.foto && (g.lines[g.steal ? g.spot : mine] ?? []).length > 5;
+  const mid = { intro: pintro, listen: plisten, steal: psteal, reveal: preveal, end: pend }[g.step](s, g, now, mine);
+  return `<div class="lm s-${g.step}${long ? ' lang' : ''}${done(g, now)}" style="--c:${mine ? col(s, mine) : '#8A6BD8'}">
+    <div class="lm-bak" data-k="bak" data-clip aria-hidden="true"><img src="${sky(true)}" alt=""><img src="${floor(0, true)}" alt=""></div>${open ? theWorld(g, true) : ''}
+    <header class="lm-topp" data-k="topp"><b class="${mine && longName(s, mine) ? 'langt' : ''}">${mine ? esc(team(s, mine)?.name) : 'Publik'}</b>${mine && g.step !== 'intro' ? `${coins(tokens(g, mine))}<span class="ll-antal">${amount(`n:${g.round}:${open ? 1 : 0}`, count(g, mine), open ? tally(g, mine) : count(g, mine))}<small>av ${g.target}</small></span>` : ''}</header>
+    ${mid}${hurry(s, g)}</div>`;
 }
 
-const board = (s, g) => `<div class="board">${s.teams.map((t) => `<div class="brow" style="--c:${col(s, t.id)}">${lag(s, t.id)} <b>${fmt(after(g, t.id))} av ${g.target}</b></div>`).join('')}</div>`;
+const shelfRow = (list, { lost = [], extra = null } = {}) => { const n = list.length + (extra ? 1 : 0); const cells = list.map((c) => `<span class="${lost.includes(c.i) ? 'los' : ''}" data-k="h:${c.i}">${disc(c)}</span>`); if (extra) cells.splice(extra.at, 0, `<span class="ny" data-k="h:ny">${disc(extra.c)}</span>`); return `<div class="lm-hylla${n > 10 ? ' full' : ''}">${cells.join('')}</div>`; };
 
-// ---- värd ----
+function pintro(s, g, now, mine) {
+  return `<h1 class="ll-neon${g.foto ? ' foto' : ''}">${o(g).name}</h1><p class="lm-text">${o(g).ask} Först till ${g.target} vinner.</p>
+    ${mine ? `<section class="lm-ruta lm-start" data-k="start">${disc(g.lines[mine][0])}<p><small>Er första ${o(g).en}</small><b>${songName(g, g.lines[mine][0])}</b>${g.foto ? '' : `<span>${esc(g.lines[mine][0].artist)}</span>`}</p></section>` : ''}
+    <ol class="lm-sa">${RULES(g).map(([pic, text]) => `<li><span class="${pic.startsWith(COIN + COIN) ? 'tre' : ''}">${pic}</span><p>${esc(text)}</p></li>`).join('')}</ol>
+    <p class="lm-text">${mine ? 'Alla i laget röstar på sin mobil. Flest röster gäller.' : g.steal ? 'Du gissar med i smyg, och får hetsa laget som spelar.' : 'Du tittar på.'}</p>${g.nextSpot ? `<p class="lm-borjar">${g.nextSpot === mine ? 'Ni börjar!' : `${lag(s, g.nextSpot)} börjar`}</p>` : ''}`;
+}
 
-function admin0(s, now, armed) {
+// Frågan överst, med skivan som klocka. Ett foto får hela bredden, och klockan står för sig. Hörs låten inte står den här.
+function ask(g, now, title, text = '') {
+  const says = `<div><h2>${title}</h2>${text ? `<p>${text}</p>` : ''}</div>`;
+  if (g.foto) return `<section class="lm-fraga" data-k="fraga:${g.round}"><div class="lm-klocka" data-k="klocka">${clock(g, now)}</div>${says}</section>${photo(g)}`;
+  return `<section class="lm-fraga" data-k="fraga:${g.round}"><div class="ll-skiva${g.textOnly ? '' : ' snurrar'}" data-k="skiva" data-bred><img src="${record()}" alt="">${clock(g, now)}</div>${says}</section>${g.textOnly && g.song ? `<p class="ll-latnamn" data-k="namn"><b>${esc(g.song.title)}</b><span>${esc(g.song.artist)}</span></p>` : ''}`;
+}
+const photo = (g) => (g.photo ? `<div class="ll-kort" data-k="foto:${g.round}"><img src="/fotolinjen/${esc(g.photo)}.jpg" alt=""></div>` : '');
+
+// Namnen under en lucka: alla om de ryms, annars den första och hur många till.
+function fewer(s, ids) {
+  const all = names(s, ids);
+  return all.length < 18 || ids.length < 2 ? all : `${names(s, ids.slice(0, 1))} +${ids.length - 1}`;
+}
+// Luckorna i en linje. Varje knapp visar skivan före och skivan efter, och ansiktena på dem i laget som tror på den.
+function gaps(s, g, line, { votes = [], mine = null, lead = null, flags = {}, open = () => true, team: t = '' }) {
+  return `<div class="lm-luckor" data-k="luckor:${g.round}">${Array.from({ length: line.length + 1 }, (_, k) => {
+    const by = votes.find((v) => v.id === k)?.by ?? [];
+    const can = open(k);
+    const label = fewer(s, by.flatMap((b) => b.ids));
+    const inner = `<span>${k ? disc(line[k - 1]) : `<em>${line.length ? 'Före' : 'Här'}</em>`}</span><span class="mitt">${by.length ? voters(s, by, 3) : flags[k] ?? `<i class="pil" aria-hidden="true"></i>`}</span><span>${k < line.length ? disc(line[k]) : `<em>${line.length ? 'Efter' : ''}</em>`}</span>${label ? `<small>${esc(label)}</small>` : ''}`;
+    return can ? `<button class="lm-lucka${k === lead ? ' ledar' : ''}${k === mine ? ' min' : ''}" data-k="g:${k}" data-do="place" data-slot="${k}"${t ? ` data-team="${esc(t)}"` : ''}>${inner}</button>` : `<div class="lm-lucka tagen" data-k="g:${k}">${inner}</div>`;
+  }).join('')}</div>`;
+}
+const quiz = (s, g, p, title) => (g.options.length && !g.textOnly ? `<section class="lm-vem" data-k="vem:${g.round}"><h3>${o(g).vem} <small>${title}</small></h3><div>${g.options.map((name) => { const by = (p.names ?? []).find((v) => v.id === name)?.by ?? []; return `<button class="${p.artist === name ? 'ledar' : ''}${p.mine?.artist === name ? ' min' : ''}" data-k="a:${esc(name)}" data-do="artist" data-name="${esc(name)}"><b class="${name.length > 18 ? 'lang' : ''}">${esc(name)}</b>${by.length ? voters(s, by, 4) : ''}</button>`; }).join('')}</div></section>` : '');
+
+// Låsknappen. Tror alla lika låses det genast. Annars har de andra tre sekunder på sig att säga vänta.
+function lockBar(s, g, p, line) {
+  if (p.locking) return `<div class="lm-fot lm-laser" data-k="laser:${p.locking.until}"><p>${who(s, p.locking.by)} ${p.buy ? `köper ${o(g).den}` : `låser ${between(line, p.slot)}`}</p><button class="lm-stor vanta" data-do="hold"><b>Vänta!</b></button><i></i></div>`;
+  const top = (p.votes ?? []).find((v) => v.id === p.slot)?.by.length ?? 0;
+  const all = (p.votes ?? []).reduce((n, v) => n + v.by.length, 0);
+  const can = Number.isInteger(p.slot) || p.buy;
+  const agree = p.phones < 2 || p.buy || (top === all && all >= p.phones);
+  const text = p.buy ? `Köp ${o(g).den}` : agree ? 'Lås' : 'Lås ändå';
+  const sub = !can ? '' : p.buy ? 'tre polletter' : p.phones < 2 || agree ? between(line, p.slot) : top < all ? `${top} av ${all} tror ${between(line, p.slot)}` : `${all} av ${p.phones} har röstat`;
+  const held = p.held && !p.locking ? `<p class="lm-vanta" data-k="vantade:${p.held.at}">${who(s, p.held.by)}: Vänta!</p>` : '';
+  return `<div class="lm-fot" data-k="fot">${held}<button class="lm-stor" data-do="lock"${can ? '' : ' disabled'}>${can ? `${LOCK}<b>${text}</b><small>${sub}</small>` : `<b>Tryck där ${o(g).den} hör hemma</b>`}</button></div>`;
+}
+const buyButton = (g, mine, p) => (tokens(g, mine) >= g.buy ? `<button class="lm-liten${p.buy ? ' pa' : ''}" data-do="buy" data-on="${p.buy ? 0 : 1}">${COIN}<span>${p.buy ? 'Ångra köpet' : `Köp ${o(g).den} för tre polletter`}</span></button>` : '');
+
+// Hetsa: knappen tänds när laget har hört låten en stund, och slocknar när de redan har bråttom (RUSH i game.js).
+function rushBar(g, now, mine) {
+  const key = mine ?? 'publik';
+  const hen = g.step === 'reveal';
+  if (g.rushed.includes(key)) return `<div class="lm-fot tunn" data-k="hetsat"><p>${mine ? 'Ni' : 'Publiken'} har hetsat i den här turen.</p></div>`;
+  const from = hen ? CHOICE_MS - (now - g.revealAt) : RUSH_AFTER_MS - (now - g.at);
+  const to = g.endsAt ? g.endsAt - now - (hen ? 4_000 : 8_000) : null;
+  return `<div class="lm-fot" data-fix="hetsa:${g.round}:${g.endsAt}:${hen}"><button class="lm-stor hetsa" data-do="rush" style="--in:${Math.max(0, Math.round(from))}ms${to == null ? '' : `;--ut:${Math.max(0, Math.round(to))}ms`}">${hen ? HEN : SIREN}<b>${hen ? 'Vågar ni inte?' : 'Hetsa dem!'}</b><small>${hen && !g.endsAt ? 'De får tio sekunder' : 'De får halva tiden'}</small></button></div>`;
+}
+
+function plisten(s, g, now, mine) {
+  const p = mine ? g.picks[mine] : null;
+  if (!g.steal) return mine ? pown(s, g, now, mine, p) : `${ask(g, now, 'Var hamnar den?', 'Alla lag lägger den i sin egen linje.')}${boards(s, g)}`;
+  const line = g.lines[g.spot] ?? [];
+  if (mine === g.spot) return pown(s, g, now, mine, p, true);
+  // Lagen som väntar och publiken gissar i smyg på samma linje.
+  const spot = g.picks[g.spot] ?? {};
+  const own = mine ? p.mine?.slot ?? null : g.crowd.mine;
+  const flags = Number.isInteger(spot.slot) ? { [spot.slot]: `<i class="flagga" style="--c:${col(s, g.spot)}">${NOTE}</i>` } : {};
+  const votes = mine ? p.votes ?? [] : own == null ? [] : [{ id: own, by: [{ ids: [], name: '' }] }];
+  return `${ask(g, now, `${brief(s, g.spot)} spelar`, `${mine ? 'Gissa i smyg: var hör' : 'Gissa du också: var hör'} ${o(g).den} hemma?`)}${gaps(s, g, line, { votes, mine: own, lead: mine ? p.guess : own, flags })}
+    ${mine && p.quiz ? quiz(s, g, p, 'Rätt ger en ny pollett') : ''}${rushBar(g, now, mine)}`;
+}
+// Laget lägger låten i sin egen linje.
+function pown(s, g, now, mine, p, turnNow = false) {
+  const line = g.lines[mine] ?? [];
+  if (p.locked) {
+    const ready = Object.values(g.picks).filter((x) => x.locked).length;
+    return `${ask(g, now, 'Låst!', p.buy ? `Ni köper ${o(g).den}.` : `Ni lade den ${between(line, p.slot)}.`)}<p class="lm-text">${ready} av ${s.teams.length} lag är klara.</p>${shelfRow(line)}`;
+  }
+  const title = turnNow ? 'Er tur!' : 'Var hamnar den?';
+  const text = p.phones > 1 ? 'Rösta på var den hör hemma.' : `Tryck där ${o(g).den} hör hemma.`;
+  return `${ask(g, now, title, p.buy ? `Ni köper ${o(g).den} för tre polletter.` : text)}${p.buy ? shelfRow(line) : gaps(s, g, line, { votes: p.votes ?? [], mine: p.mine?.slot ?? null, lead: p.slot })}
+    ${quiz(s, g, p, 'Rätt ger en pollett')}${buyButton(g, mine, p)}${lockBar(s, g, p, line)}`;
+}
+
+function psteal(s, g, now, mine) {
+  const line = g.lines[g.spot] ?? [];
+  const spot = g.picks[g.spot] ?? {};
+  const p = mine ? g.picks[mine] : null;
+  const flag = (id) => `<i class="flagga" style="--c:${col(s, id)}">${id === g.spot ? NOTE : COIN}</i>`;
+  const flags = Object.fromEntries(s.teams.filter((t) => Number.isInteger(g.picks[t.id]?.slot) && !(t.id === g.spot && spot.buy)).map((t) => [g.picks[t.id].slot, flag(t.id)]));
+  const laid = Number.isInteger(spot.slot);
+  const where = laid ? `De lade den ${between(line, spot.slot)}.` : `De lade inte ${o(g).den} någonstans.`;
+  const head = laid ? `Har ${brief(s, g.spot)} rätt?` : `${brief(s, g.spot)} hann inte`;
+  const map = (more = {}) => gaps(s, g, line, { flags, open: () => false, ...more });
+  if (!mine) return `${ask(g, now, head, where)}${map()}`;
+  if (mine === g.spot) return `${ask(g, now, 'Snor de den?', 'De andra får utmana er.')}${quiz(s, g, p, 'Rätt ger en pollett')}${map()}`;
+  if (p.locked) return `${ask(g, now, Number.isInteger(p.slot) ? 'Er pollett ligger!' : tokens(g, mine) ? 'Ni står över' : 'Ni har ingen pollett', Number.isInteger(p.slot) ? `Ni tror ${between(line, p.slot)}.` : where)}${p.quiz ? quiz(s, g, p, 'Rätt ger en ny pollett') : ''}${map()}`;
+  const free = freeGaps(s, g);
+  const can = free.includes(p.guess);
+  // Tror bara några i laget på en annan plats står det vilka: de andra får avgöra om de litar på dem.
+  const count = (list) => list.reduce((n, v) => n + v.by.length, 0);
+  const by = (p.votes ?? []).filter((v) => v.id === p.guess);
+  const ids = by.flatMap((v) => v.by).flatMap((b) => b.ids);
+  const said = can ? `${count(by) === count(p.votes) ? 'Ni gissade' : ids.length ? `${esc(fewer(s, ids))} tror` : 'Någon tror'} ${between(line, p.guess)}.` : p.votes?.length ? 'Ni gissade likadant som de.' : where;
+  const steal = wishesOf(p, 'steal');
+  const pass = wishesOf(p, 'pass');
+  return `${ask(g, now, head, said)}${gaps(s, g, line, { votes: p.votes ?? [], mine: p.mine?.slot ?? null, lead: can ? p.guess : null, flags, open: (k) => free.includes(k) })}
+    ${p.quiz ? quiz(s, g, p, 'Rätt ger en ny pollett') : ''}<div class="lm-fot tva" data-k="sno"><button class="lm-stor sno${p.mine?.want === 'steal' ? ' min' : ''}" data-do="steal"${can ? '' : ' disabled'}>${COIN}<b>Sno den</b><small>${can ? 'kostar en pollett' : 'välj plats först'}</small>${steal.length ? voters(s, steal, 4) : ''}</button><button class="lm-stor latt${p.mine?.want === 'pass' ? ' min' : ''}" data-do="pass"><b>${laid ? 'De har rätt' : 'Vi vet inte'}</b><small>stå över</small>${pass.length ? voters(s, pass, 4) : ''}</button></div>`;
+}
+const wishesOf = (p, what) => (p.wants ?? []).find((v) => v.id === what)?.by ?? [];
+
+// Domen på mobilen: rubriken, en rad till, och om det gick bra för det egna laget.
+function ruling(s, g, mine) {
+  const { den } = o(g);
+  const r = mine ? g.result?.[mine] : null;
+  const spot = g.result?.[g.spot];
+  const stole = thief(s, g);
+  const theft = stole ? `${lag(s, stole.id)} snodde den` : '';
+  if (r && (!g.steal || mine === g.spot)) {
+    const head = r.bought ? 'Köpt!' : r.right ? 'Rätt!' : r.placed ? 'Fel plats' : 'Ingen plats vald';
+    if (r.right) return { good: true, head, text: '' };
+    if (!g.steal) return { head, text: r.placed ? `Ni lade den ${between(g.lines[mine] ?? [], r.slot)}.` : '' };
+    const gone = r.lost === 1 ? `Den olåsta ${den} är borta.` : r.lost ? `${r.lost} olåsta är borta.` : '';
+    return { head, text: [theft && `${theft}.`, gone].filter(Boolean).join(' ') || 'Ni förlorade inget.' };
+  }
+  if (r?.stole) return { good: true, head: `Ni snodde ${den}!`, text: `${lag(s, g.spot)} lade den fel.` };
+  const theirs = spot?.right ? `${lag(s, g.spot)} ${spot.bought ? `köpte ${den}` : 'hade rätt'}` : '';
+  if (r?.challenged) return { head: 'Polletten låg fel', text: theirs ? `${theirs}.` : '' };
+  return { head: g.steal ? theirs || theft || 'Ingen fick den' : 'Svaret', text: '' };
+}
+
+// Svaret, i samma takt som surfplattan: siffrorna, årtiondet, domen och sedan valet.
+function preveal(s, g, now, mine) {
+  const r = mine ? g.result?.[mine] : null;
+  const isSpot = mine === g.spot;
+  const line = mine ? g.lines[mine] ?? [] : [];
+  const win = g.over ? reached(s, g) : [];
+  const guessed = !mine && g.steal && g.crowd.mine != null; // en i publiken som gissade med
+  const { good = guessed && g.crowd.right, head, text } = ruling(s, g, mine);
+  const art = r && (g.music || g.foto) && !g.textOnly && (!g.steal || r.quiz) ? (r.artist ? `<p class="lm-artist ratt">${COIN}<span>${o(g).ratt}${r.token ? ': en pollett till' : ', men ni har redan fem'}</span></p>` : g.foto ? '' : `<p class="lm-artist"><span>Det var ${esc(g.right)}.</span></p>`) : '';
+  const ids = mine ? (g.knew?.teams?.[mine]?.ids ?? []).filter((id) => person(s, id)) : [];
+  const own = mine ? g.picks[mine]?.votes ?? [] : [];
+  const phones = own.reduce((n, v) => n + v.by.length, 0);
+  // Mot sitt eget lag: då syns det vem de borde ha lyssnat på.
+  const lone = ids.length && phones > 1 && !r.right && (isSpot || !g.steal);
+  const k = g.knew?.teams?.[mine];
+  const heardIt = k?.n > 1 && k.n === k.of ? 'Alla hade rätt!' : `${esc(names(s, ids))} hade rätt${lone ? `. Lyssna på ${ids.length === 1 ? esc(names(s, ids)) : 'dem'} nästa gång!` : ''}`;
+  const ear = ids.length && phones > 1 ? `<p class="lm-visste">${voters(s, ids.map((id) => ({ ids: [id] })), 6)}<span>${heardIt}</span></p>` : '';
+  const crowd = guessed ? `<p class="lm-visste"><span>${g.crowd.right ? 'Du gissade rätt!' : `Du gissade ${between(g.lines[g.spot] ?? [], g.crowd.mine)}.`}</span></p>` : '';
+  const over = win.length ? `<p class="lm-stort">${win.length === 1 ? lag(s, win[0].id) : `${win.length} lag`} ${win.length === 1 ? 'vinner' : 'når målet'}!</p>` : g.final ? `<p class="lm-stort">${g.final.lika ? `Lika! Nu gäller det att nå ${g.target}.` : g.final.chans === mine ? 'Ni får en sista chans!' : `${lag(s, g.final.chans)} får en sista chans.`}</p>` : '';
+  const lost = r?.lost ? g.loose : [];
+  return `<section class="lm-ar" data-k="ar:${g.round}">${g.foto ? photo(g) : ''}${odometer(g)}<p class="ll-latnamn"><b class="${(g.song.title ?? '').length > 26 ? 'lang' : ''}">${songName(g, g.song)}</b>${g.foto ? '' : `<span>${esc(g.song.artist)}</span>`}</p></section>
+    <div class="lm-sen" data-k="sen:${g.round}"><section class="lm-ruta lm-dom${good ? ' ratt' : ''}"><h2>${head}</h2>${text ? `<p>${text}</p>` : ''}${ear}${crowd}${art}${over}</section>
+    ${mine ? `<section class="lm-ruta" data-k="linje"><h3>Er linje</h3>${shelfRow(line.filter((c) => !lost.includes(c.i)), { lost: isSpot ? g.loose : [], extra: r.right ? { at: r.at, c: g.song } : null })}</section>` : boards(s, g)}</div>${pchoice(s, g, now, mine, isSpot)}`;
+}
+// Valet efter ett rätt svar. Det ligger längst ner, så att knapparna syns utan att bläddra.
+function pchoice(s, g, now, mine, isSpot) {
+  if (g.choice !== 'pick') return '';
+  const n = loose(g);
+  const tick = g.endsAt ? ring(g.endsAt, g.total ?? 10_000, now, 'll-liten') : '';
+  if (!isSpot) return `<section class="lm-ruta lm-vantar lm-val" data-k="vantar">${tick}<p>${lag(s, g.spot)} väljer: ta en till, eller låsa ${many(g, n)}?</p></section>${rushBar(g, now, mine)}`;
+  const more = wishes(g, 'more');
+  const bank = wishes(g, 'bank');
+  const risk = n === 1 ? `Har ni fel på nästa är den här ${o(g).den} borta.` : `Har ni fel på nästa är alla ${n} olåsta borta.`;
+  return `<div class="lm-fot tva lm-val" data-k="valj:${g.round}"><div class="lm-varfor">${tick}<p><b>${g.wish?.split ? 'Ni står lika. Enas!' : 'Vågar ni ta en till?'}</b>${risk}</p></div>
+    <button class="lm-stor mer${g.wish?.mine === 'more' ? ' min' : ''}" data-do="more"><b>En till</b><small>${g.tempo === 'lugn' ? 'allt eller inget' : `på ${g.moreMs / 1000} sekunder`}</small>${more.length ? voters(s, more, 4) : ''}</button>
+    <button class="lm-stor bank${g.wish?.mine === 'bank' ? ' min' : ''}" data-do="bank">${LOCK}<b>Lås ${n}</b><small>${n === 1 ? 'säker för alltid' : 'säkra för alltid'}</small>${bank.length ? voters(s, bank, 4) : ''}</button></div>`;
+}
+const boards = (s, g) => `<ol class="lm-stall" data-k="stall">${s.teams.map((t) => `<li style="--c:${esc(t.color)}"><b>${esc(t.name)}</b><span>${tally(g, t.id)} av ${g.target}</span></li>`).join('')}</ol>`;
+
+function pend(s, g, now, mine) {
+  const own = (s.people ?? []).filter((p) => p.team === mine && p.mine);
+  const ids = own.length ? own.map((p) => p.id) : [];
+  const f = g.ears?.folk?.find((x) => ids.includes(x.id));
+  const spec = (g.ears?.special ?? []).filter((x) => ids.includes(x.id));
+  const won = mine && g.standings.some((r) => r.team === mine && r.place === 1);
+  const several = ids.length > 1;
+  return `${won ? konfetti('slut', [col(s, mine), '#FFD166', '#4DE8FF', '#FF5FA8'], 36) : ''}<h1 class="lm-vinst">${winners(s, g.standings)}!</h1>
+    ${f && !g.foto ? `<section class="lm-ruta lm-talist" data-k="talist">${badge(f)}<p><small>${several ? 'Ni är' : 'Du är'}</small><b>${lover(f, several)}</b><span>${f.in} rätt från ${decadeName(f.dec)}, <em>${f.right} rätt i allt</em></span></p></section>` : ''}
+    ${spec.map((x) => `<section class="lm-ruta lm-pris" data-k="pris:${esc(x.id)}">${face(person(s, x.id))}<p><b>${SPECIAL[x.kind][0]}</b><span>${several ? esc(person(s, x.id).name) : 'Du'} ${SPECIAL[x.kind][1](g, x.n)}</span></p></section>`).join('')}
+    ${mine ? `<p class="lm-text"><b>${esc(g.awards[mine].text)}</b></p>` : ''}
+    <section class="lm-ruta" data-k="folk"><ol class="lm-folk">${ear(s, g)}${wall(s, g, 24)}</ol>${boards(s, g)}</section>
+    ${mine ? `<section class="lm-ruta" data-k="linje"><h3>Er linje</h3>${shelfRow(g.lines[mine] ?? [])}</section>` : ''}
+    ${g.foto ? '' : `<details class="lm-ruta lm-lista" data-fix="lista:${g.played.length}"><summary>Kvällens ${many(g, g.played.length)}</summary><ol>${g.played.map((c) => `<li>${disc(c)}<p><b>${esc(c.title)}</b><span>${esc(c.artist)}, ${c.year}</span></p></li>`).join('')}</ol></details>`}`;
+}
+
+// Mobilen skakar till när det händer något som rör den som håller i den.
+const felt = onceAt();
+export function after(app, s, link) {
+  const g = s.latlinjen;
+  if (!g || s.phase !== 'game') return;
+  const now = link.now();
+  const mine = s.me.role === 'team' ? s.me.team : null;
+  const p = mine ? g.picks[mine] : null;
+  if (g.step === 'listen' && g.steal && mine === g.spot) felt(`tur:${g.round}`, g.at, now, () => buzz([60, 40, 60]), 4000);
+  if (p?.locking && !p.locking.by.ids.some((id) => (s.people ?? []).some((x) => x.id === id && x.mine))) felt(`laser:${p.locking.until}`, null, now, () => buzz([40, 60, 40, 60, 40]));
+  if (heckled(g) && mine === g.spot) felt(`hets:${g.round}:${g.rush.n}`, g.rush.at, now, () => buzz([200, 60, 200, 60, 200]));
+  if (g.step === 'steal' && mine && mine !== g.spot && !p.locked) felt(`sno:${g.round}`, g.at, now, () => buzz([80, 50, 80]));
+  if (g.step === 'reveal' && mine) felt(`svar:${g.round}`, g.revealAt, now, (t) => setTimeout(() => buzz(g.result?.[mine]?.right ? [60, 40, 60, 40, 200] : 60), t(VERDICT_MS) * 1000), 3000);
+}
+
+// ---------------- värden ----------------
+export function admin(s, now, armed) {
   const g = s.latlinjen;
   const speaker = (s.speakers ?? []).find((h) => h.id === s.settings?.hogtalare)?.name;
+  const secret = g.secret ? `<details class="ll-hemlig"><summary>Visa ${o(g).den} (bara för dig)</summary><p>${songName(g, g.secret)}${g.foto ? '' : ` · ${esc(g.secret.artist)}`}, ${g.secret.year}</p></details>` : '';
+  const again = g.music ? `<button class="btn ghost" data-do="replay">Spela låten igen</button>` : '';
   let main = '';
   if (g.step === 'intro') {
-    main = `<p class="muted">${g.foto ? 'Fotona visas på storbilden och i mobilerna, utan datum.' : g.music ? `Låtarna spelas i ${esc(speaker ?? 'högtalaren')}.` : 'Ingen högtalare är vald. Låtarna visas som text, och lagen gissar året.'} Storbilden har en egen knapp för att starta och gå vidare.</p>
-      <button class="btn big2" data-do="next">Första låten</button>`;
+    main = `<p class="muted">${g.foto ? 'Fotona visas på surfplattan och i mobilerna, utan datum.' : g.music ? `Låtarna spelas i ${esc(speaker ?? 'högtalaren')}.` : 'Ingen högtalare är vald. Låtarna står som text, och lagen gissar året.'} Surfplattan har egna knappar för att starta och gå vidare.</p>
+      <button class="btn big2" data-do="next">Första ${o(g).en}</button>`;
   } else if (g.step === 'steal') {
-    const sec = g.secret ? `<details class="ll-secret"><summary>Visa låten (bara för dig)</summary><p>${songLine(g.secret)}, ${g.secret.year}</p></details>` : '';
-    main = `<p class="muted">${head(g)}. ${lag(s, g.spot)} har lagt låten, och de andra lagen får lägga en pollett.</p>${sec}
-      <button class="btn big2" data-do="next">Visa svaret nu</button>
-      <p class="muted">Svaret visas av sig självt när alla har valt eller tiden är ute.</p>`;
+    main = `<p class="muted">${lag(s, g.spot)} har lagt ${o(g).den}, och de andra lagen får lägga en pollett.</p>${secret}
+      <button class="btn big2" data-do="next">Visa svaret nu</button><p class="muted">Svaret kommer av sig självt när alla har valt eller tiden är ute.</p>`;
   } else if (g.step === 'listen') {
-    const sec = g.secret ? `<details class="ll-secret"><summary>Visa låten (bara för dig)</summary><p>${songLine(g.secret)}, ${g.secret.year}</p></details>` : '';
-    main = `<p class="muted">${head(g)}, ${g.left} kvar i högen.${g.textOnly && g.music ? ' Låten gick inte att spela och står som text.' : ''}</p>${sec}
-      <button class="btn big2" data-do="next">${g.steal ? 'Vidare till stölden' : 'Visa svaret nu'}</button>
-      ${g.music ? '<button class="btn ghost" data-do="replay">Spela låten igen</button>' : ''}
-      <button class="btn ghost" data-do="skip"${g.left ? '' : ' disabled'}>Byt låt</button>
-      <p class="muted">Byt låt om högtalaren spelar fel version eller om låten inte passar. ${g.steal ? 'De andra lagen får utmana när laget i tur har låst eller tiden är ute.' : 'Svaret visas av sig självt när alla har låst eller tiden är ute.'}</p>`;
+    main = `<p class="muted">${g.left} kvar i högen.${g.textOnly && g.music ? ' Låten gick inte att spela och står som text.' : ''}</p>${secret}
+      <button class="btn big2" data-do="next">${g.steal ? 'Vidare: får de andra sno den?' : 'Visa svaret nu'}</button>${again}
+      <button class="btn ghost" data-do="skip"${g.left ? '' : ' disabled'}>Byt ${o(g).en}</button>
+      <p class="muted">${g.foto ? '' : 'Byt låt om högtalaren spelar fel version eller om låten inte passar. '}${g.steal ? 'De andra lagen får utmana när laget i tur har låst eller tiden är ute.' : 'Svaret kommer av sig självt när alla har låst eller tiden är ute.'}</p>`;
   } else if (g.step === 'reveal') {
-    const go = g.choice === 'pick'
-      ? `<p class="muted">${lag(s, g.spot)} väljer på mobilen. Du kan välja åt laget här.</p><button class="btn big2" data-do="more">Fortsätt</button><button class="btn big2" data-do="bank">Lås ${g.loose.length + 1} och lämna över</button>`
-      : `<button class="btn big2" data-do="next">${g.over ? 'Till slutet' : 'Nästa låt'}</button>`;
-    main = `<p class="muted">${songLine(g.song)}, ${g.song.year}.</p>${go}
-      ${g.music ? '<button class="btn ghost" data-do="replay">Spela låten igen</button>' : ''}`;
+    main = `<p class="muted">${songName(g, g.song)}${g.foto ? '' : ` · ${esc(g.song.artist)}`}, ${g.song.year}.</p>${g.choice === 'pick'
+      ? `<p class="muted">${lag(s, g.spot)} väljer på mobilen. Du kan välja åt laget här.</p><button class="btn big2" data-do="more">En till</button><button class="btn big2" data-do="bank">Lås ${loose(g)} och lämna över</button>`
+      : `<button class="btn big2" data-do="next">${g.over ? 'Till slutet' : `Nästa ${o(g).en}`}</button>`}${again}`;
   } else main = `<p class="muted">${winners(s, g.standings)}</p>`;
-  const stealProxy = g.step === 'steal' ? `<section class="card"><h2>Utmana åt ett lag</h2>${s.teams.filter((t) => t.id !== g.spot && !g.picks[t.id]?.locked).map((t) => `<div class="gproxy"><div class="rowx" style="--c:${col(s, t.id)}"><div class="dot"></div><div class="grow">${lag(s, t.id)} · ${g.tokens[t.id] ?? 0} polletter</div></div>
-      <div class="ll-aslots">${freeGaps(s, g).map((k) => `<button class="btn ghost" data-do="steal" data-slot="${k}" data-team="${esc(t.id)}">${between(g.lines[g.spot] ?? [], k)}</button>`).join('')}
-      <button class="btn ghost" data-do="pass" data-team="${esc(t.id)}">Stå över</button></div></div>`).join('') || '<p class="muted">Alla har valt.</p>'}<p class="muted">För lag utan mobil.</p></section>` : '';
-  const proxy = g.step === 'listen' ? `<section class="card"><h2>Placera åt ett lag</h2>${s.teams.filter((t) => !g.picks[t.id]?.locked && (!g.steal || t.id === g.spot)).map((t) => {
-    const p = g.picks[t.id];
-    const line = g.lines[t.id] ?? [];
-    return `<div class="gproxy"><div class="rowx" style="--c:${col(s, t.id)}"><div class="dot"></div><div class="grow">${lag(s, t.id)}</div></div>
-      <div class="ll-aslots">${Array.from({ length: line.length + 1 }, (_, k) => `<button class="btn ghost${p?.slot === k ? ' on' : ''}" data-do="place" data-slot="${k}" data-team="${esc(t.id)}">${between(line, k)}</button>`).join('')}</div>
-      <button class="btn ghost" data-do="lock" data-team="${esc(t.id)}"${Number.isInteger(p?.slot) ? '' : ' disabled'}>Lås</button></div>`;
-  }).join('') || '<p class="muted">Alla har låst.</p>'}<p class="muted">För lag utan mobil.</p></section>` : '';
-  const score = g.step === 'intro' ? '' : `<section class="card"><h2>Ställning</h2>${board(s, g)}<p class="muted">Polletter: ${s.teams.map((t) => `${lag(s, t.id)} ${g.tokens[t.id] ?? 0}`).join(', ')}</p></section>`;
-  return `<section class="card"><h2>${g.step === 'intro' || g.step === 'end' ? 'Låtlinjen' : head(g)}</h2>${main}</section>${proxy}${stealProxy}${score}${endButton(armed)}`;
+  const row = (t, extra = '') => `<div class="rowx" style="--c:${esc(t.color)}"><div class="dot"></div><div class="grow">${lag(s, t.id)}${extra}</div></div>`;
+  const pick = (t, what, list, line, on) => `<div class="ll-aslots">${list.map((k) => `<button class="btn ghost${on === k ? ' on' : ''}" data-do="${what}" data-slot="${k}" data-team="${esc(t.id)}">${between(line, k)}</button>`).join('')}`;
+  const all = (line) => Array.from({ length: line.length + 1 }, (_, k) => k);
+  const turnLine = g.lines[g.spot] ?? [];
+  const help = g.step === 'steal'
+    ? rivals(s, g).filter((t) => !g.picks[t.id]?.locked).map((t) => `<div class="gproxy">${row(t, ` · ${tokens(g, t.id)} polletter`)}${pick(t, 'steal', freeGaps(s, g), turnLine)}<button class="btn ghost" data-do="pass" data-team="${esc(t.id)}">Stå över</button></div></div>`).join('')
+    : g.step === 'listen' ? s.teams.filter((t) => !g.picks[t.id]?.locked && (!g.steal || t.id === g.spot)).map((t) => { const line = g.lines[t.id] ?? []; const slot = g.picks[t.id]?.slot; return `<div class="gproxy">${row(t)}${pick(t, 'place', all(line), line, slot)}</div><button class="btn ghost" data-do="lock" data-team="${esc(t.id)}"${Number.isInteger(slot) ? '' : ' disabled'}>Lås</button></div>`; }).join('') : null;
+  const proxy = help == null ? '' : `<section class="card"><h2>${g.step === 'steal' ? 'Utmana åt ett lag' : 'Placera åt ett lag'}</h2>${help || `<p class="muted">Alla har ${g.step === 'steal' ? 'valt' : 'låst'}.</p>`}<p class="muted">För lag utan mobil. Det gäller direkt, utan omröstning.</p></section>`;
+  const score = g.step === 'intro' ? '' : `<section class="card"><h2>Ställning</h2>${s.teams.map((t) => row(t, ` · ${tally(g, t.id)} av ${g.target}, ${tokens(g, t.id)} polletter`)).join('')}</section>`;
+  return `<section class="card"><h2>${['intro', 'end'].includes(g.step) ? o(g).name : `${o(g).En} ${g.round + 1}`}</h2>${main}</section>${proxy}${score}${endButton(armed)}`;
 }
 
 // Hur bråttom laget har. Tiderna är desamma som TEMPO i games/latlinjen/game.js.
-function tempoPick(s, steal) {
+function tempoPick(s, steal, w) {
   const now = s.settings.tempo ?? 'lugn';
   const text = {
-    lugn: '60 sekunder att placera, och ingen klocka på valet att fortsätta eller låsa.',
-    snabb: steal ? '30 sekunder att placera och 10 att välja. Väljer laget inte i tid låses låtarna.' : '30 sekunder att placera.',
-    hets: steal ? '30 sekunder för första låten, sedan 25, 20 och 15 för varje låt i rad. 8 sekunder att välja, annars låses låtarna.' : '20 sekunder att placera.',
+    lugn: `60 sekunder att placera${steal ? ', och ingen klocka när laget väljer att ta en till eller låsa' : ''}.`,
+    snabb: steal ? `30 sekunder att placera och 10 att välja. Väljer laget inte i tid låses ${w.erna}.` : '30 sekunder att placera.',
+    hets: steal ? `30 sekunder för första ${w.en === 'låt' ? 'låten' : 'bilden'}, sedan 25, 20 och 15 för varje i rad. 8 sekunder att välja, annars låses ${w.erna}.` : '20 sekunder att placera.',
   }[now];
-  return `<div class="gthree">${Object.entries({ lugn: 'Lugnt', snabb: 'Snabbt', hets: 'Hets' }).map(([k, t]) => `<button class="btn ghost${now === k ? ' on' : ''}" data-do="setTempo" data-tempo="${k}">${t}</button>`).join('')}</div>
-    <p class="muted">${text}</p>`;
+  return `<div class="gthree">${Object.entries({ lugn: 'Lugnt', snabb: 'Snabbt', hets: 'Hets' }).map(([k, t]) => `<button class="btn ghost${now === k ? ' on' : ''}" data-do="setTempo" data-tempo="${k}">${t}</button>`).join('')}</div><p class="muted">${text}${steal && now !== 'hets' ? ' Lagen som väntar får ändå hetsa.' : ''}</p>`;
 }
-
-// Lobbyn: vilka låtar och hur långt. Högtalaren väljs i den gemensamma rutan Ljud och lampor.
-function lobby0(s) {
-  const lage = s.settings.lage ?? 'blandat';
-  const mal = s.settings.mal ?? 8;
-  const LAGE = { blandat: 'Blandat', vuxen: 'Bara vuxna', barn: 'Bara barn' };
-  const what = { blandat: 'alla låtar, och var tredje är en som barnen känner igen', vuxen: 'alla låtar, från 1950-talet till i år', barn: 'bara låtar som barnen känner igen' }[lage];
-  const valt = s.settings.hogtalare ?? '';
-  const steal = s.settings.steal === true;
+// Lobbyn: låtar eller foton, sättet att spela, hur bråttom och hur långt. Högtalaren väljs under Ljud och lampor.
+export function lobby(s) {
+  const { settings } = s;
+  const foto = settings.kort === 'foton';
+  const w = foto ? BILD : LAT;
+  const steal = settings.steal === true;
+  const mal = settings.mal ?? 8;
+  const lage = settings.lage ?? 'blandat';
+  const photos = s.fotokort ?? 0;
+  const pick = (list, what, now) => `<div class="g${list.length === 2 ? 'two' : 'three'}">${list.map(([v, text]) => `<button class="btn ghost${now === v ? ' on' : ''}" data-do="${what[0]}" data-${what[1]}="${v}">${text}</button>`).join('')}</div>`;
+  const songs = { blandat: 'Alla låtar, och var tredje är en som barnen känner igen.', vuxen: 'Alla låtar, från 1950-talet till i år.', barn: 'Bara låtar som barnen känner igen.' }[lage];
   // En i taget tar längre tid ju fler lag som spelar: ungefär tre av fyra låtar ger ett lag en låt (tools/storm/latlinjen.js),
   // och en låt tar drygt en minut. Tiden är en uppskattning, inte uppmätt med folk i rummet.
   const turns = Math.min(45, Math.max(10, Math.round((s.teams.length * (mal - 1) * 1.25) / 5) * 5));
   const min = steal ? `ungefär ${turns}` : { 6: '10–15', 8: '15–20', 10: '20–25' }[mal];
-  return `<div class="gtwo"><button class="btn ghost${steal ? '' : ' on'}" data-do="setSteal" data-on="0">Alla samtidigt</button><button class="btn ghost${steal ? ' on' : ''}" data-do="setSteal" data-on="1">En i taget, med stöld</button></div>
-    <p class="muted">${steal ? 'Lagen turas om att lägga en låt så att alla ser. Efter rätt svar fortsätter laget eller låser. Fel svar kostar allt som inte är låst. Tror ni att de har fel kan ni lägga en pollett på en annan plats och sno låten.' : 'Varje lag lägger låten i sin egen linje. Går fortast, men lagen möts inte.'}</p>
-    ${tempoPick(s, steal)}
-    <div class="gthree">${Object.entries(LAGE).map(([k, t]) => `<button class="btn ghost${lage === k ? ' on' : ''}" data-do="setLage" data-lage="${k}">${t}</button>`).join('')}</div>
-    <div class="gthree">${[6, 8, 10].map((k) => `<button class="btn ghost${mal === k ? ' on' : ''}" data-do="setMal" data-n="${k}">Först till ${k}</button>`).join('')}</div>
-    <p class="muted">${what[0].toUpperCase()}${what.slice(1)}. Räkna med ${min} minuter.</p>
-    <p class="muted">${valt ? 'Låtarna spelas från Spotify via Music Assistant.' : 'Välj en högtalare under Ljud och lampor, så att låten hörs. Utan högtalare står låten på skärmen och lagen gissar året.'}</p>`;
+  return `${pick([['latar', 'Låtar'], ['foton', 'Familjens foton']], ['setKort', 'kort'], foto ? 'foton' : 'latar')}
+    ${foto ? `<p class="muted">${photos ? `${photos} foton ur familjens album finns på servern. Lagen gissar året de togs, och var.` : 'Inga foton finns på servern än. De läggs dit med deploy/fotolinjen-exportera-v1.sh.'}</p>` : ''}
+    ${pick([['0', 'Alla samtidigt'], ['1', 'En i taget, med stöld']], ['setSteal', 'on'], steal ? '1' : '0')}
+    <p class="muted">${steal ? `Lagen turas om att lägga en ${w.en} så att alla ser. Rätt: ta en till eller lås. Fel: allt olåst är borta, och de andra kan sno ${w.den} med en pollett. De som väntar gissar i smyg och får hetsa.` : `Varje lag lägger ${w.den} i sin egen linje. Går fortast, men lagen möts inte.`} Alla i ett lag röstar på sin mobil.</p>
+    ${tempoPick(s, steal, w)}
+    ${foto ? '' : `${pick([['blandat', 'Blandat'], ['vuxen', 'Bara vuxna'], ['barn', 'Bara barn']], ['setLage', 'lage'], lage)}<p class="muted">${songs}</p>`}
+    ${pick([6, 8, 10].map((n) => [n, `Först till ${n}`]), ['setMal', 'n'], mal)}
+    <p class="muted">Räkna med ${min} minuter.${foto ? '' : settings.hogtalare ? ' Låtarna spelas från Spotify via Music Assistant.' : ' Välj en högtalare under Ljud och lampor, så att låten hörs. Utan högtalare står låten på skärmen och lagen gissar året.'}</p>`;
 }
 
-// ---- en i taget, med stöld ----
-// Laget i tur har sin linje stor på storbilden, och platsen det väljer syns direkt. När laget har låst
-// får de andra lägga en pollett på en annan plats. Alla ser allt utom låten.
-
-const rivals = (s, g) => s.teams.filter((t) => t.id !== g.spot);
-function freeGaps(s, g) {
-  const taken = new Set(s.teams.map((t) => g.picks[t.id]?.slot).filter(Number.isInteger));
-  const out = [];
-  for (let k = 0; k <= (g.lines[g.spot]?.length ?? 0); k++) if (!taken.has(k)) out.push(k);
-  return out;
-}
-const tokenAt = (s, g, k) => rivals(s, g).find((t) => g.picks[t.id]?.slot === k);
-const stolenBy = (s, g) => s.teams.find((t) => g.result?.[t.id]?.stole);
-
-// Linjen hos laget i tur: kort, och mellan dem platserna. Låten ligger som ett frågetecken där laget
-// har valt, och de andra lagens polletter står ovanför sina platser. Korten är stora när linjen är
-// kort och krymper när den växer, och har låtens titel så länge den får plats.
-function bigCard(c, wide, cls = '', extra = '') {
-  return `<div class="ll-card${cls}" style="--h:${hue(c.year)}${extra}"><b>${wide ? c.year : `’${String(c.year).slice(2)}`}</b>${wide ? `<span class="ll-ct">${esc(CUR?.foto ? c.artist ?? '' : c.title)}</span>` : ''}</div>`;
-}
-function bigLine(s, g, now) {
-  const line = g.lines[g.spot] ?? [];
-  const sp = g.picks[g.spot] ?? {};
-  const open = g.step === 'reveal';
-  const res = g.result?.[g.spot];
-  const thief = stolenBy(s, g);
-  const placed = Number.isInteger(sp.slot) && !sp.buy;
-  const n = line.length + (placed ? 1 : 0) + (open && (thief || res?.bought) ? 1 : 0);
-  const wide = n <= 5;
-  const d = ms(g.revealAt, now, CARDS_MS);
-  const out = [];
-  for (let k = 0; k <= line.length; k++) {
-    const tok = tokenAt(s, g, k);
-    const win = open && tok && thief?.id === tok.id;
-    const pin = tok ? `<div class="ll-gtok${open ? (win ? ' win' : ' out') : ''}" style="--c:${col(s, tok.id)};--d:${open ? d : ms(g.picks[tok.id].at, now)}"><b>${esc((tok.name ?? '?').slice(0, 1).toUpperCase())}</b></div>` : '';
-    if (placed && sp.slot === k) out.push(open ? bigCard(g.song, wide, ` ll-new ${res?.right ? 'ok' : 'miss'}`, `;--d:${d}`) : '<div class="ll-card ll-qcard"><b>?</b></div>');
-    else if (win) out.push(`<div class="ll-gap has" style="--c:${col(s, tok.id)}">${pin}</div>${bigCard(g.song, wide, ' ll-new ok stolen', `;--c:${col(s, tok.id)};--d:${ms(g.revealAt, now, CARDS_MS + 700)}`)}`);
-    else if (open && res?.bought && res.at === k) out.push(bigCard(g.song, wide, ' ll-new ok bought', `;--d:${d}`));
-    else out.push(`<div class="ll-gap${tok ? ' has' : ''}"${tok ? ` style="--c:${col(s, tok.id)}"` : ''}>${pin}</div>`);
-    if (k < line.length) out.push(g.loose.includes(line[k].i) ? bigCard(line[k], wide, ` ll-loose${open && res?.lost ? ' ll-lost' : ''}`, `;--d:${ms(g.revealAt, now, CARDS_MS + 900)}`) : bigCard(line[k], wide));
+// ---------------- ljudet på surfplattan ----------------
+const once = onceAt();
+let ticking = null;
+// De sista fem sekunderna tickar när laget har bråttom. Slagen hörs bara om klockan fortfarande syns, så ett lag som
+// låser i tid tystar dem.
+function countdown(g, now) {
+  if (g.endsAt == null || g.endsAt === ticking || typeof document === 'undefined') return;
+  if (g.step === 'steal' || (g.tempo === 'lugn' && !g.rush)) return;
+  ticking = g.endsAt;
+  for (let k = 5; k >= 1; k--) {
+    const wait = g.endsAt - k * 1000 - now;
+    if (wait > 0) setTimeout(() => { if (ticking === g.endsAt && document.querySelector(`.ll [data-fix="ring:${g.endsAt}"]`)) L.tick(0, k === 1); }, wait);
   }
-  return `<div class="ll-bigline${wide ? ' wide' : ''}" style="--n:${Math.max(3, n)}">${out.join('')}</div>`;
 }
-
-function sideTeams(s, g, now) {
-  return `<div class="ll-side">${rivals(s, g).map((t, k) => {
-    const p = g.picks[t.id] ?? {};
-    const r = g.result?.[t.id];
-    const marks = [];
-    if (g.step === 'steal') marks.push(Number.isInteger(p.slot) ? 'utmanar' : !p.locked ? 'funderar …' : p.pass && (g.tokens[t.id] ?? 0) === 0 ? 'ingen pollett' : 'står över');
-    if (g.step === 'reveal' && r?.stole) marks.push('snor låten!');
-    else if (g.step === 'reveal' && r?.challenged) marks.push('fel plats');
-    if (g.step === 'reveal' && g.nextSpot === t.id) marks.push('näst i tur');
-    const n = count(g, t.id) + (g.step === 'reveal' && r?.right ? 1 : 0);
-    return `<div class="ll-rival${g.step === 'reveal' && r?.stole ? ' win' : ''}" style="--c:${col(s, t.id)};--dd:${ms(g.revealAt, now, CARDS_MS + 700 + k * 100)}">
-      <span class="ll-rname">${lag(s, t.id)}</span><b class="ll-n">${n}/${g.target}</b>${tokens(g.tokens[t.id])}${marks.length ? `<span class="ll-rmark">${marks.join(' · ')}</span>` : ''}</div>`;
-  }).join('')}</div>`;
-}
-
-function turStage(s, g, now) {
-  const spot = lag(s, g.spot);
-  const sp = g.picks[g.spot] ?? {};
-  const kicker = `${head(g)} · ${spot} står i tur${g.final && g.step !== 'reveal' ? (g.final.lika ? ' · lika i topp' : ' · sista chansen') : ''}${g.textOnly && g.music ? ' · musiken hörs inte' : ''}`;
-  const text = g.textOnly && g.song && g.step !== 'reveal' ? `<p class="ll-song">${esc(g.song.title)} · ${esc(g.song.artist)}</p>` : '';
-  let top;
+let votes = '';
+export function onStage(s, now = Date.now()) {
+  const g = s.latlinjen;
+  if (!g) return;
+  countdown(g, now);
+  const p = g.picks[g.spot] ?? {};
+  const quiet = g.music && !g.textOnly && !g.foto; // låten spelas i högtalaren: då låter bara det som inte har en ton
   if (g.step === 'listen') {
-    const q = sp.buy ? '<p class="ll-q ll-alarm">Köper låten för tre polletter</p>' : `<p class="ll-q">${Number.isInteger(sp.slot) ? 'Där? Lås när ni är säkra.' : 'Var hamnar den?'}</p>`;
-    top = `<div class="ll-top">${vinyl(!g.textOnly)}<div class="ll-now"><p class="ll-kicker">${kicker}</p>${text}${q}${g.music && !g.textOnly ? eq() : ''}</div>${ur(g, now)}</div>`;
-  } else if (g.step === 'steal') {
-    top = `<div class="ll-top">${vinyl(!g.textOnly)}<div class="ll-now"><p class="ll-kicker">${kicker}</p>${text}<p class="ll-q ll-alarm">Fel? Lägg en pollett där den ska ligga!</p></div>${ur(g, now)}</div>`;
-  } else {
-    const r = g.result?.[g.spot];
-    const thief = stolenBy(s, g);
-    const win = g.over ? reached(s, g) : [];
-    const verdict = r?.right ? `${spot} tar låten${r.bought ? ' för tre polletter' : ''}` : thief ? `${lag(s, thief.id)} snor låten` : 'Ingen fick den';
-    const got = r?.right ? g.spot : thief?.id; // laget som fick låten
-    const end = win.length ? (win.some((t) => t.id === got) ? ' och vinner!' : `. ${lag(s, win[0].id)} vinner!`) : `${got ? '!' : '.'}${r?.lost ? ` ${r.lost} ${r.lost === 1 ? 'olåst låt' : 'olåsta låtar'} borta.` : ''}`;
-    top = `<div class="ll-top ll-ans" style="--d:${ms(g.revealAt, now, DRUM_MS)}">${vinyl(true, '♪')}<div class="ll-yearbox"><span class="ll-qm">?</span><span class="ll-y">${g.song.year}</span></div>
-      <div class="ll-now ll-info"><p class="ll-song">${esc(g.song.title)} · ${esc(g.song.artist)}</p><p class="ll-verdict${win.length ? ' won' : ''}" style="--d:${ms(g.revealAt, now, CARDS_MS + 500)}">${verdict}${end}</p></div>${g.choice === 'pick' && g.endsAt ? `<div class="ll-wait" style="--d:${ms(g.revealAt, now, CARDS_MS)}">${ur(g, now)}</div>` : ''}</div>`;
+    once(`start:${g.round}`, g.at, now, (t) => L.needle(t()));
+    // En ton för varje röst, högre ju senare i linjen den ligger.
+    const key = JSON.stringify((p.votes ?? []).map((v) => [v.id, v.by.length]));
+    if (g.steal && key !== votes && key !== '[]') L.vote(p.slot ?? 0, count(g, g.spot));
+    votes = key;
+    if (p.locking) once(`laser:${p.locking.until}`, null, now, () => L.locking());
+    if (p.held) once(`vanta:${p.held.at}`, p.held.at, now, () => L.held());
+    for (const [id, x] of Object.entries(g.picks)) if (x.locked) once(`lock:${g.round}:${id}`, x.at, now, (t) => L.lock(t()));
   }
-  // Ett lag har nått målet men det är inte avgjort: det står i raden hos laget i tur tills nästa svar.
-  // Antalet byts först när svaret har visats, så att det inte avslöjar något.
-  const n = g.step === 'reveal' && after(g, g.spot) !== count(g, g.spot) ? `<span class="was">${count(g, g.spot)}/${g.target}</span><span class="now">${after(g, g.spot)}/${g.target}</span>` : `${after(g, g.spot)}/${g.target}`;
-  // Annars står det hur många låtar som är olåsta, och att laget väljer.
-  const loose = g.loose.length + (g.step === 'reveal' && g.result?.[g.spot]?.right ? 1 : 0);
-  const note = g.step !== 'reveal' ? (loose ? `${loose} ${loose === 1 ? 'olåst' : 'olåsta'}` : '') : g.choice === 'pick' ? `${loose} ${loose === 1 ? 'olåst' : 'olåsta'}. Fortsätta eller låsa?` : finalText(s, g);
-  const last = note ? `<span class="ll-rmark${g.step === 'reveal' ? ' ll-wait' : ''}" style="--d:${ms(g.revealAt, now, CARDS_MS + 900)}">${note}</span>` : '';
-  return `<div class="ll${crowd(s)} ll-tur ll-${g.step}">${top}
-    <div class="ll-spot" style="--c:${col(s, g.spot)}"><div class="ll-spothead"><span>${spot}</span><b class="ll-n" style="--dd:${ms(g.revealAt, now, CARDS_MS + 500)}">${n}</b>${tokens(g.tokens[g.spot])}${last}</div>${bigLine(s, g, now)}</div>
-    ${sideTeams(s, g, now)}${stageButton(g, now)}</div>`;
-}
-
-// Mobilen för lagen som inte står i tur, och för alla under stölden och svaret.
-function turPlayer(s, g, now, mine, top) {
-  const spotLine = g.lines[g.spot] ?? [];
-  const sp = g.picks[g.spot] ?? {};
-  const p = g.picks[mine] ?? {};
-  const spot = lag(s, g.spot);
-  const isSpot = mine === g.spot;
-  const artist = mine && p.quiz && g.options.length && !g.textOnly && g.step !== 'reveal' ? `<section class="card2"><p class="lbl">${isSpot ? 'Vem är det? Rätt ger en pollett.' : g.step === 'listen' ? 'Ni har ingen pollett. Vem är det? Rätt ger en ny.' : 'Vem är det? Rätt ger en ny pollett.'}</p><div class="ll-opts">${g.options.map((o) => `<button class="${p.artist === o ? 'on' : ''}" data-do="artist" data-name="${esc(o)}">${esc(o)}</button>`).join('')}</div></section>` : '';
-  // Fotot visas på varje mobil hela tiden, så att ingen behöver se storbilden.
-  const shown = CUR?.foto ? (g.step === 'reveal' ? '' : vinyl(false)) : g.textOnly && g.song && g.step !== 'reveal' ? `<p class="ll-ptitle">${songLine(g.song)}</p>` : '';
-  // Platserna i linjen hos laget i tur som ett rutnät i tidsordning: var låten ligger, var polletterna
-  // ligger, och knappar på de lediga platserna när laget får utmana. Rutnätet ryms på en skärm
-  // också med tio platser, så att ingen behöver rulla medan klockan går.
-  const span = (k) => (!spotLine.length ? 'Var som helst' : k === 0 ? `Före ${spotLine[0].year}` : k === spotLine.length ? `Efter ${spotLine[k - 1].year}` : `${spotLine[k - 1].year}–${spotLine[k].year}`);
-  const view = (pick) => {
-    const out = [];
-    for (let k = 0; k <= spotLine.length; k++) {
-      const tok = tokenAt(s, g, k);
-      if (Number.isInteger(sp.slot) && sp.slot === k && !sp.buy) out.push(`<div class="ll-gapb here"><b>${span(k)}</b><small>♪ ${isSpot ? 'Här ligger låten' : 'Här lade de låten'}</small></div>`);
-      else if (tok) out.push(`<div class="ll-gapb tok" style="--c:${col(s, tok.id)}"><b>${span(k)}</b><small>${tok.id === mine ? 'Er pollett' : `Pollett: ${lag(s, tok.id)}`}</small></div>`);
-      else if (pick) out.push(`<button class="ll-gapb free" data-do="steal" data-slot="${k}"><b>${span(k)}</b></button>`);
-      else out.push(`<div class="ll-gapb"><b>${span(k)}</b></div>`);
-    }
-    return `<div class="ll-gaps">${out.join('')}</div>`;
-  };
-  const lineCard = (pick) => `<section class="card2 ll-pline"><p class="lbl">${pick ? 'Var ska låten ligga?' : isSpot ? 'Er linje' : `Linjen hos ${spot}`}</p>${view(pick)}</section>`;
-  // Laget i tur lägger låten i samma rutnät, med låsknappen direkt under.
-  if (g.step === 'listen' && isSpot) {
-    const grid = Array.from({ length: spotLine.length + 1 }, (_, k) => `<button class="ll-gapb ${p.slot === k && !p.buy ? 'here' : 'free'}" data-do="place" data-slot="${k}"><b>${span(k)}</b>${p.slot === k && !p.buy ? '<small>♪ Här lägger vi den</small>' : ''}</button>`).join('');
-    const canBuy = (g.tokens[mine] ?? 0) >= g.buy;
-    const buy = canBuy ? `<button class="btn ghost ll-buy${p.buy ? ' on' : ''}" data-do="buy" data-on="${p.buy ? 0 : 1}">${p.buy ? 'Vi köper låten. Tryck för att placera själva' : 'Köp låten för tre polletter'}</button>` : '';
-    const can = Number.isInteger(p.slot) || p.buy;
-    return `${top}<section class="card2 ll-pnow"><p class="lbl">Er tur: var hamnar låten?</p>${shown}${ur(g, now)}</section>
-      ${p.buy ? '' : `<section class="card2 ll-pline"><p class="lbl">Tryck där den ska ligga</p><div class="ll-gaps">${grid}</div></section>`}${buy}
-      <button class="go" data-do="lock"${can ? '' : ' disabled'}>${can ? 'Lås' : 'Välj en plats först'}</button>${artist}`;
-  }
-  if (g.step === 'listen') {
-    return `${top}<section class="card2 ll-pnow">${CUR?.foto ? '' : vinyl(!g.textOnly)}<p class="lbl">${head(g)}: ${spot} står i tur</p>${shown}${ur(g, now)}
-      ${mine ? `<p class="txt">${(g.tokens[mine] ?? 0) > 0 ? 'Var hör låten hemma i deras linje? Lägger de fel kan ni sno den med en pollett.' : 'Titta var de lägger den. Med en pollett kan ni sno låten nästa gång.'}</p>` : ''}</section>${artist}${lineCard(false)}`;
-  }
+  if (heckled(g)) once(`hets:${g.round}:${g.rush.n}`, g.rush.at, now, (t) => (g.step === 'reveal' ? L.hen(t()) : L.siren(t())));
   if (g.step === 'steal') {
-    if (!mine) return `${top}<section class="card2 ll-pnow"><p class="lbl">${spot} har lagt låten. De andra får utmana.</p>${shown}${ur(g, now)}</section>${lineCard(false)}`;
-    if (isSpot) {
-      return `${top}<section class="card2 ll-pnow"><p class="lbl">De andra lagen får utmana er</p>${shown}${ur(g, now)}</section>${artist}${lineCard(false)}`;
-    }
-    const have = g.tokens[mine] ?? 0;
-    if (p.locked) {
-      return `${top}<section class="card2 ll-pnow"><p class="lbl">${Number.isInteger(p.slot) ? `Er pollett ligger ${between(spotLine, p.slot).toLowerCase()}` : have ? 'Ni står över' : 'Ni har ingen pollett'}</p>${shown}${ur(g, now)}
-</section>${artist}${lineCard(false)}`;
-    }
-    return `${top}<section class="card2 ll-pnow"><p class="lbl">Har ${spot} fel?</p>${shown}${ur(g, now)}<p class="txt">Det kostar en pollett. Har ni rätt är låten er.</p></section>
-      ${lineCard(true)}<button class="btn ghost" data-do="pass">De har rätt: stå över</button>${artist}`;
+    once(`open:${g.round}`, g.stealAt, now, (t) => { L.lock(t()); L.dare(t(300)); });
+    for (const [id, x] of Object.entries(g.picks)) if (id !== g.spot && x.locked && Number.isInteger(x.slot)) once(`coin:${g.round}:${id}`, x.at, now, (t) => L.coin(t()));
   }
-  // Svaret
-  const r = g.result?.[mine];
-  const thief = stolenBy(s, g);
-  const d = ms(g.revealAt, now, DRUM_MS);
-  let what;
-  if (r?.right && isSpot) what = `<p class="ll-good">${r.bought ? 'Köpt!' : 'Rätt!'}</p><p class="txt">${esc(g.song.title)} kom ${g.song.year} och ligger i er linje.</p>`;
-  else if (r?.stole) what = `<p class="ll-good">Ni snodde låten!</p><p class="txt">${esc(g.song.title)} kom ${g.song.year}. ${spot} lade den fel.</p>`;
-  else if (isSpot) what = `<p class="ll-bad">Fel plats</p><p class="txt">${esc(g.song.title)} kom ${g.song.year}.${thief ? ` Låten gick till ${lag(s, thief.id)}, som lade sin pollett rätt.` : ''}</p>`;
-  else if (r?.challenged) what = `<p class="ll-bad">Polletten låg fel</p><p class="txt">${esc(g.song.title)} kom ${g.song.year}.</p>`;
-  else what = `<p class="lbl">${g.result?.[g.spot]?.right ? `${spot} hade rätt` : thief ? `${lag(s, thief.id)} snodde låten` : 'Ingen fick den'}</p><p class="txt">${esc(g.song.title)} kom ${g.song.year}.</p>`;
-  const art = (g.music || g.foto) && !g.textOnly && r?.quiz ? (r.artist ? `<p class="txt">Rätt artist${r.token ? ': en pollett till' : ', men ni har redan fem polletter'}.</p>` : `<p class="txt">Det var ${esc(g.right)}.</p>`) : '';
-  const line = (g.lines[mine] ?? []).filter((c) => !(r?.lost && g.loose.includes(c.i)));
-  const own = line.map((c) => pcard(c, isSpot && g.loose.includes(c.i) ? ' loose' : ''));
-  if (r?.right) own.splice(r.at, 0, pcard(g.song, ' ok'));
-  const n = g.loose.length + 1;
-  const pick = g.choice !== 'pick' ? '' : isSpot ? `<section class="card2"><p class="lbl">Fortsätta eller låsa?</p><p class="txt">Ni har ${n} ${n === 1 ? 'olåst låt' : 'olåsta låtar'}. Fortsätter ni och gissar fel ${n === 1 ? 'försvinner den' : 'försvinner de'}. Det som är låst har ni kvar.</p>${g.endsAt ? `${ur(g, now)}<p class="txt">Väljer ni inte i tid låses ${n === 1 ? 'låten' : 'låtarna'}.</p>` : ''}
-      <button class="go" data-do="more">${fast(g) ? `Fortsätt, nu på ${g.moreMs / 1000}\u00a0s` : 'Fortsätt med en låt till'}</button><button class="btn big2" data-do="bank">Lås ${n === 1 ? 'låten' : `${n} låtar`} och lämna över</button></section>`
-    : `<section class="card2"><p class="lbl">${spot} väljer: fortsätta eller låsa ${n} ${n === 1 ? 'låt' : 'låtar'}</p>${g.endsAt ? ur(g, now) : ''}</section>`;
-  const gone = r?.lost ? `<p class="ll-bad">${r.lost === 1 ? 'Den olåsta låten försvann.' : `${r.lost} olåsta låtar försvann.`}</p>` : '';
-  const win = g.over ? reached(s, g) : [];
-  const over = win.length ? `<p class="lbl">${lag(s, win[0].id)} vinner!</p>` : g.final ? `<p class="lbl">${finalText(s, g)}</p>` : '';
-  return `${top}<section class="card2 ll-pnow ll-ans" style="--d:${d}"><p class="ll-pyear"><span class="ll-qm">?</span><span class="ll-y">${g.song.year}</span></p><p class="ll-ptitle">${songLine(g.song)}</p></section>
-    <div class="ll-later" style="--d:${ms(g.revealAt, now, CARDS_MS)}"><section class="card2">${what}${gone}${art}${over}</section>${pick}${mine ? `<section class="card2 ll-pline"><p class="lbl">Er linje</p>${own.join('')}</section>` : board(s, g)}</div>`;
-}
-
-// Med familjens foton är korten bilder: samma spel, andra ord. Bara hela ord byts, så att ett lagnamn
-// som innehåller ordet låt i ett längre ord får vara i fred. "Bild" är en-ord som "låt", så böjningen håller.
-const L = '[A-Za-zÅÄÖåäöÉé]';
-const ORD = [
-  ['Låtlinjen', 'Fotolinjen'], ['Vilket år kom låten\\?', 'Vilket år togs bilden?'], ['Vilket år kom den\\?', 'Vilket år togs den?'],
-  ['Vem är det\\?', 'Var togs den?'], ['Rätt artist', 'Rätt plats'], ['rätt artist', 'rätt plats'], ['artisten', 'platsen'], ['Artist:', 'Plats:'],
-  ['Låtarna', 'Bilderna'], ['låtarna', 'bilderna'], ['Låten', 'Bilden'], ['låten', 'bilden'], ['låtens', 'bildens'], ['låtar', 'bilder'], ['Låt', 'Bild'], ['låt', 'bild'], ['kom', 'togs'],
-].map(([a, b]) => [new RegExp(`(?<!${L})${a}(?!${L})`, 'g'), b]);
-export function ord(html, foto) {
-  return foto ? ORD.reduce((t, [re, b]) => t.replace(re, b), html) : html;
-}
-export function stage(s, now) { CUR = s.latlinjen; return ord(stage0(s, now), CUR?.foto); }
-export function player(s, now) { CUR = s.latlinjen; return ord(player0(s, now), CUR?.foto); }
-export function admin(s, now, armed) { CUR = s.latlinjen; return ord(admin0(s, now, armed), CUR?.foto); }
-export function lobby(s) {
-  const foto = s.settings.kort === 'foton';
-  CUR = { foto };
-  const n = s.fotokort ?? 0;
-  const pick = `<p class="lbl">Korten</p><div class="gtwo"><button class="btn ghost${foto ? '' : ' on'}" data-do="setKort" data-kort="latar">Låtar</button><button class="btn ghost${foto ? ' on' : ''}" data-do="setKort" data-kort="foton">Familjens foton</button></div>`;
-  if (!foto) return pick + lobby0(s);
-  const info = n ? `${n} foton ur familjens album finns på servern. Lagen gissar året de togs, och var.` : 'Inga foton finns på servern än. De läggs dit med deploy/fotolinjen-exportera-v1.sh.';
-  const steal = s.settings.steal === true;
-  const mal = s.settings.mal ?? 8;
-  return ord(`${pick}<div class="gtwo"><button class="btn ghost${steal ? '' : ' on'}" data-do="setSteal" data-on="0">Alla samtidigt</button><button class="btn ghost${steal ? ' on' : ''}" data-do="setSteal" data-on="1">En i taget, med stöld</button></div>
-    <div class="gthree">${[6, 8, 10].map((k) => `<button class="btn ghost${mal === k ? ' on' : ''}" data-do="setMal" data-n="${k}">Först till ${k}</button>`).join('')}</div>
-    ${tempoPick(s, steal)}
-    <p class="muted">${info}</p>`, true);
+  if (g.step === 'reveal') once(`svar:${g.round}`, g.revealAt, now, (t) => {
+    const right = g.steal ? g.result[g.spot].right : Object.values(g.result).some((r) => r.right);
+    const stole = s.teams.find((x) => g.result[x.id].stole);
+    DIGITS.forEach((ms, k) => L.digit(t(ms), k, k ? t(ms) - t(DIGITS[k - 1]) : t(ms)));
+    if (!quiet) L.era(decadeOf(g.song.year), t(DIGITS[2]));
+    if (right) L.right(t(VERDICT_MS)); else if (stole) { L.scratch(t(VERDICT_MS)); L.coin(t(VERDICT_MS + 500)); L.right(t(VERDICT_MS + 800)); } else L.scratch(t(VERDICT_MS));
+    if (g.result[g.spot]?.lost) L.crash(t(LOST_MS));
+    if (g.over) L.fanfare(t(LOST_MS + 700));
+  }, 3000);
+  if (g.step === 'end') once('slut', null, now, () => L.fanfare(0));
+  if (g.step === 'intro') { votes = ''; once('intro', null, now, () => {}); }
 }

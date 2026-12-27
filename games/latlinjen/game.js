@@ -8,23 +8,28 @@
 // Med stöld är polletterna få: bara laget i tur gissar artisten, och lag som står helt utan pollett.
 // Annars fylls polletterna på fortare än de går åt, och då kostar en utmaning ingenting.
 //
+// Varje mobil i ett lag har en röst, och det flest tror på gäller. Lagen som väntar gissar i smyg på samma
+// låt, så att de vet om de vill sno den, och får hetsa laget i tur en gång per tur: då halveras tiden.
+//
 // Med familjens foton är korten bilder i stället för låtar: bilden visas utan datum, lagen lägger den
 // efter året den togs, och frågan om artisten blir frågan om var bilden togs. Fotona och deras år ligger
 // på servern (DATA_DIR/fotolinjen, se deploy/fotolinjen-exportera-v1.sh) och kopieras in i spelet vid start.
 import { LATAR } from './latar.js';
+import { elected, holder } from '../kit.js';
 import { ljus } from '../ljus.js';
+import { CHOICE_MS, NEXT_AFTER_MS, RUSH_AFTER_MS } from '../../public/latlinjen-tider.js';
 
 export const meta = {
   icon: '🎵',
   name: 'Låtlinjen',
   tagline: 'Vilket år kom låten?',
-  about: 'En låt spelas i högtalaren. Lagen lägger den på rätt plats i sin tidslinje på mobilen. Rätt placerad låt stannar kvar, och först till målet vinner. 15–25 minuter.',
+  about: 'En låt spelas i högtalaren. Laget röstar på mobilerna om var i tidslinjen den hör hemma, och de som väntar gissar i smyg och får hetsa. Rätt placerad låt stannar kvar, och först till målet vinner. 15–25 minuter.',
   facts: ['Lyssna', '15–25 minuter', 'Från två personer'],
   teams: [2, 6],
 };
 
 export const LISTEN_MS = 60_000; // tid att lyssna och placera
-export const STEAL_MS = 20_000; // tid för de andra lagen att lägga en pollett
+export const STEAL_MS = 15_000; // tid för de andra lagen att lägga en pollett. De har redan gissat medan låten spelades
 // Hur bråttom laget i tur har. place: tiden att placera, först för turens första låt och sedan för varje låt i rad.
 // alla: tiden när alla lag lägger samtidigt. choose: tiden att välja mellan att fortsätta och låsa, null är utan klocka.
 export const TEMPO = {
@@ -32,9 +37,11 @@ export const TEMPO = {
   snabb: { place: [30_000], alla: 30_000, choose: 10_000 },
   hets: { place: [30_000, 25_000, 20_000, 15_000], alla: 20_000, choose: 8_000 },
 };
-export const CARDS_MS = 2_300; // svaret visas så länge innan laget kan välja (samma som i public/latlinjen.js)
+export const HOLD_MS = 3_000; // när en i laget låser utan att alla tror lika har de andra så här lång tid att säga vänta
+export const RUSH = { after: RUSH_AFTER_MS, listen: 8_000, choice: 10_000, least: 4_000 }; // hetsa: tidigast efter, minst kvar att placera, och att välja utan och med klocka
+export const SPLIT_MS = 8_000; // står laget lika om att fortsätta har det så här lång tid på sig att ena sig
 export const START_TOKENS = 2; // polletter från början när spelet har stöld
-export const NEXT_AFTER_MS = 6_000; // storbildens knapp går vidare tidigast så här länge efter svaret
+export { NEXT_AFTER_MS }; // storbildens knapp går vidare tidigast så här länge efter svaret
 export const TARGETS = [6, 8, 10];
 export const TOKEN_MAX = 5;
 export const BUY = 3; // polletter för att köpa låten
@@ -170,11 +177,12 @@ export function start(room, now = Date.now(), rng = Math.random) {
   const { starts, deck } = foto ? buildPhotoDeck(cards, rng, ids.length, room.heard) : buildDeck(lage, rng, ids.length, room.heard);
   for (const i of starts) remember(room, cards ?? LATAR, i); // startkorten har alla sett
   room.latlinjen = {
+    v: 2,
     step: 'intro',
+    at: now, // när steget började
     lage,
     foto, // familjens foton i stället för låtar
     cards, // fotona, kopierade vid start så att en ny export inte ändrar ett pågående spel
-
     target: TARGETS.includes(room.settings?.mal) ? room.settings.mal : 8,
     music: !foto && Boolean(room.settings?.hogtalare), // utan högtalare visas låten som text
     steal: Boolean(room.settings?.steal), // en i taget, med stöld
@@ -194,6 +202,7 @@ export function start(room, now = Date.now(), rng = Math.random) {
     result: null,
     revealAt: null,
     endsAt: null,
+    total: null, // hela tiden som klockan räknar ner, så att den som hetsas ser hur mycket som försvann
     over: false,
     turn: 0, // en i taget: turens nummer
     nextTurn: 0,
@@ -201,6 +210,14 @@ export function start(room, now = Date.now(), rng = Math.random) {
     choice: null, // efter rätt svar: 'pick' när laget väljer mellan att fortsätta och låsa, 'must' när det måste fortsätta
     final: null, // ett lag har nått målet men det är inte avgjort: { chans: laget som kan komma ikapp } eller { lika: true }
     history: [], // { song, results } per låt, till utmärkelserna
+    crowd: {}, // publikens gissningar: { mobil: { id: plats, at } }
+    wish: {}, // fortsätta eller låsa: { mobil: { id: 'more' eller 'bank', at } }
+    split: null, // när laget stod lika om det
+    rushed: [], // vilka som har hetsat under turen: lag, eller 'publik'
+    rushTurn: 0,
+    rush: null, // den senaste hetsen under låten: { team, by, at, n }
+    knew: null, // vilka som hade rätt, när svaret har kommit
+    folk: {}, // person: vad hen har hört rätt på under kvällen, till utmärkelserna
   };
   room.phase = 'game';
   return null;
@@ -214,11 +231,30 @@ export function spotFor(room, turn, offset = 0) {
   return room.teams[(turn + offset) % n].id;
 }
 
-// Tiden att placera nästa låt, när laget i tur redan har så här många olåsta. Ett sparat spel utan tempo är lugnt.
+// Tiden att placera nästa låt, när laget i tur redan har så här många olåsta.
 function placeMs(g, loose) {
-  const t = TEMPO[g.tempo] ?? TEMPO.lugn;
+  const t = TEMPO[g.tempo];
   return g.steal ? t.place[Math.min(loose, t.place.length - 1)] : t.alla;
 }
+
+// ---- rösterna i laget ----
+
+// Mobilerna i ett lag som är vakna. Utan besked om vilka som är anslutna räknas alla.
+const phones = (room, team) => Object.values(room.devices).filter((d) => d.role === 'team' && d.team === team && (!room.online || room.online.includes(d.id))).map((d) => d.id);
+const freshPick = () => ({ slot: null, artist: null, buy: false, locked: false, votes: {}, names: {}, guess: null, wants: {}, locking: null, held: null });
+// Vad laget har bestämt mellan två saker: det som fler än hälften av mobilerna vill. 'lika' när alla har röstat och det står lika.
+function decided(list, wishes) {
+  const n = {};
+  for (const id of list) if (wishes[id]) n[wishes[id].id] = (n[wishes[id].id] ?? 0) + 1;
+  for (const [id, k] of Object.entries(n)) if (k * 2 > list.length) return id;
+  return list.length && list.every((id) => wishes[id]) ? 'lika' : null;
+}
+// Det flest har valt av dem som har röstat, och null när det står lika eller ingen har röstat.
+function leading(wishes, a, b) {
+  const n = (x) => Object.values(wishes).filter((w) => w.id === x).length;
+  return n(a) > n(b) ? a : n(b) > n(a) ? b : null;
+}
+const withMe = (list, from) => (from === 'host' || list.includes(from) ? list : [...list, from]);
 
 function beginSong(room, now, rng) {
   const g = room.latlinjen;
@@ -228,15 +264,23 @@ function beginSong(room, now, rng) {
   g.options = g.foto ? placeOptions(g.cards, g.song, rng) : g.music ? artistOptions(g.song, rng) : [];
   g.textOnly = !g.music && !g.foto;
   g.replay = 0;
-  g.picks = Object.fromEntries(room.teams.map((t) => [t.id, { slot: null, artist: null, buy: false, locked: false }]));
-  g.spot = g.steal ? spotFor(room, g.turn, g.offset ?? 0) : null;
+  g.picks = Object.fromEntries(room.teams.map((t) => [t.id, freshPick()]));
+  g.crowd = {};
+  g.wish = {};
+  g.split = null;
+  g.rush = null;
+  g.knew = null;
+  if (g.rushTurn !== g.turn) { g.rushed = []; g.rushTurn = g.turn; } // en ny tur: alla får hetsa igen
+  g.spot = g.steal ? spotFor(room, g.turn, g.offset) : null;
   // Med stöld gissar laget i tur artisten, och lag utan pollett, så att inget lag blir sittande utan något att göra.
   if (g.steal) for (const t of room.teams) g.picks[t.id].quiz = t.id === g.spot || (g.tokens[t.id] ?? 0) === 0;
   g.stealAt = null;
   g.result = null;
   g.revealAt = null;
-  g.endsAt = now + placeMs(g, g.loose?.length ?? 0);
+  g.total = placeMs(g, g.loose.length);
+  g.endsAt = now + g.total;
   g.step = 'listen';
+  g.at = now;
 }
 
 // Rätt artist ger en pollett, och ett köp kostar tre. Ger tillbaka om laget fick en pollett.
@@ -250,14 +294,52 @@ function settleTokens(g, id, bought, artist) {
 }
 function showAnswer(room, now) {
   const g = room.latlinjen;
+  hear(room);
   g.history.push({ song: g.song, results: Object.fromEntries(Object.entries(g.result).map(([id, r]) => [id, { right: r.right, bought: r.bought, artist: r.artist, stole: Boolean(r.stole) }])) });
   const counts = room.teams.map((t) => (g.lines[t.id]?.length ?? 0) + (g.result[t.id].right ? 1 : 0));
   if (g.steal) judgeTurn(room, counts);
   else g.over = counts.some((n) => n >= g.target) || !g.deck.length;
-  const choose = g.choice === 'pick' ? (TEMPO[g.tempo] ?? TEMPO.lugn).choose : null;
-  g.endsAt = choose ? now + CARDS_MS + choose : null; // klockan för valet går från att knapparna syns
+  const choose = g.choice === 'pick' ? TEMPO[g.tempo].choose : null;
+  g.total = choose;
+  g.endsAt = choose ? now + CHOICE_MS + choose : null; // klockan för valet går från att knapparna syns
   g.revealAt = now;
+  g.at = now;
   g.step = 'reveal';
+}
+
+// Vilka som hade hört rätt, med eller mot sitt lag. Det är det som gör kvällens öra och de andra utmärkelserna.
+const person = (g, id) => (g.folk[id] ??= { n: 0, right: 0, dec: {}, lone: 0, artist: 0, stole: 0, rush: 0, more: 0 });
+function hear(room) {
+  const g = room.latlinjen;
+  const list = listOf(g);
+  const devs = Object.fromEntries(Object.values(room.devices).map((d) => [d.id, d]));
+  const right = (line, v) => rightSlot(line ?? [], g.song, v.id, list);
+  g.knew = { teams: {}, crowd: { n: 0, of: 0 } };
+  for (const t of room.teams) {
+    const p = g.picks[t.id];
+    const line = g.lines[g.steal ? g.spot : t.id];
+    const hit = { ids: [], n: 0, of: 0 };
+    for (const [dev, v] of Object.entries(p.votes)) {
+      const ok = right(line, v);
+      hit.of += 1;
+      if (ok) hit.n += 1;
+      for (const id of devs[dev]?.team === t.id ? holder(room, devs[dev]).ids : []) {
+        const f = person(g, id);
+        f.n += 1;
+        if (!ok) continue;
+        f.right += 1;
+        const d = decade(yearIn(list, g.song));
+        f.dec[d] = (f.dec[d] ?? 0) + 1;
+        hit.ids.push(id);
+        // Ensam och rätt: laget lade låten någon annanstans.
+        if ((!g.steal || t.id === g.spot) && !g.result[t.id].right) f.lone += 1;
+        if (g.result[t.id].stole && p.wants[dev]?.id === 'steal' && v.id === p.slot) f.stole += 1;
+      }
+    }
+    if (!g.textOnly) for (const [dev, v] of Object.entries(p.names)) if (v.id === list[g.song].artist) for (const id of devs[dev]?.team === t.id ? holder(room, devs[dev]).ids : []) person(g, id).artist += 1;
+    g.knew.teams[t.id] = hit;
+  }
+  for (const v of Object.values(g.crowd)) { g.knew.crowd.of += 1; if (right(g.lines[g.spot], v)) g.knew.crowd.n += 1; }
 }
 
 // En i taget: vad svaret betyder för turen. Rätt: låten är olåst, och laget väljer om det fortsätter eller låser.
@@ -289,7 +371,7 @@ function settleTurn(room, counts) {
   g.final = null;
   if (top < g.target || g.over) return;
   for (let r = g.turn + 1; r % n !== 0; r++) {
-    const id = spotFor(room, r, g.offset ?? 0);
+    const id = spotFor(room, r, g.offset);
     if (counts[room.teams.findIndex((t) => t.id === id)] >= g.target) continue;
     g.nextTurn = r;
     g.target = top;
@@ -312,13 +394,17 @@ function openSteal(room, now) {
   for (const id of rivals) {
     const p = g.picks[id];
     p.slot = null;
+    p.wants = {};
     p.locked = (g.tokens[id] ?? 0) < 1; // utan pollett står laget över
     p.pass = p.locked;
   }
-  if (sp) sp.locked = true;
+  if (sp) Object.assign(sp, { locked: true, locking: null });
+  for (const id of rivals) g.picks[id].guess = aim(room, g.picks[id]);
   if (bought || rivals.every((id) => g.picks[id].locked)) return revealTurn(room, now);
   g.step = 'steal';
+  g.at = now;
   g.stealAt = now;
+  g.total = STEAL_MS;
   g.endsAt = now + STEAL_MS;
 }
 
@@ -390,6 +476,7 @@ function commit(room) {
 // Laget i tur fortsätter med en låt till, eller låser det olåsta och lämnar över turen.
 function choose(room, more, now, rng) {
   const g = room.latlinjen;
+  if (more) for (const [dev, w] of Object.entries(g.wish)) if (w.id === 'more') for (const id of owners(room, dev)) person(g, id).more += 1;
   commit(room);
   if (!more) { g.loose = []; g.turn += 1; }
   g.choice = null;
@@ -414,35 +501,94 @@ export function seatLocked(room, dev) {
   return ['listen', 'steal'].includes(room.latlinjen?.step) && dev?.role === 'team' ? 'medan låten spelas går det inte att byta lag' : null;
 }
 
-// En i taget: laget i tur lägger och låser. Artisten gissar de lag som får, tills svaret visas.
-function turnAction(room, team, p, msg, now) {
+// De som sitter vid en mobil i ett lag.
+function owners(room, dev) {
+  const d = Object.values(room.devices).find((x) => x.id === dev && x.role === 'team');
+  return d ? holder(room, d).ids : [];
+}
+
+// En mobil röstar på en plats. Det flest tror på är lagets plats, och en ny röst avbryter en låsning som är på väg.
+function votePlace(p, from, slot, now) {
+  p.votes[from] = { id: slot, at: now };
+  p.guess = elected(p.votes);
+  p.locking = null;
+}
+function placeFor(p, from, slot, now) {
+  votePlace(p, from, slot, now);
+  p.slot = p.guess;
+  p.buy = false;
+}
+// Köpet gäller laget, inte en röst: den som ångrar sig trycker igen eller väljer en plats.
+function buyFor(p, on, from) {
+  p.buy = on;
+  p.buyer = on ? from : null;
+  p.locking = null;
+  p.slot = on ? null : elected(p.votes);
+}
+function lockIn(room, team, now) {
+  const g = room.latlinjen;
+  Object.assign(g.picks[team], { locked: true, at: now, locking: null });
+  if (g.steal) openSteal(room, now);
+  else if (Object.values(g.picks).every((x) => x.locked)) reveal(room, now);
+}
+// Lås. Tror alla mobiler i laget lika låses det genast. Annars har de andra tre sekunder på sig att säga vänta.
+function lock(room, team, from, now) {
+  const p = room.latlinjen.picks[team];
+  if (!Number.isInteger(p.slot) && !p.buy) return 'välj en plats i linjen först';
+  const list = withMe(phones(room, team), from);
+  const agreed = from === 'host' || list.length < 2 || (!p.buy && list.every((id) => p.votes[id]?.id === p.slot));
+  if (agreed) lockIn(room, team, now);
+  else p.locking = { by: from, at: now, until: now + HOLD_MS };
+  return null;
+}
+function hold(p, from, now) {
+  if (!p.locking) return 'ingen låser just nu';
+  p.held = { by: from, at: now };
+  p.locking = null;
+  return null;
+}
+
+// En i taget: laget i tur lägger och låser, och de andra lagen gissar i smyg på samma linje. Artisten gissar de lag
+// som får, tills svaret visas.
+function turnAction(room, team, p, msg, now, from) {
   const g = room.latlinjen;
   if (msg.t === 'artist') {
     if (!['listen', 'steal'].includes(g.step)) return 'det är inte dags att gissa';
     if (g.textOnly) return 'låten står redan på skärmen';
     if (!p.quiz) return 'artisten gissar laget i tur och lag utan pollett';
     if (typeof msg.name !== 'string' || !g.options.includes(msg.name)) return g.foto ? 'okänd plats' : 'okänd artist';
-    p.artist = msg.name;
+    nameFor(p, from, msg.name, now);
+    return null;
+  }
+  if (msg.t === 'place') {
+    if (!['listen', 'steal'].includes(g.step)) return 'det är inte dags att placera';
+    if (!inLine(g, g.spot, msg.slot)) return 'okänd plats i linjen';
+    if (team === g.spot) {
+      if (g.step !== 'listen' || p.locked) return 'laget har redan låst';
+      placeFor(p, from, msg.slot, now);
+    } else {
+      if (g.step === 'steal' && p.locked) return 'laget har redan valt';
+      if (g.step === 'steal' && !freeGaps(room).includes(msg.slot)) return msg.slot === g.picks[g.spot]?.slot ? 'där ligger låten redan' : 'där ligger redan en pollett';
+      votePlace(p, from, msg.slot, now);
+      if (g.step === 'steal') p.guess = aim(room, p);
+    }
     return null;
   }
   if (g.step !== 'listen') return 'det är inte dags att placera';
   if (team !== g.spot) return 'det är inte er tur';
   if (p.locked) return 'laget har redan låst';
-  if (msg.t === 'place') {
-    const n = msg.slot;
-    if (!Number.isInteger(n) || n < 0 || n > (g.lines[team]?.length ?? 0)) return 'okänd plats i linjen';
-    p.slot = n;
-    p.buy = false;
-  } else if (msg.t === 'buy') {
+  if (msg.t === 'hold') return hold(p, from, now);
+  if (msg.t === 'buy') {
     if (msg.on && (g.tokens[team] ?? 0) < BUY) return `det kostar ${BUY} polletter`;
-    p.buy = Boolean(msg.on);
-    if (p.buy) p.slot = null;
-  } else {
-    if (!Number.isInteger(p.slot) && !p.buy) return 'välj en plats i linjen först';
-    p.at = now;
-    openSteal(room, now);
+    buyFor(p, Boolean(msg.on), from);
+    return null;
   }
-  return null;
+  return lock(room, team, from, now);
+}
+const inLine = (g, team, n) => Number.isInteger(n) && n >= 0 && n <= (g.lines[team]?.length ?? 0);
+function nameFor(p, from, name, now) {
+  p.names[from] = { id: name, at: now };
+  p.artist = elected(p.names);
 }
 // Platserna i linjen hos laget i tur där ingen pollett ligger och där låten inte redan ligger.
 function freeGaps(room) {
@@ -453,50 +599,110 @@ function freeGaps(room) {
   return out;
 }
 
-// Ett spel som sparades innan turen kunde vara flera låtar.
-function upgrade(g) {
-  if (g.loose) return;
-  g.loose = [];
-  g.choice = null;
-  g.final = null;
-  g.turn = Math.max(0, g.round);
-  g.nextTurn = g.turn + 1;
+// Var ett lag som väntar kan lägga sin pollett: den lediga plats som flest i laget tror på. Tror de flesta som laget i
+// tur kan den som tror något annat ändå få med sig de andra.
+function aim(room, p) {
+  const free = freeGaps(room);
+  return elected(Object.fromEntries(Object.entries(p.votes).filter(([, v]) => free.includes(v.id))));
+}
+
+// De andra lagen har bestämt sig: polletten läggs där de tror att låten hör hemma, eller så står de över.
+function settleRival(room, team, what, now) {
+  const g = room.latlinjen;
+  const p = g.picks[team];
+  if (what === 'steal' && (g.tokens[team] ?? 0) > 0 && freeGaps(room).includes(p.guess)) {
+    g.tokens[team] -= 1;
+    p.slot = p.guess;
+  } else p.pass = true;
+  p.locked = true;
+  p.at = now;
+  // En plats som är tagen går inte att välja längre, och finns ingen ledig plats kvar står resten över.
+  const free = freeGaps(room);
+  for (const t of room.teams) {
+    const q = g.picks[t.id];
+    if (t.id === g.spot || q.locked) continue;
+    if (!free.length) Object.assign(q, { locked: true, pass: true });
+    else q.guess = aim(room, q);
+  }
+  if (room.teams.every((t) => t.id === g.spot || g.picks[t.id].locked)) revealTurn(room, now);
+}
+
+// Hetsa: laget i tur får hälften så lång tid på sig. Varje lag som väntar får göra det en gång per tur, och publiken tillsammans en gång.
+function rush(room, who, from, now) {
+  const g = room.latlinjen;
+  if (!g.steal) return 'det går bara att hetsa när lagen spelar en i taget';
+  if (who === g.spot) return 'ni kan inte hetsa er själva';
+  if (g.rushed.includes(who)) return who === 'publik' ? 'publiken har redan hetsat i den här turen' : 'ni har redan hetsat i den här turen';
+  const left = g.endsAt == null ? null : g.endsAt - now;
+  if (g.step === 'listen') {
+    if (g.picks[g.spot]?.locked) return 'de har redan låst';
+    if (now - g.at < RUSH.after) return 'låt dem höra låten först';
+    if (left <= RUSH.listen) return 'de har redan bråttom';
+    g.endsAt = now + Math.max(RUSH.listen, Math.round(left / 2));
+  } else if (g.step === 'reveal' && g.choice === 'pick') {
+    if (now - g.revealAt < CHOICE_MS) return 'inte än';
+    if (left != null && left <= RUSH.least) return 'de har redan bråttom';
+    g.total ??= RUSH.choice;
+    g.endsAt = now + (left == null ? RUSH.choice : Math.max(RUSH.least, Math.round(left / 2)));
+  } else return 'det finns inget att hetsa nu';
+  g.rushed.push(who);
+  g.rush = { team: who, by: from, at: now, n: g.rushed.length };
+  for (const id of owners(room, from)) person(g, id).rush += 1;
+  return null;
+}
+
+// Fortsätta eller låsa: laget röstar, och fler än hälften av mobilerna avgör. Står det lika får laget några sekunder på sig.
+function wish(room, from, more, now, rng) {
+  const g = room.latlinjen;
+  if (from === 'host') return choose(room, more, now, rng);
+  g.wish[from] = { id: more ? 'more' : 'bank', at: now };
+  return weigh(room, now, rng, from);
+}
+function weigh(room, now, rng, from = 'host') {
+  const g = room.latlinjen;
+  const what = decided(withMe(phones(room, g.spot), from), g.wish);
+  if (what === 'more' || what === 'bank') return choose(room, what === 'more', now, rng);
+  if (what === 'lika' && !g.split) { g.split = now; g.total ??= SPLIT_MS; g.endsAt = Math.min(g.endsAt ?? Infinity, now + SPLIT_MS); }
+  return null;
 }
 
 export function apply(room, ctx, msg, now = Date.now(), rng = Math.random) {
   const g = room.latlinjen;
   if (!g) return 'inget spel pågår';
-  upgrade(g);
   const host = ctx.isAdmin;
+  const proxy = host && typeof msg.team === 'string'; // värden svarar åt ett lag, och då gäller det direkt
+  const team = proxy ? msg.team : ctx.device?.role === 'team' ? ctx.device.team : null;
+  const from = proxy || !ctx.device ? 'host' : ctx.device.id;
   switch (msg.t) {
     case 'place':
     case 'artist':
     case 'buy':
+    case 'hold':
     case 'lock': {
-      const team = host && typeof msg.team === 'string' ? msg.team : ctx.device?.role === 'team' ? ctx.device.team : null;
       const p = team && Object.hasOwn(g.picks, team) ? g.picks[team] : null;
-      if (g.steal) return p ? turnAction(room, team, p, msg, now) : ['listen', 'steal'].includes(g.step) ? 'bara ett lag kan placera' : 'det är inte dags att placera';
+      // Publiken gissar med, i smyg, när ett lag står i tur.
+      if (msg.t === 'place' && g.steal && !p && ctx.device?.role === 'audience') {
+        if (!['listen', 'steal'].includes(g.step)) return 'det är inte dags att gissa';
+        if (!inLine(g, g.spot, msg.slot)) return 'okänd plats i linjen';
+        g.crowd[from] = { id: msg.slot, at: now };
+        return null;
+      }
+      if (g.steal) return p ? turnAction(room, team, p, msg, now, from) : ['listen', 'steal'].includes(g.step) ? 'bara ett lag kan placera' : 'det är inte dags att placera';
       if (g.step !== 'listen') return 'det är inte dags att placera';
       if (!p) return 'bara ett lag kan placera';
       if (p.locked) return 'laget har redan låst';
+      if (msg.t === 'hold') return hold(p, from, now);
+      if (msg.t === 'lock') return lock(room, team, from, now);
       if (msg.t === 'place') {
-        const n = msg.slot;
-        if (!Number.isInteger(n) || n < 0 || n > (g.lines[team]?.length ?? 0)) return 'okänd plats i linjen';
-        p.slot = n;
-        p.buy = false;
+        if (!inLine(g, team, msg.slot)) return 'okänd plats i linjen';
+        placeFor(p, from, msg.slot, now);
       } else if (msg.t === 'artist') {
         if (g.textOnly) return 'låten står redan på skärmen';
         if (typeof msg.name !== 'string' || !g.options.includes(msg.name)) return g.foto ? 'okänd plats' : 'okänd artist';
-        p.artist = msg.name;
-      } else if (msg.t === 'buy') {
-        if (msg.on && (g.tokens[team] ?? 0) < BUY) return `det kostar ${BUY} polletter`;
-        p.buy = Boolean(msg.on);
-        if (p.buy) p.slot = null;
+        nameFor(p, from, msg.name, now);
       } else {
-        if (!Number.isInteger(p.slot) && !p.buy) return 'välj en plats i linjen först';
-        p.locked = true;
-        p.at = now;
-        if (Object.values(g.picks).every((x) => x.locked)) reveal(room, now);
+        if (msg.on && (g.tokens[team] ?? 0) < BUY) return `det kostar ${BUY} polletter`;
+        buyFor(p, Boolean(msg.on), from);
       }
       return null;
     }
@@ -504,30 +710,36 @@ export function apply(room, ctx, msg, now = Date.now(), rng = Math.random) {
     case 'steal':
     case 'pass': {
       if (!g.steal || g.step !== 'steal') return 'det är inte dags att utmana';
-      const team = host && typeof msg.team === 'string' ? msg.team : ctx.device?.role === 'team' ? ctx.device.team : null;
       const p = team && Object.hasOwn(g.picks, team) ? g.picks[team] : null;
       if (!p) return 'bara ett lag kan utmana';
       if (team === g.spot) return 'laget i tur kan inte utmana sig självt';
       if (p.locked) return 'laget har redan valt';
       if (msg.t === 'steal') {
         if ((g.tokens[team] ?? 0) < 1) return 'ni har ingen pollett';
-        if (!Number.isInteger(msg.slot) || msg.slot < 0 || msg.slot > (g.lines[g.spot]?.length ?? 0)) return 'okänd plats i linjen';
-        if (!freeGaps(room).includes(msg.slot)) return msg.slot === g.picks[g.spot]?.slot ? 'där ligger låten redan' : 'där ligger redan en pollett';
-        g.tokens[team] -= 1;
-        p.slot = msg.slot;
-      } else p.pass = true;
-      p.locked = true;
-      p.at = now;
-      // Finns ingen ledig plats kvar står resten över.
-      if (!freeGaps(room).length) for (const t of room.teams) { const q = g.picks[t.id]; if (t.id !== g.spot && !q.locked) { q.locked = true; q.pass = true; } }
-      if (room.teams.every((t) => t.id === g.spot || g.picks[t.id].locked)) revealTurn(room, now);
+        // Platsen kan följa med i samma tryck. Annars gäller den laget redan har gissat på.
+        if (msg.slot !== undefined) {
+          if (!inLine(g, g.spot, msg.slot)) return 'okänd plats i linjen';
+          if (!freeGaps(room).includes(msg.slot)) return msg.slot === g.picks[g.spot]?.slot ? 'där ligger låten redan' : 'där ligger redan en pollett';
+          votePlace(p, from, msg.slot, now);
+          p.guess = aim(room, p);
+        }
+        if (p.guess == null) return 'välj var låten ska ligga först';
+      }
+      if (proxy) { settleRival(room, team, msg.t, now); return null; }
+      p.wants[from] = { id: msg.t, at: now };
+      const what = decided(withMe(phones(room, team), from), p.wants);
+      if (what) settleRival(room, team, what === 'lika' ? 'steal' : what, now); // står det lika vinner den som vågar
       return null;
     }
+    case 'rush':
+      if (host && !proxy) return 'bara de som väntar kan hetsa';
+      if (proxy ? !room.teams.some((t) => t.id === team) : !team && ctx.device?.role !== 'audience') return 'bara de som väntar kan hetsa';
+      return rush(room, team ?? 'publik', from, now);
     case 'more':
     case 'bank': {
       if (!g.steal || g.step !== 'reveal' || g.choice !== 'pick') return 'det finns inget att välja nu';
       if (!host && (ctx.device?.role !== 'team' || ctx.device.team !== g.spot)) return 'bara laget i tur väljer';
-      return choose(room, msg.t === 'more', now, rng);
+      return wish(room, host ? 'host' : from, msg.t === 'more', now, rng);
     }
     case 'next':
       if (!host) return 'bara värden går vidare';
@@ -557,7 +769,7 @@ export function apply(room, ctx, msg, now = Date.now(), rng = Math.random) {
       if (!host) return 'bara servern';
       if (msg.ok === false && ['listen', 'steal', 'reveal'].includes(g.step)) {
         // Laget har väntat på en låt som aldrig hördes. Med kort tid får det hela tiden från början.
-        if (g.step === 'listen' && !g.textOnly && (g.tempo ?? 'lugn') !== 'lugn') g.endsAt = now + placeMs(g, g.loose?.length ?? 0);
+        if (g.step === 'listen' && !g.textOnly && g.tempo !== 'lugn') g.endsAt = now + placeMs(g, g.loose.length);
         g.textOnly = true;
       }
       return null;
@@ -567,14 +779,33 @@ export function apply(room, ctx, msg, now = Date.now(), rng = Math.random) {
 }
 
 // Tiden ute: ett lag som har valt plats men inte låst behåller sin plats. Utan plats är laget utan gissning.
-// Har laget i tur inte valt i tid låses låtarna, så att ingen förlorar något på att tveka.
+// Har laget i tur inte enats i tid låses låtarna, så att ingen förlorar något på att tveka.
 export function tick(room, now = Date.now(), rng = Math.random) {
   const g = room.latlinjen;
-  if (!g || g.endsAt == null || now < g.endsAt) return false;
-  if (g.step === 'reveal' && g.choice === 'pick') { choose(room, false, now, rng); return true; }
+  if (!g) return false;
+  const pick = g.step === 'reveal' && g.choice === 'pick';
+  // En låsning som ingen stoppade.
+  if (g.step === 'listen') {
+    const team = room.teams.find((t) => g.picks[t.id]?.locking && now >= g.picks[t.id].locking.until);
+    if (team) { lockIn(room, team.id, now); return true; }
+  }
+  // En mobil som har somnat räknas inte längre, och då kan resten av laget redan vara överens.
+  if (g.step === 'steal') for (const t of room.teams) {
+    const p = g.picks[t.id];
+    const what = t.id === g.spot || p.locked ? null : decided(phones(room, t.id), p.wants);
+    if (what) { settleRival(room, t.id, what === 'lika' ? 'steal' : what, now); return true; }
+  }
+  if (pick && Object.keys(g.wish).length) { const { round } = g; weigh(room, now, rng); if (g.round !== round) return true; }
+  if (g.endsAt == null || now < g.endsAt) return false;
+  if (pick) { choose(room, leading(g.wish, 'more', 'bank') === 'more', now, rng); return true; }
   if (!['listen', 'steal'].includes(g.step)) return false;
-  upgrade(g);
-  reveal(room, now);
+  // Det laget var på väg att göra gäller, om fler ville det än inte.
+  if (g.step === 'steal') for (const t of room.teams) {
+    if (g.step !== 'steal') return true;
+    const p = g.picks[t.id];
+    if (t.id !== g.spot && !p.locked) settleRival(room, t.id, leading(p.wants, 'steal', 'pass') ?? 'pass', now);
+  }
+  if (g.step !== 'reveal') reveal(room, now);
   return true;
 }
 
@@ -621,33 +852,81 @@ export function awards(room) {
   return out;
 }
 
+// Var och en som hörde rätt på något får veta vad: årtiondet hen kan bäst, och kanske en egen utmärkelse. Kvällens öra
+// är den som hörde rätt flest gånger. Vid lika vinner den som gissade färre gånger, sedan den som oftast hade rätt mot
+// sitt lag och sedan den som kände igen flest artister. De som delar på en mobil har svarat tillsammans och får samma.
+export function ears(room) {
+  const g = room.latlinjen;
+  const seated = new Set((room.people ?? []).filter((p) => p.team).map((p) => p.id));
+  const all = Object.entries(g.folk).filter(([id]) => seated.has(id)).map(([id, f]) => ({ id, ...f }));
+  const order = (a, b) => b.right - a.right || a.n - b.n || b.lone - a.lone || b.artist - a.artist;
+  const heard = all.filter((f) => f.right > 0).sort(order);
+  const first = heard[0];
+  const best = first && first.right > 1 ? heard.filter((f) => !order(f, first)).map((f) => f.id) : [];
+  const special = {};
+  const give = (kind, score, least = 1) => {
+    const free = all.filter((f) => !special[f.id] && !best.includes(f.id) && score(f) >= least);
+    const top = Math.max(0, ...free.map(score));
+    for (const f of free.filter((x) => score(x) === top)) special[f.id] = { kind, n: top };
+  };
+  give('ensam', (f) => f.lone);
+  give('tjuv', (f) => f.stole);
+  give('artist', (f) => f.artist, 2);
+  give('hets', (f) => f.rush, 2);
+  give('mod', (f) => f.more, 3);
+  // Årtiondet: flest rätt, och vid lika det äldsta, som är svårast.
+  const dec = (f) => Object.entries(f.dec).sort((a, b) => b[1] - a[1] || a[0] - b[0])[0];
+  return {
+    best: best.length ? { ids: best, right: first.right, n: first.n } : null,
+    folk: heard.map((f) => ({ id: f.id, right: f.right, n: f.n, dec: Number(dec(f)[0]) * 10, in: dec(f)[1] })),
+    special: Object.entries(special).map(([id, x]) => ({ id, ...x })),
+  };
+}
+
 // Ett kort som det visas. Ett foto har sin fil med, så att bilden kan ritas i linjen.
 const cardIn = (list, i) => ({ i, artist: list[i].artist, title: list[i].title, year: list[i].year, ...(list[i].file ? { file: list[i].file } : {}) });
 
-// Låten är hemlig tills svaret visas. Lagen ser sin egen placering, värden ser alla och kan se låten bakom ett tryck.
+// Låten är hemlig tills svaret visas. En i taget ligger platserna hos laget i tur öppet, som korten på ett bord, med vem
+// som tror vad. Vad de andra lagen gissar i smyg ser bara de själva och värden, tills svaret kommer.
 export function view(room, ctx) {
   const g = room.latlinjen;
   if (!g) return null;
-  upgrade(g);
+  const me = ctx.device?.id ?? null;
   const own = ctx.device?.role === 'team' ? ctx.device.team : null;
   const open = g.step === 'reveal';
+  const devs = Object.fromEntries(Object.values(room.devices).map((d) => [d.id, d]));
+  const who = (dev) => { const d = devs[dev]; return d?.role === 'team' ? holder(room, d) : { ids: [], name: dev === 'host' ? 'Värden' : d?.name ?? '' }; };
+  // Rösterna samlade per val: [{ id, by: [{ ids, name }] }].
+  const gather = (votes) => {
+    const m = new Map();
+    for (const [dev, v] of Object.entries(votes ?? {})) m.set(v.id, [...(m.get(v.id) ?? []), who(dev)]);
+    return [...m].map(([id, by]) => ({ id, by }));
+  };
   const picks = {};
   for (const [id, p] of Object.entries(g.picks)) {
-    // En i taget: platserna ligger öppet, som korten på ett bord. Bara artisten är hemlig.
-    picks[id] = open || ctx.isAdmin || own === id ? { ...p } : g.steal ? { slot: p.slot, buy: p.buy, locked: p.locked, pass: p.pass, at: p.at } : { locked: p.locked, at: p.at };
+    const full = open || ctx.isAdmin || own === id;
+    const base = { locked: p.locked, at: p.at, quiz: p.quiz, phones: phones(room, id).length, guesses: Object.keys(p.votes).length };
+    const turn = g.steal ? { slot: p.slot, buy: p.buy, pass: p.pass } : {};
+    const seen = full || (g.steal && id === g.spot);
+    picks[id] = {
+      ...base, ...turn,
+      ...(seen ? { votes: gather(p.votes), locking: p.locking ? { by: who(p.locking.by), until: p.locking.until } : null, held: p.held ? { by: who(p.held.by), at: p.held.at } : null } : {}),
+      ...(full ? { slot: p.slot, artist: p.artist, buy: p.buy, guess: p.guess, names: gather(p.names), wants: gather(p.wants), mine: me ? { slot: p.votes[me]?.id ?? null, artist: p.names[me]?.id ?? null, want: p.wants[me]?.id ?? null } : null } : {}),
+    };
   }
   const list = listOf(g);
   const card = (i) => cardIn(list, i);
   const now = g.song == null ? null : open || g.textOnly ? card(g.song) : null;
   const out = {
     step: g.step,
+    at: g.at,
     round: g.round,
     left: g.deck.length,
     target: g.target,
     steal: Boolean(g.steal),
     spot: g.spot ?? null,
-    nextSpot: g.steal && !g.over && g.step !== 'end' && g.choice !== 'pick' ? spotFor(room, g.step === 'intro' || g.choice ? g.turn : g.step === 'reveal' ? g.nextTurn : g.turn + 1, g.offset ?? 0) : null, // före första låten: laget som börjar
-    stealAt: g.stealAt ?? null,
+    nextSpot: g.steal && !g.over && g.step !== 'end' && g.choice !== 'pick' ? spotFor(room, g.step === 'intro' || g.choice ? g.turn : g.step === 'reveal' ? g.nextTurn : g.turn + 1, g.offset) : null, // före första låten: laget som börjar
+    stealAt: g.stealAt,
     lage: g.lage,
     foto: Boolean(g.foto),
     // Fotot som lagen ska placera: bara filen, aldrig året. Filnamnet säger inget om när bilden togs.
@@ -663,26 +942,35 @@ export function view(room, ctx) {
     textOnly: g.textOnly,
     replay: g.replay,
     picks,
+    crowd: { guesses: Object.keys(g.crowd).length, mine: g.crowd[me]?.id ?? null, right: open && g.crowd[me] ? rightSlot(g.lines[g.spot] ?? [], g.song, g.crowd[me].id, list) : null },
+    knew: open ? g.knew : null,
+    wish: open && g.choice === 'pick' ? { votes: gather(g.wish), mine: me ? g.wish[me]?.id ?? null : null, split: Boolean(g.split) } : null,
+    rushed: [...g.rushed],
+    rush: g.rush ? { team: g.rush.team, by: who(g.rush.by), at: g.rush.at, n: g.rush.n } : null,
     result: g.result ? JSON.parse(JSON.stringify(g.result)) : null,
     revealAt: g.revealAt,
     endsAt: g.endsAt,
+    total: g.total,
     over: g.over,
     final: g.final ?? null,
-    loose: [...(g.loose ?? [])],
+    loose: [...g.loose],
     choice: g.choice ?? null,
-    tempo: g.tempo ?? 'lugn',
+    tempo: g.tempo,
     moreMs: g.choice === 'pick' ? placeMs(g, g.loose.length + 1) : null, // tiden för nästa låt om laget fortsätter
     secret: ctx.isAdmin && (g.step === 'listen' || g.step === 'steal') ? card(g.song) : undefined,
   };
   if (g.step === 'end') {
     out.standings = standings(room);
     out.awards = awards(room);
+    out.ears = ears(room);
+    out.played = g.history.map((h) => card(h.song)); // kvällens låtar, i den ordning de spelades
   }
   return out;
 }
 
 // Det spelet vill ha i huset: låten i högtalaren medan lagen lyssnar och när svaret visas, och lamporna.
-// Dansgolv under låten, mörkare när den kan stjälas, mörkt under trumvirveln och ljust när året syns.
+// Rummet lyser i färgen hos laget som står i tur, blir mörkare när låten kan stjälas och slocknar när årets siffror
+// snurrar. När årtiondet är klart får rummet dess färger (CUES och MOODS i server/hemma.js).
 export function effect(room) {
   const g = room.latlinjen;
   if (!g) return null;
@@ -692,13 +980,15 @@ export function effect(room) {
     const s = LATAR[g.song];
     out.play = { player, artist: s.artist, title: s.title, uri: s.uri, n: `${g.round}:${g.replay}` };
   }
-  const lights = ljus(room, { listen: 'dansgolv', reveal: 'dansgolv', steal: 'stold', end: 'end' }[g.step] ?? 'intro');
+  const dec = g.step === 'reveal' ? String(decade(yearIn(listOf(g), g.song)) * 10).slice(2) : '';
+  const lights = ljus(room, { listen: g.steal ? `tur-${g.spot}` : 'dansgolv', reveal: `ar${dec}`, steal: 'stold', end: 'end' }[g.step] ?? 'intro');
   if (lights) {
     out.lights = lights;
-    const key = `${g.startedAt ?? ''}:${g.round}:${g.step}`;
+    const key = `${g.round}:${g.step}`;
     const won = !g.steal || Object.values(g.result ?? {}).some((r) => r.right);
-    if (g.step === 'reveal') out.cue = { key, name: won ? 'virvel' : 'miss' };
+    if (g.step === 'reveal') out.cue = { key, name: `${won ? 'ar' : 'fel'}${dec}` };
     if (g.step === 'end') out.cue = { key, name: 'vinst' };
+    if (g.rush) out.flash = { key: `hets:${g.round}:${g.rush.n}`, color: '#FF1E0A' };
   }
   return Object.keys(out).length ? out : null;
 }

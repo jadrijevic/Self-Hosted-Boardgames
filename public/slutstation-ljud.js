@@ -46,18 +46,20 @@ function noise(c) {
   return noiseBuf;
 }
 
-// En ton med en enkel kurva: snabb början och en avklingning. at är sekunder från nu.
-export function tone(freq, at, dur, { type = 'sine', gain = 0.3, attack = 0.01, to = null, filter = null } = {}) {
+// En ton med en enkel kurva: snabb början och en avklingning. at är sekunder från nu. hold håller tonen kvar så många
+// sekunder innan den klingar av. to är tonhöjden på slutet, eller en lista av [tonhöjd, sekund] att glida mellan.
+export function tone(freq, at, dur, { type = 'sine', gain = 0.3, attack = 0.01, hold = 0, to = null, filter = null } = {}) {
   const c = audio();
   if (!c) return;
   const t = c.currentTime + at;
   const o = c.createOscillator();
   o.type = type;
   o.frequency.setValueAtTime(freq, t);
-  if (to) o.frequency.exponentialRampToValueAtTime(to, t + dur);
+  if (to) for (const [f, s] of Array.isArray(to) ? to : [[to, dur]]) o.frequency.exponentialRampToValueAtTime(f, t + s);
   const g = c.createGain();
   g.gain.setValueAtTime(0.0001, t);
   g.gain.exponentialRampToValueAtTime(gain, t + attack);
+  if (hold) g.gain.setValueAtTime(gain, t + attack + hold);
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
   let node = o;
   if (filter) {

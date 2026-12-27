@@ -16,6 +16,8 @@ export const wide = () => {
   const [w, h] = [innerWidth, innerHeight];
   return w / (w > h ? Math.min(h / 100, w / 160) : Math.min(h * 0.0072, w * 0.011));
 };
+// Och så hög: minst 100 liggande och omkring 139 stående.
+export const tall = () => (typeof innerWidth === 'undefined' ? 100 : (wide() * innerHeight) / innerWidth);
 export const secs = (endsAt, now) => Math.max(0, Math.ceil((endsAt - now) / 1000));
 // Nedräkningen står i en ruta med texten "sekunder kvar", så att den inte förväxlas med spelets egna tal.
 export const clock = (endsAt, now) => `<div class="clockw"><div class="clock" data-ends="${endsAt}">${secs(endsAt, now)}</div><small>sekunder kvar</small></div>`;

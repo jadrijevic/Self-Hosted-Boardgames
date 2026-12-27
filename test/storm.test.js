@@ -1,8 +1,9 @@
 // Masstestet (tools/storm) i liten skala, och felen det har hittat som egna tester: de ska inte komma tillbaka.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { apply, viewFor, normalize } from '../server/room.js';
+import { addDevice, apply, viewFor, normalize } from '../server/room.js';
 import { GAMES } from '../server/games.js';
+import * as latlinjen from '../public/latlinjen.js';
 import { runMany } from '../tools/storm/scenarios.js';
 import { setup } from './helpers.js';
 
@@ -46,4 +47,21 @@ test('ett sparat läge från tiden med kontrollant går att läsa: kontrollanten
   assert.equal(room.devices['tok-aud'].role, 'audience');
   assert.ok(!('practice' in room.settings) && !('long' in room.settings) && !('material' in room.settings));
   assert.equal(apply(room, 'tok-aud', { t: 'choose', role: 'judge' }), 'okänd roll');
+});
+
+test('Låtlinjen: mobilen ritas när en av flera i laget låser utan att någon plats är vald, för att laget köper låten', () => {
+  // Masstestet hittade det: mobilen letade efter platsen laget var på väg att låsa, men den som köper har ingen plats.
+  const g = setup(2, 4);
+  addDevice(g.room, 'tok-rod2', 'dev-rod2');
+  g.as('rod2', { t: 'choose', role: 'team', team: 'rod' });
+  g.admin({ t: 'setGame', game: 'latlinjen' });
+  g.admin({ t: 'start' });
+  g.admin({ t: 'next' });
+  const s = g.room.latlinjen;
+  s.spot = 'rod';
+  s.tokens.rod = 3;
+  assert.equal(g.as('rod', { t: 'buy', on: true }), null);
+  assert.equal(g.as('rod', { t: 'lock' }), null);
+  assert.ok(s.picks.rod.locking, 'de andra i laget får några sekunder på sig');
+  for (const tok of ['tok-rod', 'tok-rod2', 'tok-bla', 'tok-aud']) assert.ok(latlinjen.player(viewFor(g.room, tok, 'player'), g.clock.now), tok);
 });

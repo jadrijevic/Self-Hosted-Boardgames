@@ -127,6 +127,12 @@ function drawLobby(s) {
   if (lottas(s, now)) turning = setTimeout(() => { if (last?.phase === 'lobby') drawLobby(last); }, 90);
 }
 function redraw() { if (last?.phase === 'lobby') drawLobby(last); }
+// Vrids plattan ritas allt om: spelen ställer upp bordet på olika sätt liggande och stående.
+let turned = null;
+addEventListener('resize', () => {
+  clearTimeout(turned);
+  turned = setTimeout(() => { if (last && current) draw(current, last); }, 150);
+});
 runClocks(link.now);
 </script>
 </body>
