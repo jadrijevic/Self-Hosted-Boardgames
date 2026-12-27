@@ -13,7 +13,7 @@ const PROGRAMS = { jul2026: 'Julafton 2026' }; // bestämda resor med skrivna le
 
 const WHO = { blandat: 'Stora och små', vuxen: 'Bara vuxna', barn: 'Bara barn' };
 const TRIPS = { blandat: 'Varannan resa bestämmer barnen, varannan är alla med.', vuxen: 'Alla resor går till orter i hela världen.', barn: 'Alla resor har sex biljetter att välja på.' };
-const MINUTES = { 2: 8, 4: 15, 6: 25 };
+const MINUTES = { 2: 10, 4: 20, 6: 30 }; // med prat och skratt: klockorna själva tar hälften
 export function lobby(s) {
   const { lage, resor } = s.settings;
   const program = Object.hasOwn(PROGRAMS, s.settings.program) ? s.settings.program : '';

@@ -184,8 +184,9 @@ export function counted(s, g, id, unit = '') {
   if (!later.length) return text(g.scores[id]);
   const T = timer(g);
   let sum = g.scores[id] - later.reduce((n, x) => n + x.points, 0);
+  // Varje siffra står kvar tills nästa kommer. Nyckeln gäller för steget, så att tiden räknas från rätt stund.
   const until = (i) => (later[i] ? `;--e:${T(`poang:${id}:${later[i].at}`, later[i].at)}` : '');
-  return `<span class="tg-byts"><i data-k="p:nu" style="--d:0ms${until(0)}">${text(sum)}</i>${later.map((x, i) => `<i data-k="p:${Math.round(x.at)}" class="ny" style="--d:${T(`poang:${id}:${x.at}`, x.at)}${until(i + 1)}">${text(sum += x.points)}</i>`).join('')}</span>`;
+  return `<span class="tg-byts"><i data-k="p:${g.since}" class="bort" style="--d:0ms${until(0)}">${text(sum)}</i>${later.map((x, i) => `<i data-k="p:${g.since}:${Math.round(x.at)}" class="ny${later[i + 1] ? ' bort' : ''}" style="--d:${T(`poang:${id}:${x.at}`, x.at)}${until(i + 1)}">${text(sum += x.points)}</i>`).join('')}</span>`;
 }
 
 // Ett kort per lag: vad det smugglar och de tre väskorna. När väskorna öppnas syns det vad som låg i dem.
@@ -195,7 +196,7 @@ export function bagCards(s, g, full = false) {
   const few = full || s.teams.length < 3;
   return Object.entries(g.bags).map(([id, b]) => {
     const p = plan.find((x) => x.team === id);
-    const state = g.step === 'hide' ? (b.hidden ? '<em class="ja">Gömd!</em>' : '<em>gömmer …</em>') : g.step === 'search' ? `<em class="${b.chosen ? 'ja' : ''}">${chip(s, b.by)} ${b.chosen ? (few ? 'har valt väska' : 'har valt') : few ? 'öppnar en' : 'letar'}</em>` : '';
+    const state = g.step === 'hide' ? (b.hidden ? '<em class="ja">Gömd!</em>' : '<em>gömmer …</em>') : g.step === 'search' ? `<em class="${b.chosen ? 'ja' : ''}">${chip(s, b.by)} ${b.chosen ? (few ? 'har valt väska' : 'klara') : few ? 'öppnar en' : 'letar'}</em>` : '';
     const list = bags.map((bag) => {
       if (g.step !== 'bags') return `<li>${saker(bag)}</li>`;
       const opened = b.opened === bag;

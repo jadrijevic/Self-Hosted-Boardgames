@@ -51,7 +51,7 @@ SHOTS = pathlib.Path(os.environ.get("BILDER") or tempfile.mkdtemp(prefix="robota
 RNG = random.Random(int(os.environ.get("FRO", "2026")))
 TEAMS = ["rod", "bla", "gron", "gul", "lila", "rosa"][: int(os.environ.get("LAG", "4"))]
 GAMES = sys.argv[1:] or ["syna", "grottan", "rummet", "kludd", "slutstation", "latlinjen"]
-LIMIT_S = {"syna": 420, "grottan": 240, "rummet": 300, "kludd": 420, "slutstation": 420, "latlinjen": 600}
+LIMIT_S = {"syna": 420, "grottan": 240, "rummet": 300, "kludd": 420, "slutstation": 600, "latlinjen": 600}
 
 # Måtten från layoutkontrollen: ingenting får sticka ut i sidled på mobilen.
 spec = importlib.util.spec_from_file_location("check", ROOT / "tools/layoutcheck/check.py")

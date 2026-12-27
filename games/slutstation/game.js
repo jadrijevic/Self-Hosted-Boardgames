@@ -27,7 +27,7 @@ export const meta = {
   name: 'Slutstation',
   tagline: 'Vart är vi på väg?',
   about: 'Någon har glömt sin resväska på tåget. Packa upp den, sak för sak, och dra i nödbromsen när ni vet vart den ska. Eller låtsas att ni vet.',
-  facts: ['Klura och bluffa', '15 minuter', 'Från två personer'],
+  facts: ['Klura och bluffa', '15–25 minuter', 'Från två personer'],
   teams: [2, 6],
 };
 
