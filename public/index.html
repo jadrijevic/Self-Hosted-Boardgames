@@ -26,6 +26,7 @@ import { paint } from '/kit.js';
 import { keepAwake } from '/vaken.js';
 import { valjLag, foajeMobil, tryck, skicka, foto } from '/sallskap.js';
 import { slutfraga } from '/slut.js';
+import { lamna, askLeave } from '/lamna.js';
 import { lottas } from '/foaje.js';
 
 const app = document.getElementById('app');
@@ -60,12 +61,13 @@ function say(text) {
 function render() {
   const me = state?.me;
   if (!me) { app.innerHTML = '<p class="wait">Ansluter …</p>'; return; }
+  if (!me.role || state.phase !== 'game') askLeave(false);
   if (!me.role) { paint(app, valjLag(state)); return; }
   if (state.phase === 'game') {
     if (!mod || modFor !== state.game) { app.innerHTML = '<p class="wait">Laddar …</p>'; return; }
     // Medan lagets val är hemligt går det inte att byta plats. Då visas inte länken heller.
     const locked = mod.locked?.(state);
-    const html = `${mod.player(state, link.now())}${locked ? '' : '<button class="link" data-do="leave">Byt lag eller roll</button>'}${slutfraga(state)}`;
+    const html = `${mod.player(state, link.now())}${locked ? '' : lamna(state)}${slutfraga(state)}`;
     if (mod.css) paint(app, html); else app.innerHTML = html;
     // Spel som ritar behöver hålla reda på ett drag som pågår när sidan ritas om.
     mod.after?.(app, state, link);
@@ -90,12 +92,19 @@ app.addEventListener('submit', (e) => {
 app.addEventListener('change', (e) => { if (e.target.dataset?.foto) foto(e.target, render, say); });
 
 app.addEventListener('click', (e) => {
-  const b = e.target.closest('button[data-do], .mf-skugga');
+  const b = e.target.closest('button[data-do], .mf-skugga, .lamna-skugga');
   if (!b) return;
   if (tryck(b.dataset, state, link, render)) return;
   if (b.dataset.do === 'choose') {
     link.send({ t: 'choose', role: b.dataset.role, team: b.dataset.team });
-  } else if (b.dataset.do === 'leave') {
+  } else if (b.dataset.do === 'leave' && state.phase === 'game' && state.me.role === 'team') {
+    askLeave(true);
+    render();
+  } else if (b.dataset.do === 'stay') {
+    askLeave(false);
+    render();
+  } else if (b.dataset.do === 'leave' || b.dataset.do === 'leaveYes') {
+    askLeave(false);
     link.send({ t: 'leave' });
   } else if (b.dataset.do === 'vote') {
     link.send({ t: 'vote', game: b.dataset.game });

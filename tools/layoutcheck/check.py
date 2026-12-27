@@ -258,7 +258,7 @@ async ({ state, now, host }) => {
   app.innerHTML = '';
   app.innerHTML = host
     ? '<h1>Värd</h1>' + m.admin(state, now, false)
-    : m.player(state, now) + '<button class="link" data-do="leave">Byt lag eller roll</button>' + (await import('/slut.js')).slutfraga(state);
+    : m.player(state, now) + (await import('/lamna.js')).lamna(state, Boolean(state.leaving)) + (await import('/slut.js')).slutfraga(state);
   app.querySelectorAll('[data-ends]').forEach((el) => el.removeAttribute('data-ends'));
   await document.fonts.ready;
   return (%s)(app, false);

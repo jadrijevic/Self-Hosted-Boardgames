@@ -213,8 +213,16 @@ class Phone:
             if link and link.is_visible():
                 if not press(self.page, link, self.rep, self.name):
                     return
-                self.rep.counts["bytte plats"] += 1
                 self.page.wait_for_timeout(300)
+                # Mitt i ett spel frågar mobilen först. Ibland ångrar sig sexåringen.
+                yes = RNG.random() < 0.6
+                if self.page.query_selector(".lamna"):
+                    self.click("[data-do=leaveYes]" if yes else ".lamna [data-do=stay]")
+                    self.page.wait_for_timeout(300)
+                    if not yes:
+                        self.rep.counts["stannade i laget"] += 1
+                        return
+                self.rep.counts["bytte plats"] += 1
                 if RNG.random() < 0.3 and self.role == "team":
                     other = RNG.choice(TEAMS)
                     self.click(f"button[data-role=team][data-team={other}]")

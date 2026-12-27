@@ -19,6 +19,14 @@ h1{margin:0;font-size:2rem;font-weight:800;letter-spacing:-.02em}
 .big small{font-size:.95rem;font-weight:600;opacity:.9}
 
 .link{align-self:center;padding:12px 18px;color:var(--muted);font-weight:700;text-decoration:underline}
+/* Frågan innan en mobil lämnar sitt lag mitt i ett spel (lamna.js). */
+.lamna-skugga{position:fixed;z-index:60;top:0;right:0;bottom:0;left:0;background:rgba(8,11,26,.7)}
+.lamna{position:fixed;z-index:61;left:0;right:0;bottom:0;display:grid;gap:16px;padding:24px 18px calc(24px + env(safe-area-inset-bottom));border-radius:28px 28px 0 0;background:#fff;color:#1B2430;font-family:Syna,system-ui,sans-serif;text-align:center;animation:lamna-upp .22s ease-out}
+@keyframes lamna-upp{from{transform:translateY(100%)}}
+.lamna h2{margin:0;color:#1B2430;font:800 1.5rem/1.2 Syna,system-ui,sans-serif;text-shadow:none;overflow-wrap:anywhere}
+.lamna div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.lamna button{min-height:64px;padding:10px;border-radius:18px;background:#EAE3D5;color:#1B2430;font:800 1.15rem/1.2 Syna,system-ui,sans-serif}
+.lamna .nej{background:#1B2430;color:#fff}
 #conn{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));padding:12px 16px;border-radius:14px;background:var(--ink);color:#fff;font-weight:700;text-align:center}
 
 /* ---- storbild ---- */
