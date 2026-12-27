@@ -15,7 +15,7 @@
 // efter året den togs, och frågan om artisten blir frågan om var bilden togs. Fotona och deras år ligger
 // på servern (DATA_DIR/fotolinjen, se deploy/fotolinjen-exportera-v1.sh) och kopieras in i spelet vid start.
 import { LATAR } from './latar.js';
-import { elected, holder } from '../kit.js';
+import { GONE_MS, elected, holder, phones as online, skipGone } from '../kit.js';
 import { ljus } from '../ljus.js';
 import { CHOICE_MS, NEXT_AFTER_MS, RUSH_AFTER_MS } from '../../public/latlinjen-tider.js';
 
@@ -40,6 +40,8 @@ export const TEMPO = {
 export const HOLD_MS = 3_000; // när en i laget låser utan att alla tror lika har de andra så här lång tid att säga vänta
 export const RUSH = { after: RUSH_AFTER_MS, listen: 8_000, choice: 10_000, least: 4_000 }; // hetsa: tidigast efter, minst kvar att placera, och att välja utan och med klocka
 export const SPLIT_MS = 8_000; // står laget lika om att fortsätta har det så här lång tid på sig att ena sig
+export const WISH_MS = 10_000; // har någon i laget röstat om att fortsätta har de andra så här lång tid på sig
+export const WANT_MS = 6_000; // och så lång tid när de andra lagen har börjat rösta om sin pollett
 export const START_TOKENS = 2; // polletter från början när spelet har stöld
 export { NEXT_AFTER_MS }; // storbildens knapp går vidare tidigast så här länge efter svaret
 export const TARGETS = [6, 8, 10];
@@ -213,6 +215,7 @@ export function start(room, now = Date.now(), rng = Math.random) {
     crowd: {}, // publikens gissningar: { mobil: { id: plats, at } }
     wish: {}, // fortsätta eller låsa: { mobil: { id: 'more' eller 'bank', at } }
     split: null, // när laget stod lika om det
+    asked: null, // när den första i laget röstade om det
     rushed: [], // vilka som har hetsat under turen: lag, eller 'publik'
     rushTurn: 0,
     rush: null, // den senaste hetsen under låten: { team, by, at, n }
@@ -240,7 +243,7 @@ function placeMs(g, loose) {
 // ---- rösterna i laget ----
 
 // Mobilerna i ett lag som är vakna. Utan besked om vilka som är anslutna räknas alla.
-const phones = (room, team) => Object.values(room.devices).filter((d) => d.role === 'team' && d.team === team && (!room.online || room.online.includes(d.id))).map((d) => d.id);
+const phones = (room, team) => online(room, team).map((d) => d.id);
 const freshPick = () => ({ slot: null, artist: null, buy: false, locked: false, votes: {}, names: {}, guess: null, wants: {}, locking: null, held: null });
 // Vad laget har bestämt mellan två saker: det som fler än hälften av mobilerna vill. 'lika' när alla har röstat och det står lika.
 function decided(list, wishes) {
@@ -268,6 +271,7 @@ function beginSong(room, now, rng) {
   g.crowd = {};
   g.wish = {};
   g.split = null;
+  g.asked = null;
   g.rush = null;
   g.knew = null;
   if (g.rushTurn !== g.turn) { g.rushed = []; g.rushTurn = g.turn; } // en ny tur: alla får hetsa igen
@@ -651,7 +655,9 @@ function rush(room, who, from, now) {
   return null;
 }
 
-// Fortsätta eller låsa: laget röstar, och fler än hälften av mobilerna avgör. Står det lika får laget några sekunder på sig.
+// Fortsätta eller låsa: laget röstar, och fler än hälften av mobilerna avgör. Står det lika får laget några sekunder på
+// sig att ena sig. Har bara några röstat får de andra lite längre tid, och sedan gäller det som är sagt: utan klocka
+// höll annars en tyst mobil kvar hela rummet.
 function wish(room, from, more, now, rng) {
   const g = room.latlinjen;
   if (from === 'host') return choose(room, more, now, rng);
@@ -662,7 +668,8 @@ function weigh(room, now, rng, from = 'host') {
   const g = room.latlinjen;
   const what = decided(withMe(phones(room, g.spot), from), g.wish);
   if (what === 'more' || what === 'bank') return choose(room, what === 'more', now, rng);
-  if (what === 'lika' && !g.split) { g.split = now; g.total ??= SPLIT_MS; g.endsAt = Math.min(g.endsAt ?? Infinity, now + SPLIT_MS); }
+  const [key, ms] = what === 'lika' ? ['split', SPLIT_MS] : ['asked', WISH_MS];
+  if (!g[key]) { g[key] = now; g.total ??= ms; g.endsAt = Math.min(g.endsAt ?? Infinity, now + ms); }
   return null;
 }
 
@@ -778,6 +785,21 @@ export function apply(room, ctx, msg, now = Date.now(), rng = Math.random) {
   }
 }
 
+// En tyst mobil håller inte kvar de andra. Har alla lag som kan lägga en pollett börjat rösta räcker WANT_MS till för
+// resten av mobilerna. Ett lag utan ansluten mobil väntar de andra på i GONE_MS, så att värden hinner svara åt det.
+function hurry(room, now) {
+  const g = room.latlinjen;
+  if (g.step === 'listen' && !g.steal) return skipGone(room, g, (id) => g.picks[id].locked, now);
+  if (g.step !== 'steal') return false;
+  const late = room.teams.filter((t) => t.id !== g.spot && !g.picks[t.id].locked);
+  const here = late.filter((t) => phones(room, t.id).length);
+  if (!late.length || !here.every((t) => Object.keys(g.picks[t.id].wants).length)) return false;
+  const ends = now + (here.length ? WANT_MS : GONE_MS);
+  if (g.endsAt <= ends) return false;
+  g.endsAt = ends;
+  return true;
+}
+
 // Tiden ute: ett lag som har valt plats men inte låst behåller sin plats. Utan plats är laget utan gissning.
 // Har laget i tur inte enats i tid låses låtarna, så att ingen förlorar något på att tveka.
 export function tick(room, now = Date.now(), rng = Math.random) {
@@ -795,7 +817,8 @@ export function tick(room, now = Date.now(), rng = Math.random) {
     const what = t.id === g.spot || p.locked ? null : decided(phones(room, t.id), p.wants);
     if (what) { settleRival(room, t.id, what === 'lika' ? 'steal' : what, now); return true; }
   }
-  if (pick && Object.keys(g.wish).length) { const { round } = g; weigh(room, now, rng); if (g.round !== round) return true; }
+  if (pick && Object.keys(g.wish).length) { const { round, endsAt } = g; weigh(room, now, rng); if (g.round !== round || g.endsAt !== endsAt) return true; }
+  if (hurry(room, now)) return true;
   if (g.endsAt == null || now < g.endsAt) return false;
   if (pick) { choose(room, leading(g.wish, 'more', 'bank') === 'more', now, rng); return true; }
   if (!['listen', 'steal'].includes(g.step)) return false;
@@ -944,7 +967,7 @@ export function view(room, ctx) {
     picks,
     crowd: { guesses: Object.keys(g.crowd).length, mine: g.crowd[me]?.id ?? null, right: open && g.crowd[me] ? rightSlot(g.lines[g.spot] ?? [], g.song, g.crowd[me].id, list) : null },
     knew: open ? g.knew : null,
-    wish: open && g.choice === 'pick' ? { votes: gather(g.wish), mine: me ? g.wish[me]?.id ?? null : null, split: Boolean(g.split) } : null,
+    wish: open && g.choice === 'pick' ? { votes: gather(g.wish), mine: me ? g.wish[me]?.id ?? null : null, split: Boolean(g.split), waits: Object.keys(g.wish).length ? phones(room, g.spot).filter((dev) => !g.wish[dev]).map(who) : [] } : null,
     rushed: [...g.rushed],
     rush: g.rush ? { team: g.rush.team, by: who(g.rush.by), at: g.rush.at, n: g.rush.n } : null,
     result: g.result ? JSON.parse(JSON.stringify(g.result)) : null,

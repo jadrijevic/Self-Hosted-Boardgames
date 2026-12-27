@@ -23,7 +23,7 @@ Ett lag kan ha en mobil eller många. Var och en trycker där hen tror att låte
 - Vem som helst i laget låser. Tror alla mobiler lika låses det genast. Annars har de andra tre sekunder på sig att trycka *Vänta!*. En ny röst avbryter också låsningen.
 - Artisten väljs på samma sätt: flest röster gäller.
 - Ett köp gäller hela laget och syns för alla i laget. Den som ångrar sig trycker igen.
-- En mobil som har somnat räknas inte och håller inte upp laget.
+- En mobil som har somnat räknas inte och håller inte upp laget. En mobil som är vaken men tyst gör det inte heller: när de andra har börjat svara går en kort klocka, och surfplattan säger vem laget väntar på.
 - Den som inte har skrivit in sig med namn röstar ändå, och syns som en not.
 
 ## En låt när lagen spelar en i taget
@@ -31,10 +31,10 @@ Ett lag kan ha en mobil eller många. Var och en trycker där hen tror att låte
 1. Låten spelas. Skivan går upp som en sol bakom linjen hos laget i tur, och skivans kant är klockan.
 2. Laget i tur röstar och låser inom 60 sekunder, eller kortare enligt tempot. Går tiden ut gäller platsen med flest röster.
 3. Under tiden gissar lagen som väntar på samma linje. Var de gissar ser bara de själva. Alla andra ser hur många som har gissat.
-4. *Har de rätt?* Nu säger lagen som väntar *Sno den!* eller *Stå över*, inom 15 sekunder. Att sno kostar en pollett, som läggs på den lediga plats som flest i laget har gissat på. Tror de flesta som laget i tur, men en i laget något annat, står det vem, och de andra får avgöra om de litar på hen. Har alla gissat likadant som laget i tur får laget välja en annan plats eller stå över. Fler än hälften av mobilerna avgör, och står det lika vinner den som vågar. Bara en pollett får ligga på varje plats, så det lag som är först får platsen. Ett lag utan pollett står över av sig självt.
+4. *Har de rätt?* Nu säger lagen som väntar *Sno den!* eller *Stå över*, inom 15 sekunder. Har alla lag börjat svara är det sex sekunder kvar för resten. Att sno kostar en pollett, som läggs på den lediga plats som flest i laget har gissat på. Tror de flesta som laget i tur, men en i laget något annat, står det vem, och de andra får avgöra om de litar på hen. Har alla gissat likadant som laget i tur får laget välja en annan plats eller stå över. Fler än hälften av mobilerna avgör, och står det lika vinner den som vågar. Bara en pollett får ligga på varje plats, så det lag som är först får platsen. Ett lag utan pollett står över av sig självt.
 5. Svaret: årets siffror stannar en i taget. Den tredje säger vilket årtionde det är, och då byter allt stil och lamporna färg.
 6. Har laget i tur rätt får det låten, och polletterna som lades är förbrukade. Har det fel går låten till det lag vars pollett ligger rätt, in i det lagets egen linje. Ligger ingen pollett rätt får ingen låten.
-7. Hade laget i tur rätt är låten olåst, och laget väljer. *En till:* en låt till, i samma linje. *Lås:* de olåsta låtarna låses och nästa lag står i tur. Fler än hälften av mobilerna avgör. Står laget lika har det åtta sekunder på sig att enas, sedan låses det.
+7. Hade laget i tur rätt är låten olåst, och laget väljer. *En till:* en låt till, i samma linje. *Lås:* de olåsta låtarna låses och nästa lag står i tur. Fler än hälften av mobilerna avgör. När den första har röstat har de andra tio sekunder på sig, om klockan inte redan är kortare, och sedan gäller det som flest har sagt. Står laget lika har det åtta sekunder på sig att enas, sedan låses det.
 8. Har laget fel försvinner alla olåsta låtar, och turen går vidare. Det som är låst kan aldrig försvinna. Exempel: startlåten och två rätt är tre låtar. Låser laget har det alltid minst tre.
 9. Lagen turas om i samma ordning varje varv. En snodd låt är låst direkt.
 10. Har laget i tur inte valt någon plats när tiden går ut står låten öppen för de andra. Köper laget i tur låten blir det ingen stöld.
@@ -46,7 +46,7 @@ Samma år som en granne räknas som rätt på båda sidor, i båda sätten att s
 Lagen som väntar, och publiken, får skynda på laget i tur.
 
 - Medan laget lägger låten: tiden som är kvar halveras, och en siren går över bordet. Laget får alltid höra låten i sex sekunder först, och har alltid minst åtta sekunder kvar.
-- Medan laget väljer mellan en till och lås: finns ingen klocka får laget tio sekunder, annars halveras tiden, till minst fyra. En höna undrar om de inte vågar. Tar tiden slut låses låtarna.
+- Medan laget väljer mellan en till och lås: går ingen klocka får laget tio sekunder, annars halveras tiden, till minst fyra. En höna undrar om de inte vågar. Tar tiden slut låses låtarna.
 - Varje lag får hetsa en gång per tur, och publiken en gång tillsammans. En tur kan vara flera låtar. Laget i tur kan inte hetsa sig självt.
 - Hetsen tar inget från någon: den kortar bara tiden.
 
@@ -58,7 +58,7 @@ Den som sitter i publiken gissar på samma linje, i smyg, och får veta om hen h
 
 1. Låten spelas från början. Surfplattan visar skivan, inte låten.
 2. Varje lag röstar och låser i sin egen linje, och kan samtidigt gissa artisten.
-3. Lagen har 60 sekunder, eller kortare enligt tempot. Svaret visas när alla har låst eller tiden är ute. Ett lag som har röstat men inte låst behåller sin plats. Ett lag utan röster får ingen låt.
+3. Lagen har 60 sekunder, eller kortare enligt tempot. Svaret visas när alla har låst eller tiden är ute. Ett lag som har röstat men inte låst behåller sin plats. Ett lag utan röster får ingen låt. Saknar ett lag ansluten mobil väntar de andra bara åtta sekunder på det när de själva har låst.
 4. Svaret: året rullar fram, och sedan syns lag för lag. Rätt plats ger låten i linjen. Fel plats ger ingenting.
 
 Här finns ingen stöld och ingen hets, för ingen väntar.
@@ -70,7 +70,7 @@ Värden väljer hur bråttom lagen har.
 | | Lugnt | Snabbt | Hets |
 |---|---|---|---|
 | En i taget: placera låten | 60 s | 30 s | 30 s, sedan 25, 20 och 15 s för varje låt i rad |
-| En i taget: en till eller lås | ingen klocka | 10 s | 8 s |
+| En i taget: en till eller lås | ingen klocka förrän någon har röstat | 10 s | 8 s |
 | Alla samtidigt: placera låten | 60 s | 30 s | 20 s |
 
 - Väljer laget inte i tid mellan en till och lås låses låtarna. Ingen förlorar något på att tveka.
