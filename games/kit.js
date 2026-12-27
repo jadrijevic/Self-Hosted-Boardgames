@@ -84,6 +84,20 @@ export function elected(votes) {
   return [...sum].sort((a, b) => b[1].n - a[1].n || b[1].at - a[1].at)[0]?.[0] ?? null;
 }
 
+// Laget röstar, en röst per mobil, och den går att ändra. Vill mer än hälften av lagets mobiler samma sak är det valt, och
+// då är svaret dess id. Annars är det null, och laget får enas. En ensam mobil bestämmer direkt.
+export function vote(room, team, votes, dev, id, now) {
+  const here = phones(room, team).map((d) => d.id);
+  if (here.length < 2) return id;
+  votes[dev] = { id, at: now };
+  return here.filter((x) => votes[x]?.id === id).length * 2 > here.length ? id : null;
+}
+// Rösterna som laget får se dem: vad, vilka i sällskapet som sitter vid mobilen, och om det är den egna.
+export const ballots = (room, team, votes, own) => Object.entries(votes ?? {}).flatMap(([dev, v]) => {
+  const d = Object.values(room.devices).find((x) => x.id === dev && x.role === 'team' && x.team === team);
+  return d ? [{ id: v.id, by: holder(room, d).ids, mine: dev === own }] : [];
+});
+
 // Till händelseloggen: ett tal med svenskt decimalkomma, och en tabell i ren text där spalterna står rakt.
 export const num = (v) => String(Math.round(v * 10) / 10).replace('.', ',');
 export function table(rows) {

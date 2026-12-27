@@ -1,6 +1,6 @@
 // Föraren för Syna i masstestet: hur kvällen förs framåt, hur någon krånglar och vad som alltid ska gälla.
 import { taskById } from '../../../games/syna/tasks.js';
-import { STARS, raises } from '../../../games/syna/game.js';
+import { STARS, THROWS, raises } from '../../../games/syna/game.js';
 
 const CLOCKED = ['intro', 'choose', 'lot', 'auction', 'sold', 'vote', 'countdown', 'look', 'play', 'verdict'];
 const word = (g) => { const w = g.words?.[g.w]; return Array.isArray(w) ? w[1] : w; }; // charadernas ord har en bild
@@ -18,7 +18,10 @@ export default {
     switch (g.step) {
       case 'choose': {
         const id = chance(0.05) ? 'finns-inte' : pick(g.cards);
-        return chance(0.3) ? admin({ t: 'lok', id }) : by(chance(0.9) ? g.chooser : pick(ids), { t: 'card', id });
+        // Alla mobiler i laget röstar. Ibland trycker någon på surfplattan i stället, och då gäller det direkt.
+        if (chance(0.2)) return admin({ t: 'lok', id });
+        const phones = Object.entries(room.devices).filter(([, d]) => d.role === 'team' && d.team === g.chooser);
+        return phones.length && chance(0.8) ? send(pick(phones)[0], { t: 'card', id }) : by(chance(0.9) ? g.chooser : pick(ids), { t: 'card', id });
       }
       case 'lot':
         return admin({ t: chance(0.15) ? 'redeal' : 'next' });
@@ -45,21 +48,24 @@ export default {
           default: return by(g.bid.team, { t: chance(0.75) ? 'correct' : 'skip', w: chance(0.9) ? g.w : g.w + 1 });
         }
       }
-      case 'verdict':
+      case 'verdict': {
+        const dev = chance(0.6) && pick(Object.entries(room.devices));
+        if (dev) return send(dev[0], { t: 'throw', what: chance(0.95) ? pick(['rose', 'tomato']) : 'sten' });
         if (chance(0.15)) return admin(chance(0.5) ? { t: 'lok', id: 'flip' } : { t: 'verdict', made: chance(0.5) });
         return admin({ t: chance(0.5) ? 'lok' : 'next' });
+      }
       default:
         return admin({ t: g.step === 'intro' && chance(0.5) ? 'lok' : 'next' });
     }
   },
-  junk: (pick) => pick([{ t: 'lok' }, { t: 'lok', id: 'flip' }, { t: 'lok', id: '__proto__' }, { t: 'card', id: 'kims' }, { t: 'card', id: '__proto__' }, { t: 'raise', value: 7 }, { t: 'raise', value: '7' }, { t: 'raise', value: -1 }, { t: 'raise', value: 7, team: 'rod' }, { t: 'call' }, { t: 'call', value: 7 }, { t: 'believe', yes: true }, { t: 'believe', yes: 'ja' }, { t: 'go' }, { t: 'go', team: 'bla' }, { t: 'count', d: 1 }, { t: 'count', d: 1000 }, { t: 'count', d: 1, team: '__proto__' }, { t: 'check', i: 0 }, { t: 'check', i: -1 }, { t: 'check', i: 1.5 }, { t: 'broke' }, { t: 'correct', w: 0 }, { t: 'correct', w: 'x' }, { t: 'skip', w: 0 }, { t: 'verdict', made: true }, { t: 'redeal' }, { t: 'next' }]),
+  junk: (pick) => pick([{ t: 'throw', what: 'rose' }, { t: 'throw', what: '__proto__' }, { t: 'throw' }, { t: 'lok' }, { t: 'lok', id: 'flip' }, { t: 'lok', id: '__proto__' }, { t: 'card', id: 'kims' }, { t: 'card', id: '__proto__' }, { t: 'raise', value: 7 }, { t: 'raise', value: '7' }, { t: 'raise', value: -1 }, { t: 'raise', value: 7, team: 'rod' }, { t: 'call' }, { t: 'call', value: 7 }, { t: 'believe', yes: true }, { t: 'believe', yes: 'ja' }, { t: 'go' }, { t: 'go', team: 'bla' }, { t: 'count', d: 1 }, { t: 'count', d: 1000 }, { t: 'count', d: 1, team: '__proto__' }, { t: 'check', i: 0 }, { t: 'check', i: -1 }, { t: 'check', i: 1.5 }, { t: 'broke' }, { t: 'correct', w: 0 }, { t: 'correct', w: 'x' }, { t: 'skip', w: 0 }, { t: 'verdict', made: true }, { t: 'redeal' }, { t: 'next' }]),
   check(room, before, views, stage, phones) {
     const out = [];
     const g = room.syna;
     const ids = room.teams.map((t) => t.id);
     const x = g.lot === g.lots - 1 ? (ids.length === 2 ? 3 : 2) : 1;
     if (g.lot >= g.lots && g.step !== 'end') out.push('ett nummer för mycket');
-    if (g.v !== 3) out.push('versionen saknas i läget');
+    if (g.v !== 4) out.push('versionen saknas i läget');
     if (g.stars.length > STARS || new Set(g.stars).size !== g.stars.length) out.push(`${g.stars.length} i strålkastaren`);
 
     // Poängen: den som klarar det får 3, annars får den som synade 3, och rätt gissning ger 1. Sista numret ger mer.
@@ -92,7 +98,16 @@ export default {
     if (g.caller && g.caller === g.bid?.team) out.push('ett lag synade sig självt');
     if (g.judge && g.judge === g.bid?.team) out.push('laget på scenen dömer sig självt');
     if (Object.keys(g.votes ?? {}).some((id) => id === g.bid?.team || id === g.caller)) out.push('fel lag har gissat om det går vägen');
-    if (g.step === 'choose' && (g.scores[g.chooser] ?? 0) !== Math.min(...ids.map((id) => g.scores[id] ?? 0))) out.push('ett lag som inte ligger sist väljer kort');
+    // Lagen turas om att välja. Bara det sista numret väljer ett lag som ligger sist.
+    if (g.step === 'choose') {
+      const low = Math.min(...ids.map((id) => g.scores[id] ?? 0));
+      const times = ids.map((id) => (g.chosen[id] ?? 0) - (id === g.chooser ? 1 : 0));
+      if (g.lot === g.lots - 1) { if ((g.scores[g.chooser] ?? 0) !== low) out.push('det sista numret väljs av ett lag som inte ligger sist'); }
+      else if ((g.chosen[g.chooser] ?? 0) - 1 !== Math.min(...times)) out.push(`${g.chooser} väljer fast ett annat lag står på tur: ${JSON.stringify(g.chosen)}`);
+    }
+    // Det som kastas efter domen: högst sex från varje mobil, och bara rosor i de yngstas nummer.
+    for (const d of new Set(g.thrown?.map((t) => t.dev))) if (g.thrown.filter((t) => t.dev === d).length > THROWS) out.push('en mobil kastade för mycket');
+    if (g.youngLots.includes(g.lot) && g.thrown?.some((t) => t.what !== 'rose')) out.push('någon kastade tomater i de yngstas nummer');
     if (CLOCKED.includes(g.step) !== (g.endsAt != null)) out.push(`klockan i steget ${g.step} är ${g.endsAt}`);
     for (const [key, r] of Object.entries(room.records)) if (key.startsWith('syna:') && !(r.value > 0 && r.value <= (taskById(key.split(':')[1])?.bid[2] ?? 0))) out.push(`orimligt rekord: ${key} ${r.value}`);
 

@@ -101,7 +101,7 @@ export function normalize(room) {
   room.fun ??= null;
   // Ett spel som inte finns längre, eller ett läge från före valet av spel, får förvalt spel.
   if (!Object.hasOwn(GAMES, room.game)) { room.phase = 'lobby'; room.game = DEFAULT_GAME; }
-  if (room.syna && room.syna.v !== 3) room.syna = null; // ett spel som sparats i en äldre form går inte att spela vidare
+  if (room.syna && room.syna.v !== 4) room.syna = null; // ett spel som sparats i en äldre form går inte att spela vidare
   if (room.rummet && !GAMES.rummet.readable(room.rummet)) room.rummet = null; // och inte Rummet svarar från före seriestilen, eller med en fråga som är borttagen
   if (room.kludd && room.kludd.v !== 3) room.kludd = null; // Kludd från när den som var snabbast svarade för laget
   if (room.slutstation && room.slutstation.v !== 2) room.slutstation = null; // och Slutstation från före resväskan

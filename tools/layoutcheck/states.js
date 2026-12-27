@@ -74,6 +74,7 @@ function nummer(g, id, look, { value, made = false, called = true, at = 0.4 } = 
   const ids = g.room.teams.map((t) => t.id);
   if (s.step === 'intro') { look('intro'); g.admin({ t: 'next' }); }
   look('choose');
+  ballot(g, look);
   s.cards[0] = id;
   g.admin({ t: 'card', id });
   if (task.topics) s.topic = [...task.topics].sort((a, b) => phrase(task.ask, { topic: b }).length - phrase(task.ask, { topic: a }).length || b.length - a.length)[0];
@@ -131,6 +132,29 @@ function nummer(g, id, look, { value, made = false, called = true, at = 0.4 } = 
   g.admin({ t: 'verdict', made });
   g.clock.add(1500);
   look('verdict');
+  // Fem mobiler har kastat allt de har, och de flesta från samma lag.
+  const what = made || s.youngLots.includes(s.lot) ? ['rose', 'rose', 'tomato'] : ['tomato', 'rose', 'tomato'];
+  s.thrown = Array.from({ length: 30 }, (_, i) => ({ dev: `dev-${i % 5}`, team: i % 3 ? ids[0] : ids[i % ids.length], what: s.youngLots.includes(s.lot) ? 'rose' : what[i % 3] }));
+  g.clock.add(2500);
+  look('verdict-kast');
+  s.thrown = [];
+}
+// Laget röstar om kortet från fyra mobiler: två vill samma sak, en vill något annat och en har inte sagt vem den är.
+function ballot(g, look) {
+  const { room } = g;
+  const s = room.syna;
+  const own = room.people.filter((p) => p.team === s.chooser);
+  const more = ['x', 'y', 'z'].map((k) => `${s.chooser}${k}`);
+  for (const who of more) { addDevice(room, `tok-${who}`, `dev-${who}`); g.as(who, { t: 'choose', role: 'team', team: s.chooser }); }
+  own.slice(0, 3).forEach((p, i) => { p.dev = room.devices[`tok-${[s.chooser, ...more][i]}`].id; });
+  g.as(s.chooser, { t: 'card', id: s.cards[1] });
+  g.as(more[0], { t: 'card', id: s.cards[0] });
+  g.as(more[1], { t: 'card', id: s.cards[1] });
+  g.as(more[2], { t: 'card', id: s.cards[2] });
+  if (s.step === 'choose') look('choose-röst');
+  own.forEach((p) => { p.dev = null; });
+  for (const who of more) delete room.devices[`tok-${who}`];
+  s.picks = {};
 }
 
 // Varje nummer med fyra lag: på bordet, i auktionen, på scenen och efter domen.
@@ -156,10 +180,10 @@ for (const teams of [2, 6]) {
   g.admin({ t: 'next' });
   s.lot = 0; g.room.syna.step = 'verdict'; Object.assign(s, { bid: { team: s.chooser, value: 6, at: 0 }, points: {}, made: false, task: 'kims' });
   g.admin({ t: 'next' });
-  nummer(g, 'skattjakten', (step) => { if (['choose', 'lot', 'ready'].includes(step)) snap(g, `yngsta-${teams}-${step}`); }, { made: true });
+  nummer(g, 'skattjakten', (step) => { if (['choose', 'lot', 'ready', 'verdict-kast'].includes(step)) snap(g, `yngsta-${teams}-${step}`); }, { made: true });
   s.lot = s.lots - 2;
   g.admin({ t: 'next' });
-  nummer(g, 'stenansiktet', (step) => { if (['choose', 'auction', 'verdict'].includes(step)) snap(g, `sista-${teams}-${step}`); }, { value: 35, made: true });
+  nummer(g, 'stenansiktet', (step) => { if (['choose', 'auction', 'verdict', 'verdict-kast'].includes(step)) snap(g, `sista-${teams}-${step}`); }, { value: 35, made: true });
   const ids = g.room.teams.map((t) => t.id);
   const top = 21;
   ids.forEach((id, i) => { s.scores[id] = [top, teams === 2 ? 17 : top, 14, 9, 5, 2][i]; });

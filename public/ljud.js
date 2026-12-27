@@ -215,13 +215,19 @@ export function flip(at = 0) {
   hiss(at + 0.14, 0.12, { gain: 0.16, type: 'bandpass', freq: 900, q: 0.8, attack: 0.004 });
 }
 
-// En plump som landar: blött och tungt, med stänk efteråt.
-export function splat(at = 0) {
+// En plump eller en tomat som landar: blött och tungt, med stänk efteråt.
+export function splat(at = 0, gain = 1) {
   if (!running()) return;
-  tone(240, at, 0.2, { gain: 0.5, to: 48, attack: 0.002 });
-  hiss(at, 0.26, { gain: 0.34, freq: 900, attack: 0.003 });
-  hiss(at + 0.03, 0.18, { gain: 0.14, type: 'bandpass', freq: 1700, q: 2.5, attack: 0.01 });
-  [[620, 0.2], [820, 0.29], [540, 0.4]].forEach(([f, d]) => tone(f, at + d, 0.06, { gain: 0.12, attack: 0.002, to: f * 1.7 }));
+  tone(240, at, 0.2, { gain: 0.5 * gain, to: 48, attack: 0.002 });
+  hiss(at, 0.26, { gain: 0.34 * gain, freq: 900, attack: 0.003 });
+  hiss(at + 0.03, 0.18, { gain: 0.14 * gain, type: 'bandpass', freq: 1700, q: 2.5, attack: 0.01 });
+  [[620, 0.2], [820, 0.29], [540, 0.4]].forEach(([f, d]) => tone(f, at + d, 0.06, { gain: 0.12 * gain, attack: 0.002, to: f * 1.7 }));
+}
+
+// Publiken klappar i takt när den har väntat länge: många händer, ett slag.
+export function clap(at = 0, gain = 0.42) {
+  if (!running()) return;
+  for (let k = 0; k < 11; k++) hiss(at + Math.random() * 0.045, 0.09, { gain: gain * (0.5 + Math.random() * 0.6), type: 'bandpass', freq: 850 + Math.random() * 1500, q: 1.3, attack: 0.002 });
 }
 
 // En stämpel i bordet. ok ger en ljus klang efter slaget.

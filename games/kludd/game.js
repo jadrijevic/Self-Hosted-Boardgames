@@ -11,7 +11,7 @@
 
 import { CATS, SAKER } from '../../public/kludd-bilder.js';
 import { BLOTS, QUIPS, blotById, line } from '../../public/kludd-repliker.js';
-import { draw as lottery, elected, holder, hurryLast, online, phones, pick, ranking, remember, seatedIn, shuffle, skipGone } from '../kit.js';
+import { ballots, draw as lottery, elected, hurryLast, online, phones, pick, ranking, remember, seatedIn, shuffle, skipGone, vote } from '../kit.js';
 import { ljus } from '../ljus.js';
 
 export const meta = {
@@ -192,15 +192,6 @@ function beginBlots(room, now, rng) {
     return [id, { to, offer: offer.map((b) => b.id), votes: {}, pick: null }];
   }));
   enter(s, 'blot', now, BLOT_MS);
-}
-// Har laget flera mobiler röstar de. Tycker mer än hälften lika är det klart, annars har de tiden på sig att enas.
-function voteBlot(room, team, who, id, now) {
-  const b = room.kludd.blots[team];
-  const here = phones(room, team).map((d) => d.id);
-  if (who === HOST || here.length < 2) { b.pick = id; return; }
-  b.votes[who] = { id, at: now };
-  const same = here.filter((dev) => b.votes[dev]?.id === id).length;
-  if (same * 2 > here.length) b.pick = id;
 }
 function closeBlots(room, now, rng) {
   const s = room.kludd;
@@ -423,7 +414,7 @@ export function apply(room, ctx, msg, now = Date.now(), rng = Math.random) {
       const b = s.blots[team];
       if (b.pick) return 'ni har redan valt';
       if (!b.offer.includes(msg.id)) return 'okänd plump';
-      voteBlot(room, team, who, msg.id, now);
+      b.pick = who === HOST ? msg.id : vote(room, team, b.votes, who, msg.id, now);
       if (Object.values(s.blots).every((x) => x.pick)) closeBlots(room, now, rng);
       return null;
     }
@@ -504,8 +495,7 @@ export function view(room, ctx) {
     out.free = free.length ? { ends: Math.min(...free.map((p) => p.ends)), blot: free[0].blot, seen: free.every((p) => p.seen.includes(who)), eyes: seatedIn(room, own).filter((x) => free.every((p) => p.eyes.includes(x.id))).map((x) => x.id), turns: Object.fromEntries(seatedIn(room, own).map((x) => [x.id, s.turns[x.id] ?? 0])), busy: ofTeam(s, own).map((p) => p.drawing?.by).filter(Boolean) } : null;
   }
   if (s.step === 'blot') {
-    const votes = (b) => Object.entries(b.votes ?? {}).flatMap(([dev, v]) => { const d = Object.values(room.devices).find((x) => x.id === dev && x.role === 'team'); return d ? [{ id: v.id, by: holder(room, d).ids, mine: dev === who }] : []; });
-    out.blots = Object.fromEntries(Object.entries(s.blots).map(([id, b]) => [id, { to: b.to, done: Boolean(b.pick), ...(id === own || (ctx.isAdmin && !ctx.stage) ? { offer: b.offer, pick: b.pick, votes: votes(b) } : {}) }]));
+    out.blots = Object.fromEntries(Object.entries(s.blots).map(([id, b]) => [id, { to: b.to, done: Boolean(b.pick), ...(id === own || (ctx.isAdmin && !ctx.stage) ? { offer: b.offer, pick: b.pick, votes: ballots(room, id, b.votes, who) } : {}) }]));
   }
   if (s.step === 'splat') out.splat = Object.fromEntries(Object.entries(s.blots).map(([id, b]) => [b.to, { from: id, blot: b.pick }]));
   if (s.step === 'guess') {

@@ -48,3 +48,9 @@ export function faces(s, team, { max = 8, cls = '' } = {}) {
   const shown = list.length > max ? list.slice(0, max - 1) : list;
   return `<span class="ansikten ${cls}" data-clip>${shown.map((p) => `<span class="an" data-k="a:${esc(p.id)}">${face(p)}</span>`).join('')}${list.length > shown.length ? `<span class="an" data-k="a:fler"><span class="ans fler">+${list.length - shown.length}</span></span>` : ''}</span>`;
 }
+// De som har röstat på något (votes ur spelets vy, se ballots i games/kit.js), med sina ansikten. En mobil där ingen har
+// sagt vem den är blir en klick i lagets färg.
+export function voters(s, votes, cls, max = 6) {
+  const list = votes.flatMap((v) => (v.by.length ? v.by.map((id) => person(s, id)).filter(Boolean).map((p) => `<i data-k="r:${esc(p.id)}">${face(p)}</i>`) : ['<i class="nn"></i>']));
+  return list.length ? `<span class="${cls}" data-clip>${list.slice(0, max).join('')}</span>` : '';
+}

@@ -3,7 +3,7 @@
 import { esc } from './common.js';
 import { buzz, konfetti, onceAt, paint, pall, ring } from './kit.js';
 import { anyLong, col, endButton, mute, wide } from './vy.js';
-import { face, faceUrl, inTeam, medal, names, person, tint } from './ansikten.js';
+import { face, faceUrl, inTeam, medal, names, person, tint, voters } from './ansikten.js';
 import { ASK, artist, artistFace, blotIcon, critic, describe, nameOf, piece, picture } from './kludd-bilder.js';
 import { EXAMPLE } from './kludd-exempel.js';
 import { answered, blotById, caption, line, plaque, quip } from './kludd-repliker.js';
@@ -344,18 +344,13 @@ function hand(g, now) {
     <div class="kp-farger" data-k="farger">${INKS.map((c, i) => `<button data-ink="${i}" class="${ink === i ? 'pa' : ''}" style="--f:${c}" aria-label="${INK_NAMES[i]}"></button>`).join('')}${m.blot === 'line' ? '' : '<button class="kp-liten" data-undo aria-label="Ångra">↩</button>'}</div>`;
 }
 
-// De som har röstat, med sina ansikten. Den som inte har sagt vem hen är blir en färgklick.
-function voters(s, votes) {
-  const list = votes.flatMap((v) => (v.by.length ? v.by.map((id) => vem(s, id)).filter(Boolean).map((p) => `<i data-k="r:${esc(p.id)}">${face(p)}</i>`) : ['<i class="nn"></i>']));
-  return list.length ? `<span class="kp-roster" data-clip>${list.slice(0, 6).join('')}</span>` : '';
-}
 function pblot(s, g, now, mine) {
   const b = mine ? g.blots[mine] : null;
   if (!b?.offer) return `<h2 class="kp-rop">Dags för en plump!</h2><p class="kp-text">Lagen väljer hur de andra ska få rita.</p>${ring(g.endsAt, BLOT_MS, now)}`;
   if (b.pick) return `<h2 class="kp-rop">Så elakt!</h2>${plumpen(b.pick, true)}<p class="kp-text">Det får lag ${lag(s, b.to)} av er. Säg inget än!</p>`;
   const split = new Set(b.votes.map((v) => v.id)).size > 1;
   return `<h2 class="kp-rop">Ge lag ${lag(s, b.to)} en plump!</h2><div class="kp-rad">${ring(g.endsAt, BLOT_MS, now)}<p class="kp-text">${!g.many ? 'Så här får de rita nästa gång. Första trycket gäller.' : split ? '<b>Ni är inte överens!</b> Enas innan tiden är ute.' : 'Så här får de rita nästa gång. Rösta, var och en på sin mobil.'}</p></div>
-    <div class="kp-plumpar">${b.offer.map((id) => { const x = blotById(id); const own = b.votes.filter((v) => v.id === id); return `<button data-do="blot" data-id="${id}" class="${own.some((v) => v.mine) ? 'pa' : ''}">${blotIcon(id)}<div><b>${esc(x.name)}</b><span>${esc(x.how)}</span></div>${voters(s, own)}</button>`; }).join('')}</div>`;
+    <div class="kp-plumpar">${b.offer.map((id) => { const x = blotById(id); const own = b.votes.filter((v) => v.id === id); return `<button data-do="blot" data-id="${id}" class="${own.some((v) => v.mine) ? 'pa' : ''}">${blotIcon(id)}<div><b>${esc(x.name)}</b><span>${esc(x.how)}</span></div>${voters(s, own, 'kp-roster')}</button>`; }).join('')}</div>`;
 }
 const psplat = (s, g, now, mine) => {
   const own = g.splat[mine];
