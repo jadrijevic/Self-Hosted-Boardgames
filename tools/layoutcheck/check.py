@@ -840,7 +840,7 @@ def fingers(browser, open_page, errors, tmp, data):
     if SHOTS:
         phone.screenshot(path=str(SHOTS / "mobil-kludd-ritar.png"), full_page=True)
     phone.tap("button[data-do=done]")
-    phone.wait_for_selector("text=Väntar på de andra")
+    phone.wait_for_selector(".kp-smyg")  # den som är klar smygtittar på motståndarna
 
     # Svaren: frågan byts mitt under fingret. Ett tryck till direkt efteråt får inte bli ett svar på nästa fråga.
     for _ in range(12):
