@@ -157,7 +157,7 @@ const stars = (s, g, cls = '') => { const up = (g.stars ?? []).map((id) => perso
 const who = (s, g) => (g.stars?.length ? esc(names(s, g.stars)) : '');
 function ready(s, g) {
   const ref = g.judge ?? s.teams.find((t) => t.id !== g.bid.team)?.id;
-  const rad = s.teams.length > 2 || g.stars.length > 1 || g.task.ask.length > 70; // ansiktena bredvid namnen när det är ont om höjd
+  const rad = s.teams.length > 2 || g.stars.length > 1 || g.task.ask.length > 70 || (who(s, g) || lag(s, g.bid.team)).length > 6; // ansiktena bredvid namnen när det är ont om höjd
   return `<div class="sy-upprop${rad ? ' rad' : ''}">${stars(s, g)}<h2>${who(s, g) ? `<span class="sy-upp">${who(s, g)}</span>` : chip(s, g.bid.team)} upp på scenen!</h2></div>${uppdrag(g)}<p class="sy-mal${target(g).length > 20 ? ' lang' : ''}">${esc(target(g))}</p>
     <ul class="sy-regler${(g.task.props?.length ?? 0) > 34 ? ' lang' : ''}"><li>${esc(g.task.how)}</li>${g.task.topicLabel ? `<li>${esc(g.task.topicLabel)} <b>${esc(g.task.topic)}</b>.</li>` : ''}${g.task.props ? `<li>Hämta: ${esc(g.task.props.toLowerCase())}.</li>` : ''}<li>Lag ${lag(s, ref)} ${counter[g.task.mode]}.</li></ul>`;
 }

@@ -76,6 +76,7 @@ body[data-spel=rummet]{--serie:"Rummet Titel",Impact,sans-serif;--svart:#141019;
 .ru-antal button:not(.ru-knapp){width:calc(17*var(--u));height:calc(17*var(--u));border-radius:50%;background:#fff;font-size:calc(13*var(--u));line-height:.9}
 
 .ru-gissa{display:flex;align-items:center;justify-content:center;gap:calc(4*var(--u))}
+.ru .ru-gissa .ring{--ring:calc(16*var(--u))}
 .ru-gissa p{padding:calc(1*var(--u)) calc(3*var(--u));border:calc(.7*var(--u)) solid var(--svart);border-radius:calc(2*var(--u));background:#fff;font-size:calc(5.4*var(--u));font-weight:800;line-height:1.2;text-align:left}
 .ru .ring{--ring:calc(19*var(--u));--ringc:#E63946;flex:none;border-radius:50%;background:#fff;color:var(--svart);box-shadow:0 0 0 calc(.8*var(--u)) var(--svart),calc(1*var(--u)) calc(1.2*var(--u)) 0 calc(.8*var(--u)) var(--svart);font-family:var(--serie)}
 .ru .ring b{font-weight:400}
@@ -88,7 +89,7 @@ body[data-spel=rummet]{--serie:"Rummet Titel",Impact,sans-serif;--svart:#141019;
 @keyframes ru-tre{0%{opacity:0;transform:scale(2.6) rotate(-18deg)}25%{opacity:1;transform:rotate(-5deg)}80%{opacity:1;transform:scale(.95) rotate(-5deg)}100%{opacity:0;transform:scale(.5)}}
 @keyframes ru-sist{0%{opacity:0;transform:scale(.2) rotate(12deg)}35%{opacity:1;transform:scale(1.2) rotate(-6deg)}100%{opacity:1;transform:rotate(-5deg)}}
 
-.ru-rakna{display:flex;align-items:center;justify-content:center;gap:calc(4*var(--u))}
+.ru-rakna{display:flex;align-items:center;justify-content:center;gap:calc(3.2*var(--u))}
 .ru-hand{display:flex;align-items:center;gap:calc(2*var(--u));padding:calc(2*var(--u)) calc(4*var(--u));border-radius:calc(4*var(--u));background:#fff;font-size:calc(5.6*var(--u));line-height:1.08;text-align:left}
 .ru-hand b{font-weight:400;white-space:nowrap}
 .ru-hand i{font-style:normal;font-size:calc(17*var(--u));line-height:1}
@@ -242,7 +243,6 @@ body[data-spel=rummet]{--serie:"Rummet Titel",Impact,sans-serif;--svart:#141019;
   .ru-gissa{gap:calc(2.4*var(--u))}
   .ru-gissa p{padding:calc(.8*var(--u)) calc(1.8*var(--u));font-size:calc(4.4*var(--u))}
   .ru-gissa .ru-lank{padding:calc(1.2*var(--u)) calc(1.5*var(--u));font-size:calc(4*var(--u))}
-  .ru .ru-gissa .ring{--ring:calc(16*var(--u))}
   .ru-antal{flex-wrap:wrap}
   .ru-antal .ru-knapp{flex-basis:auto;margin:calc(2*var(--u)) calc(16*var(--u)) 0}
   .n4.s-try .ring,.n5.s-try .ring,.n6.s-try .ring{--ring:calc(28*var(--u))}
@@ -262,8 +262,8 @@ body[data-spel=rummet]{--serie:"Rummet Titel",Impact,sans-serif;--svart:#141019;
   .ru-sida{display:flex;flex-basis:100%;align-items:center;justify-content:center}
   .morker .ru-rakna>.ru-hand{width:calc(46*var(--u))}
   .morker .ru-rakna strong{min-width:1.2em;font-size:calc(28*var(--u))}
-  .ru-knapp{padding:calc(1.4*var(--u)) calc(3.6*var(--u)) calc(1.1*var(--u));font-size:calc(7*var(--u))}
-  .ru-lank{padding:calc(1.3*var(--u)) calc(2*var(--u))}
+  .ru-knapp{padding:calc(1.4*var(--u)) calc(3.2*var(--u)) calc(1.1*var(--u));font-size:calc(6.8*var(--u))}
+  .ru-lank{padding:calc(1.3*var(--u)) calc(1.7*var(--u))}
   .ru-val.n4 button,.ru-val.n5 button,.ru-val.n6 button{flex:0 0 calc(50% - 1*var(--u));min-width:0;font-size:calc(5.4*var(--u))}
   .ru-tre b{font-size:calc(34*var(--u));margin-top:calc(-17*var(--u))}
   .ru-tre .sist{font-size:calc(22*var(--u));margin-top:calc(-11*var(--u))}
