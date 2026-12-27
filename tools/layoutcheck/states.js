@@ -99,6 +99,15 @@ function nummer(g, id, look, { value, made = false, called = true, at = 0.4 } = 
   // En, två eller fyra går upp på scenen. Ju fler lag, desto fler ansikten.
   g.room.people.filter((p) => p.team === ids[1]).slice(0, { 2: 1, 4: 2 }[ids.length] ?? 4).forEach((p) => g.as(ids[1], { t: 'star', id: p.id }));
   look('ready');
+  // En annan mobil i laget har tagit jobbet att räkna. Den har två namn, som är så långa de får vara.
+  if (task.mode === 'count') {
+    g.room.devices['tok-räknar'] = { ...g.room.devices[`tok-${ids[0]}`], id: 'dev-räknar', team: ids[0] };
+    const two = g.room.people.filter((p) => p.team === ids[0]).slice(0, 2);
+    for (const p of two) p.dev = 'dev-räknar';
+    s.counter = 'dev-räknar';
+    look('ready-räknas');
+    s.counter = null;
+  }
   g.as(ids[1], { t: 'go' });
   g.clock.add(1100);
   look('countdown');
@@ -107,7 +116,7 @@ function nummer(g, id, look, { value, made = false, called = true, at = 0.4 } = 
   const n = s.bid.value;
   const half = Math.max(1, Math.floor(n * at));
   if (task.mode === 'count') for (let i = 0; i < half; i++) g.as(ids[0], { t: 'count', d: 1 });
-  if (task.mode === 'memory') for (let i = 0; i < Math.min(half, 11); i++) g.as(ids[0], { t: 'check', i });
+  if (task.mode === 'memory') for (let i = 0; i < Math.min(half, 11); i++) g.as(ids[0], { t: 'check', i, on: true });
   if (task.mode === 'words') {
     // Det längsta ordet står framme i mobilen.
     const text = (w) => (Array.isArray(w) ? w[1] : w);
@@ -116,6 +125,7 @@ function nummer(g, id, look, { value, made = false, called = true, at = 0.4 } = 
   }
   g.clock.add(3000);
   look('play');
+  if (task.mode === 'count') { s.counter = 'dev-räknar'; look('play-räknas'); delete g.room.devices['tok-räknar']; }
   g.admin({ t: 'verdict', made });
   g.clock.add(1500);
   look('verdict');
@@ -294,6 +304,13 @@ latlinjen({ setup, snap, longNames });
 
 const lobby = setup(6, 5);
 longNames(lobby);
+
+// Rutan som frågar innan en mobil lämnar sitt lag, över varje spel och med det längsta namnet som finns i lägena.
+for (const id of new Set(cases.map((c) => c.stage.game))) {
+  const long = (c) => c.phones.lag?.teams.find((t) => t.id === c.phones.lag.me?.team)?.name.length ?? 0;
+  const c = cases.filter((x) => x.stage.game === id && x.phones.lag).sort((a, b) => long(b) - long(a))[0];
+  cases.push({ ...c, name: `${id}-lämna-laget`, phones: { lag: { ...c.phones.lag, leaving: true } } });
+}
 
 // Foajén: två till sex lag, tom och full, med röster, medan röstningen stänger, när lotten avgör och när spelet är valt.
 const foajeer = [];

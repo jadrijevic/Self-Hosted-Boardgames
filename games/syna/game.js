@@ -6,7 +6,7 @@
 // och efter sista numret kommer end. vote finns bara med tre lag eller fler, och look bara i Kims lek.
 
 import { TASKS, KIMS, taskById, phrase } from './tasks.js';
-import { draw, pick, ranking, remember, seatedIn, shuffle } from '../kit.js';
+import { draw, holder, pick, ranking, remember, seatedIn, shuffle } from '../kit.js';
 import { ljus } from '../ljus.js';
 import { line } from '../../public/syna-repliker.js';
 
@@ -39,6 +39,11 @@ const KIMS_N = 12;
 const enter = (s, step, now, ms = null) => { s.step = step; s.at = now; s.endsAt = ms == null ? null : now + ms; };
 const teamIds = (room) => room.teams.map((t) => t.id);
 const seated = (room, team) => Object.values(room.devices).some((d) => d.role === 'team' && d.team === team);
+// Mobilen som räknar åt laget som dömer. Fanns den kvar i laget, annars är jobbet ledigt igen.
+const counting = (room) => {
+  const s = room.syna;
+  return (s.counter && Object.values(room.devices).find((d) => d.id === s.counter && d.role === 'team' && d.team === s.judge)) || null;
+};
 // Lagen som varken står på scenen eller synade. De får säga om det går vägen.
 const crowd = (room) => teamIds(room).filter((id) => id !== room.syna.bid?.team && id !== room.syna.caller);
 
@@ -89,7 +94,7 @@ function deal(room, now, rng) {
   Object.assign(s, {
     cards: shuffle(cards, rng), chooser, task: null, topic: null,
     bid: null, bids: [], caller: null, votes: {},
-    judge: null, actor: null, // laget som räknar, och mobilen som är med på scenen
+    judge: null, counter: null, actor: null, // laget som räknar, mobilen i det som gör det, och mobilen som är med på scenen
     stars: [], // de i sällskapet som går upp på scenen
     count: 0, words: null, w: 0, guessed: [], skips: SKIPS, items: null, found: [],
     made: null, points: null, record: false,
@@ -271,19 +276,33 @@ export function apply(room, ctx, msg, now = Date.now(), rng = Math.random) {
       else s.stars = [...s.stars, msg.id];
       return null;
     }
-    // Laget som dömer trycker en gång för varje som räknas, eller bockar av sakerna i Kims lek en för en.
+    // En i laget som dömer räknar, så att två mobiler inte räknar samma hopp. Vem som helst i laget kan ta över.
+    case 'judge':
+      if (!['ready', 'countdown', 'play'].includes(s.step) || task.mode !== 'count') return 'det finns inget att räkna';
+      if (!own || own !== s.judge) return 'ett annat lag räknar';
+      s.counter = ctx.device.id;
+      return null;
+    // Den som räknar trycker en gång för varje. Har ingen tagit jobbet får den det som trycker först.
     case 'count':
       if (s.step !== 'play' || task.mode !== 'count') return 'det finns inget att räkna';
       if (!judges) return 'ett annat lag räknar';
       if (msg.d !== 1 && msg.d !== -1) return 'ogiltigt steg';
+      if (!ctx.isAdmin) {
+        const by = counting(room);
+        if (by && by.id !== ctx.device.id) return 'någon annan i laget räknar';
+        s.counter = ctx.device.id;
+      }
       s.count = Math.max(0, s.count + msg.d);
       if (s.count >= s.bid.value) decide(room, now, true);
       return null;
+    // Sakerna i Kims lek bockas av en för en. Mobilen säger om saken ska vara med eller inte: då blir det rätt också
+    // när två i laget trycker på samma sak.
     case 'check':
       if (s.step !== 'play' || task.mode !== 'memory') return 'det finns inget att bocka av';
       if (!judges) return 'ett annat lag bockar av';
       if (!Number.isInteger(msg.i) || msg.i < 0 || msg.i >= s.items.length) return 'okänd sak';
-      s.found = s.found.includes(msg.i) ? s.found.filter((i) => i !== msg.i) : [...s.found, msg.i];
+      if (typeof msg.on !== 'boolean') return 'med eller inte?';
+      s.found = [...s.found.filter((i) => i !== msg.i), ...(msg.on ? [msg.i] : [])];
       s.count = s.found.length;
       if (s.count >= s.bid.value) decide(room, now, true);
       return null;
@@ -360,6 +379,12 @@ export function view(room, ctx) {
     ask: phrase(task.ask, fill), how: phrase(task.how, fill), broke: task.broke ?? null, props: task.props ?? null, sound: task.sound ?? null,
     topic: s.topic, topicLabel: task.topicLabel ?? null,
   };
+  if (task.mode === 'count') {
+    const by = counting(room);
+    out.counter = by && { ...holder(room, by), mine: by.id === ctx.device?.id };
+  }
+  // Hur många gånger var och en har varit uppe, så att laget ser vems tur det är.
+  if (s.step === 'ready') for (const h of s.history) for (const id of h.stars ?? []) (out.up ??= {})[id] = (out.up[id] ?? 0) + 1;
   const best = room.records[recordKey(s)];
   if (best) out.best = { value: best.value, team: best.team };
   if (s.step === 'auction') out.next = raises(s);

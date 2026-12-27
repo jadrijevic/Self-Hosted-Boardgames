@@ -3,6 +3,7 @@
 // nödbromsen ligger nederst, under tummen.
 import { esc } from './common.js';
 import { aloud, buzz, canSpeak, onceAt, ring } from './kit.js';
+import { holdable } from './hallin.js';
 import { face, person } from './ansikten.js';
 import { col } from './vy.js';
 import { LETTERS, PLACE, PLACES, letterOf } from './slutstation-platser.js';
@@ -75,7 +76,7 @@ function ride(s, g, mine) {
 function lever(g) {
   const asked = g.mine.hurry;
   return `<div class="tm-fot" data-k="fot">${g.stop ? '' : `<button class="tm-nasta${asked ? ' vald' : ''}" data-do="hurry" data-k="nasta"${asked ? ' disabled' : ''}><b>⏩</b><small>${asked ? 'Ni vill vidare' : 'Nästa sak'}</small></button>`}
-    <button class="tm-broms" data-hold="brake" data-k="broms"><i></i><span><b>${g.stop ? 'Vi också!' : 'Nödbroms'}</b><small>håll in, ${g.points[g.station]} poäng</small></span></button></div>`;
+    <button class="tm-broms" data-hold="brake" data-k="broms"><i></i><span><b>${g.stop ? 'Vi också!' : 'Nödbroms'}</b><small>håll in, ${g.points[g.station]} poäng</small><em>Håll kvar längre!</em></span></button></div>`;
 }
 
 // Värden svarar åt ett lag utan mobil: då följer lagets id med.
@@ -127,7 +128,7 @@ export function stampCards(s, g, m, team = '') {
 function ticket(g, k) {
   const again = g.mine.rebook && !g.rush && g.station > k.station;
   return `<section class="tm-biljett" data-k="biljett"><p><small>Er biljett</small><b>${k.name ? esc(k.name) : 'Blank'}</b><span>${k.name ? 'Visa ingen, och se säkra ut.' : 'Ni hann inte välja.'}</span></p><em>${g.points[k.station]}<small>poäng</small></em></section>
-    ${again ? `<button class="tm-byt" data-hold="re" data-k="byt"><b>Håll in för att byta biljett</b><small>Går en gång i kväll. Den nya ger ${g.points[g.station]} poäng.</small></button>` : ''}`;
+    ${again ? `<button class="tm-byt" data-hold="re" data-k="byt"><b>Håll in för att byta biljett</b><small>Går en gång i kväll. Den nya ger ${g.points[g.station]} poäng.</small><em>Håll kvar längre!</em></button>` : ''}`;
 }
 
 // ---- framme ----
@@ -275,35 +276,14 @@ export function pressed(app, e, send) {
 }
 export const resetLetter = () => { letter = ''; };
 
-let hold = null; // { what, at, timer } medan någon håller in spaken
-let pulled = false; // spaken har löst ut, men fingret ligger kvar
-let lifted = 0; // när fingret släppte efter det, tills det sätts ner igen
 const once = onceAt();
 let choice = '';
 export function after(app, state, link) {
+  holdable(app, HOLD_MS, (what) => link.send({ t: 'brake', ...(what === 're' ? { re: true } : {}) }));
   if (!app.dataset.tm) {
     app.dataset.tm = '1';
-    // När spaken har löst ut ligger något annat under fingret. Att det lyfts är inget tryck på det.
-    app.addEventListener('click', (e) => { if (Date.now() - lifted < 400) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
     app.addEventListener('click', (e) => pressed(app, e, (a) => link.send({ t: 'answer', ...a })));
-    const stop = () => { if (hold) { clearTimeout(hold.timer); hold = null; app.querySelector('.haller')?.classList.remove('haller'); } };
-    app.addEventListener('pointerdown', (e) => {
-      lifted = 0;
-      const b = e.target.closest('[data-hold]');
-      if (!b) return;
-      e.preventDefault();
-      stop();
-      const what = b.dataset.hold;
-      hold = { what, at: Date.now(), timer: setTimeout(() => { stop(); pulled = true; buzz(120); link.send({ t: 'brake', ...(what === 're' ? { re: true } : {}) }); }, HOLD_MS) };
-      b.classList.add('haller');
-      buzz(25);
-    });
-    for (const ev of ['pointerup', 'pointercancel', 'blur']) window.addEventListener(ev, () => { stop(); if (pulled) { pulled = false; lifted = Date.now(); } });
-    app.addEventListener('contextmenu', (e) => { if (e.target.closest('[data-hold]')) e.preventDefault(); });
   }
-  // Ritades sidan om medan spaken hålls in fortsätter den där den var.
-  const b = hold && app.querySelector(`[data-hold="${hold.what}"]`);
-  if (b) { b.classList.add('haller'); b.style.setProperty('--held', `${hold.at - Date.now()}ms`); }
   const g = state.slutstation;
   if (!g) return;
   const turn = `${g.journey}:${g.step}:${g.mine?.ticket?.at ?? ''}`;

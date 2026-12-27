@@ -9,7 +9,7 @@ import { seeded } from './helpers.js';
 
 // Alla spels meddelandetyper och några till. Varje spel får också de andras.
 const TYPES = ['person', 'person', 'seat', 'personDel', 'facePic', 'fun', 'again', 'toLobby', 'star', 'next', 'endGame', 'start', 'reset', 'hello', 'ping', 'setGame', 'choose', 'leave', 'kick', 'renameTeam', 'setTeamCount', 'vote', 'voteClose', 'voteReset', 'paus', 'paus', 'provaHus', 'ljudskarm', 'setLjus', 'setLjusrum', 'setHogtalare', 'setKonduktor', 'setLage', 'lok',
-  'card', 'raise', 'call', 'believe', 'go', 'count', 'check', 'broke', 'correct', 'skip', 'verdict', 'redeal',
+  'card', 'raise', 'call', 'believe', 'go', 'judge', 'judge', 'count', 'check', 'broke', 'correct', 'skip', 'verdict', 'redeal',
   'stay', 'deep', 'home', 'home', 'scare', 'guess', 'people', 'who', 'redo', 'swap', 'answer', 'stroke', 'undo', 'clear', 'done', 'open', 'blot', 'heart', 'drawers',
   'pick', 'brake', 'brake', 'stamp', 'stamp', 'hurry', 'hide', 'setResor', 'ljud', 'foto', 'fotoBort', 'setProgram',
   'place', 'artist', 'buy', 'lock', 'hold', 'rush', 'replay', 'setMal', 'steal', 'pass', 'setSteal', 'setKort', 'setTempo', 'more', 'bank',

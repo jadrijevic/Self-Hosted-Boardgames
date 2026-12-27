@@ -234,13 +234,13 @@ test('Kims lek: alla får titta, sedan ser bara den som dömer vad som saknas', 
   assert.equal(g.view().items.filter(Boolean).length, 0);
   assert.equal(g.view('rod').items.filter(Boolean).length, 0);
   assert.equal(g.view('bla').items.filter(Boolean).length, 12);
-  assert.equal(g.as('rod', { t: 'check', i: 0 }), 'ett annat lag bockar av');
-  assert.equal(g.as('bla', { t: 'check', i: 12 }), 'okänd sak');
-  g.as('bla', { t: 'check', i: 3 });
+  assert.equal(g.as('rod', { t: 'check', i: 0, on: true }), 'ett annat lag bockar av');
+  assert.equal(g.as('bla', { t: 'check', i: 12, on: true }), 'okänd sak');
+  g.as('bla', { t: 'check', i: 3, on: true });
   assert.deepEqual(g.view().items.filter(Boolean), [KIMS[g.s.items[3]]]);
-  g.as('bla', { t: 'check', i: 3 }); // ångrar
+  g.as('bla', { t: 'check', i: 3, on: false }); // ångrar
   assert.equal(g.s.count, 0);
-  for (const i of [0, 1, 2, 3, 4]) g.as('bla', { t: 'check', i });
+  for (const i of [0, 1, 2, 3, 4]) g.as('bla', { t: 'check', i, on: true });
   assert.equal(g.s.made, true);
 });
 
@@ -508,4 +508,93 @@ test('sällskapet: laget väljer vem som går upp, och den som klarat flest numm
   for (let i = 0; i < 200 && g.s.step !== 'end'; i++) g.admin({ t: 'next' });
   assert.deepEqual(g.view().star, { id: id('Signe'), made: 1, up: 1 });
   assert.match(V.stage(viewFor(g.room, null, 'stage'), g.now), /Kvällens stjärna[\s\S]*Signe[\s\S]*Klarade ett nummer/);
+});
+
+// En mobil till i ett lag, med en person som håller i den.
+function second(g, team, name) {
+  addDevice(g.room, `tok-${team}2`, `dev-${team}2`);
+  apply(g.room, `tok-${team}2`, { t: 'choose', role: 'team', team }, false, g.now, g.rng);
+  if (name) assert.equal(g.as(`${team}2`, { t: 'person', name }), null);
+}
+
+test('en mobil räknar åt laget, och de andra i laget ser vem det är och kan ta över', () => {
+  const g = game(2);
+  second(g, 'bla', 'Viggo');
+  g.as('bla', { t: 'person', name: 'Signe' });
+  g.open('grodhopp');
+  sell(g, 7);
+  const html = (who) => V.player(viewFor(g.room, `tok-${who}`, 'player'), g.now);
+  assert.match(html('bla'), /data-do="judge">Jag räknar</);
+  assert.equal(g.as('rod', { t: 'judge' }), 'ett annat lag räknar');
+  assert.equal(g.as('bla2', { t: 'judge' }), null);
+  assert.match(html('bla2'), /Du räknar!/);
+  assert.match(html('bla'), /Viggo räknar[\s\S]*Jag räknar i stället/);
+  assert.match(V.stage(viewFor(g.room, null, 'stage'), g.now), /Viggo räknar högt/);
+  g.as('rod', { t: 'go' });
+  g.wait(syna.COUNTDOWN_MS);
+  assert.equal(g.as('bla2', { t: 'count', d: 1 }), null);
+  assert.equal(g.as('bla', { t: 'count', d: 1 }), 'någon annan i laget räknar');
+  assert.equal(g.s.count, 1);
+  assert.doesNotMatch(html('bla'), /data-do="count"/);
+  assert.match(html('bla2'), /data-do="count"/);
+  // Den andra tar över mitt i, och antalet står kvar.
+  assert.equal(g.as('bla', { t: 'judge' }), null);
+  assert.equal(g.as('bla', { t: 'count', d: 1 }), null);
+  assert.equal(g.as('bla2', { t: 'count', d: 1 }), 'någon annan i laget räknar');
+  assert.equal(g.s.count, 2);
+  // Lämnar den laget är jobbet ledigt för den som trycker först.
+  g.as('bla', { t: 'leave' });
+  assert.match(html('bla2'), /data-do="count"/);
+  assert.equal(g.as('bla2', { t: 'count', d: 1 }), null);
+  assert.equal(g.s.count, 3);
+  assert.equal(g.admin({ t: 'count', d: 1 }), null, 'värden räknar alltid');
+});
+
+test('två som bockar av samma sak i Kims lek tar inte bort den', () => {
+  const g = game(2);
+  second(g, 'bla');
+  g.open('kims');
+  sell(g, 5);
+  g.as('rod', { t: 'go' });
+  g.wait(syna.COUNTDOWN_MS);
+  g.wait(syna.LOOK_MS);
+  assert.equal(g.as('bla', { t: 'check', i: 3, on: true }), null);
+  assert.equal(g.as('bla2', { t: 'check', i: 3, on: true }), null);
+  assert.deepEqual(g.s.found, [3]);
+  assert.equal(g.s.count, 1);
+  assert.equal(g.as('bla', { t: 'check', i: 3 }), 'med eller inte?');
+  // Knappen säger vad ett tryck till ska göra.
+  assert.match(V.player(viewFor(g.room, 'tok-bla', 'player'), g.now), /data-i="3" data-on="0"/);
+  assert.deepEqual(V.action({ do: 'check', i: '3', on: '0' }), { t: 'check', i: 3, on: false });
+});
+
+test('den som håller ut fälls bara av en knapp som hålls in, och ett vanligt tryck gör inget', () => {
+  const g = game(2);
+  g.open('stenansiktet');
+  sell(g, g.view().next[0]);
+  g.as('rod', { t: 'go' });
+  g.wait(syna.COUNTDOWN_MS);
+  const html = V.player(viewFor(g.room, 'tok-bla', 'player'), g.now);
+  assert.match(html, /<button class="sp-brot" data-hold="broke"/);
+  assert.doesNotMatch(html, /data-do="broke"/);
+  assert.equal(V.action({ do: 'broke' }), null);
+});
+
+test('laget ser vilka som redan har varit uppe på scenen', () => {
+  const g = game(2);
+  g.as('rod', { t: 'person', name: 'Signe' });
+  g.as('rod', { t: 'person', name: 'Bo' });
+  const id = (name) => g.room.people.find((p) => p.name === name).id;
+  g.open('grodhopp');
+  sell(g, 6);
+  assert.equal(g.view('rod').up, undefined);
+  g.as('rod', { t: 'star', id: id('Signe') });
+  for (let i = 0; i < 30 && g.s.step !== 'choose'; i++) g.admin({ t: 'next' });
+  g.open('nynna');
+  sell(g, g.view().next[0]);
+  assert.deepEqual(g.view('rod').up, { [id('Signe')]: 1 });
+  const html = V.player(viewFor(g.room, 'tok-rod', 'player'), g.now);
+  assert.match(html, /Signe<\/b><small[^>]*>★<\/small>/);
+  assert.match(html, /Bo<\/b><small[^>]*><\/small>/);
+  assert.match(html, /★ har redan varit uppe/);
 });

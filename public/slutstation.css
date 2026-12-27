@@ -938,14 +938,16 @@ body[data-spel=slutstation]{--natt:#0E1B2E;--vin:#6B1D2A;--massing:#E0B25A;--lju
 .tm-biljett em small{font:800 calc(3.6*var(--u))/1 Syna,sans-serif}
 .tm-byt{position:relative;overflow:hidden;display:grid;gap:calc(.4*var(--u));padding:calc(1.6*var(--u)) calc(2*var(--u));border:calc(.6*var(--u)) dashed #F6E7C0;border-radius:calc(2*var(--u));background:rgba(14,27,46,.82);color:#FFF3DC;text-align:center;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .tm-byt b{font:900 calc(6*var(--u))/1 var(--skylt);text-transform:uppercase}
-.tm-byt small{font-size:calc(3.6*var(--u));font-weight:700}
+.tm-byt small,.tm-byt em{font-size:calc(3.6*var(--u));font-weight:700}
 .tm-broms{position:relative;overflow:hidden;flex:1;display:flex;align-items:center;gap:calc(3*var(--u));min-width:0;height:calc(21*var(--u));padding:0 calc(3*var(--u)) 0 calc(2.4*var(--u));border:calc(1*var(--u)) solid #fff;border-radius:calc(3.4*var(--u));background:repeating-linear-gradient(135deg,rgba(255,255,255,.08) 0 calc(3*var(--u)),rgba(255,255,255,0) calc(3*var(--u)) calc(6*var(--u))),linear-gradient(180deg,#F0584B,#B31F17);color:#fff;box-shadow:0 calc(1.2*var(--u)) 0 #6E0F0A,0 calc(2.2*var(--u)) calc(4*var(--u)) rgba(0,0,0,.55);text-align:left;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .tm-broms i{flex:none;position:relative;width:calc(14*var(--u));height:calc(14*var(--u));border-radius:calc(2*var(--u));background:#8B9099;box-shadow:inset 0 0 0 calc(.8*var(--u)) #5B6068}
 .tm-broms i::before{content:"";position:absolute;left:calc(5*var(--u));top:calc(1.4*var(--u));width:calc(4*var(--u));height:calc(11*var(--u));border-radius:calc(1*var(--u));background:#3A3E44}
 .tm-broms i::after{content:"";position:absolute;left:calc(1*var(--u));right:calc(1*var(--u));top:calc(2*var(--u));height:calc(4.4*var(--u));border-radius:calc(2*var(--u));background:linear-gradient(180deg,#FF8A7D,#D8352A);transition:transform .9s linear}
 .tm-broms.haller i::after{transform:translateY(calc(6*var(--u)))}
 .tm-broms b{display:block;font:900 calc(8.7*var(--u))/.95 var(--skylt);text-transform:uppercase;white-space:nowrap}
-.tm-broms small{font-size:calc(3.8*var(--u));font-weight:800}
+.tm-broms small,.tm-broms em{font-size:calc(3.8*var(--u));font-style:normal;font-weight:800}
+.tm-broms em,.tm-byt em,.slappte small{display:none}
+.slappte em{display:block;color:#FFE08A;font-style:normal}
 .tm-broms::after,.tm-byt::after{content:"";position:absolute;top:0;right:0;bottom:0;left:0;background:#fff;opacity:.42;transform:scaleX(0);transform-origin:0 50%;pointer-events:none}
 .haller::after{animation:tm-hall .9s var(--held,0ms) linear both}
 .tm-broms.haller{animation:tm-darr .13s linear infinite}

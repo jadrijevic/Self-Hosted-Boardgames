@@ -40,8 +40,8 @@ export default {
         const judge = g.judge && chance(0.9) ? g.judge : pick(ids);
         switch (taskById(g.task).mode) {
           case 'hold': return chance(0.2) ? by(judge, { t: 'broke' }) : admin({ t: 'next' });
-          case 'count': return by(judge, { t: 'count', d: chance(0.9) ? 1 : -1 });
-          case 'memory': return by(judge, { t: 'check', i: Math.floor(rnd() * 13) });
+          case 'count': return by(judge, chance(0.1) ? { t: 'judge' } : { t: 'count', d: chance(0.9) ? 1 : -1 });
+          case 'memory': return by(judge, { t: 'check', i: Math.floor(rnd() * 13), on: chance(0.85) });
           default: return by(g.bid.team, { t: chance(0.75) ? 'correct' : 'skip', w: chance(0.9) ? g.w : g.w + 1 });
         }
       }
