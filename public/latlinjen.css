@@ -469,7 +469,7 @@ body[data-spel=latlinjen]{--neon:"Latlinjen Neon","Latlinjen Text",sans-serif;--
 .lm-vem>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:calc(1.6*var(--u))}
 .lm-vem button{position:relative;display:flex;align-items:center;justify-content:center;gap:calc(1*var(--u));min-width:0;min-height:calc(12*var(--u));padding:calc(1.2*var(--u)) calc(1.6*var(--u));border:calc(.6*var(--u)) solid #6B4BA8;border-radius:calc(2.4*var(--u));background:rgba(43,17,88,.92);color:#fff;font:700 calc(4.3*var(--u))/1.1 inherit;font-family:inherit;cursor:pointer}
 .lm-vem button b{min-width:0;overflow-wrap:anywhere}
-.lm-vem button b.lang{font-size:calc(3.8*var(--u))}
+.lm-vem button b.lang{font-size:calc(3.6*var(--u))}
 .lm-vem .ledar{border-color:var(--gul);background:#5B1F7A}
 .lm-vem .min{border-color:#fff}
 .lm-vem .ll-roster{--a:calc(6.4*var(--u));flex:none;padding:0}
