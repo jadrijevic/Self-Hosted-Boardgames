@@ -4,6 +4,8 @@
 //
 // haUrl och haToken: Home Assistants adress och en långlivad token (bara i .env på servern).
 // kiwixUrl: kiwix-serve, till exempel http://kiwix:8080 på samma Docker-nät.
+import { TEAM_PRESETS } from './room.js';
+import { DIGITS, VERDICT_MS } from '../public/latlinjen-tider.js';
 
 const TIMEOUT_MS = 5000;
 // Music Assistant söker upp låten hos Spotify innan Home Assistant svarar, så det får ta längre tid.
@@ -41,6 +43,10 @@ export const ROOMS_TEMPLATE = `{% set ns = namespace(out=[]) %}{% for a in areas
 const CAVES = { droppsten: [255, 150, 60], svamp: [90, 255, 140], is: [90, 170, 255], drake: [255, 50, 20] };
 const DEPTHS = [42, 28, 17, 9, 4];
 
+// Årtiondena i Låtlinjen, 50-tal till 20-tal: ljuset i rummet när låtens år har visat sig.
+const DECADES = { 50: [60, 235, 200], 60: [255, 60, 140], 70: [255, 125, 20], 80: [215, 30, 255], 90: [150, 255, 40], '00': [70, 150, 255], 10: [255, 190, 90], 20: [150, 110, 255] };
+const hexRgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+
 // Hur lamporna lyser: ljusstyrka för alla, och färg för de som kan byta färg. transition är övergången i sekunder.
 // Lampor med färg lyser aldrig svagare än 40 %, så att färgen syns, utom där det ska vara mörkt (mork).
 export const MOODS = {
@@ -66,9 +72,12 @@ export const MOODS = {
   bud5: { brightness_pct: 7, rgb_color: [255, 55, 35], mork: true, transition: 1 },
   mork: { brightness_pct: 6, rgb_color: [255, 60, 40], mork: true, transition: 1 },
   scen: { brightness_pct: 90, rgb_color: [255, 225, 180], transition: 1 },
-  // Låtlinjen: dansgolvet medan låten spelas, och när ett annat lag kan sno den
+  // Låtlinjen: dansgolvet när alla lyssnar samtidigt, annars färgen hos laget i tur (tur-rod, tur-bla och så vidare),
+  // mörkare när ett annat lag kan sno låten, och årtiondets färg när svaret har kommit (ar50 till ar20)
   dansgolv: { brightness_pct: 30, rgb_color: [170, 70, 255], transition: 1 },
-  stold: { brightness_pct: 14, rgb_color: [255, 60, 40], mork: true, transition: 2 },
+  ...Object.fromEntries(TEAM_PRESETS.map((t) => [`tur-${t.id}`, { brightness_pct: 34, rgb_color: hexRgb(t.color), transition: 1 }])),
+  stold: { brightness_pct: 14, rgb_color: [255, 60, 40], mork: true, transition: 1 },
+  ...Object.fromEntries(Object.entries(DECADES).map(([d, rgb_color]) => [`ar${d}`, { brightness_pct: 62, rgb_color, transition: 1 }])),
   // Grottan: elden vid tälten, grottornas färger (droppsten1 till drake5) och mörkret efter raset
   grotta: { brightness_pct: 40, rgb_color: [255, 140, 60], mork: true },
   ...Object.fromEntries(Object.entries(CAVES).flatMap(([id, rgb_color]) => DEPTHS.map((brightness_pct, i) => [`${id}${i + 1}`, { brightness_pct, rgb_color, mork: true, transition: 1 }]))),
@@ -99,8 +108,12 @@ export const CUES = {
   framme: [[4, 0.5, 1700], [100, 0, 2500, GOLD]], // Slutstation: mörkt medan skylten slår om, sedan ljust
   beslag: [[8, 0.3, 1900], [100, 0, 350, RED], [20, 0, 250], [100, 0, 700, RED]], // Slutstation: tullen hittade något
   undan: [[8, 0.3, 1900], [100, 0.2, 1200, GOLD]], // och när ingen gjorde det
-  virvel: [[4, 1.4, 1600], [100, 0, 2400, GOLD]], // Låtlinjen: mörkare under trumvirveln, ljust när året syns
-  miss: [[4, 1.4, 1600], [70, 0, 300, RED], [6, 1, 2200, RED]], // Låtlinjen: samma, och fel svar
+  miss: [[4, 1.4, 1600], [70, 0, 300, RED], [6, 1, 2200, RED]], // Syna: laget klarade inte budet
+  // Låtlinjen: släckt medan siffrorna snurrar, årtiondets färg när den tredje siffran stannar, och sedan rätt eller fel.
+  ...Object.fromEntries(Object.entries(DECADES).flatMap(([d, rgb]) => [
+    [`ar${d}`, [[3, 0.4, DIGITS[2]], [70, 0.2, VERDICT_MS - DIGITS[2], rgb], [100, 0, 1200, rgb]]],
+    [`fel${d}`, [[3, 0.4, DIGITS[2]], [70, 0.2, VERDICT_MS - DIGITS[2], rgb], [80, 0, 250, RED], [6, 0.8, 900, RED]]],
+  ])),
   vinst: [[100, 0, 500, GOLD], [15, 0, 400], [100, 0, 500, GOLD], [15, 0, 400], [100, 0, 1500, GOLD]],
   ras: [[100, 0, 250, RED], [1, 0, 2800, RED]], // Grottan: en blixt och sedan svart
   skatt: [[70, 0.3, 700, GOLD]], // Grottan: ädelstenar som glimmar
