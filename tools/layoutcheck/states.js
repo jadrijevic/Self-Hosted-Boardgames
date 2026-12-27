@@ -247,6 +247,72 @@ grottan({ setup, snap, longNames });
   }
 }
 
+// Rummet svarar när var och en har en mobil: gissningarna syns på figurerna, laget får talet i mitten, och en eller två är
+// kvar. Med två lag har alla tio varsin mobil, med fyra och sex lag är de tre i laget. Det sista laget har inte sagt
+// vilka de är.
+{
+  const { QUESTIONS } = await import('../../games/rummet/questions.js');
+  const longest = (kind) => QUESTIONS.filter((q) => q.kind === kind).sort((a, b) => b.text.length - a.text.length)[0].id;
+  for (const [name, teams, people, each] of [['två', 2, 14, 5], ['fyra', 4, 16, 3], ['sex', 6, 24, 3]]) {
+    const g = setup(teams, 3);
+    if (teams !== 4) longNames(g);
+    const ids = g.room.teams.map((t) => t.id);
+    const phone = (id, k) => (k ? `${id}${k + 1}` : id);
+    for (const id of ids) for (let k = 0; k < each; k++) {
+      if (k) { addDevice(g.room, `tok-${phone(id, k)}`, `dev-${phone(id, k)}`); g.as(phone(id, k), { t: 'choose', role: 'team', team: id }); }
+      const p = g.room.people.filter((x) => x.team === id)[k];
+      if (p) p.dev = `dev-${phone(id, k)}`;
+    }
+    g.admin({ t: 'setGame', game: 'rummet' });
+    g.room.settings.people = people;
+    g.admin({ t: 'start' });
+    const s = g.room.rummet;
+    s.questions = s.questions.map((id, i) => (i === s.questions.length - 1 ? id : longest(['hands', 'point', 'try', 'secret', 'point', 'hands', 'secret'][i])));
+    g.admin({ t: 'next' });
+    const roles = { andra: phone(ids[0], 1), sist: phone(ids[1], each - 1) };
+    const everyone = ids.flatMap((id) => Array.from({ length: each }, (_, k) => [id, k]));
+    const guess = (id, k, v, lock = true) => { g.as(phone(id, k), { t: 'guess', value: v }); if (lock) g.as(phone(id, k), { t: 'lock' }); };
+    while (s.step !== 'end') {
+      const last = s.round === s.questions.length - 1;
+      const kind = last ? 'sista' : ['händer', 'peka', 'prova', 'blunda', 'peka-lika', 'händer-prick'][s.round];
+      const look = (step) => { if (s.round < 2 || step === 'result' || (last && step === 'en-kvar')) snap(g, `flera-${name}-${kind}-${step}`, roles); };
+      g.admin({ t: 'next' });
+      const point = [1, 4].includes(s.round);
+      // Hur långt från svaret var och en gissar. Den som är närmast sitter i ett lag utan poäng (händer), i ett lag med poäng
+      // (prova, sista), i två lag med poäng (blunda, med långa namn) eller två i samma lag (händer-prick).
+      const off = {
+        prova: (i, k) => (i ? 2 + (i % 3) : [1, 0, -1, 1, -1][k]), blunda: (i, k) => (i > 1 ? 3 : [0, -1, 1, 2, -2][k]),
+        'händer-prick': (i, k) => (i ? 2 + (i % 2) : [0, 0, 2, 2, -1][k]), sista: (i, k) => (i ? -2 - (i % 3) : [1, -1, 0, 1, -1][k]),
+      }[kind] ?? ((i, k) => [-3, 0, -5, 0, -2][k] + (i % 3));
+      const answer = Math.round(s.people * 0.4) + 2;
+      const value = (i, k) => (point ? ids[(i + k) % 2] : Math.min(s.people, Math.max(0, answer + off(i, k))));
+      // Först har den första i laget låst, och två andra drar.
+      g.clock.add(6_000);
+      guess(ids[0], 0, value(0, 0));
+      if (!point) for (const k of [1, 2]) guess(ids[0], k, value(0, k), false);
+      look('drar');
+      for (const [id, k] of everyone) if (id !== ids[1]) guess(id, k, value(ids.indexOf(id), k));
+      g.clock.add(1_000);
+      tick(g.room, g.clock.now, g.rng);
+      if (s.round === 0) look('ett-lag-kvar');
+      for (let k = 0; k < each - 2; k++) guess(ids[1], k, value(1, k));
+      look('två-kvar');
+      guess(ids[1], each - 2, value(1, each - 2));
+      look('en-kvar');
+      guess(ids[1], each - 1, value(1, each - 1));
+      if (point) g.admin({ t: 'next' });
+      if (s.step === 'try') g.admin({ t: 'next' });
+      g.admin({ t: 'next' });
+      if (point) g.admin({ t: 'who', id: ids[1] }); else { for (let i = 0; i < answer; i++) g.admin({ t: 'count', d: 1 }); g.admin({ t: 'next' }); }
+      g.clock.add(6_000);
+      look('result');
+      g.admin({ t: 'next' });
+    }
+    g.clock.add(8_000);
+    snap(g, `flera-${name}-slut`, roles);
+  }
+}
+
 // 7. Kludd med två, fyra och sex lag: varje steg, bilderna med de längsta orden, teckningar som fyller hela papperet
 // och den längsta kedjan. Med två lag har lagen två mobiler var, så att två bilder är i gång samtidigt i varje lag. Det
 // första laget har dessutom en mobil till, som aldrig ritar: den smygtittar, röstar och får egna frågor.

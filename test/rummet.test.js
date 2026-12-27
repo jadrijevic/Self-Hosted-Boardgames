@@ -1,9 +1,9 @@
 // Rummet svarar: lagen gissar, rummet svarar med kroppen, och närmast får poäng.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { viewFor, tick, apply, normalize, logEntry } from '../server/room.js';
-import { CARD_MS, COUNTDOWN_MS, GUESS_MS, PROGRAM, SURE_MS, TRY_MS, effect, score } from '../games/rummet/game.js';
-import { GONE_MS } from '../games/kit.js';
+import { addDevice, viewFor, tick, apply, normalize, logEntry } from '../server/room.js';
+import { CARD_MS, COUNTDOWN_MS, GUESS_MS, LEAST_MS, PROGRAM, SURE_MS, TRY_MS, effect, middle, score } from '../games/rummet/game.js';
+import { GONE_MS, LAST_MS } from '../games/kit.js';
 import { LAST, QUESTIONS, questionById } from '../games/rummet/questions.js';
 import { CUES, MOODS } from '../server/hemma.js';
 import { caption, line } from '../public/rummet-repliker.js';
@@ -32,6 +32,17 @@ function toGuess(g, kind) {
   }
 }
 const guess = (g, id, value) => { assert.equal(g.as(id, { t: 'guess', value }), null); if (typeof value === 'number') assert.equal(g.as(id, { t: 'lock' }), null); };
+
+// En mobil för var och en. Den första i laget har mobilen som redan finns, och den som inte har sagt vad den heter är tom.
+function seat(g, teams) {
+  g.room.people = [];
+  for (const [team, list] of Object.entries(teams)) list.forEach((name, k) => {
+    const tok = k ? `${team}${k + 1}` : team;
+    if (k) { addDevice(g.room, `tok-${tok}`, `dev-${tok}`); assert.equal(g.as(tok, { t: 'choose', role: 'team', team }), null); }
+    if (name) g.room.people.push({ id: name.toLowerCase(), name, fig: k, pic: 0, team, dev: `dev-${tok}`, seen: 0 });
+  });
+}
+const TWO = { rod: ['Signe', 'Viggo', 'Tage'], bla: ['Yasmin', 'Oskar'] };
 
 test('närmast får 2, prick 3, lika nära får alla, och i Peka ger rätt lag 2', () => {
   const s = (id, guesses, extra) => ({ questions: [id, LAST.id], round: 0, guesses: Object.fromEntries(Object.entries(guesses).map(([t, value]) => [t, { value, locked: true }])), ...extra });
@@ -105,6 +116,202 @@ test('gissningen: hemlig för de andra, går att ändra tills den är låst, och
   assert.deepEqual(g.s.guesses, { rod: { value: 4, locked: true }, bla: { value: 9, locked: true } }, 'det tredje laget gissade inte');
   g.admin({ t: 'next' });
   assert.equal(g.stage().guesses.rod.value, 4, 'när händerna räknas ser alla vad lagen gissade');
+});
+
+test('var och en gissar i sin egen mobil, och laget får talet i mitten', () => {
+  assert.deepEqual([[5], [9, 4], [2, 9, 5], [8, 5], [1, 1, 40, 2]].map(middle), [5, 7, 5, 7, 2]);
+  const g = rummet(2);
+  seat(g, TWO);
+  toGuess(g, 'hands');
+  guess(g, 'rod', 2);
+  assert.deepEqual(g.s.guesses.rod, { value: 2, locked: false }, 'laget är inte klart förrän alla har låst');
+  g.as('rod2', { t: 'guess', value: 9 });
+  guess(g, 'rod3', 5);
+  assert.deepEqual(g.s.guesses.rod, { value: 5, locked: false });
+  // Den ena mobilen låser sitt eget tal, inte det som en annan har dragit till.
+  assert.equal(g.as('rod2', { t: 'lock' }), null);
+  assert.deepEqual([g.s.marks['dev-rod2'].value, g.s.guesses.rod], [9, { value: 5, locked: true }]);
+  assert.equal(g.as('rod', { t: 'guess', value: 6 }), 'gissningen är låst');
+  assert.equal(g.s.step, 'guess', 'Blå är inte klart');
+  g.as('bla', { t: 'guess', value: 3 });
+  assert.equal(g.as('bla2', { t: 'lock' }), 'gissa först');
+  assert.equal(g.wait(GUESS_MS), true);
+  assert.deepEqual(g.s.guesses.bla, { value: 3, locked: true }, 'den som inte har gissat räknas inte med');
+});
+
+test('den som har låst kan ändra sig så länge någon i laget inte är klar', () => {
+  const g = rummet(2);
+  seat(g, TWO);
+  toGuess(g, 'hands');
+  const mobil = (id) => V.player(viewFor(g.room, `tok-${id}`, 'player'), g.clock.now);
+  guess(g, 'rod', 2);
+  assert.match(mobil('rod'), /Ändra min gissning/);
+  assert.match(mobil('rod'), /Laget gissar<\/span><strong[^>]*>2/);
+  assert.equal(g.as('rod', { t: 'guess', value: 4 }), null);
+  assert.equal(g.s.marks['dev-rod'].locked, false);
+  assert.match(mobil('rod'), /Lås 4!/);
+  // De andra i laget syns på figuren som de har dragit till, men inte hos det andra laget.
+  assert.match(mobil('rod2'), /data-i="4"[^>]*><svg.*?<\/svg><span class="rp-har"/);
+  assert.doesNotMatch(mobil('bla'), /rp-har/);
+  assert.equal(g.phone('bla').marks.length, 0);
+  assert.equal(g.stage().marks, undefined, 'surfplattan visar inte vad någon har gissat');
+  for (const id of ['rod', 'rod2', 'rod3']) guess(g, id, 4);
+  assert.doesNotMatch(mobil('rod'), /Ändra min gissning/);
+  assert.deepEqual(g.phone('rod').marks.map((m) => [m.by[0], m.value, m.mine]), [['signe', 4, true], ['viggo', 4, false], ['tage', 4, false]]);
+});
+
+test('en mobil som somnar eller går ur laget håller inte laget', () => {
+  const g = rummet(2);
+  seat(g, TWO);
+  toGuess(g, 'hands');
+  for (const id of ['rod', 'rod2', 'bla']) guess(g, id, 4);
+  assert.equal(g.s.step, 'guess');
+  g.room.online = ['dev-rod', 'dev-rod2', 'dev-bla', 'dev-bla2'];
+  assert.equal(g.wait(0), true, 'Tages mobil har somnat');
+  assert.deepEqual([g.s.guesses.rod.locked, g.s.step], [true, 'guess']);
+  g.room.devices['tok-bla2'].role = 'audience';
+  assert.equal(g.wait(0), true);
+  assert.equal(g.s.step, 'countdown', 'ingen är kvar att vänta på');
+});
+
+test('när bara någon enstaka är kvar blir klockan kort, och alla ser vem det är', () => {
+  const g = rummet(2);
+  seat(g, TWO);
+  toGuess(g, 'hands');
+  const from = g.clock.now;
+  const plattan = () => V.stage(viewFor(g.room, null, 'stage', new Set(Object.keys(g.room.devices))), g.clock.now);
+  const mobil = (id) => V.player(viewFor(g.room, `tok-${id}`, 'player'), g.clock.now);
+  g.clock.add(2_000);
+  guess(g, 'rod', 4);
+  assert.equal(g.wait(0), false, 'fyra är kvar');
+  assert.match(plattan(), /1 av 3 klara/);
+  assert.doesNotMatch(plattan(), /kvar!/);
+  guess(g, 'rod2', 5); guess(g, 'rod3', 6);
+  assert.match(plattan(), /Bara Yasmin och Oskar kvar!/);
+  assert.equal(g.wait(0), true);
+  assert.equal(g.s.endsAt, from + LEAST_MS, 'alla får tjugo sekunder på sig från början');
+  guess(g, 'bla', 3);
+  assert.match(plattan(), /Bara Oskar kvar!/);
+  assert.match(mobil('bla2'), /Bara du kvar!/);
+  assert.match(mobil('rod'), /Väntar på Oskar\./);
+  g.wait(LEAST_MS - 2_000);
+  assert.equal(g.s.step, 'countdown', 'och sedan går det vidare');
+  // Senare i frågan är det femton sekunder kvar för den siste.
+  toGuess(g, 'try');
+  g.clock.add(12_000);
+  for (const id of ['rod', 'rod2', 'rod3', 'bla']) guess(g, id, 4);
+  assert.equal(g.wait(0), true);
+  assert.equal(g.s.endsAt - g.clock.now, LAST_MS);
+});
+
+test('en mobil som hela laget delar på heter som laget när de andra väntar på den', () => {
+  const g = rummet(2);
+  g.room.people = ['Signe', 'Viggo', 'Tage'].map((name, k) => ({ id: name.toLowerCase(), name, fig: k, pic: 0, team: 'bla', dev: 'dev-bla', seen: 0 }));
+  toGuess(g, 'hands');
+  guess(g, 'rod', 4);
+  assert.match(V.stage(viewFor(g.room, null, 'stage'), g.clock.now), /Bara Lag\sBlå kvar!/);
+  assert.match(V.player(viewFor(g.room, 'tok-bla', 'player'), g.clock.now), /Bara ni kvar!/);
+});
+
+test('när ett helt lag är kvar och klockan kortas får alla veta vilket lag det är', () => {
+  const g = rummet(2);
+  seat(g, { ...TWO, bla: ['Yasmin', 'Oskar', 'Tyra'] });
+  toGuess(g, 'hands');
+  const plattan = () => V.stage(viewFor(g.room, null, 'stage'), g.clock.now);
+  guess(g, 'rod', 4); guess(g, 'rod2', 5);
+  assert.doesNotMatch(plattan(), /kvar!/, 'båda lagen håller på');
+  guess(g, 'rod3', 6);
+  assert.match(plattan(), /Bara Lag\sBlå kvar!/);
+  for (const id of ['bla', 'bla2', 'bla3']) assert.match(V.player(viewFor(g.room, `tok-${id}`, 'player'), g.clock.now), /Bara ert lag kvar!/);
+  assert.match(V.player(viewFor(g.room, 'tok-rod', 'player'), g.clock.now), /Väntar på Lag\sBlå\./);
+  // Spelar ett lag ensamt finns det ingen annan som väntar.
+  const one = rummet(1);
+  seat(one, { rod: ['Signe', 'Viggo', 'Tage', 'Tyra'] });
+  toGuess(one, 'hands');
+  guess(one, 'rod', 4);
+  assert.doesNotMatch(V.stage(viewFor(one.room, null, 'stage'), one.clock.now), /kvar!/);
+});
+
+test('berättaren säger ingenting två gånger på samma kväll', () => {
+  for (let tale = 0; tale < 12; tale++) for (const step of ['card', 'guess', 'result']) {
+    const said = Array.from({ length: 7 }, (_, round) => caption({ step, round, tale, kind: 'hands' }));
+    assert.equal(new Set(said).size, 7, `${step}: ${said}`);
+  }
+  const g = rummet(2);
+  toGuess(g, 'hands');
+  assert.equal(typeof g.stage().tale, 'number');
+});
+
+test('Blunda: talet och poängen kommer först när alla händer har rest sig, på plattan och i mobilen', () => {
+  const g = rummet(2, { people: 8 });
+  const views = () => [V.stage(viewFor(g.room, null, 'stage'), g.clock.now), V.player(viewFor(g.room, 'tok-rod', 'player'), g.clock.now)];
+  toGuess(g, 'secret');
+  guess(g, 'rod', 5); guess(g, 'bla', 2);
+  g.admin({ t: 'next' });
+  for (let i = 0; i < 5; i++) g.tap('hand');
+  for (const html of views()) assert.doesNotMatch(html, /avslojar/);
+  g.admin({ t: 'next' });
+  assert.equal(g.s.step, 'result');
+  for (const html of views()) {
+    assert.match(html, /avslojar/);
+    assert.match(html, /--vanta:1550ms/, 'en hand var 170:e millisekund, efter de första 700');
+    assert.match(html, /Öppna ögonen!/);
+  }
+  toGuess(g, 'hands');
+  guess(g, 'rod', 5); guess(g, 'bla', 2);
+  g.admin({ t: 'next' }); g.tap('hand'); g.admin({ t: 'next' });
+  assert.equal(g.s.step, 'result');
+  for (const html of views()) assert.doesNotMatch(html, /avslojar|--vanta/, 'när alla ser händerna räknas finns det inget att vänta på');
+});
+
+test('Peka: det som flest i laget har tryckt på gäller, och vid lika det som valdes senast', () => {
+  const g = rummet(2);
+  seat(g, TWO);
+  toGuess(g, 'point');
+  guess(g, 'rod', 'rod'); g.clock.add(10);
+  guess(g, 'rod2', 'bla');
+  assert.equal(g.s.guesses.rod.value, 'bla');
+  assert.equal(g.s.guesses.rod.locked, false);
+  guess(g, 'rod3', 'rod');
+  assert.deepEqual(g.s.guesses.rod, { value: 'rod', locked: true });
+  const mobil = V.player(viewFor(g.room, 'tok-rod2', 'player'), g.clock.now);
+  assert.match(mobil, /Laget säger Röd\./);
+  assert.equal(g.as('rod3', { t: 'guess', value: 'bla' }), null, 'var och en kan ändra sig tills alla har svarat');
+  assert.equal(g.s.guesses.rod.value, 'bla');
+});
+
+test('den som gissade närmast av alla visas med sitt namn, och den som gör det oftast får kvällens medalj', () => {
+  const g = rummet(2);
+  seat(g, TWO);
+  const plattan = () => V.stage(viewFor(g.room, null, 'stage'), g.clock.now);
+  const round = (values, count) => {
+    for (const [id, v] of Object.entries(values)) guess(g, id, v);
+    while (g.s.step !== 'count') g.admin({ t: 'next' });
+    for (let i = 0; i < count; i++) g.tap('hand');
+    g.admin({ t: 'next' });
+  };
+  toGuess(g, 'hands');
+  round({ rod: 2, rod2: 7, rod3: 3, bla: 5, bla2: 5 }, 8);
+  assert.deepEqual(g.s.points, { bla: 2 }, 'Röd gissar 3 och Blå 5');
+  assert.deepEqual(g.stage().near, { off: 1, value: 7, by: ['viggo'], mine: false });
+  assert.match(plattan(), /🎯.*Viggo var närmast/);
+  assert.match(V.player(viewFor(g.room, 'tok-rod2', 'player'), g.clock.now), /Du var närmast i rummet!/);
+  assert.match(V.player(viewFor(g.room, 'tok-bla', 'player'), g.clock.now), /Viggo var närmast i rummet\./);
+  toGuess(g, 'try');
+  round({ rod: 2, rod2: 6, rod3: 3, bla: 5, bla2: 5 }, 6);
+  assert.match(plattan(), /Viggo prickade/);
+  while (g.s.step !== 'end') g.admin({ t: 'next' });
+  assert.deepEqual(g.s.sharp, { by: ['viggo'], n: 2 });
+  assert.match(plattan(), /Känner rummet bäst<\/small><b>Viggo<\/b><span>gissade närmast två gånger/);
+});
+
+test('med en mobil per lag sägs inget om vem som var närmast', () => {
+  const g = rummet(2);
+  toGuess(g, 'hands');
+  guess(g, 'rod', 4); guess(g, 'bla', 6);
+  while (g.s.step !== 'result') g.admin({ t: 'next' });
+  assert.equal(g.stage().near, null);
+  assert.doesNotMatch(V.player(viewFor(g.room, 'tok-rod', 'player'), g.clock.now), /närmast|rp-gissat/);
 });
 
 test('värden gissar åt ett lag utan mobil, och då väntar ingen på klockan', () => {
@@ -219,7 +426,7 @@ test('Peka: laget kan ändra sig tills alla har svarat, och en stund till', () =
   const mobil = () => V.player(viewFor(g.room, 'tok-rod', 'player', new Set(['tok-rod', 'tok-bla'])), g.clock.now);
   guess(g, 'rod', 'bla');
   assert.match(mobil(), /class="vald"[^>]*>Lag Blå/);
-  assert.match(mobil(), /Väntar på Blå/);
+  assert.match(mobil(), /Väntar på Lag\sBlå/);
   assert.equal(g.as('rod', { t: 'guess', value: 'rod' }), null);
   assert.equal(g.s.guesses.rod.value, 'rod');
   g.clock.add(5_000);
@@ -262,7 +469,7 @@ test('Blunda: bara plattan hos den som räknar vet hur många händer som är up
   assert.doesNotMatch(V.player(viewFor(g.room, 'tok-rod', 'player'), g.clock.now), /\b5\b/, 'mobilen avslöjar inget');
   assert.doesNotMatch(JSON.stringify(logEntry(g.room)), /"count":5/, 'loggen får antalet först när alla har sett det');
   g.tap();
-  assert.match(line(g.stage(), g.room.teams).text, /^Öppna ögonen! 5 av 8!/);
+  assert.match(line(g.stage(), g.room.teams).text, /^Öppna ögonen! Och svaret är … 5 av 8!/);
   assert.equal(g.phone('bla').guesses.rod.value, 3);
 });
 
@@ -278,6 +485,7 @@ test('en fråga går att byta innan någon har låst, men inte den sista', () =>
   guess(g, 'rod', 2);
   assert.equal(g.tap('swap'), 'frågan byts innan någon har låst');
   // Extrafrågorna tar slut utan att något går sönder.
+  g.s.marks = {};
   g.s.guesses = {};
   for (let i = 0; i < 9; i++) g.tap('swap');
   assert.equal(g.tap('swap'), 'det finns inga fler frågor av den sorten');

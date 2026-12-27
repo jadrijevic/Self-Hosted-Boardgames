@@ -142,6 +142,9 @@ MEASURE = """
   }
   // Text på storbilden ska gå att läsa hela. Varje rad provas på fem ställen, upptill, i mitten och nedtill på bokstäverna,
   // och inget annat får ligga framför två av dem på samma höjd.
+  // data-over är en ruta som med flit läggs över resten när det andra har lästs, som tågracet i Slutstation. Med värdet
+  // utanfor får den täcka allt utom det som står i samma ruta som den själv.
+  const lies = (top, el) => { const o = top.closest('[data-over]'); return Boolean(o) && !(o.dataset.over === 'utanfor' && o.parentElement.contains(el)); };
   const seen = (el) => { let o = 1; for (let e = el; e && o > 0.2; e = e.parentElement) o *= getComputedStyle(e).opacity; return o > 0.2; };
   for (const el of big ? root.querySelectorAll('*') : []) {
     if (el.ownerSVGElement || el.closest('[aria-hidden=true], [data-clip]') || getComputedStyle(el).pointerEvents === 'none' || !seen(el)) continue;
@@ -154,8 +157,7 @@ MEASURE = """
         const over = [0.3, 0.5, 0.7].map((h) => [0.1, 0.3, 0.5, 0.7, 0.9].map((k) => {
           const [x, y] = [r.left + r.width * k, r.top + r.height * h];
           const top = document.elementFromPoint(x, y);
-          // data-over är en ruta som med flit läggs över resten när det andra har lästs, som tågracet i Slutstation.
-          if (!top || el.contains(top) || top.contains(el) || !seen(top) || !paints(top) || top.closest('[data-over]')) return null;
+          if (!top || el.contains(top) || top.contains(el) || !seen(top) || !paints(top) || lies(top, el)) return null;
           // Stora siffror tar emot tryck en bit utanför sin egen ruta. Där finns inget att se.
           const t = top.getBoundingClientRect();
           return x < t.left || x > t.right || y < t.top || y > t.bottom ? null : top;
@@ -172,7 +174,7 @@ MEASURE = """
     if (r.width < 4 || el.closest('[aria-hidden=true], [data-over]') || r.top < 0 || r.bottom > vh || r.left < 0 || r.right > vw || !seen(el)) continue;
     const over = [0.25, 0.5, 0.75].flatMap((h) => [0.2, 0.5, 0.8].map((k) => {
       const top = document.elementFromPoint(r.left + r.width * k, r.top + r.height * h);
-      return !top || el.contains(top) || !seen(top) || top.closest('.ans, [aria-hidden=true], [data-over]') ? null : cover(top, el);
+      return !top || el.contains(top) || !seen(top) || top.closest('.ans, [aria-hidden=true]') || lies(top, el) ? null : cover(top, el);
     })).filter(Boolean);
     if (over.length > 3) bad.add(`${label(el)} i ${label(el.parentElement)}: ${label(over[0])} ligger framför ansiktet`);
   }

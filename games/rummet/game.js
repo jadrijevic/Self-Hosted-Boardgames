@@ -7,7 +7,7 @@
 // händer räknas, och who för Peka, där rummet pekar ut någon.
 
 import { LAST, QUESTIONS, questionById } from './questions.js';
-import { draw, phones, ranking, remember, skipGone } from '../kit.js';
+import { LAST_MS, draw, elected, holder, phones, ranking, remember, skipGone } from '../kit.js';
 import { ljus } from '../ljus.js';
 import { line } from '../../public/rummet-repliker.js';
 
@@ -19,6 +19,7 @@ export const meta = {
 
 export const CARD_MS = 5_000; // så här svarar ni den här gången
 export const GUESS_MS = 35_000;
+export const LEAST_MS = 20_000; // så länge får alla på sig att gissa, också när det bara är en kvar
 export const SURE_MS = 4_000; // i Peka räcker ett tryck. När alla har svarat går det ändå att ångra sig så här länge
 export const TRY_MS = 12_000;
 export const COUNTDOWN_MS = 3_600;
@@ -34,6 +35,13 @@ const seated = (room, team) => Object.values(room.devices).some((d) => d.role ==
 // Lagen de andra väntar på: de som har en mobil, och de som värden gissar åt.
 const missing = (room) => teamIds(room).filter((id) => !room.rummet.guesses[id]?.locked && (seated(room, id) || room.rummet.proxied.includes(id)));
 const question = (s) => questionById(s.questions[s.round]);
+// Gissningarna i ett lag, en per mobil som sitter kvar i det. Det värden har gissat åt laget räknas som en till.
+const hostOf = (team) => `host:${team}`;
+const marksOf = (room, team) => Object.entries(room.rummet.marks).filter(([dev, m]) => m.team === team && (dev === hostOf(team) || Object.values(room.devices).some((d) => d.id === dev && d.role === 'team' && d.team === team)));
+// Talet i mitten. Är de två i mitten olika blir det mitt emellan dem, avrundat uppåt.
+export const middle = (list) => { const v = [...list].sort((a, b) => a - b); const k = v.length >> 1; return v.length % 2 ? v[k] : Math.round((v[k - 1] + v[k]) / 2); };
+// Mer än hälften av lagets mobiler har låst. Då är det bara enstaka som de andra väntar på.
+const most = (room, team) => { const all = phones(room, team); return all.filter((d) => room.rummet.marks[d.id]?.locked).length * 2 > all.length; };
 const isLast = (s) => s.round === s.questions.length - 1;
 const weight = (s) => (isLast(s) ? 2 : 1);
 
@@ -61,12 +69,13 @@ export function start(room, now = Date.now(), rng = Math.random) {
   // Några extra av varje sort, till den som byter fråga.
   const decks = Object.fromEntries(kinds.map((k) => [k, deck(room, k, 9, rng)]));
   room.rummet = {
-    v: 2, // spelet före seriestilen sparade sitt läge på samma plats. Se readable
+    v: 3, // ett nytt nummer när det sparade läget ändrar form. Se readable
     round: 0,
     questions: PROGRAM.map((k, i) => (i === PROGRAM.length - 1 ? LAST.id : decks[k].shift())),
     spare: decks,
     people: Math.min(PEOPLE.max, Math.max(PEOPLE.min, here(room) || (room.settings?.people ?? PEOPLE.start))),
-    guesses: {}, // lag -> { value, locked }. value är ett antal, eller ett lag i Peka
+    marks: {}, // mobil -> { team, value, locked, at }. value är ett antal, eller ett lag i Peka
+    guesses: {}, // lag -> { value, locked }, räknat ur lagets mobiler
     proxied: [], // lag utan mobil som värden har gissat åt
     count: 0,
     who: null, // laget som den utpekade hör till, 'lika' eller 'utan' (någon som inte är med i något lag)
@@ -80,16 +89,47 @@ export function start(room, now = Date.now(), rng = Math.random) {
 }
 
 // Går ett sparat spel att spela vidare? Inte om det är i en äldre form, eller frågar något som inte finns kvar.
-export const readable = (s) => s.v === 2 && [...s.questions, ...Object.values(s.spare).flat(), ...s.history.map((h) => h.id)].every((id) => questionById(id));
+export const readable = (s) => s.v === 3 && [...s.questions, ...Object.values(s.spare).flat(), ...s.history.map((h) => h.id)].every((id) => questionById(id));
 
 function begin(room, now) {
   const s = room.rummet;
-  Object.assign(s, { guesses: {}, count: 0, who: null, points: {} });
+  Object.assign(s, { marks: {}, guesses: {}, count: 0, who: null, points: {} });
   enter(s, 'card', now, CARD_MS);
 }
 
-function closeGuess(s, now) {
+// Lagets gissning ur mobilernas: talet i mitten, och i Peka det lag som flest har tryckt på (vid lika det senaste).
+// Laget är klart när alla dess mobiler har låst.
+function settle(room, team) {
+  const s = room.rummet;
+  const list = marksOf(room, team);
+  if (!list.length) { delete s.guesses[team]; return; }
+  const all = phones(room, team);
+  s.guesses[team] = {
+    value: question(s).kind === 'point' ? elected(Object.fromEntries(list.map(([dev, m]) => [dev, { id: m.value, at: m.at }]))) : middle(list.map(([, m]) => m.value)),
+    locked: all.length ? all.every((d) => s.marks[d.id]?.locked) || Boolean(s.marks[hostOf(team)]?.locked) : list.every(([, m]) => m.locked),
+  };
+}
+// Är alla klara behöver ingen vänta på klockan. I Peka går det att ångra sig en stund till.
+function allIn(room, now) {
+  const s = room.rummet;
+  if (missing(room).length) return;
+  if (question(s).kind === 'point') s.endsAt = Math.min(s.endsAt, now + SURE_MS); else closeGuess(room, now);
+}
+// När det bara är ett lag kvar, eller bara enstaka mobiler, ska inte hela rummet vänta ut klockan.
+function hurry(room, now) {
+  const s = room.rummet;
+  const late = missing(room);
+  const ready = (id) => s.guesses[id]?.locked || most(room, id);
+  const ends = Math.max(now + LAST_MS, s.at + LEAST_MS);
+  if (!late.length || late.filter((id) => !ready(id)).length > 1 || !teamIds(room).some(ready) || s.endsAt <= ends) return false;
+  s.endsAt = ends;
+  return true;
+}
+
+function closeGuess(room, now) {
+  const s = room.rummet;
   // Den som har ställt in ett tal men inte låst får det talet.
+  for (const id of teamIds(room)) settle(room, id);
   for (const g of Object.values(s.guesses)) g.locked = true;
   const kind = question(s).kind;
   if (kind === 'try') enter(s, 'try', now, TRY_MS); else enter(s, 'countdown', now, COUNTDOWN_MS);
@@ -105,9 +145,21 @@ export function score(s) {
   return Object.fromEntries(given.filter(([, g]) => Math.abs(g.value - s.count) === best).map(([id]) => [id, (best ? POINTS.near : POINTS.exact) * x]));
 }
 
+// Den i rummet som gissade närmast: { off, value, by, devs }. Det sägs bara när mobilerna är fler än lagen, för annars
+// är det lagens gissningar en gång till. En mobil som ett helt lag delar på säger inget om vem det var.
+function nearest(room) {
+  const s = room.rummet;
+  const list = teamIds(room).flatMap((id) => marksOf(room, id).map(([dev, m]) => ({ dev, value: m.value, by: holder(room, { id: dev, team: id }).ids })));
+  if (question(s).kind === 'point' || list.length <= Object.keys(s.guesses).length) return null;
+  const best = Math.min(...list.map((x) => Math.abs(x.value - s.count)));
+  const near = list.filter((x) => Math.abs(x.value - s.count) === best);
+  return { off: best, value: near[0].value, by: near.flatMap((x) => (x.by.length < 3 ? x.by : [])), devs: near.map((x) => x.dev) };
+}
+
 function result(room, now) {
   const s = room.rummet;
   s.points = score(s);
+  s.near = nearest(room);
   enter(s, 'result', now);
 }
 
@@ -116,7 +168,7 @@ function close(room, now) {
   const q = question(s);
   for (const [id, p] of Object.entries(s.points)) s.scores[id] += p;
   remember(room, 'rummet', q.id);
-  s.history.push({ id: q.id, kind: q.kind, count: q.kind === 'point' ? null : s.count, people: s.people, who: s.who, guesses: Object.fromEntries(Object.entries(s.guesses).map(([id, g]) => [id, g.value])), points: { ...s.points } });
+  s.history.push({ id: q.id, kind: q.kind, count: q.kind === 'point' ? null : s.count, people: s.people, who: s.who, guesses: Object.fromEntries(Object.entries(s.guesses).map(([id, g]) => [id, g.value])), points: { ...s.points }, near: s.near?.by ?? [] });
   if (isLast(s)) finish(room, now); else { s.round += 1; begin(room, now); }
 }
 
@@ -147,6 +199,12 @@ function finish(room, now) {
     if (best && best[0] > 0) { s.awards[best[1]] = title; left.delete(best[1]); }
   }
   for (const id of left) s.awards[id] = 'Rummets favoriter';
+  // Den som har gissat närmast flest gånger, om det är minst två.
+  const times = {};
+  for (const h of s.history) for (const id of h.near) times[id] = (times[id] ?? 0) + 1;
+  const n = Math.max(0, ...Object.values(times));
+  const by = Object.keys(times).filter((id) => times[id] === n);
+  s.sharp = n > 1 && by.length < 3 ? { by, n } : null;
   enter(s, 'end', now);
 }
 
@@ -155,7 +213,7 @@ function advance(room, now) {
   switch (s.step) {
     case 'intro': begin(room, now); return null;
     case 'card': enter(s, 'guess', now, GUESS_MS); return null;
-    case 'guess': closeGuess(s, now); return null;
+    case 'guess': closeGuess(room, now); return null;
     case 'try': enter(s, 'countdown', now, COUNTDOWN_MS); return null;
     case 'countdown': enter(s, question(s).kind === 'point' ? 'who' : 'count', now); return null;
     case 'count': case 'who': result(room, now); return null;
@@ -194,11 +252,12 @@ function redo(s, now) {
   return null;
 }
 function swap(s, now) {
-  if (s.step !== 'guess' || Object.values(s.guesses).some((g) => g.locked)) return 'frågan byts innan någon har låst';
+  if (s.step !== 'guess' || Object.values(s.marks).some((m) => m.locked)) return 'frågan byts innan någon har låst';
   if (isLast(s)) return 'sista frågan går inte att byta';
   const next = s.spare[question(s).kind].shift();
   if (!next) return 'det finns inga fler frågor av den sorten';
   s.questions[s.round] = next;
+  s.marks = {};
   s.guesses = {};
   enter(s, 'guess', now, GUESS_MS);
   return null;
@@ -233,17 +292,20 @@ export function apply(room, ctx, msg, now = Date.now()) {
     case 'guess': case 'lock': {
       if (s.step !== 'guess') return 'det är inte dags att gissa';
       if (!team) return 'bara ett lag kan gissa';
-      const g = s.guesses[team];
+      // Värden gissar åt laget. Annars är det mobilens egen gissning, och laget får mitten av dem.
+      const dev = host && msg.team !== undefined ? hostOf(team) : ctx.device.id;
+      const m = s.marks[dev];
       const point = question(s).kind === 'point';
-      if (g?.locked && !point) return 'gissningen är låst';
+      if (s.guesses[team]?.locked && !point) return 'gissningen är låst';
       if (msg.t === 'guess') {
         if (point ? !teamIds(room).includes(msg.value) : !Number.isInteger(msg.value) || msg.value < 0 || msg.value > s.people) return point ? 'okänt lag' : `gissa 0–${s.people}`;
-        s.guesses[team] = { value: msg.value, locked: point }; // i Peka räcker ett tryck, och laget kan ändra sig
-      } else if (!g) return 'gissa först';
-      else g.locked = true;
+        // I Peka räcker ett tryck. Den som har låst ett tal kan ändra det så länge någon i laget inte har låst.
+        s.marks[dev] = { team, value: msg.value, locked: point, at: now };
+      } else if (!m || m.team !== team) return 'gissa först';
+      else m.locked = true;
       if (host && !phones(room, team).length && !s.proxied.includes(team)) s.proxied.push(team);
-      // Är alla klara behöver ingen vänta på klockan.
-      if (!missing(room).length) { if (point) s.endsAt = Math.min(s.endsAt, now + SURE_MS); else closeGuess(s, now); }
+      settle(room, team);
+      allIn(room, now);
       return null;
     }
     case 'count': return host ? count(s, msg.d) : 'bara värden räknar';
@@ -257,7 +319,14 @@ export function apply(room, ctx, msg, now = Date.now()) {
 export function tick(room, now = Date.now()) {
   const s = room.rummet;
   if (!s?.endsAt) return false;
-  if (s.step === 'guess') { const late = missing(room); if (skipGone(room, s, (id) => !late.includes(id), now)) return true; }
+  if (s.step === 'guess') {
+    // En mobil som somnar eller går ur laget ska inte hålla det.
+    const was = JSON.stringify(s.guesses);
+    for (const id of teamIds(room)) settle(room, id);
+    if (JSON.stringify(s.guesses) !== was) { allIn(room, now); return true; }
+    const late = missing(room);
+    if (skipGone(room, s, (id) => !late.includes(id), now) || hurry(room, now)) return true;
+  }
   if (now < s.endsAt) return false;
   advance(room, now);
   return true;
@@ -269,12 +338,12 @@ export function view(room, ctx) {
   const s = room.rummet;
   if (!s) return null;
   const own = ctx.device?.role === 'team' ? ctx.device.team : null;
-  const out = { step: s.step, at: s.at, endsAt: s.endsAt, round: s.round, rounds: s.questions.length, people: s.people, scores: { ...s.scores } };
+  const out = { step: s.step, at: s.at, endsAt: s.endsAt, round: s.round, rounds: s.questions.length, people: s.people, scores: { ...s.scores }, tale: s.questions[0].length };
   if (s.step === 'intro') return out;
   if (s.step === 'end') {
     const facts = s.history.filter((h) => h.id !== LAST.id).sort((a, b) => surprise(b) - surprise(a)).map((h) => { const q = questionById(h.id); return { icon: q.icon, kind: h.kind, fact: q.fact, count: h.count, people: h.people, who: h.who }; });
     const again = s.history.find((h) => h.id === LAST.id);
-    return { ...out, standings: s.standings, awards: s.awards, facts, again: again ? { count: again.count, people: again.people } : null };
+    return { ...out, standings: s.standings, awards: s.awards, sharp: s.sharp, facts, again: again ? { count: again.count, people: again.people } : null };
   }
   const q = question(s);
   const last = isLast(s);
@@ -283,8 +352,18 @@ export function view(room, ctx) {
   out.question = { id: q.id, icon: q.icon, text: q.text };
   const open = s.step === 'result' || (s.step === 'count' && q.kind !== 'secret');
   out.guesses = Object.fromEntries(Object.entries(s.guesses).map(([id, g]) => [id, { locked: g.locked, value: open || id === own || ctx.isAdmin ? g.value : null }]));
+  // Vad var och en i det egna laget har gissat.
+  if (own && ['guess', 'result'].includes(s.step)) out.marks = marksOf(room, own).map(([dev, m]) => ({ value: m.value, locked: m.locked, by: holder(room, { id: dev, team: own }).ids, mine: dev === ctx.device.id }));
+  if (s.step === 'guess') {
+    // Hur många av lagets mobiler som har låst, och vilka alla väntar på när det bara är en eller två kvar, eller ett helt lag.
+    for (const id of teamIds(room)) { const all = phones(room, id); if (all.length > 1) (out.phones ??= {})[id] = [all.filter((d) => s.marks[d.id]?.locked).length, all.length]; }
+    const left = missing(room).flatMap((id) => phones(room, id)).filter((d) => !s.marks[d.id]?.locked);
+    const slow = new Set(left.map((d) => d.team));
+    const others = Object.values(s.marks).some((m) => m.locked && (left.length < 3 || !slow.has(m.team)));
+    if (left.length && others && (left.length < 3 || slow.size === 1)) out.waits = left.map((d) => ({ team: d.team, by: holder(room, d).ids, mine: d.id === ctx.device?.id }));
+  }
   if (s.step === 'count') out.count = q.kind === 'secret' && !(ctx.isAdmin || ctx.stage) ? null : s.count;
-  if (s.step === 'result') Object.assign(out, COUNTED.includes(q.kind) ? { count: s.count } : { who: s.who }, { points: s.points, tell: q.tell });
+  if (s.step === 'result') Object.assign(out, COUNTED.includes(q.kind) ? { count: s.count } : { who: s.who }, { points: s.points, tell: q.tell, near: s.near && { off: s.near.off, value: s.near.value, by: s.near.by, mine: s.near.devs.includes(ctx.device?.id) } });
   return out;
 }
 
