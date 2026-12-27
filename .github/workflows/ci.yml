@@ -59,10 +59,24 @@ jobs:
       - run: python tools/layoutcheck/check.py
 
   # Robotspelare: hela kvällar i alla spel genom sidorna, med mobiler som laddar om, tappar nätet och trycker fel.
+  # Med två lag, som är vanligast, och med fyra. Delarna körs samtidigt, så att provet inte tar en halvtimme.
   robotar:
+    name: robotar ${{ matrix.del }} (${{ matrix.spel }}, ${{ matrix.lag }} lag)
     needs: test
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { del: 1, lag: 2, spel: syna grottan kludd }
+          - { del: 2, lag: 2, spel: rummet latlinjen }
+          - { del: 3, lag: 2, spel: slutstation }
+          - { del: 4, lag: 4, spel: syna grottan kludd }
+          # Låtlinjen när alla lag spelar samtidigt.
+          - { del: 5, lag: 4, spel: rummet latlinjen, stold: "0" }
+          # Slutstation med ett program som värden har valt, med foton och frågor på plats.
+          - { del: 6, lag: 4, spel: slutstation, program: jul2026 }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -75,18 +89,16 @@ jobs:
           python-version: "3.12"
       - run: pip install playwright
       - run: python -m playwright install --with-deps chromium
-      - run: python tools/robots/robots.py
+      - run: python tools/robots/robots.py ${{ matrix.spel }}
         env:
           BILDER: robotbilder
-      # Slutstation en gång till med kvällens program, som det spelas på julafton.
-      - run: python tools/robots/robots.py slutstation
-        env:
-          BILDER: robotbilder/program
-          PROGRAM: jul2026
+          LAG: ${{ matrix.lag }}
+          STOLD: ${{ matrix.stold }}
+          PROGRAM: ${{ matrix.program }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: robotbilder
+          name: robotbilder-${{ matrix.del }}
           path: robotbilder
           retention-days: 14
 
