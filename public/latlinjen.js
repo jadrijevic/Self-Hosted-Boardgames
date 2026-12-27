@@ -167,7 +167,7 @@ function turn(s, g, now, up) {
   const p = g.picks[g.spot] ?? {};
   const r = g.result?.[g.spot];
   const q = Number.isInteger(p.slot) && !p.buy ? p.slot : open && r?.bought ? r.at : null; // platsen i linjen där låten ligger
-  const f = spots(count(g, g.spot) + (q == null ? 0 : 1), up);
+  const f = spots(count(g, g.spot) + (q == null && !(open && r && !r.right) ? 0 : 1), up);
   const free = space(s, up, f.high);
   return `${signs(s, g, up)}<section class="ll-mitt" data-k="mitt:${g.round}:${open ? 1 : 0}">${open ? answer(s, g, up, free) : question(s, g, now, up, free)}</section>${shelf(s, g, up, f, q)}<footer class="ll-fot" data-k="fot:${g.round}:${g.step}">${open ? foot(s, g, now) : hint(s, g)}</footer>`;
 }
@@ -175,8 +175,9 @@ function question(s, g, now, up, free) {
   const p = g.picks[g.spot] ?? {};
   const spot = brief(s, g.spot);
   const others = rivals(s, g);
-  const small = g.step === 'steal' ? `${others.length === 1 ? brief(s, others[0].id) : 'Ni andra'}, vad tror ni?` : g.final ? (g.final.lika ? 'Lika i topp' : `Sista chansen för ${spot}`) : g.loose.length ? `${many(g, g.loose.length)} på spel` : s.teams.length > 3 ? `Först till ${g.target}. ${spot} spelar` : `${spot} spelar`;
-  const big = p.locking ? `${who(s, p.locking.by)} ${p.buy ? 'köper' : 'låser'}` : g.step === 'steal' ? 'Har de rätt?' : p.buy ? `Köper ${o(g).den}!` : p.held && !p.locked && now - p.held.at < 4000 ? `${who(s, p.held.by)}: Vänta!` : 'Var hamnar den?';
+  const laid = Number.isInteger(p.slot); // annars hann ingen i laget rösta
+  const small = g.step === 'steal' ? `${others.length === 1 ? brief(s, others[0].id) : 'Ni andra'}, ${laid ? 'vad tror ni' : 'vet ni'}?` : g.final ? (g.final.lika ? 'Lika i topp' : `Sista chansen för ${spot}`) : g.loose.length ? `${many(g, g.loose.length)} på spel` : s.teams.length > 3 ? `Först till ${g.target}. ${spot} spelar` : `${spot} spelar`;
+  const big = p.locking ? `${who(s, p.locking.by)} ${p.buy ? 'köper' : 'låser'}` : g.step === 'steal' ? (laid ? 'Har de rätt?' : 'De hann inte!') : p.buy ? `Köper ${o(g).den}!` : p.held && !p.locked && now - p.held.at < 4000 ? `${who(s, p.held.by)}: Vänta!` : 'Var hamnar den?';
   const song = g.textOnly && g.song ? `<p class="ll-latnamn"><b>${esc(g.song.title)}</b><span>${esc(g.song.artist)}</span></p>` : '';
   // Skivan får stå med en fjärdedel bakom linjen, men ett foto ska synas helt.
   const left = free - (up ? 21 : s.teams.length === 2 ? 0 : 13.5);
@@ -184,7 +185,7 @@ function question(s, g, now, up, free) {
 }
 const hint = (s, g) => {
   const others = rivals(s, g);
-  const text = g.step === 'steal' ? `Fel plats? Lägg en pollett på rätt, och ${o(g).den} är er.` : `${others.length === 1 ? brief(s, others[0].id) : 'De andra'} gissar i smyg på mobilen, och får hetsa.`;
+  const text = g.step === 'steal' ? `${Number.isInteger(g.picks[g.spot]?.slot) ? 'Fel plats? Lägg en pollett på rätt' : 'Lägg en pollett på rätt plats'}, och ${o(g).den} är er.` : `${others.length === 1 ? brief(s, others[0].id) : 'De andra'} gissar i smyg på mobilen, och får hetsa.`;
   return `<p class="ll-tips" data-solo>${g.step === 'steal' ? COIN : SIREN}<span>${text}</span></p>`;
 };
 
@@ -198,10 +199,18 @@ function spots(n, up) {
   const gap = up ? 1.7 : n > 8 ? 1.4 : 2.2;
   const size = Math.min([22, 13.6, 12.5][Math.min(rows, 3) - 1], (W - (up ? 7 : 12)) / per - gap);
   const pitch = size + gap;
-  const at = (i) => ({ x: ((i % per) - (per - 1) / 2) * pitch, y: (rows - 1 - Math.floor(i / per)) * (size + ROW) });
-  // Luckan före skiva nummer i. Efter den sista skivan ligger den vid skivans högra kant.
-  const edge = (i) => (i < n ? { x: at(i).x - pitch / 2, y: at(i).y } : { x: at(n - 1).x + pitch / 2, y: at(n - 1).y });
-  return { size, pitch, rows, at, edge, high: rows * size + (rows - 1) * ROW };
+  const step = size + ROW;
+  const most = Math.floor((W - (up ? 7 : 12) + gap) / pitch + 0.01);
+  // Platserna när raden har count skivor. Färre än n ligger mitt på golvet, på så få rader som får plats.
+  const grid = (count) => {
+    const deep = Math.min(rows, Math.max(1, Math.ceil(count / Math.min(6, most))));
+    const across = Math.max(1, rows > 1 ? Math.ceil(count / deep) : count);
+    const at = (i) => ({ x: ((i % across) - (across - 1) / 2) * pitch, y: (deep - 1 - Math.floor(i / across) + (rows - deep) / 2) * step });
+    // Luckan före skiva nummer i. Efter den sista skivan ligger den vid skivans högra kant.
+    const edge = (i) => (i < count ? { x: at(i).x - pitch / 2, y: at(i).y } : { x: at(count - 1).x + pitch / 2, y: at(count - 1).y });
+    return { at, edge };
+  };
+  return { size, pitch, rows, grid, high: rows * size + (rows - 1) * ROW };
 }
 const r2 = (n) => Math.round(n * 100) / 100;
 const xy = ({ x, y }) => `--x:${r2(x)};--y:${r2(y)}`;
@@ -210,26 +219,44 @@ function shelf(s, g, up, f, q) {
   const line = g.lines[g.spot] ?? [];
   const p = g.picks[g.spot] ?? {};
   const r = g.result?.[g.spot];
-  const gap = (k) => (k === q ? f.at(k) : f.edge(k + (q != null && k > q ? 1 : 0)));
-  const cards = line.map((c, i) => { const l = g.loose.includes(c.i); return `<div class="ll-plats${l ? ' los' : ''}${l && open && r?.lost ? ' faller' : ''}" data-k="c:${c.i}"${l && open && r?.lost ? ' data-clip' : ''} style="${xy(f.at(q != null && i >= q ? i + 1 : i))};--n:${i % 5}">${disc(c, { size: f.size })}</div>`; });
-  // Låten ligger som ett frågetecken tills svaret kommer. Då vänds den: den stannar, faller eller hamnar hos tjuven.
-  const stole = thief(s, g);
-  const song = q == null ? '' : `<div class="ll-plats ll-lat${open ? (r.right ? ' ratt' : ' fel') : ''}${p.locked ? ' last' : ''}" data-k="lat:${g.round}"${open && !r.right ? ' data-clip' : ''} style="${xy(f.at(q))};--c:${col(s, g.spot)}"><em class="ll-okand">?</em>${open ? disc(g.song, { size: f.size, cls: ' vands' }) : ''}</div>`;
-  // Rösterna i laget står vid sin lucka, och ansiktet glider när någon ändrar sig.
-  const votes = g.steal ? (p.votes ?? []) : [];
+  // Hade laget fel faller låten, och de olåsta skivorna med den. Resten glider ihop och gör plats där låten hör hemma.
+  const wrong = Boolean(open && r && !r.right);
+  const lost = (c) => Boolean(wrong && r.lost && g.loose.includes(c.i));
+  const kept = line.filter((c) => !lost(c));
+  const right = wrong ? (r.at === q ? q : homeGap(line, g.song.year, r.at)) : 0;
+  const hole = kept.filter((c) => line.indexOf(c) < right).length;
+  const before = f.grid(line.length + (q == null ? 0 : 1));
+  const after = f.grid(kept.length + 1);
+  const gap = (k) => (k === q ? before.at(k) : before.edge(k + (q != null && k > q ? 1 : 0)));
+  const home = wrong ? after.at(hole) : null;
+  const goal = ({ x, y }) => `;--x2:${r2(x)};--y2:${r2(y)}`;
+  const cards = line.map((c, i) => {
+    const k = kept.indexOf(c);
+    const to = wrong && k >= 0 ? goal(after.at(k < hole ? k : k + 1)) : '';
+    return `<div class="ll-plats${g.loose.includes(c.i) ? ' los' : ''}${lost(c) ? ' faller' : to ? ' glider' : ''}" data-k="c:${c.i}"${lost(c) ? ' data-clip' : ''} style="${xy(before.at(q != null && i >= q ? i + 1 : i))}${to};--n:${i % 5}">${disc(c, { size: f.size })}</div>`;
+  });
+  // Låten ligger som ett frågetecken tills svaret kommer. Då vänds den: den stannar, eller faller.
+  const song = q == null ? '' : `<div class="ll-plats ll-lat${open ? (r.right ? ' ratt' : ' fel') : ''}${p.locked ? ' last' : ''}" data-k="lat:${g.round}"${wrong ? ' data-clip' : ''} style="${xy(before.at(q))};--c:${col(s, g.spot)}"><em class="ll-okand">?</em>${open ? disc(g.song, { size: f.size, cls: ' vands' }) : ''}</div>`;
+  // Rösterna i laget står vid sin lucka, och ansiktet glider när någon ändrar sig. En tjuvs pollett står sist i samma lucka.
   const a = up && f.rows > 1 ? 6.4 : 7.4;
-  const small = votes.flatMap(({ id, by }) => {
-    const list = by.flatMap((b) => (b.ids.length ? b.ids.map((x) => person(s, x)).filter(Boolean) : [null]));
-    const step = list.length > 1 ? Math.min(a * 0.8, Math.max(2, (f.pitch - a) / (list.length - 1))) : 0;
-    const c = gap(id);
-    return list.map((x, j) => ({ key: x ? x.id : `nn${id}:${j}`, html: x ? face(x) : `<span class="ans nn">${NOTE}</span>`, x: c.x + (j - (list.length - 1) / 2) * step, y: c.y + f.size + 0.9, lead: id === p.slot }));
-  }).map((v) => `<i class="ll-rost${v.lead ? ' ledar' : ''}" data-k="v:${esc(v.key)}" style="${xy(v)}">${v.html}</i>`).join('');
-  const bets = rivals(s, g).filter((t) => Number.isInteger(g.picks[t.id]?.slot)).map((t) => { const win = open && g.result[t.id].stole; const c = gap(g.picks[t.id].slot); return `<div class="ll-bud${open ? (win ? ' vann' : ' bort') : ''}" data-k="b:${esc(t.id)}" style="${xy({ x: c.x, y: c.y + f.size * 0.36 })};--c:${esc(t.color)}">${COIN}<b>${esc(t.name.slice(0, 1).toUpperCase())}</b></div>`; }).join('');
-  // Där låten hör hemma, när laget i tur hade fel. Snodde någon den landar den där först.
-  const right = (c) => ({ ...c, x: Math.min(c.x, wide() / 2 - f.size / 2 - 1) });
-  const spot = open && r && !r.right ? right(gap(r.at === q ? q : homeGap(line, g.song.year, r.at))) : null;
-  const home = spot ? `<div class="ll-hemma" data-k="hemma:${g.round}" style="${xy(spot)};--c:${stole ? esc(stole.color) : '#FFD166'}">${stole ? `<div class="ll-snodd" data-clip style="${away(s, stole.id, spot, f.size, up)}">${disc(g.song, { size: f.size })}</div>` : ''}<span aria-hidden="true">▼</span></div>` : '';
-  return `<section class="ll-golv" data-k="golv" data-bred style="--e:${r2(f.size)};--hh:${r2(f.high)};--a:calc(${a}*var(--u))">${cards.join('')}${song}${bets}${home}${small ? `<div class="ll-rosterna${open ? ' klart' : ''}" data-k="roster:${g.round}" data-clip>${small}</div>` : ''}</section>`;
+  const coins = rivals(s, g).filter((t) => Number.isInteger(g.picks[t.id]?.slot));
+  const votes = (g.steal ? (p.votes ?? []) : []).map(({ id, by }) => ({ id, list: by.flatMap((b) => (b.ids.length ? b.ids.map((x) => person(s, x)).filter(Boolean) : [null])) }));
+  const queue = (k) => {
+    const n = (votes.find((v) => v.id === k)?.list.length ?? 0) + (coins.some((t) => g.picks[t.id].slot === k) ? 1 : 0);
+    const step = n > 1 ? Math.min(a * 0.8, Math.max(2, (f.pitch - a) / (n - 1))) : 0;
+    return { n, x: (j) => gap(k).x + (j - (n - 1) / 2) * step, y: gap(k).y + f.size };
+  };
+  const small = votes.flatMap(({ id, list }) => list.map((x, j) => ({ key: x ? x.id : `nn${id}:${j}`, html: x ? face(x) : `<span class="ans nn">${NOTE}</span>`, x: queue(id).x(j), y: queue(id).y + 0.9, lead: id === p.slot })))
+    .map((v) => `<i class="ll-rost${v.lead ? ' ledar' : ''}" data-k="v:${esc(v.key)}" style="${xy(v)}">${v.html}</i>`).join('');
+  const bets = coins.map((t) => {
+    const win = Boolean(home && g.result[t.id]?.stole);
+    const at = queue(g.picks[t.id].slot);
+    return `<div class="ll-bud${open ? (win ? ' glider' : ' bort') : ''}" data-k="b:${esc(t.id)}" style="${xy({ x: at.x(at.n - 1), y: at.y - 3.4 })}${win ? goal({ x: home.x, y: home.y + f.size / 2 - 4 }) : ''};--c:${esc(t.color)}">${COIN}<b>${esc(t.name.slice(0, 1).toUpperCase())}</b></div>`;
+  }).join('');
+  // Platsen där låten hörde hemma. Snodde någon den landar den där först, och annars ligger den kvar som en skugga.
+  const stole = thief(s, g);
+  const place = home ? `<div class="ll-hemma" data-k="hemma:${g.round}" style="${xy(home)};--c:${stole ? esc(stole.color) : '#FFD166'}"><div class="${stole ? 'll-snodd' : 'll-hade'}"${stole ? ` data-clip style="${away(s, stole.id, home, f.size, up)}"` : ''}>${disc(g.song, { size: f.size })}</div></div>` : '';
+  return `<section class="ll-golv" data-k="golv" data-bred style="--e:${r2(f.size)};--hh:${r2(f.high)};--a:calc(${a}*var(--u))">${cards.join('')}${song}${place}${bets}${small ? `<div class="ll-rosterna${open ? ' klart' : ''}" data-k="roster:${g.round}" data-clip>${small}</div>` : ''}</section>`;
 }
 // Vägen från platsen i linjen till ett lags skylt, i --u. Skyltarna ligger i spalter: se .ll-skyltar i stilmallen.
 function away(s, id, from, size, up) {
@@ -468,9 +495,11 @@ function psteal(s, g, now, mine) {
   const p = mine ? g.picks[mine] : null;
   const flag = (id) => `<i class="flagga" style="--c:${col(s, id)}">${id === g.spot ? NOTE : COIN}</i>`;
   const flags = Object.fromEntries(s.teams.filter((t) => Number.isInteger(g.picks[t.id]?.slot) && !(t.id === g.spot && spot.buy)).map((t) => [g.picks[t.id].slot, flag(t.id)]));
-  const where = Number.isInteger(spot.slot) ? `De lade den ${between(line, spot.slot)}.` : `De lade inte ${o(g).den} någonstans.`;
+  const laid = Number.isInteger(spot.slot);
+  const where = laid ? `De lade den ${between(line, spot.slot)}.` : `De lade inte ${o(g).den} någonstans.`;
+  const head = laid ? `Har ${brief(s, g.spot)} rätt?` : `${brief(s, g.spot)} hann inte`;
   const map = (more = {}) => gaps(s, g, line, { flags, open: () => false, ...more });
-  if (!mine) return `${ask(g, now, `Har ${brief(s, g.spot)} rätt?`, where)}${map()}`;
+  if (!mine) return `${ask(g, now, head, where)}${map()}`;
   if (mine === g.spot) return `${ask(g, now, 'Snor de den?', 'De andra får utmana er.')}${quiz(s, g, p, 'Rätt ger en pollett')}${map()}`;
   if (p.locked) return `${ask(g, now, Number.isInteger(p.slot) ? 'Er pollett ligger!' : tokens(g, mine) ? 'Ni står över' : 'Ni har ingen pollett', Number.isInteger(p.slot) ? `Ni tror ${between(line, p.slot)}.` : where)}${p.quiz ? quiz(s, g, p, 'Rätt ger en ny pollett') : ''}${map()}`;
   const free = freeGaps(s, g);
@@ -482,8 +511,8 @@ function psteal(s, g, now, mine) {
   const said = can ? `${count(by) === count(p.votes) ? 'Ni gissade' : ids.length ? `${esc(fewer(s, ids))} tror` : 'Någon tror'} ${between(line, p.guess)}.` : p.votes?.length ? 'Ni gissade likadant som de.' : where;
   const steal = wishesOf(p, 'steal');
   const pass = wishesOf(p, 'pass');
-  return `${ask(g, now, `Har ${brief(s, g.spot)} rätt?`, said)}${gaps(s, g, line, { votes: p.votes ?? [], mine: p.mine?.slot ?? null, lead: can ? p.guess : null, flags, open: (k) => free.includes(k) })}
-    ${p.quiz ? quiz(s, g, p, 'Rätt ger en ny pollett') : ''}<div class="lm-fot tva" data-k="sno"><button class="lm-stor sno${p.mine?.want === 'steal' ? ' min' : ''}" data-do="steal"${can ? '' : ' disabled'}>${COIN}<b>Sno den</b><small>${can ? 'kostar en pollett' : 'välj plats först'}</small>${steal.length ? voters(s, steal, 4) : ''}</button><button class="lm-stor latt${p.mine?.want === 'pass' ? ' min' : ''}" data-do="pass"><b>De har rätt</b><small>stå över</small>${pass.length ? voters(s, pass, 4) : ''}</button></div>`;
+  return `${ask(g, now, head, said)}${gaps(s, g, line, { votes: p.votes ?? [], mine: p.mine?.slot ?? null, lead: can ? p.guess : null, flags, open: (k) => free.includes(k) })}
+    ${p.quiz ? quiz(s, g, p, 'Rätt ger en ny pollett') : ''}<div class="lm-fot tva" data-k="sno"><button class="lm-stor sno${p.mine?.want === 'steal' ? ' min' : ''}" data-do="steal"${can ? '' : ' disabled'}>${COIN}<b>Sno den</b><small>${can ? 'kostar en pollett' : 'välj plats först'}</small>${steal.length ? voters(s, steal, 4) : ''}</button><button class="lm-stor latt${p.mine?.want === 'pass' ? ' min' : ''}" data-do="pass"><b>${laid ? 'De har rätt' : 'Vi vet inte'}</b><small>stå över</small>${pass.length ? voters(s, pass, 4) : ''}</button></div>`;
 }
 const wishesOf = (p, what) => (p.wants ?? []).find((v) => v.id === what)?.by ?? [];
 

@@ -1320,6 +1320,49 @@ test('mobilen säger vem som köpte låten, vem som hade rätt och vem som snodd
   assert.match(page(theft.g, 'aud'), /Lag Blå snodde den/);
 });
 
+test('fel svar: låten och det olåsta faller, och resten av linjen gör plats där låten hörde hemma', () => {
+  const page = (g) => V.stage(viewFor(g.room, null, 'stage'), g.clock.now);
+  const card = (html, title) => html.match(new RegExp(`<div class="([^"]*)" data-k="c:${idx(title)}"[^>]*>`))[0];
+  const to = (tag) => Number(tag.match(/--x2:(-?[\d.]+)/)?.[1]);
+  const hole = (html) => Number(html.match(/class="ll-hemma"[^>]*--x:(-?[\d.]+)/)[1]);
+  const wrong = (loose = [], rival = { t: 'pass' }) => {
+    const { g, s } = kvall({ rod: ['Waterloo', 'Joyride', 'Bye Bye Bye'], bla: ['Waterloo'] });
+    s.loose = loose.map(idx);
+    g.admin({ t: 'place', team: 'rod', slot: 3 });
+    g.admin({ t: 'lock', team: 'rod' });
+    g.admin({ ...rival, team: 'bla' });
+    assert.equal(s.step, 'reveal');
+    return page(g);
+  };
+  // Ingen fick den: 1976 hör hemma mellan 1974 och 1991, och där ligger den kvar som en skugga.
+  const none = wrong();
+  assert.ok(to(card(none, 'Waterloo')) < hole(none) && hole(none) < to(card(none, 'Joyride')) && to(card(none, 'Joyride')) < to(card(none, 'Bye Bye Bye')));
+  assert.match(none, /class="ll-hade"/);
+  assert.doesNotMatch(none, /ll-snodd|faller/);
+  // Det olåsta faller, och de som är kvar går ihop.
+  const lost = wrong(['Joyride']);
+  assert.match(card(lost, 'Joyride'), / faller"/);
+  assert.ok(Number.isNaN(to(card(lost, 'Joyride'))));
+  assert.ok(Math.abs((hole(lost) - to(card(lost, 'Waterloo'))) - (to(card(lost, 'Bye Bye Bye')) - hole(lost))) < 0.05, 'lika långt till båda grannarna');
+  // Tjuven: låten landar på platsen och flyger till laget, och polletten blir kvar där.
+  const stolen = wrong([], { t: 'steal', slot: 1 });
+  assert.match(stolen, /class="ll-snodd"/);
+  assert.equal(to(stolen.match(/<div class="ll-bud glider"[^>]*>/)[0]), hole(stolen));
+});
+
+test('hinner ingen i laget rösta frågar spelet inte om de har rätt', () => {
+  const { g, s } = kvall();
+  g.admin({ t: 'next' }); // värden går vidare, som när tiden tar slut
+  assert.deepEqual([s.step, s.picks.rod.slot], ['steal', null]);
+  const stage = V.stage(viewFor(g.room, null, 'stage'), g.clock.now);
+  assert.match(stage, /De hann inte!/);
+  const phone = (who) => V.player(viewFor(g.room, `tok-${who}`, 'player'), g.clock.now);
+  assert.match(phone('bla'), /Lag Röd hann inte/);
+  assert.match(phone('bla'), /Vi vet inte/);
+  assert.match(phone('aud'), /Lag Röd hann inte/);
+  for (const html of [stage, phone('bla'), phone('aud'), phone('rod')]) assert.doesNotMatch(html, /Har de rätt|rätt\?|De har rätt/);
+});
+
 test('en till eller lås: fler än hälften avgör, och står laget lika får det åtta sekunder att enas', () => {
   const start = () => {
     const k = kvall();

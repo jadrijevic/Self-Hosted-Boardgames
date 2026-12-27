@@ -84,9 +84,9 @@ export function latlinjen({ setup, snap, longNames }) {
     g.as(a, { t: 'buy', on: true });
     look('listen-kop', 300);
     g.as(a, { t: 'place', slot: long ? 1 : 2 }); // de långa namnen: fel, och låten blir snodd
-    if (long) for (const k of ['2', '3', '4']) g.as(`${a}${k}`, { t: 'place', slot: 1 });
+    if (long) for (const k of ['2', '4']) g.as(`${a}${k}`, { t: 'place', slot: 1 }); // en står kvar på rätt plats, där tjuven lägger sin pollett
     all(a, { t: 'lock' });
-    look('steal-tom', 200);
+    look('steal-tom', long ? 3200 : 200); // står laget inte enigt låses det först när ingen har sagt vänta
     if (long) { g.as(b, { t: 'place', slot: 2 }); g.as(`${b}4`, { t: 'place', slot: 2 }); }
     g.as(b, { t: long ? 'steal' : 'pass' }); g.as(`${b}2`, { t: long ? 'pass' : 'steal' });
     look('steal', 3000);
@@ -193,6 +193,15 @@ export function latlinjen({ setup, snap, longNames }) {
     g.as(ids[3], { t: 'steal', slot: 4 });
     for (const id of [ids[4], ids[5]]) g.as(id, { t: 'pass' });
     snap(g, 'tur-svar-ratt');
+  }
+  {
+    // Ingen i laget hann rösta, och värden går vidare: linjen öppnar sig ändå där låten hörde hemma.
+    const { g } = begin(6, { long: true, next: 'Dancing Queen' });
+    g.admin({ t: 'next' });
+    g.admin({ t: 'next' });
+    snap(g, 'tur-steal-hann-inte');
+    g.admin({ t: 'next' });
+    snap(g, 'tur-svar-hann-inte');
   }
   {
     // Fyra lag med korta linjer, som i början av en kväll. Låten hörs inte, och ingen får den.

@@ -174,14 +174,18 @@ body[data-spel=latlinjen]{--neon:"Latlinjen Neon","Latlinjen Text",sans-serif;--
 .ll-rosterna.klart{animation:ll-slocknar .4s calc(3300ms*var(--nu,1)) both}
 .ans.nn{display:grid;place-items:center;background:#7A5BD1;color:#fff}
 .ans.nn .ll-not{width:62%;height:62%}
-.ll-bud{z-index:3;display:grid;place-items:center;width:calc(8*var(--u));height:calc(8*var(--u));margin-left:calc(-4*var(--u));filter:drop-shadow(0 calc(.5*var(--u)) calc(.8*var(--u)) rgba(6,0,22,.7))}
+.ll-bud{z-index:4;display:grid;place-items:center;width:calc(8*var(--u));height:calc(8*var(--u));margin-left:calc(-4*var(--u));filter:drop-shadow(0 calc(.5*var(--u)) calc(.8*var(--u)) rgba(6,0,22,.7))}
 .ll-bud>*{grid-area:1/1}
 .ll-bud .ll-mynt{width:calc(8*var(--u));height:calc(8*var(--u))}
 .ll-bud b{display:grid;place-items:center;width:calc(5.6*var(--u));height:calc(5.6*var(--u));border-radius:50%;background:var(--c);color:#fff;font:400 calc(4.4*var(--u))/1 var(--text)}
 .ll-bud.bort{animation:ll-slocknar .4s calc(3500ms*var(--nu,1)) both}
-/* Där låten hörde hemma. Snodde någon den landar den där först, och flyger sedan till lagets skylt. */
-.ll-hemma{z-index:5;width:calc(var(--e)*var(--u));height:calc(var(--e)*var(--u));margin-left:calc(var(--e)*var(--u)/-2)}
-.ll-hemma>span{position:absolute;left:0;right:0;bottom:100%;color:var(--c);font-size:calc(6*var(--u));line-height:.8;text-align:center;text-shadow:0 calc(.3*var(--u)) calc(.8*var(--u)) #12062B;animation:ll-hopp .5s calc(3900ms*var(--nu,1)) cubic-bezier(.2,1.6,.4,1) both}
+/* Skivorna gör plats där låten hörde hemma. Snodde någon den landar den där först, och flyger sedan till lagets skylt. */
+.ll-hemma{z-index:3;width:calc(var(--e)*var(--u));height:calc(var(--e)*var(--u));margin-left:calc(var(--e)*var(--u)/-2)}
+.ll-hemma::before{content:"";position:absolute;top:0;right:0;bottom:0;left:0;border:calc(.7*var(--u)) dashed var(--c);border-radius:calc(1.6*var(--u));background:rgba(18,6,43,.6);animation:ll-in .3s calc(3900ms*var(--nu,1)) both}
+.ll-hade{position:relative;filter:saturate(.3);animation:ll-hade .5s calc(3900ms*var(--nu,1)) cubic-bezier(.2,1.4,.4,1) both}
+@keyframes ll-hade{from{opacity:0;transform:scale(1.6)}to{opacity:.8;transform:scale(.88)}}
+.glider{animation:ll-glid .5s calc(3900ms*var(--nu,1)) cubic-bezier(.3,1.25,.5,1) forwards}
+@keyframes ll-glid{to{transform:translate(calc(var(--x2)*var(--u)),calc(var(--y2)*-1*var(--u)))}}
 .ll-snodd{position:relative;animation:ll-snor 1.7s calc(3900ms*var(--nu,1)) both}
 .ll-snodd .ll-omslag{box-shadow:0 0 0 calc(.9*var(--u)) var(--c),0 calc(1*var(--u)) calc(3*var(--u)) rgba(6,0,22,.8)}
 @keyframes ll-snor{0%{opacity:0;transform:scale(1.7)}14%{opacity:1;transform:none}50%{opacity:1;transform:translateY(calc(-7*var(--u)));animation-timing-function:cubic-bezier(.6,0,.7,.4)}92%{opacity:1}100%{opacity:0;transform:translate(calc(var(--tx)*var(--u)),calc(var(--ty)*var(--u))) scale(.24)}}
