@@ -11,17 +11,18 @@ import { seeded } from './helpers.js';
 const TYPES = ['person', 'person', 'seat', 'personDel', 'facePic', 'fun', 'again', 'toLobby', 'star', 'next', 'endGame', 'start', 'reset', 'hello', 'ping', 'setGame', 'choose', 'leave', 'kick', 'renameTeam', 'setTeamCount', 'vote', 'voteClose', 'voteReset', 'paus', 'paus', 'provaHus', 'ljudskarm', 'setLjus', 'setLjusrum', 'setHogtalare', 'setKonduktor', 'setLage', 'lok',
   'card', 'raise', 'call', 'believe', 'go', 'count', 'check', 'broke', 'correct', 'skip', 'verdict', 'redeal',
   'stay', 'home', 'guess', 'people', 'who', 'redo', 'swap', 'answer', 'stroke', 'undo', 'clear', 'done', 'open', 'blot', 'heart', 'drawers',
-  'pick', 'brake', 'pause', 'setResor', 'svar', 'klar', 'setPlats', 'ljud', 'foto', 'fotoBort', 'hemsvar', 'hemresaAdd', 'hemresaDel', 'setHemresa', 'setProgram',
+  'pick', 'brake', 'brake', 'stamp', 'stamp', 'hurry', 'hide', 'setResor', 'ljud', 'foto', 'fotoBort', 'setProgram',
   'place', 'artist', 'buy', 'lock', 'replay', 'setMal', 'steal', 'pass', 'setSteal', 'setKort', 'setTempo', 'more', 'bank',
   'okänd', undefined, null, 5, {}, '__proto__', 'constructor', 'toString'];
-const KEYS = ['person', 'fig', 'a', 'paper', 'cat', 'c', 'more', 'kort', 'tempo', 'team', 'value', 'points', 'part', 'word', 'option', 'count', 'game', 'role', 'on', 'id', 'n', 'lat', 'lon', 'year', 'slot', 'name', 'pick', 'key', 'by', 'd', 'i', 'w', 'yes', 'made', 'lage', 'device', 'target', 'kind', 'pin', 'token', '__proto__', 'constructor'];
-const ODD = ['yes', undefined, null, 0, -1, 1, 2, 3, 7, 1e9, -1e9, NaN, Infinity, 0.5, '', 'x', 'rod', 'bla', 'gron', 'team', 'audience', 'judge', 'flip', 'lika', 'hand', 'who:rod', '__proto__', 'constructor', 'hasOwnProperty', [], [1], {}, { a: 1 }, [[1, 2, 3]], [[0, 0, 1000, 1000]], true, false, 'foton', 'hets', 'barn', 'ko', 'nose', 'rod-0', 'drawers:4', 'a'.repeat(5000), '<script>', 'dev-rod'];
+const KEYS = ['ok', 're', 'bag', 'person', 'fig', 'a', 'paper', 'cat', 'c', 'more', 'kort', 'tempo', 'team', 'value', 'points', 'part', 'word', 'option', 'count', 'game', 'role', 'on', 'id', 'n', 'lat', 'lon', 'year', 'slot', 'name', 'pick', 'key', 'by', 'd', 'i', 'w', 'yes', 'made', 'lage', 'device', 'target', 'kind', 'pin', 'token', '__proto__', 'constructor'];
+const ODD = ['yes', undefined, null, 0, -1, 1, 2, 3, 7, 1e9, -1e9, NaN, Infinity, 0.5, '', 'x', 'rod', 'bla', 'gron', 'team', 'audience', 'judge', 'flip', 'lika', 'hand', 'who:rod', '__proto__', 'constructor', 'hasOwnProperty', [], [1], {}, { a: 1 }, [[1, 2, 3]], [[0, 0, 1000, 1000]], true, false, 'foton', 'hets', 'barn', 'ko', 'nose', 'rod-0', 'portfolj', 'ryggsack', 'rom', 'drawers:4', 'a'.repeat(5000), '<script>', 'dev-rod'];
 
 // Som meddelandet ser ut efter JSON över nätet. Servern släpper bara igenom objekt.
 const wire = (value) => { const json = JSON.stringify(value); return json === undefined ? undefined : JSON.parse(json); };
 
 // Stegen som slumpprovet ska ha varit igenom, så att det säger något om hela spelet.
 const STEPS = {
+  slutstation: ['intro', 'ride', 'arrive', 'hide', 'search', 'bags', 'quiz', 'quizend', 'platform', 'end'],
   syna: ['intro', 'choose', 'lot', 'auction', 'sold', 'vote', 'ready', 'countdown', 'look', 'play', 'verdict', 'end'],
   rummet: ['intro', 'card', 'guess', 'try', 'countdown', 'count', 'who', 'result', 'end'],
   kludd: ['intro', 'card', 'draw', 'blot', 'splat', 'guess', 'show', 'score', 'end'],

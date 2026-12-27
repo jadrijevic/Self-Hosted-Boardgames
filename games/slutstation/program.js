@@ -14,11 +14,11 @@
 // rösten berättar om platsen vid ankomsten.
 //
 // plats är resans tre frågor på plats, i den ordning de kommer:
-//   bild   fyra bilder (val), en är rätt (ratt). Varje lag som väljer rätt får en poäng.
-//   tal    ett tal att gissa med knappar (min, max, start, enhet). Närmast svar får två poäng. svar är
+//   bild   fyra bilder (val), en är rätt (ratt). Varje lag som väljer rätt får tre poäng.
+//   tal    ett tal att gissa med knappar (min, max, start, enhet). Närmast svar får tre poäng. svar är
 //          talet, eller ett spann [från, till] där allt räknas som rätt. visa är svaret som det står på
 //          storbilden, sag som rösten läser det och fakta en rad till om svaret.
-//   karta  en ort ur ortlistan att peka ut (ort), på en karta som är km bred. Närmast får två poäng.
+//   karta  en ort ur ortlistan att peka ut (ort), på en karta som är km bred. Närmast får tre poäng.
 //
 // foto är resans foto på Wikimedia Commons: filens titel där (titel), och upphovsman (av) och licens
 // som gäller om Commons inte svarar med dem. Värdens webbläsare hämtar fotot från lobbyn och gör de

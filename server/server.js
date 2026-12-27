@@ -36,6 +36,7 @@ const TYPES = {
   '.woff2': 'font/woff2',
   '.txt': 'text/plain; charset=utf-8',
   '.png': 'image/png',
+  '.webp': 'image/webp',
   '.webmanifest': 'application/manifest+json; charset=utf-8',
 };
 const KINDS = ['stage', 'player', 'admin'];
@@ -321,9 +322,9 @@ export async function startServer({ port = 8080, dataDir = './data', adminPin, p
   // Wifi-koden är nätets lösenord i klartext. Den lämnas ut till den som når servern direkt, och som alltså redan
   // är på nätet hemma, men aldrig genom en omvänd proxy. Görs spelet nåbart utifrån den vägen följer lösenordet inte med.
   const wifiFor = (req) => (wifi && !PROXY_HEADERS.some((h) => req.headers[h]) ? wifi : null);
-  // Sidorna hämtas alltid på nytt, så att en uppdatering syns direkt. Typsnittet ändras inte och får ligga kvar en vecka.
+  // Sidorna hämtas alltid på nytt, så att en uppdatering syns direkt. Typsnitten och bilderna ändras inte och får ligga kvar en vecka.
   const reply = (res, code, type, body) => {
-    res.writeHead(code, { 'Content-Type': type, 'Cache-Control': type === TYPES['.woff2'] ? 'public, max-age=604800' : 'no-cache' });
+    res.writeHead(code, { 'Content-Type': type, 'Cache-Control': [TYPES['.woff2'], TYPES['.webp']].includes(type) ? 'public, max-age=604800' : 'no-cache' });
     res.end(body);
   };
 
@@ -434,7 +435,7 @@ export async function startServer({ port = 8080, dataDir = './data', adminPin, p
         return res.end(svg);
       }
       const name = PAGES[pathname] ?? pathname.slice(1);
-      if (!/^[a-z0-9-]+\.[a-z0-9]+$/i.test(name)) return reply(res, 404, 'text/plain; charset=utf-8', 'Finns inte');
+      if (!/^(saker\/)?[a-z0-9-]+\.[a-z0-9]+$/i.test(name)) return reply(res, 404, 'text/plain; charset=utf-8', 'Finns inte');
       const body = await readFile(path.join(PUBLIC, name));
       return reply(res, 200, TYPES[path.extname(name)] ?? 'application/octet-stream', body);
     } catch (e) {
@@ -520,7 +521,12 @@ export async function startServer({ port = 8080, dataDir = './data', adminPin, p
           else if (m.on) room.ljudskarm = c.skarm;
           else if (room.ljudskarm === c.skarm) room.ljudskarm = null;
         } else if (m.t === 'paus' && c.kind === 'stage') err = logic.apply(room, null, { t: 'paus', on: m.on }, true, Date.now());
-        else if (m.t === 'lok') err = c.kind === 'stage' || c.isAdmin ? logic.apply(room, null, { t: 'lok', ...(typeof m.id === 'string' ? { id: m.id.slice(0, 40) } : {}) }, true, Date.now()) : 'bara storbilden har den knappen';
+        else if (m.t === 'lok') {
+          // Spelets egna knappar. De gäller från plattan och värden, och från en mobil bara när spelet säger det:
+          // i Slutstation har lokföraren knappen i sin egen mobil.
+          const trusted = c.kind === 'stage' || c.isAdmin;
+          err = logic.apply(room, trusted ? null : c.token, { t: 'lok', ...(typeof m.id === 'string' ? { id: m.id.slice(0, 40) } : {}) }, trusted, Date.now());
+        }
         else {
           const may = c.isAdmin || (c.kind === 'stage' && STAGE_MAY.has(m.t));
           if (may && (['start', 'again', 'setKort'].includes(m.t))) loadFotokort();

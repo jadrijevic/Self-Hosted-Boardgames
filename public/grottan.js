@@ -95,7 +95,7 @@ function teams(s, g, now) {
   }).join('')}</div>`;
 }
 
-const lok = (text) => `<button class="ss-lok gr-lok" data-stage="lok" style="--p:0ms">${text}</button>`;
+const lok = (text) => `<button class="stage-next gr-lok" data-stage="lok" style="--p:0ms">${text}</button>`;
 const confetti = () => `<span class="ll-conf" aria-hidden="true">${Array.from({ length: 36 }, (_, k) => `<i style="--k:${k};--x:${(k * 37) % 95}vw;--h:${20 + ((k * 47) % 40)}"></i>`).join('')}</span>`;
 
 export function stage(s, now) {

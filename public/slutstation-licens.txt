@@ -1,7 +1,11 @@
-slutstation.woff2 är en delmängd av typsnittet Big Shoulders Display, med de tecken som svenskan behöver. Den har
-fått ett annat namn, så att den inte förväxlas med originalet.
+Slutstation har tre typsnitt. Alla är delmängder med de tecken som svenskan behöver, och de har fått andra namn så
+att de inte förväxlas med originalen.
 
+slutstation.woff2 kommer ur Big Shoulders Display och slutstation-stampel.woff2 ur Big Shoulders Stencil:
 Copyright 2019 The Big Shoulders Project Authors (https://github.com/xotypeco/big_shoulders)
+
+slutstation-telegram.woff2 kommer ur Rokkitt:
+Copyright 2016 The Rokkit Project Authors (https://github.com/googlefonts/RokkittFont)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:

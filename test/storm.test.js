@@ -16,7 +16,7 @@ for (const id of Object.keys(GAMES)) {
   });
 }
 
-test('bara storbilden trycker på storbildens knapp, i alla spel', () => {
+test('en mobil utan uppdrag kan inte trycka på storbildens knapp, i något spel', () => {
   // Masstestet hittade det: i Låtlinjen och Grottan var det bara servern som sa nej till en mobil, inte spelet självt.
   for (const id of Object.keys(GAMES)) {
     const g = setup(3, 2);

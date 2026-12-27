@@ -126,9 +126,9 @@ function rows(s, g, now) {
 }
 
 function stageButton(g, now) {
-  if (g.step === 'intro') return '<button class="ss-lok ll-lok" data-stage="lok" style="--p:0ms">Starta</button>';
+  if (g.step === 'intro') return '<button class="stage-next ll-lok" data-stage="lok" style="--p:0ms">Starta</button>';
   if (g.step !== 'reveal' || g.choice === 'pick') return ''; // laget väljer på mobilen
-  return `<button class="ss-lok ll-lok" data-stage="lok" style="--p:${ms(g.revealAt, now, NEXT_AFTER_MS)}">${g.over ? 'Till slutet' : 'Nästa låt'}</button>`;
+  return `<button class="stage-next ll-lok" data-stage="lok" style="--p:${ms(g.revealAt, now, NEXT_AFTER_MS)}">${g.over ? 'Till slutet' : 'Nästa låt'}</button>`;
 }
 
 const after = (g, id) => count(g, id) + (g.result?.[id]?.right ? 1 : 0) - (g.result?.[id]?.lost ?? 0); // låtarna i linjen när svaret är inräknat

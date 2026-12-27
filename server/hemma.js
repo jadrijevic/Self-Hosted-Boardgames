@@ -48,6 +48,9 @@ export const MOODS = {
   natt: { brightness_pct: 14, rgb_color: [70, 90, 210], mork: true },
   arrive: { brightness_pct: 100, rgb_color: [255, 205, 60] },
   plats: { brightness_pct: 70, rgb_color: [90, 140, 255] },
+  perrong: { brightness_pct: 45, rgb_color: [255, 176, 84], transition: 2 }, // gaslyktor
+  smuggla: { brightness_pct: 8, rgb_color: [60, 80, 200], mork: true, transition: 1 }, // mörkt medan sakerna göms
+  forhor: { brightness_pct: 100, rgb_color: [215, 235, 255], transition: 0 }, // och skarpt ljus när tullen frågar
   end: { brightness_pct: 100, rgb_color: [255, 205, 60] },
   // Syna: salongen, mörkare för varje bud, och scenen
   salong: { brightness_pct: 45, rgb_color: [255, 150, 70] },
@@ -93,6 +96,8 @@ export const CUES = {
   klubba: [[100, 0, 400, GOLD], [6, 1, 1000]], // Syna: klubban faller
   tunnel: [[3, 0.3, 1000]], // Slutstation: tunneln före varje station
   framme: [[4, 0.5, 1700], [100, 0, 2500, GOLD]], // Slutstation: mörkt medan skylten slår om, sedan ljust
+  beslag: [[8, 0.3, 1900], [100, 0, 350, RED], [20, 0, 250], [100, 0, 700, RED]], // Slutstation: tullen hittade något
+  undan: [[8, 0.3, 1900], [100, 0.2, 1200, GOLD]], // och när ingen gjorde det
   virvel: [[4, 1.4, 1600], [100, 0, 2400, GOLD]], // Låtlinjen: mörkare under trumvirveln, ljust när året syns
   miss: [[4, 1.4, 1600], [70, 0, 300, RED], [6, 1, 2200, RED]], // Låtlinjen: samma, och fel svar
   vinst: [[100, 0, 500, GOLD], [15, 0, 400], [100, 0, 500, GOLD], [15, 0, 400], [100, 0, 1500, GOLD]],

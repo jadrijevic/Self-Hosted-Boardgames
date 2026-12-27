@@ -45,6 +45,16 @@ export function ranking(room, scores) {
 // De i sällskapet som sitter i laget ikväll. Tomt om laget inte har sagt vilka de är.
 export const seatedIn = (room, team) => (room.people ?? []).filter((p) => p.team === team);
 
+// Vem som håller i en mobil: de i laget som satte sig med den, annars mobilens eget namn. Flera kan dela på en mobil.
+export const holder = (room, dev) => ({ ids: seatedIn(room, dev.team).filter((p) => p.dev === dev.id).map((p) => p.id), name: dev.name ?? '' });
+
+// Rösterna i ett lag, { mobil: { id, at } }: det som flest har valt, och vid lika det som valdes senast.
+export function elected(votes) {
+  const sum = new Map();
+  for (const v of Object.values(votes)) { const r = sum.get(v.id) ?? { n: 0, at: 0 }; sum.set(v.id, { n: r.n + 1, at: Math.max(r.at, v.at) }); }
+  return [...sum].sort((a, b) => b[1].n - a[1].n || b[1].at - a[1].at)[0]?.[0] ?? null;
+}
+
 // Till händelseloggen: ett tal med svenskt decimalkomma, och en tabell i ren text där spalterna står rakt.
 export const num = (v) => String(Math.round(v * 10) / 10).replace('.', ',');
 export function table(rows) {

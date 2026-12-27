@@ -115,7 +115,7 @@ function evening(id, drv, seed, report) {
       for (const v of drv.check(room, before, own, stage, phones)) fail(v.split(':')[0], v);
       if (room.people.length > MAX_PEOPLE || new Set(room.people.map((p) => p.id)).size !== room.people.length) fail('sällskapet är för stort eller har dubbletter', room.people.length);
       for (const p of room.people) if (p.team && !room.teams.some((t) => t.id === p.team)) fail('någon sitter i ett lag som inte finns', `${p.name}: ${p.team}`);
-      if (room.fun && !['end', 'hem', 'hemma'].includes(g.step)) fail('frågan om att spela igen är öppen mitt i ett spel', g.step);
+      if (room.fun && g.step !== 'end') fail('frågan om att spela igen är öppen mitt i ett spel', g.step);
       for (const r of Object.values(room.ratings)) if (FUN.some((k) => !(r[k] >= 0))) fail('ett antal svar är fel', JSON.stringify(r));
       before = drv.snap(room);
       note(by);
@@ -164,8 +164,7 @@ function evening(id, drv, seed, report) {
   if (chance(0.3)) admin({ t: 'provaHus' });
   admin({ t: 'start' });
   const ctx = { room: null, send, admin, teamDev, chance, pick, rnd, now: () => now };
-  // Kvällen är slut när spelet säger det (Slutstation har hemresan efter slutställningen), annars vid end.
-  const over = (r) => r[id] && (drv.done ? drv.done(r[id]) : r[id].step === 'end');
+  const over = (r) => r[id]?.step === 'end';
 
   // Så mycket krånglar i kväll. Resten av tiden spelar alla som de ska.
   const chaos = pick([0.05, 0.15, 0.3]);
@@ -189,7 +188,9 @@ function evening(id, drv, seed, report) {
     },
     rogue() {
       const msg = pick(HOST_ONLY);
-      if (send(pick(devices).token, msg) === null) fail('en mobil fick göra det bara värden får', JSON.stringify(msg));
+      const { token } = pick(devices);
+      if (drv.mayPress?.(room, token, msg)) return; // den som kör tåget i Slutstation har knappen i sin egen mobil
+      if (send(token, msg) === null) fail('en mobil fick göra det bara värden får', JSON.stringify(msg));
       report.refused += 1;
     },
     // Omstart: läget sparas och läses. Alla ska se samma sak efteråt.

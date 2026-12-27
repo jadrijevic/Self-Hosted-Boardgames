@@ -1,169 +1,198 @@
-// Nödbromsen i Slutstation: tusentals resor genom den riktiga spellogiken, jämförda med hur resan gick
-// när laget valde resmål först och bromsade sedan.
+// Reglerna i Slutstation: tusentals kvällar genom den riktiga spellogiken, med lag som spelar på olika sätt.
 //
-// Frågorna: hur lång blir en resa när tåget stannar för varje svar? Hur länge står tåget stilla? Hur ofta
-// tappar ett lag poäng för att det tar tid att knappa in svaret? Hur länge tittar ett lag i mobilen medan
-// ledtrådar pågår? Hur ofta behövs sista chansen?
+// Frågorna är de som avgör om reglerna håller som spel:
+//   - Hur lång blir kvällen, och hur länge sitter ett lag och väntar på de andra?
+//   - Varifrån kommer poängen: biljetterna, stämplarna, de falska biljetterna, tullen och frågorna?
+//   - Lönar det sig att alltid bromsa direkt, eller att aldrig chansa? Då faller spelet ihop.
+//   - Har kontrollanterna något att bedöma, eller är nästan varje biljett giltig?
+//   - Vinner det bästa laget oftare, men inte alltid, och är kvällen öppen när den sista resan börjar?
 //
 // Lagens kunnande och fart är antaganden, inte mätningar:
-//   - Vid varje station kommer ett lag på svaret med en viss sannolikhet (10, 20, 35, 55 och 85 % för
-//     vuxenresan, 15, 30, 50, 70 och 95 % för barnresan), gånger lagets nivå.
-//   - Det tar tid att komma på det: ledtråden ska läsas upp (1,5 s och 0,42 s per ord) och laget ska prata
-//     ihop sig (6 s i snitt).
-//   - Att välja resmål på mobilen tar 6 till 14 s i vuxenresan (bokstav, ort) och 3 till 8 s i barnresan
-//     (en biljett). Var tjugonde gång tar det dubbelt så lång tid.
-//   - Spaken hålls in i 1,2 s. Ett lag som bromsar har fel en gång av sju.
-//   - Ett lag som aldrig kommer på svaret gissar när resan är slut.
-// "Före" är en modell av den gamla ordningen på samma antaganden: laget börjar välja när det vet, klockan
-// går under tiden, och stationen som gäller är den där spaken släpps. "Efter" körs i spellogiken som den är.
+//   - Vid varje station kommer ett lag på svaret med en viss sannolikhet (10, 20, 35, 55 och 85 % i allas resa, 15, 30,
+//     50, 70 och 95 % i barnens), gånger lagets nivå. Ett lag som tror att det vet har fel en gång av sju.
+//   - Ledtråden läses upp (1,5 s och 0,42 s per ord) och laget pratar ihop sig i 6 s i snitt. Att välja på mobilen tar
+//     4 till 10 s, att stämpla 3 till 9 s, att gömma 4 till 14 s och att välja väska 10 till 22 s.
+//   - En chansning är rätt i ett fall av sex vid första saken i barnens resa och i hälften av fallen vid den sista,
+//     och i 5 till 40 % av fallen i allas resa.
+//   - Kontrollanternas känsla för en biljett stämmer 65 gånger av 100. De räknar med att sju biljetter av tio är giltiga
+//     och stämplar det som då lönar sig bäst. De hittar den smugglade saken 40 gånger av 100, mot 33 för den som väljer
+//     på måfå. På kartan pekar ett lag i snitt 700 km fel, delat med nivån.
 //
-//   node tools/storm/slutstation.js [resor per uppställning]      (standard 2000)
+//   node tools/storm/slutstation.js [kvällar per uppställning]      (standard 300)
 
 import { newRoom, apply, tick } from '../../server/room.js';
 import { rng32 } from './scenarios.js';
-import { STATION_MS, STATIONS, RUSH_MS, POINTS } from '../../games/slutstation/game.js';
+import { POINTS, STATIONS, TRICK_POINTS, VALID_POINTS, lokAt } from '../../games/slutstation/game.js';
+import { crossedAt } from '../../games/slutstation/ledtradar.js';
 import { readMs } from '../../public/slutstation-repliker.js';
 
-const N = Number(process.argv[2]) || 2000;
+const N = Number(process.argv[2]) || 300;
 const KNOW = { vuxen: [0.10, 0.20, 0.35, 0.55, 0.85], barn: [0.15, 0.30, 0.50, 0.70, 0.95] };
-const TALK_MS = 6000; // så länge pratar laget ihop sig, i snitt
-const PICK_MS = { vuxen: [6000, 14_000], barn: [3000, 8000] };
-const FUMBLE = 0.05; // så ofta tar valet dubbelt så lång tid
-const HOLD_MS = 1200;
+const HUNCH = { vuxen: [0.05, 0.10, 0.20, 0.30, 0.40], barn: [1 / 6, 1 / 5, 1 / 4, 1 / 3, 1 / 2] };
 const WRONG = 1 / 7;
-const STEP = 200; // så ofta går klockan i provet, i ms
+const CHECK = 0.65;
+const VALID = 0.7;
+const FIND = 0.4;
+const MAP_KM = 700;
+const STEP = 500; // så ofta går klockan i provet, i ms
+const BAGS = ['portfolj', 'ryggsack', 'rullvaska'];
+
+// Hur ett lag spelar: hur troligt det är att det bromsar vid station k utan att veta.
+const STYLES = {
+  väntar: () => 0,
+  chansar: (k) => [0.05, 0.15, 0.25, 0.4, 0.6][k],
+  'bromsar direkt': () => 1,
+};
+
+// Stämpeln: känslan stämmer oftast, och laget väger den mot hur vanliga giltiga biljetter är och vad stämplarna ger.
+function stamp(valid, rnd) {
+  const feels = rnd() < CHECK ? valid : !valid;
+  const [yes, no] = feels ? [VALID * CHECK, (1 - VALID) * (1 - CHECK)] : [VALID * (1 - CHECK), (1 - VALID) * CHECK];
+  return yes * VALID_POINTS >= no * TRICK_POINTS;
+}
 
 const mean = (list) => (list.length ? list.reduce((a, b) => a + b, 0) / list.length : 0);
-const pct = (list, p) => [...list].sort((a, b) => a - b)[Math.min(list.length - 1, Math.floor(list.length * p))] ?? 0;
-const sec = (ms) => (ms / 1000).toFixed(0).padStart(4);
-const share = (x) => `${(100 * x).toFixed(0)} %`.padStart(5);
+const fix = (x, d = 1) => x.toFixed(d).replace('.', ',');
+const share = (x) => `${(100 * x).toFixed(0)} %`;
+const top = (scores) => { const m = Math.max(...Object.values(scores)); return Object.keys(scores).filter((id) => scores[id] === m); };
 
-// När varje lag kommer på svaret: stationen, och hur långt efter att ledtråden kom.
-function plan(kind, teams, clues, levels, rnd) {
-  return teams.map((id, i) => {
-    let station = null;
-    for (let k = 0; k < STATIONS && station == null; k++) if (rnd() < Math.min(0.98, KNOW[kind][k] * levels[i])) station = k;
-    const read = station == null ? 0 : readMs(clues[station]);
-    const talk = -Math.log(1 - rnd()) * TALK_MS;
-    const [lo, hi] = PICK_MS[kind];
-    const pick = (lo + rnd() * (hi - lo)) * (rnd() < FUMBLE ? 2 : 1);
-    return { id, station, delay: Math.min(STATION_MS[kind] - 500, read + talk), pick, right: rnd() >= WRONG };
-  });
-}
-
-// Före: laget väljer medan klockan går och håller sedan in spaken. Stationen där spaken släpps gäller.
-function before(kind, teams) {
-  const full = STATION_MS[kind];
-  let locked = 0;
-  let end = 0;
-  const out = teams.map((t) => {
-    if (t.station == null) return { ...t, got: null, lost: 0, phone: t.pick }; // väljer en gissning, låses vid sista stationen
-    const at = t.station * full + t.delay + t.pick + HOLD_MS;
-    const got = Math.min(STATIONS - 1, Math.floor(at / full));
-    if (at < STATIONS * full) { locked += 1; end = Math.max(end, at); }
-    return { ...t, got, lost: POINTS[t.station] - POINTS[got], phone: t.pick + HOLD_MS };
-  });
-  const ms = locked === teams.length ? Math.min(STATIONS * full, end + RUSH_MS) : STATIONS * full;
-  return { ms, stopped: 0, stops: 0, final: false, teams: out };
-}
-
-// Efter: genom spellogiken. Laget håller in spaken när det vet, och väljer medan tåget står stilla.
-function after(room, kind, model, rnd, clock) {
+function evening({ styles, levels, lage = 'blandat', resor = 4 }, rnd) {
+  const room = newRoom(styles.length);
+  const clock = { now: 1_800_000_000_000 };
+  const from = clock.now;
+  const admin = (m) => apply(room, null, m, true, clock.now, rnd);
+  const send = (team, m) => apply(room, null, { ...m, team }, true, clock.now, rnd);
+  const between = (lo, hi) => clock.now + lo + rnd() * (hi - lo);
+  admin({ t: 'setGame', game: 'slutstation' });
+  admin({ t: 'setLage', lage });
+  admin({ t: 'setResor', n: resor });
+  admin({ t: 'start' });
   const g = room.slutstation;
-  const start = clock.now;
-  const clueAt = { 0: clock.now };
-  const state = Object.fromEntries(model.map((t) => [t.id, { ...t, phase: 'tänker', due: null, phone: 0 }]));
-  const send = (id, msg) => apply(room, null, { ...msg, team: id }, true, clock.now, rnd);
-  let station = 0;
-  let stops = 0;
-  let wasStopped = false;
-  let final = false;
-  while (g.step === 'ride') {
-    if (g.station !== station) { station = g.station; clueAt[station] = clock.now; }
-    if (g.stop && !wasStopped) stops += 1;
-    wasStopped = Boolean(g.stop);
-    if (g.stop?.final) final = true;
-    for (const t of Object.values(state)) {
-      const l = g.locked[t.id];
-      if (t.phase === 'tänker' && t.station != null && (station > t.station || (station === t.station && clock.now - clueAt[station] >= t.delay))) { t.phase = 'håller'; t.due = clock.now + HOLD_MS; }
-      else if (t.phase === 'håller' && l) { t.phase = 'väljer'; t.due = clock.now + t.pick; t.got = l.station; } // sista chansen hann före spaken
-      else if (t.phase === 'håller' && clock.now >= t.due) {
-        if (send(t.id, { t: 'brake' }) === null) { t.phase = 'väljer'; t.due = clock.now + t.pick; t.got = g.station; }
-      } else if (t.phase === 'tänker' && l && l.done === false) { t.phase = 'väljer'; t.due = clock.now + t.pick; t.got = null; t.guess = true; } // sista chansen
-      if (t.phase === 'väljer') {
-        if (g.locked[t.id]?.done !== false) t.phase = 'klar'; // tiden tog slut
-        else if (clock.now >= t.due) {
-          // Ett fel svar i barnresan är en biljett som inte är struken. Finns ingen sådan kvar svarar laget rätt.
-          const crossed = new Set(g.trip.clues.slice(0, g.locked[t.id].station).flatMap((c) => c.rules ?? []));
-          const wrong = kind === 'barn' ? g.trip.tickets.find((id) => id !== g.trip.id && !crossed.has(id)) ?? g.trip.id : g.trip.id === 'rom' ? 'paris' : 'rom';
-          const guess = t.guess ? (rnd() < (kind === 'barn' ? 1 / 3 : 0.1) ? g.trip.id : wrong) : t.right ? g.trip.id : wrong;
-          send(t.id, { t: 'pick', id: guess });
-          send(t.id, { t: 'klar' });
-          t.phase = 'klar';
+  const ids = Object.keys(g.scores);
+  const out = { idle: 0, from: { biljett: 0, stämpel: 0, 'falsk biljett': 0, tull: 0, fråga: 0 }, tickets: [], stamps: [], lead: null, stops: 0 };
+  let here = '';
+  let mind = {}; // vad varje lag vet och när det gör något härnäst
+  let act = {};
+  let lok = null;
+  let before = { ...g.scores };
+  while (g.step !== 'end') {
+    const key = `${g.journey}|${g.step}|${g.station}`;
+    if (key !== here) {
+      const [, was] = here.split('|');
+      here = key;
+      lok = null;
+      if (was !== g.step) {
+        act = {};
+        if (g.step === 'arrive') {
+          const r = g.results.at(-1);
+          for (const x of Object.values(r.guesses)) { out.from[x?.right ? 'biljett' : 'falsk biljett'] += x?.points ?? 0; if (x && !x.auto) out.tickets.push(x); }
+          for (const x of Object.values(r.stamps)) { out.from.stämpel += x.points; out.stamps.push(x); }
         }
+        if (g.step === 'bags' || g.step === 'quizend') for (const id of ids) out.from[g.step === 'bags' ? 'tull' : 'fråga'] += g.scores[id] - before[id];
+        if (g.step === 'platform' && g.journey === g.journeys - 1) out.lead = { ...g.scores };
+        before = { ...g.scores };
       }
-      if (t.phase === 'håller' && !g.stop) t.phone += STEP;
+      if (g.step === 'ride') {
+        const { kind } = g.trip;
+        if (g.station === 0) mind = Object.fromEntries(ids.map((id) => [id, { knows: false }]));
+        const read = readMs(g.trip.clues[g.station].text);
+        ids.forEach((id, i) => {
+          const m = mind[id];
+          const learned = !m.knows && rnd() < Math.min(0.98, KNOW[kind][g.station] * levels[i]);
+          if (learned) Object.assign(m, { knows: true, right: rnd() >= WRONG });
+          m.go = m.knows || rnd() < STYLES[styles[i]](g.station) ? clock.now + read - Math.log(1 - rnd()) * 6000 : null;
+          m.learned = learned;
+        });
+      }
     }
+    if (g.step === 'ride') {
+      const { kind } = g.trip;
+      const crossed = (id) => crossedAt(g.trip, g.tickets[id].station);
+      const wrong = (id) => (kind === 'barn' ? g.trip.tickets.find((x) => x !== g.trip.id && !crossed(id).has(x)) ?? g.trip.id : g.trip.id === 'rom' ? 'paris' : 'rom');
+      ids.forEach((id) => {
+        const m = mind[id];
+        const k = g.tickets[id];
+        if (!k && m.go != null && clock.now >= m.go) { if (send(id, { t: 'brake' }) === null) { if (g.stop?.at === clock.now) out.stops += 1; m.pickAt = null; } }
+        // Laget chansade tidigare och har nu kommit på svaret: det bokar om, om det inte redan har gjort det i kväll.
+        else if (k?.done && m.learned && k.id !== g.trip.id && m.right && !g.rebooked[id] && clock.now >= m.go && POINTS[g.station] > 2 && send(id, { t: 'brake', re: true }) === null) { m.learned = false; m.pickAt = null; }
+        else if (k && !k.done) {
+          m.pickAt ??= between(4000, 10_000);
+          if (clock.now >= m.pickAt) {
+            const ok = m.knows ? m.right : rnd() < HUNCH[kind][k.station];
+            send(id, { t: 'pick', id: ok ? g.trip.id : wrong(id) });
+            send(id, { t: 'done' });
+          }
+        }
+        // Kontrollanterna: laget tittar på dem som bromsade och bestämmer sig.
+        const onto = g.stop && !g.stamps[id] && (!k || k.done) ? ids.find((x) => x !== id && g.tickets[x]?.done && !g.tickets[x].auto && g.tickets[x].at >= g.stop.at) : null;
+        if (onto) {
+          m.stampAt ??= between(3000, 9000);
+          if (clock.now >= m.stampAt) { send(id, { t: 'stamp', on: onto, ok: stamp(g.tickets[onto].id === g.trip.id, rnd) }); m.stampAt = null; }
+        } else m.stampAt = null;
+        if (k?.done && !onto) out.idle += STEP / ids.length; // laget är klart och väntar på de andra
+      });
+    } else if (['hide', 'search', 'quiz'].includes(g.step)) {
+      ids.forEach((id, i) => {
+        act[id] ??= between(...{ hide: [4000, 14_000], search: [10_000, 22_000], quiz: [5000, 15_000] }[g.step]);
+        if (act[id] === true) { if (g.step === 'quiz') out.idle += STEP / ids.length; return; }
+        if (clock.now < act[id]) return;
+        act[id] = true;
+        if (g.step === 'hide') send(id, { t: 'hide', bag: BAGS[Math.floor(rnd() * 3)] });
+        else if (g.step === 'search') {
+          const { hid } = Object.values(g.bags).find((b) => b.by === id);
+          const others = BAGS.filter((b) => b !== hid);
+          send(id, { t: 'open', bag: rnd() < FIND ? hid : others[Math.floor(rnd() * 2)] });
+        } else {
+          const km = (-Math.log(1 - rnd()) * MAP_KM * (g.q.kind === 'karta' ? 1 : 4)) / levels[i];
+          const dir = rnd() * 2 * Math.PI;
+          const lat = Math.max(-85, Math.min(85, g.q.answer.lat + (km * Math.cos(dir)) / 111));
+          const lon = g.q.answer.lon + (km * Math.sin(dir)) / (111 * Math.max(0.2, Math.cos((g.q.answer.lat * Math.PI) / 180)));
+          send(id, { t: 'answer', lat, lon: ((lon + 540) % 360) - 180 });
+          send(id, { t: 'done' });
+        }
+      });
+    }
+    // Lokföraren trycker en stund efter att knappen har kommit fram. På perrongen och i början pratar alla en stund till.
+    const at = lokAt(g);
+    if (at != null) { lok ??= at + (['intro', 'platform'].includes(g.step) ? 8000 : 2000) + rnd() * 4000; if (clock.now >= lok) admin({ t: 'lok' }); }
     clock.now += STEP;
     tick(room, clock.now, rnd);
   }
-  const teams = Object.values(state).map((t) => ({ ...t, lost: t.station != null && t.got != null ? POINTS[t.station] - POINTS[t.got] : 0, late: g.results.at(-1).guesses[t.id] == null && t.station != null }));
-  return { ms: clock.now - start, stopped: g.stopped, stops, final, teams };
+  return { ...out, ids, scores: g.scores, minutes: (clock.now - from) / 60_000 };
 }
 
-function run({ teams, kind, levels }) {
-  const rnd = rng32(teams * 7919 + (kind === 'barn' ? 3 : 5) + Math.round(levels[0] * 100));
-  const room = newRoom(teams);
-  const clock = { now: 1_800_000_000_000 };
-  const admin = (m) => apply(room, null, m, true, clock.now, rnd);
-  const A = { ms: [], lost: [], phone: [], n: 0, lostN: 0, knew: 0 };
-  const B = { ms: [], lost: [], phone: [], stopped: [], stops: [], final: 0, late: 0, n: 0, lostN: 0, knew: 0 };
-  let done = 0;
-  while (done < N) {
-    admin({ t: 'setGame', game: 'slutstation' });
-    admin({ t: 'setLage', lage: kind });
-    admin({ t: 'setPlats', on: false });
-    admin({ t: 'start' });
-    const g = room.slutstation;
-    admin({ t: 'next' });
-    while (g.step !== 'end' && done < N) {
-      const ids = room.teams.map((t) => t.id);
-      const model = plan(kind, ids, g.trip.clues.map((c) => c.text), levels, rnd);
-      const a = before(kind, model);
-      A.ms.push(a.ms);
-      for (const t of a.teams) { A.phone.push(t.phone); if (t.station != null) { A.knew += 1; if (t.lost > 0) { A.lostN += 1; A.lost.push(t.lost); } } }
-      const b = after(room, kind, model, rnd, clock);
-      B.ms.push(b.ms);
-      B.stopped.push(b.stopped);
-      B.stops.push(b.stops);
-      if (b.final) B.final += 1;
-      for (const t of b.teams) { B.phone.push(t.phone); if (t.late) B.late += 1; if (t.station != null) { B.knew += 1; if (t.lost > 0) { B.lostN += 1; B.lost.push(t.lost); } } }
-      done += 1;
-      admin({ t: 'next' }); // nästa resa
-    }
-    admin({ t: 'endGame' });
-  }
-  return { A, B };
+function run(setup, n = N) {
+  const rnd = rng32(JSON.stringify(setup).split('').reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7));
+  return Array.from({ length: n }, () => evening(setup, rnd));
 }
+// Andelen kvällar som lag nummer i vinner. Lika räknas som en halv.
+const wins = (list, i) => mean(list.map((e) => { const t = top(e.scores); return t.includes(e.ids[i]) ? 1 / t.length : 0; }));
 
-console.log(`Slutstation, ${N} resor per uppställning. Tider i sekunder.`);
-console.log('');
-console.log('                              resans längd        tåget står   stopp per   tappar poäng på    i mobilen medan     sista     hann inte');
-console.log('uppställning                  snitt  90 %   max  stilla snitt  resa        knappandet         ledtrådar pågår     chansen   svara');
-const rows = [];
-for (const kind of ['vuxen', 'barn']) {
-  for (const teams of [3, 4, 6]) rows.push({ teams, kind, levels: Array(teams).fill(1) });
+console.log(`Slutstation, ${N} kvällar per uppställning. Siffrorna visar hur reglerna beter sig under antagandena överst i filen. De är inga mätningar.`);
+console.log('\nHur lång är kvällen, och hur länge väntar ett lag på de andra?');
+for (const [teams, resor] of [[2, 2], [2, 4], [2, 6], [4, 4], [6, 4]]) {
+  const list = run({ styles: Array(teams).fill('chansar'), levels: Array(teams).fill(1), resor }, Math.ceil(N / 2));
+  console.log(`  ${teams} lag, ${resor} resor: ${fix(mean(list.map((e) => e.minutes)))} minuter, varav varje lag väntar ${fix(mean(list.map((e) => e.idle)) / 60_000)}. Nödbroms ${fix(mean(list.map((e) => e.stops)) / resor)} gånger per resa.`);
 }
-rows.push({ teams: 4, kind: 'vuxen', levels: [1.5, 1, 1, 0.6] });
-rows.push({ teams: 4, kind: 'vuxen', levels: [0.5, 0.5, 0.5, 0.5] });
-for (const row of rows) {
-  const { A, B } = run(row);
-  const name = `${row.teams} lag, ${row.kind}${row.levels.some((x) => x !== 1) ? ` (nivå ${row.levels.join(' ')})` : ''}`;
-  console.log(`${name.padEnd(28)}`);
-  console.log(`  före: välj, sedan broms   ${sec(mean(A.ms))}  ${sec(pct(A.ms, 0.9))}  ${sec(Math.max(...A.ms))}  ${sec(0)}         ${'0,0'.padStart(4)}        ${share(A.lostN / Math.max(1, A.knew))} av lagen     ${sec(mean(A.phone))} s per lag        –          –`);
-  console.log(`  efter: broms, sedan svar  ${sec(mean(B.ms))}  ${sec(pct(B.ms, 0.9))}  ${sec(Math.max(...B.ms))}  ${sec(mean(B.stopped))}         ${mean(B.stops).toFixed(1).replace('.', ',').padStart(4)}        ${share(B.lostN / Math.max(1, B.knew))} av lagen     ${sec(mean(B.phone))} s per lag     ${share(B.final / N)}    ${share(B.late / Math.max(1, B.knew))}`);
+const base = run({ styles: ['chansar', 'chansar'], levels: [1, 1] });
+console.log('\nVarifrån kommer poängen? Två lag, fyra resor.');
+const sum = Object.keys(base[0].from).map((k) => [k, mean(base.map((e) => e.from[k])) / 2]);
+const all = sum.reduce((a, [, v]) => a + v, 0);
+console.log(`  ${fix(all)} per lag och kväll: ${sum.map(([k, v]) => `${k} ${fix(v)} (${share(v / all)})`).join(', ')}`);
+console.log('\nHar kontrollanterna något att bedöma? Andelen giltiga biljetter efter hur tidigt laget bromsade.');
+const tickets = base.flatMap((e) => e.tickets);
+console.log(`  ${Array.from({ length: STATIONS }, (_, k) => { const at = tickets.filter((x) => x.station === k); return `${POINTS[k]} poäng: ${share(mean(at.map((x) => Number(x.right))))}`; }).join(', ')}. Alla: ${share(mean(tickets.map((x) => Number(x.right))))}`);
+const cries = base.flatMap((e) => e.stamps).filter((x) => !x.ok);
+console.log(`  Kontrollanterna ropar tjuvåkare vid ${share(cries.length / Math.max(1, base.flatMap((e) => e.stamps).length))} av stämplarna, och har rätt i ${share(mean(cries.map((x) => Number(x.right))))} av de fallen.`);
+console.log('\nVilket sätt att spela lönar sig? Två lika bra lag, och hur ofta det första vinner.');
+for (const [a, b] of [['chansar', 'väntar'], ['bromsar direkt', 'väntar'], ['bromsar direkt', 'chansar']]) {
+  const list = run({ styles: [a, b], levels: [1, 1] });
+  console.log(`  ${a} mot ${b}: ${share(wins(list, 0))}, ${fix(mean(list.map((e) => e.scores[e.ids[0]])), 0)} mot ${fix(mean(list.map((e) => e.scores[e.ids[1]])), 0)} poäng`);
 }
-console.log('');
-console.log('Tappar poäng på knappandet: lag som kom på svaret vid en station men fick en senare stations poäng.');
-console.log('I mobilen medan ledtrådar pågår: tiden laget väljer eller håller in spaken medan tåget rullar.');
-console.log('Siffrorna visar hur reglerna beter sig under antagandena överst i filen. De är inga mätningar.');
+console.log('\nVinner det bästa laget, och är kvällen öppen in i det sista?');
+for (const levels of [[1, 1], [1.3, 1], [1.5, 0.6], [1.4, 1, 1, 0.7]]) {
+  const list = run({ styles: Array(levels.length).fill('chansar'), levels });
+  const held = mean(list.filter((e) => top(e.lead).length === 1).map((e) => { const t = top(e.scores); return t.includes(top(e.lead)[0]) ? 1 / t.length : 0; }));
+  const gap = mean(list.map((e) => { const s = Object.values(e.lead).sort((a, b) => b - a); return s[0] - s.at(-1); }));
+  console.log(`  nivå ${levels.map((x) => fix(x)).join(' mot ')}: det första laget vinner ${share(wins(list, 0))}, det sista ${share(wins(list, levels.length - 1))}. Den som leder före sista resan vinner ${share(held)}. Då skiljer det ${fix(gap, 0)} poäng mellan först och sist.`);
+}

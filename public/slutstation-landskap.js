@@ -286,7 +286,7 @@ function art(land, lit) {
 // rullat, i ms. moving: om tåget rullar. glide: en inbromsning eller start (se motion). sun: solens
 // väg under stationen, { from, to, ms, done }, eller inget för en sol som står still. extra: det som
 // ska ligga i bilden ovanpå landskapet (stationsskylt, tunnel).
-export function scene({ land = 'skog', progress = 0, rolled = 0, moving = true, glide = null, sun = null, extra = '', id = 'ss' } = {}) {
+export function scene({ land = 'skog', progress = 0, rolled = 0, moving = true, glide = null, sun = null, extra = '', id = 'tg' } = {}) {
   const key = Object.hasOwn(ART, land) ? land : 'skog';
   const c = sky(progress);
   const lit = c.dark >= 0.12 ? '#FFD86B' : '#CFE0F0';
@@ -295,14 +295,14 @@ export function scene({ land = 'skog', progress = 0, rolled = 0, moving = true, 
     const { y, h, t } = LAYERS[name];
     const m = motion(t, rolled, moving, glide);
     const ref = `${id}-${name}`;
-    return `<div class="ss-lay${m.cls}" style="top:${n(y / 9)}%;height:${n(h / 9)}%;${m.style}"><svg viewBox="0 ${y} ${TILE * 3} ${h}" preserveAspectRatio="none"><g id="${ref}">${a[name]}</g><use href="#${ref}" x="${TILE}"/><use href="#${ref}" x="${TILE * 2}"/></svg></div>`;
+    return `<div class="tg-lay${m.cls}" style="top:${n(y / 9)}%;height:${n(h / 9)}%;${m.style}"><svg viewBox="0 ${y} ${TILE * 3} ${h}" preserveAspectRatio="none"><g id="${ref}">${a[name]}</g><use href="#${ref}" x="${TILE}"/><use href="#${ref}" x="${TILE * 2}"/></svg></div>`;
   };
   const [sx, sy] = sunAt(sun ? sun.from : progress);
   const [tx, ty] = sunAt(sun ? sun.to : progress);
   const sunStyle = sun ? `--sx0:${sx};--sy0:${sy};--sx1:${tx};--sy1:${ty};--sd:${sun.ms}ms;--sp:${-Math.round(sun.done)}ms` : `--sx0:${sx};--sy0:${sy};--sx1:${sx};--sy1:${sy};--sd:1s;--sp:0ms`;
-  const stars = c.dark >= 0.25 ? `<svg class="ss-stars" viewBox="0 0 1600 400" preserveAspectRatio="none">${Array.from({ length: 40 }, (_, i) => `<circle cx="${(i * 397) % 1600}" cy="${(i * 151) % 330 + 10}" r="${i % 3 ? 2.2 : 3.4}" fill="#FFFFFF" opacity="${n((c.dark - 0.2) * 4)}"/>`).join('')}</svg>` : '';
-  const flakes = key === 'sno' ? `<svg class="ss-snow" viewBox="0 0 1600 900" preserveAspectRatio="none">${Array.from({ length: 50 }, (_, k) => { const secs = 7 + (k % 6); return `<circle cx="${(k * 211) % 1700}" cy="-20" r="${k % 3 ? 5 : 8}" fill="#FFFFFF" class="ss-flake2" style="--t:${secs}s;--p:${-(((rolled + k * 997) % (secs * 1000)) + secs * 1000) % (secs * 1000)}ms"/>`; }).join('')}</svg>` : '';
-  return `<div class="ss-scene${moving && !glide ? ' moving' : ''}" data-clip aria-hidden="true"><div class="ss-world" style="background:linear-gradient(${c.top},${c.bottom} 60%)">${stars}
-    <div class="ss-sun${moving ? '' : ' still'}" style="${sunStyle};--c:${c.sun}"></div>${layer('moln')}${layer('fjarran')}<div class="ss-haze" style="--c:${c.haze}"></div>${layer('mitten')}${layer('nara')}${layer('stolpar')}${flakes}
-    <div class="ss-dusk" style="opacity:${c.dark}"></div>${extra}</div></div>`;
+  const stars = c.dark >= 0.25 ? `<svg class="tg-stars" viewBox="0 0 1600 400" preserveAspectRatio="none">${Array.from({ length: 40 }, (_, i) => `<circle cx="${(i * 397) % 1600}" cy="${(i * 151) % 330 + 10}" r="${i % 3 ? 2.2 : 3.4}" fill="#FFFFFF" opacity="${n((c.dark - 0.2) * 4)}"/>`).join('')}</svg>` : '';
+  const flakes = key === 'sno' ? `<svg class="tg-snow" viewBox="0 0 1600 900" preserveAspectRatio="none">${Array.from({ length: 50 }, (_, k) => { const secs = 7 + (k % 6); return `<circle cx="${(k * 211) % 1700}" cy="-20" r="${k % 3 ? 5 : 8}" fill="#FFFFFF" class="tg-flake2" style="--t:${secs}s;--p:${-(((rolled + k * 997) % (secs * 1000)) + secs * 1000) % (secs * 1000)}ms"/>`; }).join('')}</svg>` : '';
+  return `<div class="tg-scene${moving && !glide ? ' moving' : ''}" data-clip aria-hidden="true"><div class="tg-world" style="background:linear-gradient(${c.top},${c.bottom} 60%)">${stars}
+    <div class="tg-sun${moving ? '' : ' still'}" style="${sunStyle};--c:${c.sun}"></div>${layer('moln')}${layer('fjarran')}<div class="tg-haze" style="--c:${c.haze}"></div>${layer('mitten')}${layer('nara')}${layer('stolpar')}${flakes}
+    <div class="tg-dusk" style="opacity:${c.dark}"></div>${extra}</div></div>`;
 }

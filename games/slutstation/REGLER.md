@@ -1,92 +1,159 @@
 # Slutstation – regler
 
-Ett tåg går mot ett hemligt resmål. Vid varje station kommer en ledtråd, och lagen gissar vart tåget ska. Formen är inspirerad av tv-program med tåg och ledtrådar. Namnet, ledtrådarna och bilderna är egna.
+Någon har glömt sin resväska på tåget. Lagen packar upp den, sak för sak, och försöker lista ut vart den ska. Den som vågar tidigt får mest. Den som inte vet kan låtsas, och de andra får avgöra om det är en bluff.
+
+Formen är inspirerad av tv-program med tåg och ledtrådar. Namnet, ledtrådarna, reglerna och bilderna är egna.
+
+## Hela regeln i tre bilder
+
+Det här är allt som visas och läses upp före avgång. Resten lär man sig när det händer.
+
+1. Packa upp väskan, sak för sak.
+2. Vet ni? Dra i nödbromsen!
+3. Bluffar de? Stämpla biljetten!
 
 ## Kvällen
 
-- Kvällen har sex resor, eller fyra om värden väljer det i lobbyn.
-- Värden väljer läge i lobbyn. Blandat varvar resorna: barnresa, vuxenresa, barnresa och så vidare. Bara vuxna och bara barn har en sorts resor hela kvällen.
-- Sista resan ger dubbla poäng.
-- Efter varje resa kommer en fråga på plats (går att slå av i lobbyn).
-- Tåget går av sig självt. Värden kan stoppa det en stund eller gå vidare fortare.
-
-## Kvällens program
-
-I lobbyn väljer värden mellan lottade resmål och ett program. Programmet Julafton 2026 har fyra bestämda resor: barnresa, vuxenresa, barnresa och vuxenresa. Resmålen står bara på servern (`games/slutstation/program.js`), så att värden kan spela med.
-
-- En vuxenresa i programmet har skrivna ledtrådar för 10, 8, 6 och 4 poäng. Varje ledtråd har tre trådar, en mening var, som var för sig pekar åt flera håll och tillsammans åt ett, så att laget har något att resonera om. Ledtråden för 2 poäng är avståndet från Säffle, som vanligt.
-- När tåget är framme förklaras ledtrådarna, en i taget, på storbilden och av rösten. Sedan visas lagens svar.
-- En barnresa i programmet har de vanliga ledtrådarna med biljetter som stryks. Vid ankomsten berättar rösten något om platsen.
-- Varje uppgift i programmet är kontrollerad mot Wikipedia på svenska i Kiwix på servern. Artikeln står vid varje ledtråd.
-- Med ett program gäller inte valen av sort och antal resor. Sista resan ger dubbla poäng, som alltid.
-- Programmets resmål lottas aldrig. En kväll med lottade resor går till de andra resmålen, så att den som provspelar före programmet inte får se dem i förväg.
+- Två lag är det vanliga. Det går att vara upp till sex.
+- Kvällen har 4 resor. I foajén går det att välja 2 eller 6.
+- Sällskapet väljs i foajén. **Stora och små** varvar resorna: barnens resa, allas resa, barnens resa och så vidare. **Bara vuxna** och **Bara barn** har en sorts resor hela kvällen.
+- Mellan två resor händer något annat i rummet: tullen varannan gång, och däremellan kartan eller musiken.
+- Sista resan ger dubbla poäng för allt: biljetten, stämplarna och den falska biljetten.
+- Tåget går av sig självt. Lokföraren eller värden kan låta det gå tidigare.
 
 ## En resa
 
-1. Resan har fem stationer. Vid varje station kommer en ny ledtråd, och den är värd 10, 8, 6, 4 och sist 2 poäng. Ledtrådarna blir lättare och lättare.
-2. Under resan har laget en enda sak på mobilen: nödbromsen. Laget lyssnar, tittar på storbilden och pratar ihop sig.
-3. När laget tror att det vet håller det in nödbromsen. Tåget stannar för alla, och laget har stationens poäng i handen.
-4. Sedan svarar laget: det väljer resmål på mobilen och trycker klart. Valet går att ändra tills laget har tryckt klart. Laget har 20 sekunder på sig. Går tiden ut gäller det laget har valt, och har det inte valt något blir det inget svar.
-5. Tåget står stilla tills de som bromsade har svarat. Ingen ny ledtråd kommer under tiden, så ingen får höra mer än den station laget bromsade vid.
-6. De andra lagen kan bromsa medan tåget står, för samma poäng. Tåget väntar då på dem också.
-7. När alla som bromsade har svarat rullar tåget vidare, med lika mycket kvar av stationen som före bromsen.
-8. De andra lagen ser en flagga vid stationen där laget bromsade, men inte svaret.
-9. Har alla lag svarat går tåget fram direkt.
-10. Sista chansen: när sista stationen är slut får de lag som aldrig bromsade svara, för 2 poäng. Tåget står vid perrongen under tiden.
-11. Framme visas resmålet. Sedan visas lagens svar ett i taget: lag utan svar först, sedan det som bromsade senast, och sist det som bromsade först. Fel svar visas med hur långt bort de var, och på kartan.
+### Väskan och telegrammen
 
-## Barnresan
+1. Resan har fem stationer. Vid varje station hoppar en sak upp ur väskan, och en ledtråd kommer med telegram.
+2. Stationerna är värda 10, 8, 6, 4 och 2 poäng. Sakerna och ledtrådarna går från svåra till lätta.
+3. En station är 25 sekunder i allas resa och 20 sekunder i barnens. I kvällens program, där ledtrådarna är längre, är den 30 sekunder.
+4. Ett telegram med flera meningar kommer en mening i taget, i den takt rösten läser. Den som läser fort får inget försprång.
+5. Vill laget hellre ha nästa sak trycker det på ⏩. När alla lag utan biljett har gjort det gasar tåget, men varje telegram syns i minst 8 sekunder.
 
-- Barnen svarar med en av sex bildbiljetter. Biljetterna syns hela resan, men går att välja först när laget har dragit i nödbromsen. De vuxna får bara peka.
-- Ledtrådarna är enkla påståenden: om resmålet ligger i Europa, om det är varmt på julafton, om det ligger snö. Vid 6 poäng byter landskapet utanför tåget till resmålets.
+### Nödbromsen
+
+1. När laget tror att det vet, eller vill att de andra ska tro det, håller det in nödbromsen i mobilen i knappt en sekund. Tåget stannar för alla, och laget får en biljett med stationens poäng.
+2. Laget har 20 sekunder på sig att välja vart biljetten ska gälla. Varje mobil i laget röstar, och namnet på den som håller i mobilen står vid förslaget. Det flest tror på gäller, och vid lika det som fick rösten först. Den som ångrar sig kan byta tills laget trycker på Klara.
+3. Hinner laget inte trycka gäller det som är valt. Är inget valt blir biljetten blank, och en blank biljett är falsk.
+4. Vilka som har biljett och för hur många poäng ser alla. Vart biljetten gäller ser bara laget.
+5. Fler lag får dra i bromsen medan tåget står, för samma poäng.
+
+### Kontrollanterna
+
+1. Medan tåget står är de andra lagen kontrollanter. De ska titta på laget med biljetten, fråga ut dem och stämpla **Giltig** eller **Tjuvåkare**.
+2. Kontrollanterna har minst 10 sekunder på sig, och minst 6 sekunder efter att laget har valt. Stämpeln går att ändra tills tåget går.
+3. Varje lag har en stämpel per resa. Har flera lag fått biljett vid samma stopp väljer kontrollanten en av dem.
+4. Tåget rullar vidare när alla har valt och stämplat, eller när tiden är slut. Då är det lika mycket kvar av stationen som före bromsen.
+
+### Byta biljett
+
+En gång per kväll får laget byta en biljett det har ångrat, vid en senare station. Det görs som en ny nödbroms: tåget stannar, den nya biljetten är värd det den stationen ger, och kontrollanterna får stämpla om.
+
+### Sista chansen
+
+Lag som aldrig har dragit i bromsen gissar när den femte stationen är slut, för 2 poäng. Då finns inga kontrollanter, och en fel gissning ger inget.
+
+### Framme
+
+1. Tåget bromsar in och namnet klickar fram på flipptavlan.
+2. I kvällens program förklaras ledtrådarna, en i taget.
+3. Biljetterna vänds en i taget, den djärvaste sist. Först vart laget trodde, sedan stämpeln, sedan vad kontrollanterna sa och poängen.
+4. Till sist byts sakernas namn i väskan mot varför de låg där.
+5. Lokföraren kör vidare. Trycker ingen går det av sig självt efter 7 sekunder.
+
+## Barnens resa
+
+- Laget väljer bland sex bildbiljetter, som ligger framme hela resan. Ingen behöver kunna läsa eller stava.
+- Barnen bestämmer och de vuxna stämplar. Spelet vet inte vem som är barn, så det är lagets sak att hålla på det.
+- Ledtrådarna är enkla påståenden: om det är varmt där på julafton, om det är en ö, om man pratar engelska där.
 - En biljett som en ledtråd utesluter stryks vid nästa station. Den som förstår ledtråden själv kan alltså bromsa tidigare.
-- Den sista ledtråden pekar ut resmålet.
 
-## Vuxenresan
+## Allas resa
 
-- Laget svarar med en ort ur en lista: först bokstaven, sedan orten. Ingen behöver stava. Listan kommer fram när laget har dragit i nödbromsen.
-- Ledtrådarna vid 10, 8 och 4 poäng har tre trådar var: tre fakta om platsen, en mening var, som kommer en i taget i takt med rösten. Var för sig pekar de ofta åt olika håll. Tillsammans pekar de åt ett, så att laget har något att resonera om.
-- Vid 10 och 8 poäng är fakta svåra. Vid 4 poäng är de kända, och då kommer också en ring på kartan som resmålet ligger någonstans i.
-- Ledtråden vid 6 poäng börjar med en uppgift som räknas ut för dagen man spelar: hur länge solen är uppe där jämfört med Säffle, vad klockan är där, eller hur många Säffle det ryms i platsens folkmängd. Sedan kommer en eller två fakta om platsen, så många som ryms.
-- Vid 2 poäng: avstånd och riktning från Säffle, och vad platsen är.
-- Varje resmål har fler fakta än en resa visar, och vilka som kommer med lottas. Samma resmål blir alltså inte samma resa nästa gång.
-- En ledtråd är högst 30 ord, för att rymmas läsbart på storbilden under en station.
-- Fakta är kontrollerade mot resmålets artikel i Wikipedia på svenska i Kiwix på servern. De flesta skrevs först av den lokala språkmodellen, med den mening i artikeln som uppgiften bygger på, och lästes sedan mot den meningen. Ingen modell används under spelet.
+- Laget väljer en ort ur en lista: först bokstaven, sedan orten.
+- Alla bestämmer. Är sällskapet blandat är det barnen som stämplar.
+- Ledtrådarna för 10, 8 och 4 poäng är ett eller två fakta om platsen, högst 24 ord tillsammans. Vid 6 poäng räknas en uppgift ut för dagen man spelar: hur länge solen är uppe där, vad klockan är där eller hur många Säffle det ryms i folkmängden. Vid 2 poäng kommer avståndet och riktningen från Säffle.
+- Vid 4 poäng kommer en karta med en ring som resmålet ligger någonstans i. Vid 2 poäng syns också avståndet från Säffle på kartan.
+- Vilka fakta och saker som kommer med lottas. Samma resmål blir alltså inte samma resa nästa gång.
 
-## På plats
+## Mellan resorna
 
-Efter varje resa kommer en fråga som alla lag svarar på samtidigt. Tre sorter turas om:
+### Tullen
 
-- **Peka på kartan:** en ort i närheten av resmålet. Laget trycker på kartan, och nålen går att flytta tills laget är klart.
-- **Gissa året:** ett årtal, gärna ett som hör till resmålet. Laget ställer in året med knappar.
-- **Låten:** har värden valt en högtalare i lobbyn spelas en riktig låt på den (via Home Assistant och Music Assistant). Frågan är antingen vilket år låten kom eller var artisten kommer ifrån, och laget svarar med årsknapparna eller på kartan. Låtens namn syns först med svaret.
-- **Bara barn:** frågan på plats är att peka ut ett av barnresmålen på en världskarta, eller låten och melodin på kartan. Inga årtal.
-- **Melodin:** utan högtalare spelar storbilden en gammal melodi (folkvisor och klassiskt från före 1900), och laget pekar på kartan var den kommer ifrån. Mobilen kan spela den igen. Går låten inte att spela blir frågan en melodi i stället, med full tid. Värden har också en knapp för det, om det blir tyst.
+1. Varje lag får en av sakerna ur väskan som just packades upp, och gömmer den i en av tre väskor: portföljen, ryggsäcken eller rullväskan. Tid: 20 sekunder. Alla ser vad laget smugglar, men inte var.
+2. Sedan får nästa lag öppna en av väskorna. Med två lag letar de hos varandra. Tid: 30 sekunder, och väskorna öppnas tidigast efter 9, så att det blir ett förhör. Det är tillåtet att ljuga.
+3. Väskorna öppnas en i taget. Hittar laget saken är det beslag, och tullen får 3 poäng. Annars får smugglarna 3 poäng. I de andra väskorna ligger det skräp.
+4. Ett lag som inte hinner gömma får saken lagd av packmästaren. En väska som ingen öppnar räknas som undan.
 
-Närmast får 2 poäng, och lag som är lika nära delar. Svaren syns för alla först när tiden är slut (30 sekunder, 45 för låten och melodin), eller när alla lag har tryckt Klart. Samma fråga kommer inte två gånger samma kväll.
+### Kartan
 
-### Tre frågor i kvällens program
+En ort i närheten av där tåget är. Varje lag trycker på kartan i mobilen och kan flytta nålen tills det trycker på Klart. Tid: 25 sekunder. Närmast får 3 poäng, och lag som är lika nära får båda. Är det bara barn med pekar lagen ut ett av de andra barnresmålen på en världskarta.
 
-I kvällens program har varje resa tre egna frågor på plats, som kommer efter varandra:
+### Musiken
 
-1. **Välj bilden:** en fråga och fyra bilder. Laget trycker på en bild och kan byta tills det är klart. Varje lag som väljer rätt får 1 poäng. Har ingen rätt får ingen poäng. Tid: 20 sekunder.
-2. **Gissa talet:** laget ställer in ett tal med knapparna −10, −1, +1 och +10. Närmast får 2 poäng, och lag som är lika nära delar. Är svaret ett spann räknas allt i spannet som rätt. Tid: 25 sekunder.
-3. **Peka på kartan:** en ort nära resmålet, som ovan. Närmast får 2 poäng. Tid: 30 sekunder.
+Med en högtalare vald spelas en riktig låt, och lagen pekar på kartan var artisten kommer ifrån. Utan högtalare spelar surfplattan en gammal melodi, och lagen pekar var den kommer ifrån. Tid: 45 sekunder. Närmast får 3 poäng. Går låten inte att spela blir det en melodi i stället, med full tid.
 
-- På en resa kan ett lag alltså få högst 5 poäng på plats.
-- Svaren på en fråga visas i 9 sekunder, och sedan kommer nästa fråga av sig själv. Efter den tredje visas tågracet, och lokföraren kör vidare.
-- Bildernas ordning blandas varje gång.
-- Stämpeln Närmast på plats räknar talfrågan och kartfrågan, inte bildfrågan.
-- Är frågan på plats avslagen i lobbyn kommer ingen av de tre.
-- Lottade resor har en fråga på plats, som förut.
+Med högtalare kommer musiken efter den andra resan, annars efter den fjärde. En låt, en melodi eller en ort kommer inte tillbaka förrän de andra har varit med.
+
+### Perrongen
+
+Ställningen visas som tåg på var sitt spår, som rullar från poängen före resan till poängen nu. Därunder står vems resa det är härnäst och vem som gör vad, och högtalaren ropar ut något om förseningar. Lokföraren trycker på Avgång. Trycker ingen går tåget efter 25 sekunder.
+
+## Poäng
+
+| Vad | Poäng | Sista resan |
+|---|---|---|
+| Rätt biljett | 10, 8, 6, 4 eller 2 | dubbelt |
+| Stämplade Giltig, och det var den | 1 | 2 |
+| Stämplade Tjuvåkare, och det var de | 3 | 6 |
+| Åkte på falsk biljett utan att någon sa det | 3 | 6 |
+| Beslag i tullen, eller genom tullen | 3 | tullen är inte med efter sista resan |
+| Närmast på kartan eller i musiken | 3 | frågan är inte med efter sista resan |
+
+- Inget ger minus. Den som bluffar och blir avslöjad får noll.
+- En falsk biljett som kontrollanterna trodde på ger samma poäng som en som ingen hann stämpla.
+- Mest poäng efter sista resan vinner. Vid lika delar lagen segern.
+
+## Uppdragen
+
+Inför varje resa får några i rummet en uppgift, med namn på surfplattan. Den som har haft uppgiften minst antal gånger står på tur.
+
+- **Lokföraren** kör tåget: ett tryck på surfplattan, eller i sin egen mobil, när alla är redo.
+- **Bromsaren** håller i nödbromsen i allas resa, en i varje lag.
+- **Kontrollanten** håller i stämpeln när sällskapet bara är vuxna. Annars gäller att de vuxna stämplar i barnens resa och barnen i allas.
+
+Har ingen skrivit in sig med namn nämns ingen, och den som vill trycker.
+
+## Passet
+
+Varje lag får en stämpel i passet på slutet, räknad ur kvällen. En stämpel går bara till ett lag som var bäst på det, eller delade bäst:
+
+- Snabbast av alla: rätt biljett vid flest poäng.
+- Bästa tjuvåkarna: flest falska biljetter som ingen märkte.
+- Skarpaste kontrollanterna: flest rätta stämplar.
+- Mästarsmugglarna: flest saker genom tullen.
+- Tullens bästa nosar: flest beslag.
+- Hittar alltid hem: flest gånger närmast på kartan.
+- Flest rätta biljetter.
+
+Ett lag som inte får någon av dem får Bästa resesällskapet.
+
+## Kvällens program
+
+I foajén väljer värden mellan lottade resmål och ett program. Programmet Julafton 2026 har fyra bestämda resor: två för barnen och två för alla. Resmålen står bara på servern (`games/slutstation/program.js`), så att värden kan spela med.
+
+- I allas resor är ledtrådarna för 10, 8, 6 och 4 poäng skrivna, med tre meningar som var för sig pekar åt flera håll och tillsammans åt ett. Ledtråden för 2 poäng är avståndet från Säffle, som vanligt.
+- När tåget är framme förklaras ledtrådarna, en i taget, på surfplattan, i mobilen och av rösten.
+- Varje uppgift i programmet är kontrollerad mot Wikipedia på svenska i Kiwix på servern. Artikeln står vid varje ledtråd.
+- Programmets resmål lottas aldrig. Den som provspelar före kvällen får inte se dem.
+- Efter varje resa, också den sista, kommer tre frågor i stället för tullen: **välj bilden** (fyra bilder, 20 sekunder, varje lag som väljer rätt får 3 poäng), **gissa talet** (25 sekunder, närmast får 3) och **peka på kartan** (25 sekunder, närmast får 3). Frågorna ger inte dubbelt.
 
 ## Foton
 
-Ett foto av resmålet kommer från ett av två håll.
-
 ### Fotot som klarnar
 
-Kvällens program har ett eget foto till varje resa, från Wikimedia Commons. Fotot är en ledtråd som inte kräver läsning: det syns från första stationen och blir skarpare för varje station.
+Programmet har ett eget foto till varje resa, från Wikimedia Commons. Det syns från första stationen och blir skarpare för varje station.
 
 | Poäng | Fotots bredd i punkter | Så ser det ut |
 |---|---|---|
@@ -97,99 +164,46 @@ Kvällens program har ett eget foto till varje resa, från Wikimedia Commons. Fo
 | 2 | 80 | Motivet syns, utan detaljer |
 | Framme | upp till 1600 | Skarpt |
 
-- I vuxenresan står fotot i en ram bredvid ledtråden, lika stort hela resan. Från 4 poäng ligger kartan som en liten ruta i fotots nedre högra hörn.
-- I barnresan fyller fotot hela storbilden bakom ledtråden och biljetterna, i stället för landskapet.
-- När tåget är framme fyller det skarpa fotot hela storbilden. Resmålets namn står då uppe till vänster, med fotografens namn och licensen under.
-- Mobilen visar samma version: i tågfönstret under resan, som ett kort över kartan från 4 poäng i vuxenresan, och skarpt när tåget är framme.
-- Servern lämnar aldrig ut en skarpare version än stationen tillåter. Under en nödbroms står fotot still, som resten av resan.
-- Fotot beskärs till formatet 16:10 kring mitten.
-
-Fotona hämtas en gång, med knappen Hämta fotona i lobbyn. Datorn eller mobilen som värdsidan visas på hämtar dem från Wikimedia Commons, gör de sex versionerna och lägger upp dem på servern. Den behöver alltså internet just då. Fotona visas inte på värdsidan, så att värden kan spela med. De ligger kvar på servern tills de hämtas igen.
-
-Bredderna i tabellen är de vanliga. Ett motiv som fyller bilden och står mot en jämn himmel går att känna igen tidigare än ett landskap. Ett sådant foto har egna, lägre bredder i programmet (`steg`), så att det inte avslöjar resmålet före ledtrådarna. Två av julaftonens fyra foton har det.
-
-Bredderna är valda efter små förhandsbilder av fotona. Hur tidigt ett lag känner igen ett foto är inte provat med människor.
+- I allas resa står fotot i en ram på surfplattan. I barnens resa fyller det tågfönstret. Framme fyller det hela bilden, med fotografens namn och licensen.
+- Servern lämnar aldrig ut en skarpare version än stationen tillåter.
+- Fotona hämtas en gång, med knappen Hämta fotona i foajén på värdsidan. Datorn eller mobilen som visar värdsidan hämtar dem, gör de sex versionerna och lägger upp dem på servern. De visas inte där, så att värden kan spela med.
+- Ett motiv som känns igen tidigt har egna, lägre bredder i programmet (`steg`). Hur tidigt ett lag känner igen ett foto är inte provat med människor.
 
 ### Foton ur Wikipedia
 
-En resa utan eget foto, alltså en lottad resa eller en resa i programmet innan fotona är hämtade, får sitt foto ur Kiwix (Wikipedia offline) om det finns på servern. Fotot kommer ur resmålets artikel: från 4 poäng i vuxenresorna, som ett vykort över kartan, och från 6 poäng i barnresorna, som ett vykort över landskapet på storbilden och i fönstret på mobilen. Fotot visas också när tåget är framme. Artikeln står vid varje resmål (`wiki`). Fotot är artikelns första bild som är ett foto, inte en flagga, karta eller vapensköld. Finns inget foto syns landskapet eller kartan som vanligt.
+En resa utan eget foto får sitt foto ur Kiwix (Wikipedia offline) om det finns på servern: från 4 poäng i allas resa och från 6 poäng i barnens, som ett vykort. Artikeln står vid varje resmål (`wiki`). Fotot är artikelns första bild som är ett foto, inte en flagga, karta eller vapensköld. Finns inget foto spelas resan utan.
 
-## Poäng
+## Surfplattan, mobilen och värden
 
-- Rätt svar ger stationens poäng. Fel svar och inget svar ger noll. Närmast på plats ger 2. Ingen ställning sjunker.
-- Laget som drog i nödbromsen först av dem som hade rätt får en poäng extra, också på den sista resan. Ett svar i sista chansen räknas inte. Lag som bromsar vid samma station får annars samma poäng.
-- Mest poäng efter sista resan vinner. Vid lika delar lagen segern.
-- Slutet visar vinnaren och kvällens resor på kartan. Övriga lag visas med sina poäng, utan plats.
-- Mellan resorna visas ställningen som tåg på var sitt spår som rullar fram till lagets poäng.
+- Surfplattan visar resan genom tågfönstret, väskan på bordet, telegrammet och vad varje lag gör. Allt går att sköta med fingret, liggande och stående.
+- Mobilen visar samma sak för laget, och nödbromsen, biljetten och stämpeln. Spelet går att spela utan surfplatta.
+- Landskapet är skog tills resmålets eget landskap kommer: från 6 poäng i barnens resor och från 4 poäng i allas. Himlen är dag, skymning eller natt efter vad klockan är på resmålet just nu, och tavlan säger det.
+- Ett lag utan mobil får hjälp från värdsidan, under Ett lag utan mobil: bromsa, välja, stämpla, gömma, öppna och peka.
+- Värdsidan visar att ett lag har valt, men inte vad. Värden kan alltså spela med.
+- En mobil i publiken visar telegrammen och ber den som håller i den att läsa högt, om ingen högtalare gör det.
+- Medan någon har en hemlighet, en biljett eller en gömd sak, går det inte att byta lag i mobilen.
 
-## Passet
+## Ljud, röst och lampor
 
-Varje lag får en stämpel i sitt pass på slutet, räknad ur kvällens svar. Varje utmärkelse går till ett lag, och alla är positiva:
-
-- Tidigast i spaken: rätt svar vid flest poäng.
-- Närmast på plats: flest gånger närmast i frågan på plats.
-- Barnens stjärnor: flest rätt i barnresorna.
-- Flest rätt.
-- Bäst kartkänsla: närmast i snitt när svaret var fel.
-- Alltid med: svarade på varje resa.
-
-Ett lag som inte får någon av dem får Bästa resesällskapet.
-
-## Hemresan
-
-Kvällen kan sluta med en resa till ett av familjens egna resmål, efter att vinnaren är korad.
-
-- Värden lägger in resmålen i lobbyn på värdsidan: ett namn, ett tryck på kartan och en till tre ledtrådar med egna ord. Högst tio resmål sparas, och ett väljs per kväll, helst ett som inte har varit med förut.
-- Värden startar hemresan från slutställningen. Den går att slå av i lobbyn.
-- Ledtrådarna börjar med riktning och avstånd från Säffle och slutar med värdens egna. En ledtråd kommer var 25:e sekund.
-- Lagen sätter en nål på kartan i mobilen och kan flytta den tills tåget är framme. Ingen ser de andras nålar innan dess.
-- Hemresan ger inga poäng. Laget som är närmast får guldnålen.
-- Storbilden och mobilerna ser inte resmålen i förväg, bara värden.
-
-## Storbilden under resan
-
-- Landskapet utanför tåget fyller hela bilden och glider förbi i lager: bergen långt bort långsamt, stolparna vid spåret fort. Mobilen visar samma landskap i ett fönster.
-- I introt står tåget på stationen i Säffle. När det går börjar samma landskap rulla, och Säffle-skylten glider undan.
-- Tåget rullar genom skog tills resmålets landskap visas: från 6 poäng i barnresorna och från 4 poäng i vuxenresorna. Landskapen är snö, skog, berg, öken, savann, hav och stad.
-- Himlen följer resan och inte klockan: gryning vid första stationen, middag mitt på resan och skymning när tåget är framme. Hur ljust det är på resmålet just nu står som text högst upp.
-- Vid varje ny station går tåget genom en tunnel, och sedan passerar stationens skylt med poängen.
-- Ledtråden står stort nere till vänster. Till höger ligger barnens biljetter, eller kartan med ringen från 4 poäng. Längst ner går linjen med stationerna, tåget som klocka och lagens flaggor.
-- En ledtråd med flera meningar kommer en mening i taget, i den takt rösten läser, på storbilden och i mobilen. Den som läser fort får alltså inget försprång. Rutan har sin fulla storlek från början. Medan tåget står stilla kommer ingen ny mening.
-- I mobilen ligger nödbromsen direkt under ledtråden och följer med i nederkanten om sidan är högre än skärmen.
-- Vid en nödbroms bromsar landskapet in och står stilla tills tåget rullar igen. Detsamma gäller när värden stoppar tåget.
-
-## Ankomsten
-
-1. Tåget bromsar in vid perrongen under en trumvirvel.
-2. Namnet klickar fram på en flipptavla, rutten ritas från Säffle och vykortet faller in.
-3. I kvällens program förklaras ledtrådarna först, en i taget. Varje förklaring står kvar så länge den tar att läsa.
-4. Sedan visas lagens svar ett i taget, med 1,7 sekunder emellan. Utan förklaringar kommer det första svaret efter 6 sekunder. Ett rätt svar får poängen, en klang och konfetti. Lag utan svar går fort förbi.
-5. När alla svar har visats säger rösten vilka som hade rätt, och vem som drog i nödbromsen först av dem.
-6. Sedan får lokföraren trycka. Trycker ingen går det vidare av sig självt efter 9 sekunder, eller efter 15 när ställningen visas som tågrace (utan fråga på plats).
-
-Mobilen visar förklaringarna och svaren i samma ordning och vid samma tid som storbilden, överst på sidan. Fotot och kartan ligger under. Lagets eget resultat kommer när dess svar visas, inte före.
-
-## Lokföraren
-
-Ett barn kan vara lokförare. I introt, och när ankomsten eller svaren på plats har visats klart, syns en knapp på storbilden. Ett tryck på den får tåget att tuta och gå. Trycker ingen går tåget av sig självt som vanligt.
-
-## Ljud, konduktör och lampor
-
-- Storbilden har egna ljud: ångvissla, rälsdunk, ding-dong vid varje station, gnissel när ett lag drar i nödbromsen, trumvirvel och fanfar vid ankomsten. Rälsdunket tystnar medan tåget står stilla, och visslan hörs när det rullar igen. Det finns inga ljud för fel svar. Ljudet slås på med ett tryck på skärmen.
-- När ett lag drar i nödbromsen blinkar storbilden till i lagets färg och skakar, och landskapet bromsar in. En skylt över bildens överkant säger Nödbroms, vilka lag som svarar och hur många sekunder tåget väntar, och frågar om fler vill bromsa. Svarar fler än två lag står antalet där. Flaggorna för de lag som svarar blinkar, och bildens kanter lyser rött så länge tåget står.
-- Konduktören ropar ut nödbromsen och vilket lag som svarar. När tåget rullar igen säger konduktören det, och läser om ledtråden om bromsen kom innan den var uppläst.
-- Med en högtalare vald läser konduktören upp det storbilden visar, i högtalaren, efter en ding-dong. Storbilden tiger då. Konduktören tiger medan låten eller melodin spelas.
-- Lamporna i de rum värden väljer följer himlen utanför tåget: ljust på dagen, varmt i skymningen och nästan mörkt på natten. Vid varje station sveper en tunnel förbi, vid nödbromsen blinkar de till i lagets färg och framme lyser de upp. Efter spelet blir lamporna som de var före. Det slås på i lobbyn och är avslaget från början.
-
-## Roller
-
-- Varje lag behöver en mobil. Värden kan dra i nödbromsen och svara åt ett lag utan mobil, både under resan, på plats och på hemresan, under Ett lag utan mobil på värdsidan.
-- Värdsidan visar att ett lag har svarat, men inte vad. Värden kan alltså spela med i ett lag.
-- En mobil i publiken är konduktör när ingen högtalare är vald: den visar ledtrådarna och ber den som håller i den att läsa högt.
-- Storbilden läser upp ledtrådarna med husets röst, eller konduktören i högtalaren. Mobilen har en knapp som läser upp ledtråden.
+- Ljuden görs i webbläsaren: ångvissla, räls, tunnel, telegraf, bromsskrik, stämplar, flipptavla och tullens hund.
+- Med en högtalare vald läser konduktören upp telegrammen, nödbromsarna, domarna och utropen, efter en ding-dong. Konduktören tiger medan musiken spelas. Utan högtalare läser surfplattan om den kan tala, och annars har mobilen en knapp för det.
+- Lamporna i de rum värden har valt följer resan: dag, skymning eller natt efter himlen på resmålet, en mörk tunnel före varje station, lagets färg när någon bromsar, mörkt när lagen gömmer sin sak, skarpt vitt ljus när tullen frågar, rött vid beslag och guld när någon kommer undan. När namnet på tavlan slår om lyser de upp. Perrongen har varmt gasljus. Efter spelet blir lamporna som de var före.
 
 ## Resmålen
 
 - Resedagboken sparar vilka resmål som har besökts. Nästa kväll kommer de som inte har besökts först.
-- Fakta i vuxenresorna står i `resmal.js` och är skrivna ur allmänt kända uppgifter. Barnens påståenden står i `barn.js`; ett påstående som inte är säkert för hela landet används inte.
-- Kartan bygger på Natural Earth (public domain) och byggs med `tools/karta/bygg.mjs`.
+- Fakta i allas resor står i `resmal.js`, sakerna i väskan i `vaska.js` och barnens påståenden i `barn.js`. Fakta i `resmal.js` är till största delen kontrollerade mot Wikipedia på svenska. Sakerna och skälen till dem är allmänt kända uppgifter som inte är kontrollerade en och en.
+- Kartan bygger på Natural Earth (public domain) och byggs med `tools/karta/bygg.mjs`. Bilderna på sakerna är Fluent Emoji (MIT), licensen ligger i `public/saker/`.
+
+## Varför reglerna ser ut så här
+
+Hänvisningarna är till principerna i forskningsunderlaget (`FORSKNING-sallskapsspel.md` i repot drift).
+
+- Saken ur väskan kommer före texten, så att den som inte kan läsa också har något att gissa på (P3).
+- Det kunskapslaget vet kan bluffarna låtsas. En falsk biljett är alltid värd att pröva, och de andra har alltid ett skäl att titta på laget och inte på skärmen (P1, P3, P15).
+- Att avslöja en bluff ger mer än att godkänna en ärlig biljett. Med lika mycket för båda lönade det sig aldrig att säga Tjuvåkare i simuleringen (`tools/storm/slutstation.js`), eftersom de flesta biljetter är giltiga.
+- Ett litet bus ger lite, och ingen förlorar något den har (P7, P15).
+- Kontrollanterna, tullen och ⏩ är till för att inget lag ska vänta medan ett annat tänker (P8).
+- Sista resan ger dubbelt, så att den som ligger efter kan hinna ikapp (P4).
+- Reglerna visas som tre bilder, och resten förklaras på skärmen i det ögonblick det gäller (P11).
+- Uppgifterna går till namngivna personer, i tur och ordning (P10, P13).

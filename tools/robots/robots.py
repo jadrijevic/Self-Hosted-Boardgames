@@ -24,8 +24,8 @@ Skärmbilder sparas för varje steg och roll, en per steg, till granskning.
 
 Miljövariabler: CHROME, PORT (8098), BILDER (mapp för skärmbilderna), FRO (frö), LAG (antal lag, 4),
 STOLD=1 (Låtlinjen spelas en i taget, med stöld), MAL (Låtlinjens mål: 6, 8 eller 10),
-PROGRAM (Slutstation spelas med kvällens program, till exempel jul2026) och FOTO (en bildfil som
-får vara programmets foton; annars en ritad toning).
+RESOR (Slutstation: 2, 4 eller 6 resor), PROGRAM (Slutstation spelas med kvällens program, till exempel
+jul2026) och FOTO (en bildfil som får vara programmets foton; annars en ritad toning).
 
 Med PROGRAM hämtar värden programmets foton med knappen i lobbyn, från ett låtsat Wikimedia Commons,
 och storbilden ska sedan visa ett foto under varje resa och när tåget är framme.
@@ -51,7 +51,7 @@ SHOTS = pathlib.Path(os.environ.get("BILDER") or tempfile.mkdtemp(prefix="robota
 RNG = random.Random(int(os.environ.get("FRO", "2026")))
 TEAMS = ["rod", "bla", "gron", "gul", "lila", "rosa"][: int(os.environ.get("LAG", "4"))]
 GAMES = sys.argv[1:] or ["syna", "grottan", "rummet", "kludd", "slutstation", "latlinjen"]
-LIMIT_S = {"syna": 420, "grottan": 240, "rummet": 300, "kludd": 420, "slutstation": 420, "latlinjen": 600}
+LIMIT_S = {"syna": 420, "grottan": 240, "rummet": 300, "kludd": 420, "slutstation": 600, "latlinjen": 600}
 
 # Måtten från layoutkontrollen: ingenting får sticka ut i sidled på mobilen.
 spec = importlib.util.spec_from_file_location("check", ROOT / "tools/layoutcheck/check.py")
@@ -327,11 +327,11 @@ def main():
                 host.route("https://thumb.wikimedia.org/**", lambda route: route.fulfill(content_type=kind, body=body, headers=cors))
                 host.click("[data-ui=foton]")
                 try:
-                    host.wait_for_function("document.querySelector('#ss-fotolage')?.textContent.startsWith('Alla ')", timeout=30000)
+                    host.wait_for_function("document.querySelector('#tg-fotolage')?.textContent.startsWith('Alla ')", timeout=30000)
                     foton["hämtade"] = True
-                    foton["antal"] = int(host.inner_text("#ss-fotolage").split()[1])  # "Alla 4 foton är hämtade."
+                    foton["antal"] = int(host.inner_text("#tg-fotolage").split()[1])  # "Alla 4 foton är hämtade."
                 except Exception:
-                    rep.fail("fotona hämtades inte", host.inner_text("#ss-fotolage"))
+                    rep.fail("fotona hämtades inte", host.inner_text("#tg-fotolage"))
 
             def vote():
                 # Alla trycker på en affisch i mobilen, och rösterna ska synas på surfplattan. Värden väljer ändå spelet.
@@ -383,11 +383,12 @@ def main():
 
             def photo_check():
                 # Med programmets foton på servern ska storbilden visa ett under resan och när tåget är framme,
-                # en ny version för varje station. Varje version fotograferas en gång.
+                # en ny version för varje station. Varje version fotograferas en gång. När någon har dragit i
+                # nödbromsen ligger biljetten där fotot var.
                 if not foton["hämtade"]:
                     return
-                last = "[...document.querySelectorAll(\"img.ss-photo[data-photo^='foto:']\")].pop()"
-                key = stage.evaluate(f"document.querySelector('.ss-resa, .ss-arrive') ? ({last}?.dataset.photo ?? '') : null")
+                last = "[...document.querySelectorAll(\"img.tg-foto[data-photo^='foto:']\")].pop()"
+                key = stage.evaluate(f"document.querySelector('.s-ride:not(.stopp), .s-arrive') ? ({last}?.dataset.photo ?? '') : null")
                 if key is None or key in foton["sedda"]:
                     return
                 step = stage.evaluate("document.documentElement.dataset.step || ''")
@@ -438,6 +439,9 @@ def main():
                 if game == "latlinjen" and os.environ.get("MAL"):
                     host.click(f"button[data-do=setMal][data-n='{os.environ['MAL']}']")
                     host.wait_for_selector(f"button.on[data-do=setMal][data-n='{os.environ['MAL']}']")
+                if game == "slutstation" and os.environ.get("RESOR"):
+                    host.click(f"button[data-do=setResor][data-n='{os.environ['RESOR']}']")
+                    host.wait_for_selector(f"button.on[data-do=setResor][data-n='{os.environ['RESOR']}']")
                 if game == "slutstation" and os.environ.get("PROGRAM"):
                     host.click(f"button[data-do=setProgram][data-id='{os.environ['PROGRAM']}']")
                     host.wait_for_selector(f"button.on[data-do=setProgram][data-id='{os.environ['PROGRAM']}']")

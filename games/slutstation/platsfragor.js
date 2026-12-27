@@ -1,38 +1,5 @@
-// "På plats": en snabb fråga efter varje resa, där alla lag svarar samtidigt och närmast vinner.
-// Tre sorter turas om: peka ut en ort på kartan, gissa året och melodin (peka ut var den kommer ifrån).
-
-// Gissa året. near: resmålet frågan hör till, om den gör det. Årtalen är allmänt kända och granskade.
-export const AR = [
-  { text: 'Vilket år landade de första människorna på månen?', year: 1969 },
-  { text: 'Vilket år föll Berlinmuren?', year: 1989, near: 'berlin' },
-  { text: 'Vilket år byggdes Berlinmuren?', year: 1961, near: 'berlin' },
-  { text: 'Vilket år sjönk Titanic?', year: 1912 },
-  { text: 'Vilket år visades Kalle Anka på julafton i svensk tv för första gången?', year: 1960 },
-  { text: 'Vilket år vann ABBA Eurovision med Waterloo?', year: 1974 },
-  { text: 'Vilket år öppnade Öresundsbron?', year: 2000, near: 'kopenhamn' },
-  { text: 'Vilket år kom den första Iphonen?', year: 2007 },
-  { text: 'Vilket år kom den första boken om Pippi Långstrump?', year: 1945 },
-  { text: 'Vilket år bytte Sverige till högertrafik?', year: 1967 },
-  { text: 'Vilket år gick Sverige med i EU?', year: 1995 },
-  { text: 'Vilket år kördes Vasaloppet för första gången?', year: 1922 },
-  { text: 'Vilket år kom Columbus till Amerika?', year: 1492 },
-  { text: 'Vilket år blev Eiffeltornet klart?', year: 1889, near: 'paris' },
-  { text: 'Vilket år brann katedralen Notre-Dame?', year: 2019, near: 'paris' },
-  { text: 'Vilket år spelades fotbolls-VM i Sverige?', year: 1958 },
-  { text: 'Vilket år valdes Gustav Vasa till kung?', year: 1523 },
-  { text: 'Vilket år delades Nobelpriset ut för första gången?', year: 1901, near: 'stockholm' },
-  { text: 'Vilket år nådde människor toppen av Mount Everest för första gången?', year: 1953 },
-  { text: 'Vilket år for den första människan ut i rymden?', year: 1961 },
-  { text: 'Vilket år hölls olympiska sommarspelen i Stockholm?', year: 1912, near: 'stockholm' },
-  { text: 'Vilket år grundades IKEA?', year: 1943 },
-  { text: 'Vilket år hölls olympiska spelen i Tokyo för första gången?', year: 1964, near: 'tokyo' },
-  { text: 'Vilket år öppnade nöjesparken Liseberg?', year: 1923, near: 'goteborg' },
-  { text: 'Vilket år kom den första boken om Harry Potter?', year: 1997, near: 'london' },
-  { text: 'Vilket år öppnade det första Disneyland?', year: 1955 },
-  { text: 'Vilket år vann Björn Borg Wimbledon för första gången?', year: 1976, near: 'london' },
-  { text: 'Vilket år blev Carl XVI Gustaf kung?', year: 1973 },
-  { text: 'Vilket år fick Alexander Graham Bell patent på telefonen?', year: 1876 },
-];
+// Frågorna mellan resorna, där alla lag pekar på kartan samtidigt och närmast vinner: peka ut en ort, och peka ut var en
+// artist eller en melodi kommer ifrån.
 
 // Orter att peka ut: huvudstäder och kända städer, som de flesta har en aning om var de ligger.
 export const PEKA = ['stockholm', 'goteborg', 'malmo', 'kiruna', 'visby', 'oslo', 'bergen', 'kopenhamn', 'helsingfors',
@@ -80,9 +47,7 @@ export function parseNotes(s) {
 }
 
 // Riktiga låtar, som Home Assistant spelar via Music Assistant (Spotify) när värden har valt en högtalare.
-// year: året låten först kom ut. ort: där artisten kommer ifrån (född eller bildad), för kartfrågan.
-// fragor: vilka frågor låten passar för. Bara årsfrågan när hemorten är otydlig, inte säger något
-// eller ligger utanför kartan, som visar Amerika, Europa och Afrika.
+// ort: där artisten kommer ifrån (född eller bildad). year: året låten först kom ut, som sägs med svaret.
 // Åren och orterna är skrivna ur allmänt kända uppgifter och inte kontrollerade mot Wikipedia än.
 export const LATAR = [
   { artist: 'Lill-Babs', title: 'Är du kär i mej ännu Klas-Göran?', year: 1959, ort: 'Järvsö', lat: 61.71, lon: 16.17 },
@@ -105,12 +70,11 @@ export const LATAR = [
   { artist: 'Lena Philipsson', title: 'Det gör ont', year: 2004, ort: 'Vetlanda', lat: 57.43, lon: 15.08 },
   { artist: 'Shakira', title: "Hips Don't Lie", year: 2006, ort: 'Barranquilla, Colombia', lat: 10.96, lon: -74.8 },
   { artist: 'Adele', title: 'Rolling in the Deep', year: 2010, ort: 'London', lat: 51.6, lon: -0.07 },
-  { artist: 'PSY', title: 'Gangnam Style', year: 2012, ort: 'Seoul', lat: 37.57, lon: 126.98, fragor: ['ar'] },
+  { artist: 'PSY', title: 'Gangnam Style', year: 2012, ort: 'Seoul', lat: 37.57, lon: 126.98 },
   { artist: 'Avicii', title: 'Wake Me Up', year: 2013, ort: 'Stockholm', lat: 59.33, lon: 18.07 },
   { artist: 'Daft Punk', title: 'Get Lucky', year: 2013, ort: 'Paris', lat: 48.86, lon: 2.35 },
   { artist: 'Måns Zelmerlöw', title: 'Heroes', year: 2015, ort: 'Lund', lat: 55.7, lon: 13.19 },
-  { artist: 'Ed Sheeran', title: 'Shape of You', year: 2017, ort: 'England', lat: 52.22, lon: 1.35, fragor: ['ar'] },
+  { artist: 'Ed Sheeran', title: 'Shape of You', year: 2017, ort: 'England', lat: 52.22, lon: 1.35 },
   { artist: 'Brenda Lee', title: "Rockin' Around the Christmas Tree", year: 1958, ort: 'Atlanta, USA', lat: 33.75, lon: -84.39 },
-  { artist: 'Idina Menzel', title: 'Let It Go', year: 2013, ort: 'New York', lat: 40.71, lon: -74.01, fragor: ['ar'] },
-  { artist: 'Inger Nilsson', title: 'Här kommer Pippi Långstrump', year: 1969, ort: 'Stockholm', lat: 59.33, lon: 18.07, fragor: ['ar'] },
+  { artist: 'Idina Menzel', title: 'Let It Go', year: 2013, ort: 'New York', lat: 40.71, lon: -74.01 },
 ];

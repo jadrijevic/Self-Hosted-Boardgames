@@ -13,6 +13,7 @@ Ritar varje läge från states.js på storbilden, mobilen och värdsidan och mä
 - foajén med fingret: välja affisch och antal lag, sätta sig i laget med namn och foto, rösta, räkna och starta
 - värdsidans knappar: att ångra kräver två tryck, och ett tryck på något annat avbryter
 - alla sidor: typsnittet som följer med appen är laddat, så att måtten gäller på alla skärmar
+- nödbromsen i Slutstation hålls in i mobilen, laget väljer biljett och värden stämplar åt laget utan mobil
 - fotona till kvällens program: knappen i lobbyn hämtar dem (från ett låtsat Wikimedia Commons), webbläsaren
   gör sex versioner av varje foto och servern sparar dem
 
@@ -82,12 +83,13 @@ MEASURE = """
     const r = el.getBoundingClientRect();
     if (!r.width || !r.height || (r.width <= 1 && r.height <= 1)) continue; // det sista: filväljaren som göms bakom sin knapp
     const name = '.' + String(el.getAttribute('class') || el.tagName).trim().split(' ').join('.');
+    // Lapparna i resväskan (data-bred) är med flit bredare än sin plats. De får ändå inte täcka varandra.
     // En ruta märkt data-clip klipper sitt innehåll (landskapet i Slutstation, där lagren är bredare
     // än bilden och glider förbi). Rutan själv ska rymmas. Det som ligger i den mäts bara på textens storlek.
     const clip = el.closest('[data-clip]');
     const inside = clip && clip !== el;
     if (!inside && (r.left < -0.5 || r.right > vw + 0.5)) bad.add(name + ': sticker ut i sidled');
-    if (!clip && el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).display !== 'inline') bad.add(name + ': innehållet är bredare än rutan');
+    if (!clip && !el.closest('[data-bred]') && el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).display !== 'inline') bad.add(name + ': innehållet är bredare än rutan');
     if (!big) continue;
     if (!inside) {
       margin = Math.min(margin, r.top, vh - r.bottom);
@@ -199,21 +201,20 @@ MEASURE = """
   // Kartor: namn, målpunkt och lagens nålar ska synas hela. Kartan klipper det som hamnar utanför dess ruta,
   // och rutans form ändras med antalet lag och med skärmen. På kartan som laget pekar på räcker det att
   // nålens spets syns: den står där laget tryckte, också vid kartans kant.
-  for (const map of root.querySelectorAll('svg.ss-map')) {
+  for (const map of root.querySelectorAll('svg.tg-over')) {
     const m = map.getBoundingClientRect();
     if (!m.width || !m.height) continue;
     const out = (r) => r.left < m.left - 0.5 || r.right > m.right + 0.5 || r.top < m.top - 0.5 || r.bottom > m.bottom + 0.5;
     const whole = (el) => out(el.getBoundingClientRect());
     const tip = (el) => { const r = el.getBoundingClientRect(); const x = (r.left + r.right) / 2; return out({ left: x, right: x, top: r.bottom, bottom: r.bottom }); };
-    // Namnet skrivs inte ut: i kvällens program är det resmålet, och värden ska kunna läsa en logg utan att få veta det.
-    if ([...map.querySelectorAll('.ss-mlabel')].some(whole)) bad.add('kartan: ett namn sticker ut ur kartan');
-    const names = [...map.querySelectorAll('.ss-mlabel')].map((el) => el.getBoundingClientRect());
+    if ([...map.querySelectorAll('text')].some(whole)) bad.add('kartan: ett namn sticker ut ur kartan');
+    const names = [...map.querySelectorAll('text')].map((el) => el.getBoundingClientRect());
     for (let i = 0; i < names.length; i++) for (let j = i + 1; j < names.length; j++) {
       const [ra, rb] = [names[i], names[j]];
       if (Math.min(ra.right, rb.right) - Math.max(ra.left, rb.left) > 1 && Math.min(ra.bottom, rb.bottom) - Math.max(ra.top, rb.top) > 1) bad.add('kartan: två namn ligger över varandra');
     }
-    if ([...map.querySelectorAll('.ss-target')].some(whole)) bad.add('kartan: resmålets punkt sticker ut ur kartan');
-    if ([...map.querySelectorAll('.ss-pin')].some(map.dataset.tap ? tip : whole)) bad.add('kartan: en nål sticker ut ur kartan');
+    if ([...map.querySelectorAll('.tg-malet')].some(whole)) bad.add('kartan: resmålets punkt sticker ut ur kartan');
+    if ([...map.querySelectorAll('.tg-nal')].some(map.dataset.tap ? tip : whole)) bad.add('kartan: en nål sticker ut ur kartan');
   }
   // Måtten gäller bara om sidan ritas med typsnittet som följer med appen, inte med ett som råkar finnas här.
   const own = [...document.fonts].some((f) => f.family.replace(/"/g, '') === 'Syna' && f.status === 'loaded');
@@ -579,14 +580,14 @@ def fingers(browser, open_page, errors, tmp, data):
     host.wait_for_selector("button.game.on[data-game=slutstation]")
     host.click("button[data-do=setProgram][data-id=jul2026]")
     host.wait_for_selector("[data-ui=foton]")
-    if "0 av 4 foton finns" not in host.inner_text("#ss-fotolage"):
-        failures.append(f"värdsidan: lobbyn säger {host.inner_text('#ss-fotolage')!r} innan något foto är hämtat")
+    if "0 av 4 foton finns" not in host.inner_text("#tg-fotolage"):
+        failures.append(f"värdsidan: lobbyn säger {host.inner_text('#tg-fotolage')!r} innan något foto är hämtat")
     failures += [f"värdsidan i Slutstations lobby: {b}" for b in host.evaluate(PAGE)["bad"]]
     host.click("[data-ui=foton]")
     try:
-        host.wait_for_function("document.querySelector('#ss-fotolage')?.textContent.startsWith('Alla 4 foton')", timeout=30000)
+        host.wait_for_function("document.querySelector('#tg-fotolage')?.textContent.startsWith('Alla 4 foton')", timeout=30000)
     except Exception:
-        failures.append(f"fotona hämtades inte: {host.inner_text('#ss-fotolage')!r}")
+        failures.append(f"fotona hämtades inte: {host.inner_text('#tg-fotolage')!r}")
     if len(asked) != 5 or fetched != ["stor", "vanlig", "vanlig", "vanlig"]:
         failures.append(f"Commons fick {len(asked)} frågor om fyra foton och lämnade ut {fetched}: panoramat ska hämtas i den större bredden")
     host.wait_for_timeout(600)  # läget sparas strax efter den sista uppladdningen
@@ -611,6 +612,53 @@ def fingers(browser, open_page, errors, tmp, data):
     host.unroute("https://thumb.wikimedia.org/**")
     host.click("button[data-do=setProgram][data-id='']")
 
+    # Slutstation med fingret: avgång från surfplattan, ett lag drar i nödbromsen i sin mobil genom att hålla in
+    # den, väljer biljett, och värden stämplar åt laget utan mobil.
+    phone = browser.new_context(viewport={"width": 390, "height": 844}, has_touch=True, reduced_motion="reduce").new_page()
+    phone.on("pageerror", lambda e: errors.append(f"/ (Slutstation): {e}"))
+    phone.goto(URL + "/")
+    phone.click("button[data-role=team][data-team=rod]")
+    host.click("button[data-do=start]")
+    table = browser.new_context(viewport={"width": 800, "height": 1280}, has_touch=True, reduced_motion="reduce").new_page()
+    table.on("pageerror", lambda e: errors.append(f"/scen (Slutstation): {e}"))
+    table.goto(URL + "/scen")
+    table.tap("#borja")
+    table.wait_for_timeout(2600)  # knappen tar emot tryck när alla har hunnit läsa de tre bilderna
+    table.tap("[data-stage=lok]")
+    table.wait_for_selector(".s-ride")
+    # Det som står kvar när sidan ritas om får inte flyttas: en flyttad sak börjar om sin rörelse, och då hoppade
+    # saken ur väskan en gång till varje gång någon bromsade.
+    for page in (table, phone):
+        page.evaluate("""() => { window.moved = new Set(); new MutationObserver((list) => list.forEach((r) => r.removedNodes.forEach((n) => { if (n.isConnected) moved.add(n.dataset?.k ?? n.className ?? n.nodeName); }))).observe(document.querySelector('.tg').parentElement, { childList: true, subtree: true }); }""")
+    lever = phone.locator("[data-hold=brake]")
+    box = lever.bounding_box()
+    for hold in (300, 1300):  # ett kort tryck räknas inte
+        phone.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+        phone.mouse.down()
+        phone.wait_for_timeout(hold)
+        phone.mouse.up()
+        phone.wait_for_timeout(300)
+        if bool(table.query_selector(".tg-larm")) != (hold > 1000):
+            failures.append(f"nödbromsen: {hold} ms ger {'inget stopp' if hold > 1000 else 'ett stopp'}")
+    phone.wait_for_selector(".tm-valj button[data-do=pick]")
+    for page, where in ((table, "surfplattan"), (phone, "mobilen")):
+        if moved := page.evaluate("[...moved]"):
+            failures.append(f"{where} när någon bromsar: {', '.join(map(str, moved))} flyttades och började om")
+    failures += [f"mobilen när laget väljer biljett: {b}" for b in phone.evaluate(PAGE)["bad"]]
+    if SHOTS:
+        phone.screenshot(path=str(SHOTS / "mobil-slutstation-valjer.png"), full_page=True)
+    phone.tap(".tm-valj button[data-do=pick] >> nth=0")
+    phone.tap("button[data-do=done]")
+    host.click("[data-ui=lag][data-team=bla]")
+    host.click(".tm-vard button[data-do=stamp] >> nth=1")
+    table.wait_for_function("document.querySelector('.tg-fraga .stamplat')")
+    if SHOTS:
+        table.screenshot(path=str(SHOTS / "platta-slutstation-stopp.png"))
+    table.context.close()
+    phone.context.close()
+    host.click("button[data-do=endGame]")
+    host.click("button[data-do=endGame]")
+    host.wait_for_selector("button[data-do=setGame][data-game=syna]")
     host.click("button[data-do=setGame][data-game=syna]")
     host.wait_for_selector("button.game.on[data-game=syna]")
 
