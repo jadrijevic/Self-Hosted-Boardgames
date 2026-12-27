@@ -127,10 +127,10 @@ for (const task of TASKS) {
   g.admin({ t: 'start' });
   nummer(g, task.id, (step) => { if (['lot', 'auction-hog', 'ready', 'play', 'verdict'].includes(step)) snap(g, `${task.id}-${step}`); });
 }
-// Alla steg med två lag, med sex lag och långa namn, och ett av de yngstas nummer.
+// Alla steg med två lag och med sex lag, som har långa namn, och ett av de yngstas nummer. De korta namnen provas med fyra lag.
 for (const [name, teams, id, opt] of [['två', 2, 'grodhopp', { value: 14, made: true }], ['två-såld', 2, 'operan', { value: 24, made: true, called: false }], ['sex', 6, 'tungan', {}], ['sex-kims', 6, 'kims', { made: true }], ['fyra', 4, 'charader', { value: 9, made: true }]]) {
   const g = setup(teams, 5);
-  if (teams === 6) longNames(g);
+  if (teams !== 4) longNames(g);
   g.room.records['syna:grodhopp'] = { value: 13, team: 'Kusinerna Berg', date: '2026-12-24' };
   g.admin({ t: 'start' });
   nummer(g, id, (step) => snap(g, `${name}-${step}`), opt);
@@ -138,7 +138,7 @@ for (const [name, teams, id, opt] of [['två', 2, 'grodhopp', { value: 14, made:
 // De yngstas nummer, det sista numret som ger mest, och slutet: en segrare med långt namn, och delad seger.
 for (const teams of [2, 6]) {
   const g = setup(teams, 5);
-  if (teams === 6) longNames(g);
+  if (teams !== 4) longNames(g);
   g.admin({ t: 'start' });
   const s = g.room.syna;
   g.admin({ t: 'next' });
@@ -150,7 +150,6 @@ for (const teams of [2, 6]) {
   nummer(g, 'stenansiktet', (step) => { if (['choose', 'auction', 'verdict'].includes(step)) snap(g, `sista-${teams}-${step}`); }, { value: 35, made: true });
   const ids = g.room.teams.map((t) => t.id);
   const top = 21;
-  if (teams === 2) g.admin({ t: 'renameTeam', team: ids[0], name: LONG[0] });
   ids.forEach((id, i) => { s.scores[id] = [top, teams === 2 ? 17 : top, 14, 9, 5, 2][i]; });
   s.points = {};
   g.admin({ t: 'next' });
@@ -204,7 +203,7 @@ for (const teams of [2, 6]) {
   const longest = (kind, field) => QUESTIONS.filter((q) => q.kind === kind).sort((a, b) => b[field].length - a[field].length)[0].id;
   for (const [name, teams, people] of [['två', 2, 14], ['fyra', 4, 9], ['sex', 6, 24]]) {
     const g = setup(teams, 2);
-    if (teams === 6) longNames(g);
+    if (teams !== 4) longNames(g);
     g.admin({ t: 'setGame', game: 'rummet' });
     g.room.settings.people = people;
     g.admin({ t: 'start' });
@@ -261,7 +260,7 @@ for (const teams of [2, 6]) {
   ];
   for (const [name, teams, drawers, phones] of [['två', 2, 4, 2], ['fyra', 4, 3, 1], ['sex', 6, 4, 1]]) {
     const g = setup(teams, 3);
-    if (teams === 6) longNames(g);
+    if (teams !== 4) longNames(g);
     const ids = g.room.teams.map((t) => t.id);
     if (phones === 2) for (const id of ids) { addDevice(g.room, `tok-${id}2`, `dev-${id}2`); g.as(`${id}2`, { t: 'choose', role: 'team', team: id }); }
     const all = phones === 2 ? ids.flatMap((id) => [id, `${id}2`]) : ids;
@@ -729,7 +728,7 @@ longNames(lobby);
 const foajeer = [];
 for (let n = 2; n <= 6; n++) {
   const g = setup(n, 5);
-  if (n > 2) longNames(g);
+  if (n !== 4) longNames(g);
   const online = new Set(Object.keys(g.room.devices));
   const look = (name, who = online) => foajeer.push({ name: `foajén-${n}-${name}`, now: g.clock.now, stage: viewFor(g.room, null, 'stage', who), phones: { lag: viewFor(g.room, `tok-${g.room.teams[0].id}`, 'player', who), publik: viewFor(g.room, 'tok-aud', 'player', who), ny: { ...viewFor(g.room, 'tok-ny', 'player', who), me: { id: 'ny', role: null, team: null, name: '' } } } });
   look('tom', new Set());

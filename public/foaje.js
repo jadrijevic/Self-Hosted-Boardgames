@@ -3,6 +3,7 @@
 import { esc } from './common.js';
 import { affisch } from './affischer.js';
 import { faces, inTeam } from './ansikten.js';
+import { longName } from './vy.js';
 
 // Medan servern lottar mellan spel som fick lika många röster byter den stora affischen motiv, snabbt först och
 // sedan långsammare, och stannar på det lottade spelet.
@@ -31,7 +32,8 @@ const dots = (list = []) => list.map((c) => `<i style="--c:${esc(c)}"></i>`).joi
 function lagkort(s, t) {
   const folk = inTeam(s, t.id);
   const status = online(t) ? (folk.length ? folk.map((p) => esc(p.name)).join(', ') : 'Med!') : t.devices.length ? 'Tappat kontakten' : 'Ledigt';
-  return `<section class="fo-lagkort${online(t) ? ' med' : ''}" data-k="lag:${esc(t.id)}" style="--c:${esc(t.color)}" data-solo><b>${s.teams.length > 2 ? '' : 'Lag '}${esc(t.name)}</b><small data-clip>${status}</small>${faces(s, t.id, { max: s.teams.length > 4 ? 4 : 9 })}</section>`;
+  // Ett långt namn får stå utan ordet lag framför.
+  return `<section class="fo-lagkort${online(t) ? ' med' : ''}" data-k="lag:${esc(t.id)}" style="--c:${esc(t.color)}" data-solo><b${longName(s, t.id) ? ' class="lang"' : ''}>${s.teams.length > 2 || longName(s, t.id) ? '' : 'Lag '}${esc(t.name)}</b><small data-clip>${status}</small>${faces(s, t.id, { max: s.teams.length > 4 ? 4 : 9 })}</section>`;
 }
 
 export function foaje(s, now, { url = '', ssid = null } = {}) {
@@ -46,7 +48,7 @@ export function foaje(s, now, { url = '', ssid = null } = {}) {
   const fits = n >= min && n <= max;
   const row = spin ? 'Lika många röster. Lotten avgör …'
     : v?.result ? 'Ni har valt<i>. Starta när alla är med</i>'
-      : v?.endsAt ? `Röstningen stänger om <b data-ends="${v.endsAt}">${Math.max(0, Math.ceil((v.endsAt - now) / 1000))}</b>`
+      : v?.endsAt ? `Rösta! Stänger om <b data-ends="${v.endsAt}">${Math.max(0, Math.ceil((v.endsAt - now) / 1000))}</b>`
         : votes ? 'Rösta i mobilen<i>, eller tryck på en affisch</i>' : 'Tryck på en affisch<i>, eller rösta i mobilen</i>';
   const audience = s.audience.some((d) => d.online);
   return `<div class="fo lag${n}${ssid ? ' wifi' : ''}${spin ? ' lottas' : ''}">

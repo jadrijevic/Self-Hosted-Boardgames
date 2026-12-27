@@ -10,16 +10,33 @@ import { faces } from './ansikten.js';
 export function paint(root, html) {
   const next = document.createElement('template');
   next.innerHTML = html;
+  // En tung bild som redan står på sidan kommer som en tom ruta (data-tom). Har den fått en ny plats flyttas den dit.
+  const heavy = new Map();
+  if (next.content.querySelector('[data-tom]')) for (const n of root.querySelectorAll('[data-fix]')) heavy.set(n.dataset.fix, n);
   children(root, next.content);
+  if (heavy.size) for (const n of root.querySelectorAll('[data-tom]')) {
+    const old = heavy.get(n.dataset.fix);
+    if (old) { old.className = n.className; n.replaceWith(old); }
+  }
 }
 const key = (n) => (n.nodeType === 1 ? n.dataset.k ?? n.dataset.fix ?? null : null);
 function children(old, next) {
   const kept = new Map();
   for (const c of old.childNodes) if (key(c) != null) kept.set(key(c), c);
+  const wanted = new Set([...next.childNodes].map(key).filter((k) => k != null));
   let at = old.firstChild;
+  const drop = () => { const gone = at; at = at.nextSibling; gone.remove(); };
   for (const want of [...next.childNodes]) {
+    // Det som inte ska vara kvar tas bort genast. Annars måste allt efter det flyttas, och det som flyttas börjar om sin
+    // rörelse. Före något med nyckel gäller det också det som saknar nyckel, som mellanrummen i sidan.
+    while (at && key(at) != null && !wanted.has(key(at))) drop();
     const k = key(want);
     let have = k != null ? kept.get(k) : at;
+    if (k != null && have) {
+      let n = at;
+      while (n && n !== have && !wanted.has(key(n))) n = n.nextSibling;
+      if (n === have) while (at !== have) drop();
+    }
     // Något utan nyckel får inte ta platsen för något med nyckel, som kanske bara har flyttat.
     if (k == null) { while (have && key(have) != null) have = have.nextSibling; }
     if (have && same(have, want)) {
@@ -27,7 +44,7 @@ function children(old, next) {
       update(have, want);
     } else old.insertBefore(want, at);
   }
-  while (at) { const gone = at; at = at.nextSibling; gone.remove(); }
+  while (at) drop();
 }
 const same = (a, b) => a.nodeType === b.nodeType && (a.nodeType !== 1 || (a.nodeName === b.nodeName && key(a) === key(b)));
 function update(a, b) {

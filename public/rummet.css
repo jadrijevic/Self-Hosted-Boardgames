@@ -76,6 +76,7 @@ body[data-spel=rummet]{--serie:"Rummet Titel",Impact,sans-serif;--svart:#141019;
 .ru-antal button:not(.ru-knapp){width:calc(17*var(--u));height:calc(17*var(--u));border-radius:50%;background:#fff;font-size:calc(13*var(--u));line-height:.9}
 
 .ru-gissa{display:flex;align-items:center;justify-content:center;gap:calc(4*var(--u))}
+.ru .ru-gissa .ring{--ring:calc(16*var(--u))}
 .ru-gissa p{padding:calc(1*var(--u)) calc(3*var(--u));border:calc(.7*var(--u)) solid var(--svart);border-radius:calc(2*var(--u));background:#fff;font-size:calc(5.4*var(--u));font-weight:800;line-height:1.2;text-align:left}
 .ru .ring{--ring:calc(19*var(--u));--ringc:#E63946;flex:none;border-radius:50%;background:#fff;color:var(--svart);box-shadow:0 0 0 calc(.8*var(--u)) var(--svart),calc(1*var(--u)) calc(1.2*var(--u)) 0 calc(.8*var(--u)) var(--svart);font-family:var(--serie)}
 .ru .ring b{font-weight:400}
@@ -88,7 +89,7 @@ body[data-spel=rummet]{--serie:"Rummet Titel",Impact,sans-serif;--svart:#141019;
 @keyframes ru-tre{0%{opacity:0;transform:scale(2.6) rotate(-18deg)}25%{opacity:1;transform:rotate(-5deg)}80%{opacity:1;transform:scale(.95) rotate(-5deg)}100%{opacity:0;transform:scale(.5)}}
 @keyframes ru-sist{0%{opacity:0;transform:scale(.2) rotate(12deg)}35%{opacity:1;transform:scale(1.2) rotate(-6deg)}100%{opacity:1;transform:rotate(-5deg)}}
 
-.ru-rakna{display:flex;align-items:center;justify-content:center;gap:calc(4*var(--u))}
+.ru-rakna{display:flex;align-items:center;justify-content:center;gap:calc(3.2*var(--u))}
 .ru-hand{display:flex;align-items:center;gap:calc(2*var(--u));padding:calc(2*var(--u)) calc(4*var(--u));border-radius:calc(4*var(--u));background:#fff;font-size:calc(5.6*var(--u));line-height:1.08;text-align:left}
 .ru-hand b{font-weight:400;white-space:nowrap}
 .ru-hand i{font-style:normal;font-size:calc(17*var(--u));line-height:1}
@@ -152,6 +153,8 @@ body[data-spel=rummet]{--serie:"Rummet Titel",Impact,sans-serif;--svart:#141019;
 .ru-ruta i{position:absolute;right:calc(2.4*var(--u));bottom:calc(100% - 2*var(--u));padding:calc(.5*var(--u)) calc(2*var(--u)) calc(.3*var(--u));border:calc(.7*var(--u)) solid var(--svart);border-radius:calc(2*var(--u));background:#FFD60A;color:var(--svart);font:400 calc(8*var(--u))/1 var(--serie);transform:rotate(5deg);animation:ru-stamp .45s .7s cubic-bezier(.2,1.5,.4,1) both}
 .n4 .ru-ruta,.n5 .ru-ruta,.n6 .ru-ruta{flex-direction:column;justify-content:center;align-items:flex-start;gap:calc(.3*var(--u));padding:calc(1*var(--u)) calc(1.4*var(--u))}
 .n5 .ru-ruta b,.n6 .ru-ruta b{font-size:calc(3.9*var(--u));letter-spacing:-.01em;hyphens:auto}
+/* Från fyra lag sitter poängen inne i lagets egen ruta. Ovanför täcker den namnen, och i två rader ser den ut att höra till raden ovanför. */
+.n4 .ru-ruta i,.n5 .ru-ruta i,.n6 .ru-ruta i{right:calc(.6*var(--u));bottom:calc(.6*var(--u));padding:calc(.3*var(--u)) calc(1.2*var(--u)) calc(.1*var(--u));border-width:calc(.5*var(--u));font-size:calc(5.6*var(--u))}
 .n4 .ru-small.tal,.n5 .ru-small.tal,.n6 .ru-small.tal{width:calc(46*var(--u));height:calc(34*var(--u))}
 .n4 .ru-small.tal strong,.n5 .ru-small.tal strong,.n6 .ru-small.tal strong{font-size:calc(18*var(--u))}
 .n4 .ru-small.tal small,.n5 .ru-small.tal small,.n6 .ru-small.tal small{font-size:calc(5*var(--u))}
@@ -201,6 +204,31 @@ body[data-spel=rummet]{--serie:"Rummet Titel",Impact,sans-serif;--svart:#141019;
 .ru-fakta i{flex:none;font-style:normal;font-size:calc(7*var(--u));line-height:1}
 .ru .konfetti{z-index:6}
 
+/* Liggande är höjden knapp och bredden räcker. När alla provar ligger klockan till höger om frågan, och svaret är
+   lågt nog för att rymmas mellan frågan och lagens gissningar. */
+@media (orientation:landscape){
+  .s-try .ru-mitt{display:grid;grid-template-columns:minmax(0,1fr) auto;align-content:center;align-items:center;justify-items:center;gap:calc(2.4*var(--u)) calc(4*var(--u))}
+  .s-try .ru-rop{align-self:end}
+  .s-try .ru-bubbla{align-self:start}
+  .s-try .ring{grid-area:1/2/3/3}
+  .s-result .ru-mitt{padding-top:calc(.8*var(--u));padding-bottom:calc(.4*var(--u))}
+  .s-result .ru-small.tal,.s-result .ru-small.tal:nth-child(n){width:calc(43*var(--u));height:calc(25*var(--u))}
+  .s-result .ru-small.tal strong,.s-result .ru-small.tal:nth-child(n) strong{font-size:calc(14*var(--u))}
+  .s-result .ru-small.tal small,.s-result .ru-small.tal:nth-child(n) small{font-size:calc(4.6*var(--u))}
+  .s-result .ru-small.lagnamn{height:calc(34*var(--u))}
+  .s-result .ru-svar>div:last-child{gap:calc(1.6*var(--u))}
+  .s-result .ru-knapp{padding:calc(1*var(--u)) calc(4*var(--u)) calc(.7*var(--u));font-size:calc(6.6*var(--u))}
+  .ru-beratta{gap:0;padding:calc(.8*var(--u)) calc(3*var(--u)) calc(.9*var(--u))}
+  .ru-beratta em{font-size:calc(5*var(--u))}
+  .s-intro .ru-titel{margin-top:calc(2.4*var(--u));font-size:calc(14*var(--u));transform:rotate(-2deg)}
+  .n5.s-result .ru-svar>div:last-child,.n6.s-result .ru-svar>div:last-child{gap:calc(1*var(--u))}
+  .n5 .ru-beratta p,.n6 .ru-beratta p{font-size:calc(4.6*var(--u))}
+  .n5 .ru-beratta em,.n6 .ru-beratta em{font-size:calc(4.6*var(--u))}
+  .n5.s-result .ru-knapp,.n6.s-result .ru-knapp{padding-top:calc(.7*var(--u));padding-bottom:calc(.4*var(--u));font-size:calc(6*var(--u))}
+}
+.s-end .ru-titel{margin-top:calc(1.8*var(--u))} /* titeln lutar uppåt mot berättarens ruta */
+.langa.s-end .ru-titel{font-size:calc(12*var(--u));transform:rotate(-2deg)}
+
 @media (orientation:portrait){
   .ru-topp{flex-wrap:wrap}
   .ru-berattar{order:3;flex:0 1 auto;max-width:100%}
@@ -209,14 +237,15 @@ body[data-spel=rummet]{--serie:"Rummet Titel",Impact,sans-serif;--svart:#141019;
   .ru-topp .ru-bubbla{order:3;margin-right:0}
   .ru .ru-titel{font-size:calc(14*var(--u))}
   .s-end .ru-titel{font-size:calc(11.5*var(--u));overflow-wrap:anywhere}
+  .langa.s-end .ru-titel{font-size:calc(7.6*var(--u))}
   .ru-mitt{gap:calc(3.4*var(--u));padding:calc(2*var(--u)) calc(4*var(--u))}
   .ru-bubbla{gap:calc(2.4*var(--u));padding:calc(2*var(--u)) calc(3.4*var(--u));font-size:calc(7.8*var(--u))}
   .ru-gissa{gap:calc(2.4*var(--u))}
   .ru-gissa p{padding:calc(.8*var(--u)) calc(1.8*var(--u));font-size:calc(4.4*var(--u))}
   .ru-gissa .ru-lank{padding:calc(1.2*var(--u)) calc(1.5*var(--u));font-size:calc(4*var(--u))}
-  .ru .ru-gissa .ring{--ring:calc(16*var(--u))}
   .ru-antal{flex-wrap:wrap}
   .ru-antal .ru-knapp{flex-basis:auto;margin:calc(2*var(--u)) calc(16*var(--u)) 0}
+  .n4.s-try .ring,.n5.s-try .ring,.n6.s-try .ring{--ring:calc(28*var(--u))}
   .ru-small.stor b{font-size:calc(10.5*var(--u))}
   .ru-small.stor{width:calc(88*var(--u));height:calc(56*var(--u))}
   .ru-small.tal,.ru-small.tal:nth-child(n){width:calc(42*var(--u));height:calc(36*var(--u))}
@@ -233,8 +262,8 @@ body[data-spel=rummet]{--serie:"Rummet Titel",Impact,sans-serif;--svart:#141019;
   .ru-sida{display:flex;flex-basis:100%;align-items:center;justify-content:center}
   .morker .ru-rakna>.ru-hand{width:calc(46*var(--u))}
   .morker .ru-rakna strong{min-width:1.2em;font-size:calc(28*var(--u))}
-  .ru-knapp{padding:calc(1.4*var(--u)) calc(3.6*var(--u)) calc(1.1*var(--u));font-size:calc(7*var(--u))}
-  .ru-lank{padding:calc(1.3*var(--u)) calc(2*var(--u))}
+  .ru-knapp{padding:calc(1.4*var(--u)) calc(3.2*var(--u)) calc(1.1*var(--u));font-size:calc(6.8*var(--u))}
+  .ru-lank{padding:calc(1.3*var(--u)) calc(1.7*var(--u))}
   .ru-val.n4 button,.ru-val.n5 button,.ru-val.n6 button{flex:0 0 calc(50% - 1*var(--u));min-width:0;font-size:calc(5.4*var(--u))}
   .ru-tre b{font-size:calc(34*var(--u));margin-top:calc(-17*var(--u))}
   .ru-tre .sist{font-size:calc(22*var(--u));margin-top:calc(-11*var(--u))}
@@ -243,8 +272,6 @@ body[data-spel=rummet]{--serie:"Rummet Titel",Impact,sans-serif;--svart:#141019;
   .ru-lagen{flex-wrap:wrap}
   .n4 .ru-ruta,.n5 .ru-ruta,.n6 .ru-ruta{flex:1 1 30%}
   .n4 .ru-ruta{flex-basis:46%}
-  /* Två rader rutor: poängen sitter inne i lagets egen ruta, så att den inte ser ut att höra till raden ovanför. */
-  .n4 .ru-ruta i,.n5 .ru-ruta i,.n6 .ru-ruta i{right:calc(.6*var(--u));bottom:calc(.6*var(--u));padding:calc(.3*var(--u)) calc(1.2*var(--u)) calc(.1*var(--u));border-width:calc(.5*var(--u));font-size:calc(5.6*var(--u))}
   .ru-slut{grid-template-columns:minmax(0,1fr);gap:calc(4*var(--u))}
   .ru-slut .ru-fakta{order:-1;margin:0 calc(1.4*var(--u)) 0 0}
   .ru-fakta p:nth-of-type(n+3){display:none} /* pallen ska få plats under */
