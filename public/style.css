@@ -1047,7 +1047,7 @@ body.paus #game *,body.paus #app *{animation-play-state:paused!important}
   .ll-row .ll-st{grid-area:st}
   .ll-row .ll-line,.ll-end .ll-award{grid-area:line}
   .ll-crowd.ll-tur .ll-top:not(.ll-ans) .ll-now{flex:1 0 100%;order:3}
-  .ll-crowd.ll-tur .ll-bigline{--w:min(16vw,max(11vw,calc(80vw/var(--n) - 1.6vw)));row-gap:calc(2.4*var(--u))}
+  .ll-crowd.ll-tur .ll-bigline{--w:min(16vw,max(11vw,calc(80vw/var(--n) - 1.6vw)));--hh:calc(var(--w)*1.1);row-gap:calc(1.8*var(--u))}
   .ll-rows.many .ll-line{height:calc(5.6*var(--u))}
   .ll-photo{--ph:calc(34*var(--u))}
   .ll-tur .ll-photo{--ph:calc(48*var(--u))}

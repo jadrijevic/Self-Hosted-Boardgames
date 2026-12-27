@@ -118,7 +118,7 @@ function spadar(s, g) {
     const lead = g.bid?.team === t.id;
     const role = g.step === 'choose' && g.chooser === t.id ? 'väljer' : g.caller === t.id && g.step !== 'verdict' ? 'synar' : g.crowd && g.step === 'vote' && g.crowd.includes(t.id) ? (g.votes[t.id] ? 'har svarat' : 'funderar') : '';
     const plus = g.step === 'verdict' && g.points?.[t.id] ? `<i class="sy-plus" data-k="plus:${g.lot}:${g.made}">+${g.points[t.id]}</i>` : '';
-    return `<div class="sy-spade${lead && g.step !== 'choose' ? ' uppe' : ''}${role ? ' roll' : ''}" data-k="spade:${esc(t.id)}" style="--c:${esc(t.color)}"><b>${esc(t.name)}</b><span>${role || `${total(g, t.id)} poäng`}</span>${plus}</div>`;
+    return `<div class="sy-spade${lead && g.step !== 'choose' ? ' uppe' : ''}${role ? ' roll' : ''}" data-k="spade:${esc(t.id)}" style="--c:${esc(t.color)}"><b>${esc(t.name)}</b><span>${role || `${total(g, t.id)} ${plus ? 'p' : 'poäng'}`}${plus}</span></div>`;
   }).join('')}</div>`;
 }
 

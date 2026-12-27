@@ -67,6 +67,7 @@
 .fo-lagkort{--a:calc(7*var(--u));position:relative;display:grid;grid-template-columns:minmax(0,1fr);gap:calc(.4*var(--u));padding:calc(1.5*var(--u)) calc(2.2*var(--u)) calc(1.3*var(--u));border-radius:calc(2.4*var(--u));background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 calc(.4*var(--u)) var(--c);transition:background .4s}
 .fo-lagkort.med{background:var(--c)}
 .fo-lagkort b{font-size:calc(5*var(--u));font-weight:900;line-height:1.1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wifi:not(.lag5):not(.lag6) .fo-lagkort b.lang{font-size:calc(3.9*var(--u))}
 .fo-lagkort small{font-size:var(--min);font-weight:700;line-height:1.2;opacity:.92;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fo-lagkort .ansikten{order:3;margin-top:calc(.8*var(--u))}
 .fo-lagkort .ans{animation:fo-hopp .5s cubic-bezier(.3,1.6,.5,1) both}
@@ -137,6 +138,7 @@
   .fo-in{gap:calc(2.6*var(--u))}
   .fo-lagkort{--a:calc(6.4*var(--u));padding:calc(1*var(--u)) calc(1.6*var(--u))}
   .fo-lagkort b{font-size:calc(4.2*var(--u))}
+  .wifi:not(.lag5):not(.lag6) .fo-lagkort b.lang{font-size:calc(3.6*var(--u))}
   .fo-lagkort .ansikten{margin-top:calc(.3*var(--u))}
   .lag3 .fo-lagkort,.lag4 .fo-lagkort{--a:calc(4.2*var(--u));padding:calc(.5*var(--u)) calc(1.4*var(--u))}
   .lag3 .fo-lagkort b,.lag4 .fo-lagkort b{font-size:calc(3.6*var(--u))}

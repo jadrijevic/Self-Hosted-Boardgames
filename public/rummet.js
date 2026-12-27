@@ -2,7 +2,7 @@
 // Varje funktion tar hela läget och ger tillbaka HTML. Berättarens text står i rummet-repliker.js.
 import { esc } from './common.js';
 import { aloud, buzz, canSpeak, konfetti, onceAt, pall, ring } from './kit.js';
-import { endButton, mute, wide } from './vy.js';
+import { anyLong, endButton, mute, wide } from './vy.js';
 import { KINDS, caption, line } from './rummet-repliker.js';
 import * as L from './ljud.js';
 
@@ -107,7 +107,7 @@ export function stage(s, now) {
   const mid = { intro, card, guess, try: trying, countdown, count, who, result, end }[g.step](s, g, now);
   const head = g.step === 'intro' ? '' : g.step === 'end' ? '<span>Slut</span>' : `<span>Fråga ${g.round + 1} av ${g.rounds}</span>${g.last ? '<em>Dubbla poäng!</em>' : ''}`;
   const left = dark(g) ? '' : ['count', 'who', 'result'].includes(g.step) ? bubble(g, 'liten') : caption(g) ? `<p class="ru-berattar" data-k="b:${g.round}:${g.step}">${esc(caption(g))}</p>` : '';
-  return `<div class="ru s-${g.step} k-${g.kind ?? 'fri'}${dark(g) ? ' morker' : ''} n${s.teams.length}">
+  return `<div class="ru s-${g.step} k-${g.kind ?? 'fri'}${dark(g) ? ' morker' : ''} n${s.teams.length}${anyLong(s) ? ' langa' : ''}">
     <div class="ru-bakgrund" data-k="bg:${g.kind ?? g.step}" data-clip aria-hidden="true"><i class="ru-stralar"></i><i class="ru-prickar"></i></div>
     <div class="ru-topp" data-k="topp" data-solo>${left}${head}</div>
     <div class="ru-mitt" data-k="mitt:${g.step}:${g.round}" data-solo>${mid.main}</div>
@@ -117,8 +117,9 @@ export function stage(s, now) {
 // Lagens rutor längst ner: namnet, poängen och om laget har låst.
 const strip = (s, g) => `<div class="ru-lagen" data-k="lagen" data-solo>${s.teams.map((t) => {
   const x = g.guesses?.[t.id];
-  const text = g.step === 'guess' ? (x?.locked ? 'Låst!' : 'funderar …') : g.step === 'count' || (g.step === 'result' && upright() && counted(g) && s.teams.length > 3 && !g.points[t.id]) ? (x ? `gissade ${x.value}` : 'gissade inte') : `${total(g, t.id)} poäng`;
-  const plus = g.step === 'result' && g.points[t.id] ? `<i data-k="plus:${g.round}:${g.points[t.id]}">+${g.points[t.id]}</i>` : '';
+  const got = g.step === 'result' && g.points[t.id];
+  const text = g.step === 'guess' ? (x?.locked ? 'Låst!' : 'funderar …') : g.step === 'count' || (g.step === 'result' && upright() && counted(g) && s.teams.length > 3 && !g.points[t.id]) ? (x ? `gissade ${x.value}` : 'gissade inte') : `${total(g, t.id)} ${got && s.teams.length > 4 ? 'p' : 'poäng'}`;
+  const plus = got ? `<i data-k="plus:${g.round}:${g.points[t.id]}">+${g.points[t.id]}</i>` : '';
   return `<div class="ru-ruta${g.step === 'guess' && x?.locked ? ' last' : ''}" data-k="ruta:${esc(t.id)}" style="--c:${esc(t.color)}"><b>${esc(t.name)}</b><span>${text}</span>${plus}</div>`;
 }).join('')}</div>`;
 

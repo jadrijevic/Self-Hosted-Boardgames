@@ -2,7 +2,7 @@
 // Varje funktion tar hela läget och ger tillbaka HTML. Bilderna är i kludd-bilder.js och texterna i kludd-repliker.js.
 import { esc } from './common.js';
 import { buzz, konfetti, onceAt, paint, pall, ring } from './kit.js';
-import { col, endButton, mute, wide } from './vy.js';
+import { anyLong, col, endButton, mute, wide } from './vy.js';
 import { face, faceUrl, inTeam, medal, person, tint } from './ansikten.js';
 import { ASK, artist, artistFace, blotIcon, critic, describe, nameOf, piece, picture } from './kludd-bilder.js';
 import { EXAMPLE } from './kludd-exempel.js';
@@ -81,7 +81,7 @@ export function stage(s, now) {
   const g = s.kludd;
   const body = { intro, card, draw, blot, splat, guess, show, score, end }[g.step](s, g, now);
   const head = ['intro', 'end'].includes(g.step) ? '' : `<div class="kl-topp" data-k="topp" data-solo><span>Runda ${g.round + 1} av ${g.rounds}</span>${body.title ? `<h2 data-k="t:${g.step}:${g.link}:${g.show?.paper ?? ''}"${g.show && lag(s, g.show.team).length > 8 ? ' class="lang"' : ''}>${body.title}</h2>` : ''}${body.clock ?? ''}</div>`;
-  return `<div class="kl s-${g.step} n${s.teams.length}" style="--bred:${wide().toFixed(1)}">
+  return `<div class="kl s-${g.step} n${s.teams.length}${anyLong(s) ? ' langa' : ''}" style="--bred:${wide().toFixed(1)}">
     <div class="kl-block" data-k="block" aria-hidden="true"></div>${head}
     <div class="kl-mitt" data-k="mitt:${g.step}:${g.round}" data-solo>${body.main}</div>${body.foot ?? ''}</div>`;
 }

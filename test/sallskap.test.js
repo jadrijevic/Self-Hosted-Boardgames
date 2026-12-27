@@ -8,6 +8,7 @@ import { addDevice, apply, viewFor, tick, normalize, newRoom, atEnd, MAX_PEOPLE,
 import { GAMES } from '../server/games.js';
 import { createLog, evenings, liked, parse, summary } from '../server/log.js';
 import { startServer } from '../server/server.js';
+import { foaje } from '../public/foaje.js';
 import { slutfraga, slutrad } from '../public/slut.js';
 import { client, setup } from './helpers.js';
 
@@ -121,6 +122,15 @@ test('när ett spel är slut svarar varje mobil en gång på om de vill spela ig
   assert.equal(g.room.phase, 'lobby');
   assert.equal(g.room.devices['tok-rod'].team, 'rod', 'lagen sitter kvar');
   assert.deepEqual(viewFor(g.room, 'tok-rod', 'player').ratings.kludd, { starts: 2, ends: 2, yes: 1, maybe: 1, no: 0 });
+});
+
+test('foajén skriver Lag framför ett kort namn, och ett långt namn får stå ensamt så att det ryms', () => {
+  const g = setup(2);
+  g.admin({ t: 'renameTeam', team: g.room.teams[1].id, name: 'Mormors gänget' });
+  const names = () => [...foaje(viewFor(g.room, null, 'stage', new Set()), g.clock.now).matchAll(/fo-lagkort.*?<b[^>]*>(.*?)<\/b>/g)].map((m) => m[1]);
+  assert.deepEqual(names(), [`Lag ${g.room.teams[0].name}`, 'Mormors gänget']);
+  g.admin({ t: 'setTeamCount', count: 3 });
+  assert.deepEqual(names().slice(0, 2), [g.room.teams[0].name, 'Mormors gänget'], 'med tre lag är korten mindre, och då står bara namnen');
 });
 
 test('alla spel går att spela en gång till när de är slut', () => {
