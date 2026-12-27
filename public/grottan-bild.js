@@ -168,9 +168,10 @@ export const outside = (upright) => url(`natt:${upright}`, upright ? 96 : 160, u
   const rnd = seeded(upright ? 9 : 4);
   const ridge = (y, amp, n, c, edge) => `<path d="M-4,${h + 4}V${r1(y)}${Array.from({ length: n + 1 }, (_, i) => `L${r1((i / n) * (w + 8) - 4)},${r1(y - Math.sin((i / n) * Math.PI) * amp * (0.75 + rnd() * 0.5) + (i % 2 ? 0 : amp * 0.22))}`).join('')}V${h + 4}Z" fill="${c}" stroke="${edge}" stroke-opacity=".3" stroke-width=".5"/>`;
   const gx = w / 2; const gy = h * (upright ? 0.5 : 0.52);
+  const mx = w - 7.5; const my = 7; // månen i hörnet, där ingen rubrik når
   return `<defs><linearGradient id="h" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0B0B2A"/><stop offset=".55" stop-color="#2A1650"/><stop offset="1" stop-color="#7A2C55"/></linearGradient><radialGradient id="g"><stop offset="0" stop-color="#FFF0A8"/><stop offset=".3" stop-color="#FFB03B"/><stop offset=".7" stop-color="#D65A22"/><stop offset="1" stop-color="#7A2A34"/></radialGradient><radialGradient id="s"><stop offset="0" stop-color="#FFB03B" stop-opacity=".55"/><stop offset="1" stop-color="#FFB03B" stop-opacity="0"/></radialGradient></defs>
     <rect width="${w}" height="${h}" fill="url(#h)"/>${each(70, () => `<circle cx="${r1(rnd() * w)}" cy="${r1(rnd() * h * 0.5)}" r="${r1(0.15 + rnd() * 0.4)}" fill="#fff" opacity="${r1(0.35 + rnd() * 0.6)}"/>`)}
-    <circle cx="${w * 0.86}" cy="${h * 0.13}" r="6.5" fill="#FFF3D0"/><circle cx="${w * 0.86 - 2.6}" cy="${h * 0.13 - 1.6}" r="5.8" fill="#16103A"/>
+    <circle cx="${mx}" cy="${my}" r="4.8" fill="#FFF3D0"/><circle cx="${mx - 2}" cy="${my - 1.2}" r="4.3" fill="#110D30"/>
     ${ridge(h * 0.62, h * 0.4, 13, '#3A1D55', '#C79BFF')}${ridge(h * 0.7, h * 0.36, 11, '#2A123F', '#FFB25A')}
     <circle cx="${gx}" cy="${gy}" r="${upright ? 34 : 36}" fill="url(#s)"/>
     <path d="M${gx - 15},${gy + 15}L${gx - 17},${gy + 2}L${gx - 11},${gy - 9}L${gx - 3},${gy - 14}L${gx + 7},${gy - 12}L${gx + 14},${gy - 4}L${gx + 17},${gy + 7}L${gx + 15},${gy + 15}Z" fill="#12060F" stroke="#FFB25A" stroke-width=".8"/>

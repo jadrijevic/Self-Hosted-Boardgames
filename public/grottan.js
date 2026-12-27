@@ -61,10 +61,10 @@ export function stage(s, now) {
   const down = DOWN.includes(g.step);
   const id = CAVE_LIST[g.cave].id;
   const mid = { intro, enter, walk: find, choose: find, turn, bust, camp, end }[g.step](s, g, now);
-  const crowd = down && !up && g.inside.length + (g.left?.ids.length ?? 0) > 14; // två rader ansikten
-  return `<div class="gr s-${g.step} c-${down ? id : 'natt'} n${s.teams.length}${anyLong(s) ? ' langa' : ''}${crowd ? ' manga' : ''}">
+  const row = down ? rows(g, up) : {};
+  return `<div class="gr s-${g.step} c-${down ? id : 'natt'} n${s.teams.length}${anyLong(s) ? ' langa' : ''}${row.many || (up && s.teams.length > (row.ids?.length > 7 ? 2 : 4)) ? ' manga' : ''}${row.names ? ' namn' : ''}">
     ${down ? `${tunnel(g, id, up)}${g.step === 'enter' ? '' : `${hazards(g)}${camps(s, g)}`}` : `<div class="gr-natt" data-k="natt" data-clip aria-hidden="true"><img src="${outside(up)}" alt=""></div>`}
-    ${mid}${down ? crew(s, g, up) : ''}${scare(s, g)}</div>`;
+    ${mid}${down ? crew(s, g, row) : ''}${scare(s, g)}</div>`;
 }
 
 // Gången: tre lager som glider förbi när man kommer djupare. Det blir mörkare för var och en som går hem.
@@ -77,28 +77,33 @@ function tunnel(g, id, up) {
 }
 
 // De fem farorna. De som har vaknat lyser.
-const hazards = (g) => `<ol class="gr-faror" data-k="faror" data-solo>${Object.keys(HAZ).map((h) => `<li data-k="${h}" class="${g.awake.includes(h) ? 'vaken' : ''}"><i><img src="${creature(h)}" alt=""></i><b>${HAZ[h].name}</b></li>`).join('')}</ol>`;
+const hazards = (g) => `<ol class="gr-faror" data-k="faror" data-solo data-bred>${Object.keys(HAZ).map((h) => `<li data-k="${h}" class="${g.awake.includes(h) ? 'vaken' : ''}"><i><img src="${creature(h)}" alt=""></i><b>${HAZ[h].name}</b></li>`).join('')}</ol>`;
 
 // Lagens läger vid sidan: det som är hemma står på tältet, det som bärs där nere under det, och de som har gått hem syns.
 function camps(s, g) {
   return `<ol class="gr-lager" data-k="lager">${s.teams.map((t) => {
     const was = before(g, t.id);
     const home = g.crew.filter((e) => e.team === t.id && !e.in && !g.bust?.ids.includes(e.id) && !(g.step === 'turn' && g.left.ids.includes(e.id))).map((e) => e.id);
-    return `<li data-k="l:${esc(t.id)}" style="--c:${esc(t.color)}" data-solo><p class="gr-hemma">${CAMP}${amount(`t:${g.at}`, was.tent, g.tent[t.id])}</p><h3>${esc(t.name)}</h3>
-      <div class="gr-under"><p class="gr-bar">${BAG}${amount(`p:${g.at}`, was.pack, g.step === 'bust' ? 0 : g.pack[t.id])}</p><div class="gr-uppe" data-k="uppe">${small(s, g, home, s.teams.length > 2 ? 3 : 4)}</div></div></li>`;
+    return `<li data-k="l:${esc(t.id)}" style="--c:${esc(t.color)}" data-solo><p class="gr-hemma" data-bred>${CAMP}${amount(`t:${g.at}`, was.tent, g.tent[t.id])}</p><h3>${esc(t.name)}</h3>
+      <div class="gr-under"><p class="gr-bar">${BAG}${amount(`p:${g.at}`, was.pack, g.step === 'bust' ? 0 : g.pack[t.id])}</p><div class="gr-uppe" data-k="uppe">${small(s, g, home, { 2: upright() ? 4 : 5, 3: 3, 4: 3 }[s.teams.length] ?? (upright() ? 2 : 3))}</div></div></li>`;
   }).join('')}</ol>`;
 }
 
-// De som är kvar där nere. Var och en lyser med sin lampa.
-function crew(s, g, up) {
+// De som är kvar där nere, i en eller två rader. Namnen står under så länge de ryms.
+function rows(g, up) {
   const ids = g.step === 'bust' ? g.bust.ids : g.crew.filter((e) => e.in || (g.step === 'turn' && g.left.ids.includes(e.id))).map((e) => e.id);
-  const per = up ? 7 : 14;
-  const rows = Math.max(1, Math.ceil(ids.length / per));
-  const cols = Math.max(1, Math.ceil(ids.length / rows));
+  const many = ids.length > 14;
+  const per = up ? (many ? 9 : 7) : 14;
+  const deep = Math.max(1, Math.ceil(ids.length / per));
+  const cols = Math.max(1, Math.ceil(ids.length / deep));
   const width = (up ? 86 : 152) / cols;
-  const size = Math.min(rows > 1 ? (up ? 11 : 9.4) : 14.4, width - 2.4);
-  const names = rows === 1 && width >= (up ? 17 : 19);
-  return `<ol class="gr-folk${names ? ' namn' : ''}" data-k="folk" style="--s:${size.toFixed(1)};--b:${Math.min(width, up ? 30 : 32).toFixed(1)};--kol:${cols}">${ids.map((id) => {
+  const size = Math.min(deep > 1 ? (up ? 11 : 9.4) : 14.4, width - (up && many ? 1.2 : 2.4));
+  return { ids, many, cols, width, size, names: deep === 1 && width >= (up ? 17 : 19) };
+}
+// Var och en lyser med sin lampa.
+function crew(s, g, { ids, cols, width, size, names }) {
+  const up = upright();
+  return `<ol class="gr-folk${names ? ' namn' : ''}" data-k="folk" data-bred${['turn', 'bust'].includes(g.step) ? ' data-clip' : ''} style="--s:${size.toFixed(1)};--b:${Math.min(width, up ? 30 : 32).toFixed(1)};--kol:${cols}">${ids.map((id) => {
     const e = by(g, id);
     const going = g.step === 'turn' && g.left.ids.includes(id);
     return `<li data-k="k:${esc(id)}" class="${going ? 'hem' : ''}${e.done && g.step === 'choose' ? ' klar' : ''} ${e.asleep ? 'sover' : ''}" style="--at:${s.teams.findIndex((t) => t.id === e.team) % 2 ? 1 : -1}"><i class="gr-stral" aria-hidden="true"></i>${figure(s, e)}${names ? `<b>${esc(nameOf(s, e))}</b>` : ''}</li>`;
@@ -119,8 +124,8 @@ function find(s, g, now) {
   const c = g.path.at(-1);
   const t = tell(g, s);
   const left = g.statue && c.kind !== 'statue';
-  return `<section class="gr-mitt" data-k="fynd:${g.cave}:${g.path.length}"><div class="gr-fynd ${c.kind}" data-solo><img src="${picture(c)}" alt=""><h2>${esc(t.big)}</h2><p>${esc(t.small)}</p></div>
-    ${left ? `<p class="gr-kvar" data-solo><img src="${idol()}" alt=""><span>Går du hem<br>ensam är den din</span></p>` : ''}
+  return `<section class="gr-mitt${left ? ' med' : ''}" data-k="fynd:${g.cave}:${g.path.length}"><div class="gr-fynd ${c.kind}" data-solo><img src="${picture(c)}" alt=""><h2>${esc(t.big)}</h2><p>${esc(t.small)}</p></div>
+    ${left ? `<p class="gr-kvar" data-solo><img src="${idol()}" alt=""><span>Går du<br>hem ensam<br>är den din</span></p>` : ''}
     ${g.step === 'choose' ? `<div class="gr-fraga" data-solo>${ring(g.endsAt, total(g), now)}<p>Djupare<br>eller hem?</p><span class="gr-risk">${riskText(g)}</span></div>` : ''}</section>`;
 }
 
@@ -130,10 +135,10 @@ function turn(s, g) {
   return `<section class="gr-mitt ${kind}" data-k="val:${g.at}"><p class="gr-spand" data-k="spand">Vem går hem?</p><div class="gr-svar" data-solo>${g.left.gold ? `<img src="${idol()}" alt="">` : ''}<h2>${esc(t.big)}</h2>${t.small ? `<p>${esc(t.small)}</p>` : ''}</div></section>`;
 }
 
-const bust = (s, g) => { const t = tell(g, s); return `<div class="gr-odjur" data-k="odjur:${g.at}" data-clip aria-hidden="true"><img src="${creature(g.bust.hazard)}" alt="">${Array.from({ length: 9 }, (_, i) => `<i style="--x:${(i * 37 + 9) % 96}%;--d:${(i * 0.13).toFixed(2)}s;--z:${5 + (i * 5) % 7}"></i>`).join('')}</div><section class="gr-mitt ras" data-k="ras:${g.at}" data-solo><h2>${esc(t.big)}</h2><p>${esc(t.small)}</p></section>`; };
+const bust = (s, g) => { const t = tell(g, s); return `<div class="gr-odjur" data-k="odjur:${g.at}" data-clip data-over aria-hidden="true"><img src="${creature(g.bust.hazard)}" alt="">${Array.from({ length: 9 }, (_, i) => `<i style="--x:${(i * 37 + 9) % 96}%;--d:${(i * 0.13).toFixed(2)}s;--z:${5 + (i * 5) % 7}"></i>`).join('')}</div><section class="gr-mitt ras" data-k="ras:${g.at}" data-solo><h2>${esc(t.big)}</h2><p>${esc(t.small)}</p></section>`; };
 
 // Ett tält med det laget har burit hem, och under det lagets folk.
-const tent = (s, g, id, cls, under, extra = '') => `<li class="${cls}" data-k="talt:${esc(id)}" style="--c:${col(s, id)}"><p class="gr-hemma">${CAMP}<b>${g.tent[id]}</b>${extra}</p><h3>${esc(s.teams.find((t) => t.id === id)?.name)}</h3>${under}</li>`;
+const tent = (s, g, id, cls, under, extra = '') => `<li class="${cls}" data-k="talt:${esc(id)}" style="--c:${col(s, id)}"><p class="gr-hemma" data-bred>${CAMP}<b>${g.tent[id]}</b>${extra}</p><h3>${esc(s.teams.find((t) => t.id === id)?.name)}</h3>${under}</li>`;
 // Uppe vid tälten: vad var och en bar hem ur grottan, och det som de hemma såg. Nu syns det vem som ljög.
 const carried = (s, g, id, max) => { const all = g.crew.filter((e) => e.team === id).sort((a, b) => (b.haul ?? 0) - (a.haul ?? 0)); return `<div class="gr-bar-hem">${all.slice(0, max).map((e) => `<span class="${e.haul ? '' : 'noll'}" data-k="b:${esc(e.id)}">${visage(s, e)}<b>${e.haul ? `+${e.haul}` : 0}</b></span>`).join('')}</div>`; };
 const seen = (s, g, max) => g.crew.filter((e) => e.saw).slice(0, max).map((e) => `<li data-k="sag:${esc(e.id)}">${figure(s, e)}<p><b>${esc(nameOf(s, e))}</b><span>såg ${esc(cardName(e.saw))}</span></p><img src="${picture(e.saw)}" alt=""></li>`).join('');
@@ -152,8 +157,8 @@ function end(s, g) {
   const top = Math.max(1, g.standings[0]?.score ?? 1);
   const n = s.teams.length;
   return `${konfetti('slut', s.teams.map((t) => t.color).concat('#FFC52E', '#fff'), 60)}<section class="gr-slut" data-k="slut"><h1 data-solo>${esc(winners(g, s).text)}!</h1>
-    <ol class="gr-by" data-solo>${g.standings.map((r, i) => tent(s, g, r.team, `p${Math.min(3, r.place)}`, `<div class="gr-folket">${faces(s, r.team, { max: n > 3 ? 4 : 6 })}</div>`, `<img class="hog" src="${gems(Math.round((4 * r.score) / top))}" alt="" style="--d:${(0.4 + (n - 1 - i) * 0.35).toFixed(2)}s">`)).join('')}</ol>
-    <div class="gr-pris" data-solo>${star(s, g)}<ol>${prizes(s, g, upright() ? [3, 1, 1, 0, 0][n - 2] : n > 3 ? 3 : 4)}</ol></div></section>`;
+    <ol class="gr-by" data-solo>${g.standings.map((r, i) => tent(s, g, r.team, `p${Math.min(3, r.place)}`, `<div class="gr-folket">${faces(s, r.team, { max: n > 3 ? 4 : upright() ? 5 : 6 })}</div>`, `<img class="hog" src="${gems(Math.round((4 * r.score) / top))}" alt="" style="--d:${(0.4 + (n - 1 - i) * 0.35).toFixed(2)}s">`)).join('')}</ol>
+    <div class="gr-pris" data-solo>${star(s, g)}<ol>${prizes(s, g, upright() ? [2, 1, 1, 0, 0][n - 2] : 3)}</ol></div></section>`;
 }
 
 // Någon där hemma skräms: bilden far förbi, med ansiktet på den som gjorde det.
@@ -204,7 +209,7 @@ function choice(s, g, e, own) {
   if (g.step === 'walk') return own.filter((x) => x.in).length > 1 ? '' : `<p class="gm-bar">Du bär ${share(g, e, g.pack[e.team])}</p>`;
   const carry = share(g, e, g.pack[e.team]);
   const cls = (what) => `${what === 'deep' ? 'djupt' : 'hem'}${e.choice === what ? ' vald' : e.choice ? ' inte' : ''}`;
-  return `<section class="gm-val" data-k="val:${esc(e.id)}">${several(own) ? `<header>${figure(s, e)}<b>${esc(nameOf(s, e))}</b></header>` : ''}<div>
+  return `<section class="gm-val" data-bred data-k="val:${esc(e.id)}">${several(own) ? `<header>${figure(s, e)}<b>${esc(nameOf(s, e))}</b></header>` : ''}<div>
     <button class="${cls('deep')}" data-do="deep" data-who="${esc(e.id)}">${DEEP}<b>Djupare</b><em>efter mer</em>${withMe(s, g, e, 'deep')}</button>
     <button class="${cls('home')}" data-do="home" data-who="${esc(e.id)}">${HOME}<b>Hem</b><em>med ${carry}</em>${withMe(s, g, e, 'home')}</button></div></section>`;
 }
