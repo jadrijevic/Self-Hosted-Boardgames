@@ -66,6 +66,17 @@ export function skipGone(room, g, ready, now, least = 0) {
   return true;
 }
 
+// Det sista laget ska inte få hela rummet att vänta. När alla lag utom ett är klara har det högst LAST_MS kvar. Klockan
+// blir aldrig längre av det, och tiden tar aldrig slut före least. Ett lag utan mobil sköts av skipGone eller värden.
+export const LAST_MS = 15_000;
+export function hurryLast(room, g, ready, now, { ms = LAST_MS, least = 0 } = {}) {
+  const late = room.teams.filter((t) => !ready(t.id));
+  const ends = Math.max(now + ms, least);
+  if (late.length !== 1 || room.teams.length < 2 || !phones(room, late[0].id).length || g.endsAt == null || g.endsAt <= ends) return false;
+  g.endsAt = ends;
+  return true;
+}
+
 // Rösterna i ett lag, { mobil: { id, at } }: det som flest har valt, och vid lika det som valdes senast.
 export function elected(votes) {
   const sum = new Map();

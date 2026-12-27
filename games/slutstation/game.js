@@ -3,18 +3,19 @@
 // väskan ska drar i nödbromsen, och får en biljett med stationens poäng.
 // Då stannar tåget och de andra lagen blir kontrollanter: är biljetten giltig, eller är de tjuvåkare? Rätt stämpel ger
 // poäng. En falsk biljett som ingen avslöjar ger också poäng, så det lönar sig att se säker ut.
+// Laget som har biljett får tuta i ångvisslan: tåget gasar, och de andra får kortare tid på sig.
 // Mellan resorna kommer tullen: varje lag smugglar en sak i en av tre väskor, och nästa lag får öppna en.
 // Inget ger minus. Reglerna står i REGLER.md.
 
 import { ljus } from '../ljus.js';
-import { draw, elected, holder, phones, pick, ranking, remember, seatedIn, shuffle, skipGone } from '../kit.js';
+import { draw, elected, holder, hurryLast, phones, pick, ranking, remember, seatedIn, shuffle, skipGone } from '../kit.js';
 import { RESMAL } from './resmal.js';
 import { BARNMAL } from './barn.js';
 import { PROGRAM } from './program.js';
 import { BAGS, JUNK, label, thingName } from './vaska.js';
-import { POINTS, STATIONS, choose, crossedAt, destination, drawable, makeTrip, nameOf, spot } from './ledtradar.js';
+import { POINTS, STATIONS, choose, crossedAt, destination, drawable, makeTrip, nameOf, sixAt, spot, ticketTo } from './ledtradar.js';
 import { QUIZ_MS, drawnQuestion, judge, readAnswer, writtenQuestion } from './plats.js';
-import { HIDE_MS, SEARCH_MS, STARE_MS, closeBags, contents, outcome, pack } from './tull.js';
+import { HIDE_MS, LAST_HIDE_MS, SEARCH_MS, STARE_MS, closeBags, contents, outcome, pack } from './tull.js';
 import * as R from './rakna.js';
 import { PLACE } from '../../public/slutstation-platser.js';
 import { BRAKES, CALLS, EARLY_COUNT, speechLine } from '../../public/slutstation-repliker.js';
@@ -35,7 +36,8 @@ export const JOURNEYS = [2, 4, 6];
 export const LAGEN = ['blandat', 'vuxen', 'barn']; // blandat: varannan resa bestämmer barnen, varannan är alla med
 export const STATION_MS = { barn: 20_000, vuxen: 25_000, written: 30_000 }; // written: de skrivna ledtrådarna i kvällens program är längre
 export const INTRO_MS = 30_000;
-export const ANSWER_MS = 20_000; // så länge har ett lag på sig att välja resmål efter nödbromsen. Tåget står stilla.
+export const ANSWER_MS = 20_000; // så länge har ett lag på sig att välja en av sex biljetter efter nödbromsen. Tåget står stilla.
+export const SPELL_MS = 30_000; // och så länge när orten ska letas fram bokstav för bokstav
 export const CONTROL_MS = 10_000; // och så länge har de andra minst på sig att stämpla biljetten
 export const ASK_MS = 6000; // och så länge efter att laget har valt, så att alla hinner fråga om de är säkra. Alltid, också när de andra redan har stämplat
 export const BRAKE_MS = 3000; // så länge står tåget minst, så att alla hinner se vem som drog
@@ -44,6 +46,7 @@ export const RESUME_MS = 2000; // så länge rullar tåget minst efter ett stopp
 export const RUSH_MS = 3000; // när alla lag har biljett går tåget fram direkt
 export const READ_MS = 8000; // så länge visas en ledtråd minst, även när alla lag vill ha nästa
 export const HURRY_MS = 1500; // så lång tid tar det sista stycket när tåget gasar
+export const TOOT_MS = 4000; // så mycket längre än READ_MS räcker en station alltid när ett lag tutar, och så lång tid är minst kvar
 export const ARRIVE_AFTER = 7000; // så länge står ankomsten kvar när allt har visats, om ingen trycker
 export const ANSWERS_MS = 12_000; // så länge visas svaren på en fråga på plats
 export const ANSWERS_NEXT_MS = 9000; // och när en fråga till väntar
@@ -159,13 +162,15 @@ export function lokAt(g) {
 function depart(room, now, rng) {
   const g = room.slutstation;
   const { kind, id, resa } = destination(g, rng);
-  g.trip = makeTrip(kind, id, resa, now, rng);
+  g.trip = makeTrip(kind, id, resa, now, rng, g.results.map((r) => r.id));
   g.before = { ...g.scores };
   g.station = 0;
   g.departedAt = now; // när tåget gick: landskapet utanför fönstret räknas därifrån
   g.tickets = {};
   g.stamps = {};
   g.hurry = {};
+  g.tooted = {};
+  g.run = { x: 0, at: now };
   g.stop = null;
   g.stopped = 0;
   g.resumed = null;
@@ -176,6 +181,19 @@ function depart(room, now, rng) {
 }
 
 const open = (g) => Object.keys(g.scores).filter((id) => !g.tickets[id]); // lag som inte har någon biljett än
+const answerMs = (g) => (g.trip.kind === 'barn' || sixAt(g.trip, g.station) ? ANSWER_MS : SPELL_MS);
+// Hur länge tåget har rullat vid stationen. Stoppen räknas inte. En kväll från en äldre version saknar run.
+const elapsed = (g, now) => (g.resumed?.station === g.station ? g.resumed.early + now - g.resumed.at : now - g.since);
+// Var på sträckan till nästa station tåget är, 0 till 1. Klockan går att korta, och då gasar det från platsen där det är.
+const along = (g, now) => {
+  const run = g.run ?? { x: 0, at: now };
+  return Math.min(1, run.x + ((1 - run.x) * (now - run.at)) / Math.max(1, g.endsAt - run.at));
+};
+function speedUp(g, now, ms) {
+  if (g.endsAt <= now + ms) return;
+  g.run = { x: along(g, now), at: now };
+  g.endsAt = now + ms;
+}
 const waiting = (g) => Object.keys(g.tickets).filter((id) => !g.tickets[id].done); // lag som väljer just nu
 
 // Konduktörens ord om bromsen: helst om något som laget har gjort, annars ett som inte har hörts på länge.
@@ -207,8 +225,9 @@ function brake(room, team, now, rng, { auto = false, re = false } = {}) {
     g.rebooked[team] = true;
     for (const [by, s] of Object.entries(g.stamps)) if (s.on === team) delete g.stamps[by];
   }
-  if (!g.stop) g.stop = { at: now, left: Math.max(0, (g.endsAt ?? now) - now), until: now + ANSWER_MS, final: auto, line };
-  else Object.assign(g.stop, { until: Math.max(g.stop.until, now + ANSWER_MS), ...(line ? { line } : {}) });
+  const until = now + answerMs(g);
+  if (!g.stop) g.stop = { at: now, left: Math.max(0, (g.endsAt ?? now) - now), early: elapsed(g, now), x: along(g, now), until, final: auto, line };
+  else Object.assign(g.stop, { until: Math.max(g.stop.until, until), ...(line ? { line } : {}) });
   g.endsAt = g.stop.until;
 }
 
@@ -240,7 +259,8 @@ function endStop(room, now) {
   g.stopped += Math.max(0, now - stop.at);
   g.stop = null;
   // Var i stationen tåget stod, så att konduktören vet om ledtråden hann läsas klart före bromsen.
-  g.resumed = { station: g.station, n: g.stopped, early: Math.max(0, stationMs(g) - stop.left), at: now };
+  g.resumed = { station: g.station, n: g.stopped, early: stop.early ?? Math.max(0, stationMs(g) - stop.left), at: now };
+  g.run = { x: stop.x ?? 0, at: now };
   if (!open(g).length) {
     if (stop.final) return arrive(room, now);
     g.rush = true;
@@ -262,6 +282,8 @@ function advance(room, now, rng) {
   }
   g.station += 1;
   g.hurry = {};
+  g.tooted = {};
+  g.run = { x: 0, at: now };
   g.since = now;
   g.endsAt = now + stationMs(g);
 }
@@ -447,7 +469,10 @@ export function apply(room, ctx, msg, now = Date.now(), rng = Math.random) {
       if (typeof msg.id !== 'string') return 'okänt resmål';
       if (msg.id === '') delete ticket.votes[from]; // mobilen ångrar sig
       else {
-        if (g.trip.kind === 'vuxen') {
+        const six = sixAt(g.trip, ticket.station);
+        if (six) {
+          if (!six.includes(msg.id)) return 'okänd biljett';
+        } else if (g.trip.kind === 'vuxen') {
           if (!Object.hasOwn(PLACE, msg.id)) return 'okänd ort';
         } else {
           if (!g.trip.tickets.includes(msg.id)) return 'okänd biljett';
@@ -474,6 +499,7 @@ export function apply(room, ctx, msg, now = Date.now(), rng = Math.random) {
       if (!g.answers[team]) return 'svara först';
       g.done[team] = true;
       if (Object.keys(g.scores).every((id) => g.done[id])) g.endsAt = Math.min(g.endsAt, now + RUSH_MS);
+      hurryLast(room, g, (id) => g.done[id], now);
       return null;
     }
     // Kontrollanterna: är biljetten giltig? Stämpeln går att ändra så länge tåget står.
@@ -495,9 +521,21 @@ export function apply(room, ctx, msg, now = Date.now(), rng = Math.random) {
       if (ticket) return 'ni har redan en biljett';
       g.hurry[team] = true;
       if (open(g).every((id) => g.hurry[id] || !phones(room, id).length)) {
-        const done = stationMs(g) - (g.endsAt - now);
-        g.endsAt = Math.min(g.endsAt, now + Math.max(HURRY_MS, READ_MS - done));
+        speedUp(g, now, Math.max(HURRY_MS, READ_MS - elapsed(g, now)));
       }
+      return null;
+    }
+    // Ångvisslan: laget som har biljett tutar, en gång per station. Den första tutningen halverar det som är kvar av
+    // stationen, men de andra hinner alltid läsa ledtråden och bromsa. Tutningarna efter den hörs bara.
+    case 'toot': {
+      if (g.step !== 'ride' || g.stop || g.rush) return 'det går inte nu';
+      if (!team) return 'bara ett lag kan tuta';
+      if (!ticket) return 'ni får tuta när ni har en biljett';
+      g.tooted ??= {}; // en resa som började i en äldre version
+      if (g.tooted[team]) return 'ni har redan tutat vid den här stationen';
+      if (!Object.keys(g.tooted).length) speedUp(g, now, Math.max(TOOT_MS, (g.endsAt - now) / 2, READ_MS + TOOT_MS - elapsed(g, now)));
+      g.tooted[team] = now;
+      g.tally[team].toots = (g.tally[team].toots ?? 0) + 1;
       return null;
     }
     // Tullen: laget gömmer sin sak, och öppnar sedan en av de andras väskor.
@@ -507,6 +545,7 @@ export function apply(room, ctx, msg, now = Date.now(), rng = Math.random) {
       if (!isBag(msg.bag)) return 'okänd väska';
       Object.assign(g.bags[team], { hid: msg.bag, who: from });
       if (Object.values(g.bags).every((b) => b.hid)) g.endsAt = Math.min(g.endsAt, now + 1500);
+      hurryLast(room, g, (id) => g.bags[id].hid, now, { ms: LAST_HIDE_MS });
       return null;
     }
     case 'open': {
@@ -515,6 +554,7 @@ export function apply(room, ctx, msg, now = Date.now(), rng = Math.random) {
       if (!isBag(msg.bag)) return 'okänd väska';
       Object.values(g.bags).find((b) => b.by === team).opened = msg.bag;
       if (Object.values(g.bags).every((b) => b.opened)) g.endsAt = Math.min(g.endsAt, Math.max(now + 2000, g.since + STARE_MS));
+      hurryLast(room, g, (id) => Object.values(g.bags).find((b) => b.by === id)?.opened, now, { least: g.since + STARE_MS });
       return null;
     }
     // Frågan på plats. Svaret går att ändra tills laget är klart, och alla i laget ser det.
@@ -574,6 +614,7 @@ export function awards(room) {
     { pic: 'tullhund', title: 'Tullens bästa nosar', score: (id) => n(id, 'seized'), text: (id) => `${n(id, 'seized')} beslag` },
     { pic: 'kompass', title: 'Hittar alltid hem', score: (id) => n(id, 'nearest'), text: (id) => `Närmast på kartan ${times(n(id, 'nearest'))}` },
     { pic: 'medalj', title: 'Flest rätta biljetter', score: (id) => right(id).length, text: (id) => `${right(id).length} rätt` },
+    { pic: 'lok', title: 'Tutade mest', score: (id) => n(id, 'toots'), text: (id) => (n(id, 'toots') > 1 ? times(n(id, 'toots')) : 'En gång, men den hördes') },
   ];
   const out = {};
   for (const a of LIST) {
@@ -635,9 +676,10 @@ export function view(room, ctx) {
       departed: g.departedAt,
       rush: g.rush,
       hurry: Object.keys(g.hurry),
+      tooted: { ...g.tooted }, // lagen som har tutat vid den här stationen, och när
+      run: g.run ?? null, // var på sträckan tåget var när farten ändrades senast
       // Tåget rullar igen efter ett stopp vid den här stationen: konduktören läser inte om hela ledtråden i onödan.
       resumed: !g.stop && g.resumed?.station === g.station ? g.resumed : null,
-      answerMs: ANSWER_MS,
       trip: {
         kind: t.kind,
         sky: t.sky,
@@ -646,6 +688,7 @@ export function view(room, ctx) {
         clues: t.clues.slice(0, g.station + 1).map((c) => ({ kind: c.kind, text: c.text })),
         circle: t.kind === 'vuxen' && g.station >= 3 ? t.circle : null,
         ring: t.kind === 'vuxen' && g.station >= 4 ? t.ring : null,
+        six: sixAt(t, g.station)?.map(ticketTo) ?? null, // de sex biljetterna i allas resa, från den fjärde stationen
         tickets: t.kind === 'barn' ? t.tickets.map((id) => { const b = BARNMAL.find((x) => x.id === id); return { id, name: b.name, pic: b.pic, bg: b.bg, crossed: crossed.has(id) }; }) : null,
       },
     });
@@ -656,7 +699,7 @@ export function view(room, ctx) {
       for (const [dev, v] of Object.entries(k.votes)) (votes[v.id] ??= []).push(who(dev));
       return { ...seen(id), id: k.id, name: k.id ? nameOf(t.kind, k.id) : null, votes: Object.entries(votes).map(([to, by]) => ({ id: to, name: nameOf(t.kind, to), by })) };
     };
-    if (out.mine) Object.assign(out.mine, { ticket: secret(own), stamp: g.stamps[own] ?? null, stampable: stampable(g, own), hurry: Boolean(g.hurry[own]) });
+    if (out.mine) Object.assign(out.mine, { ticket: secret(own), stamp: g.stamps[own] ?? null, stampable: stampable(g, own), hurry: Boolean(g.hurry[own]), tooted: Boolean(g.tooted?.[own]) });
     if (ctx.isAdmin) out.host = { tickets: each(secret), stamps: g.stamps };
   }
   if (g.step === 'arrive') {
@@ -726,7 +769,7 @@ function bestTicket(room) {
 //   say: konduktören läser upp samma sak som plattan skulle säga, utom när musik eller melodi spelas
 //   lights: hur lamporna ska lysa. Under resan är det ljuset utanför tåget: dag, skymning eller natt
 //   cue: tunneln före varje station, mörkret innan skylten slår om, och tullens lampa
-//   flash: lagets färg när det drar i spaken
+//   flash: lagets färg när det drar i spaken eller tutar
 export function effect(room) {
   const g = room.slutstation;
   if (!g) return null;
@@ -743,8 +786,10 @@ export function effect(room) {
   if (lights) {
     out.lights = lights;
     const key = (k) => `${g.id}:${g.journey}:${k}`;
-    const [team] = Object.entries(g.tickets).filter(([, k]) => k.at).sort((a, b) => b[1].at - a[1].at).map(([id]) => id);
-    if (team && g.step === 'ride') out.flash = { key: key(`${team}:${g.tickets[team].station}`), color: room.teams.find((x) => x.id === team)?.color ?? '#FFFFFF' };
+    // Den senaste som bromsade eller tutade.
+    const seen = [...Object.entries(g.tickets).filter(([, k]) => k.at).map(([id, k]) => ({ id, at: k.at, what: k.station })), ...Object.entries(g.tooted ?? {}).map(([id, at]) => ({ id, at, what: `tut${g.station}` }))];
+    const [latest] = seen.sort((a, b) => b.at - a.at);
+    if (latest && g.step === 'ride') out.flash = { key: key(`${latest.id}:${latest.what}`), color: room.teams.find((x) => x.id === latest.id)?.color ?? '#FFFFFF' };
     if (g.step === 'ride' && g.station > 0) out.cue = { key: key(g.station), name: 'tunnel' };
     if (g.step === 'arrive') out.cue = { key: key('framme'), name: 'framme' };
     if (g.step === 'bags') out.cue = { key: key('tull'), name: Object.values(g.bags).some((b) => b.found) ? 'beslag' : 'undan' };
@@ -787,15 +832,16 @@ export function picture(room) {
 }
 
 // ---- händelseloggen ----
-// En rad per station, broms, stämpel och steg.
+// En rad per station, broms, stämpel, tutning och steg.
 export const logKey = (room) => {
   const g = room.slutstation;
-  return g ? [g.journey, g.step, g.station, Object.keys(g.tickets).length, Object.keys(g.rebooked).length, Object.keys(g.stamps).length, g.q?.n ?? 0].join('|') : '';
+  return g ? [g.journey, g.step, g.station, Object.keys(g.tickets).length, Object.keys(g.rebooked).length, Object.keys(g.stamps).length, Object.keys(g.tooted ?? {}).length, g.q?.n ?? 0].join('|') : '';
 };
 export function logEntry(v) {
   return {
     journey: v.journey, kind: v.kind, step: v.step, station: v.station,
     braked: v.tickets ? Object.fromEntries(Object.entries(v.tickets).filter(([, k]) => k).map(([id, k]) => [id, k.station])) : undefined,
+    tooted: v.tooted && Object.keys(v.tooted).length ? Object.keys(v.tooted) : undefined,
     thing: v.trip?.things.at(-1)?.id, clue: v.trip?.clues.at(-1)?.text,
     arrived: v.arrived ? { name: v.arrived.name, guesses: v.arrived.guesses, stamps: v.arrived.stamps } : undefined,
     bags: v.step === 'bags' ? v.bags : undefined,

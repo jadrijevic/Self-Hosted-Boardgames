@@ -3,7 +3,7 @@
 import { BARNMAL } from '../../games/slutstation/barn.js';
 import { RESMAL } from '../../games/slutstation/resmal.js';
 import { VASKA } from '../../games/slutstation/vaska.js';
-import { adultLadder, drawable } from '../../games/slutstation/ledtradar.js';
+import { adultLadder, drawable, sixAt } from '../../games/slutstation/ledtradar.js';
 import { drawnQuestion } from '../../games/slutstation/plats.js';
 import { rows } from '../../public/slutstation-delar.js';
 import { addDevice } from '../../server/room.js';
@@ -25,6 +25,9 @@ const longWhy = Object.values(VASKA).flat().map((x) => x.why).sort((a, b) => row
 // Barnens resmål med de längsta orden: de ska få plats på var sin biljett.
 const word = (b) => Math.max(...b.name.split(/[ -]/).map((w) => w.length));
 const LONG_TICKETS = [...BARNMAL].sort((a, b) => word(b) - word(a)).slice(0, 6).map((b) => b.id);
+// Orterna med de längsta namnen, för de sex biljetterna i allas resa.
+const LONG_SIX = ['sankt-petersburg', 'helsingfors', 'san-francisco', 'mexico-city', 'kopenhamn'];
+const longSix = (id, but) => [...LONG_SIX.filter((x) => x !== id && x !== but), 'barcelona', 'buenos-aires'].slice(0, 5).toSpliced(3, 0, id);
 // Sakerna med de längsta namnen.
 const LONG_THINGS = ['forstoringsglas', 'frihetsgudinnan', 'solglasogon', 'bergodalbana', 'spelkontroll'];
 
@@ -33,13 +36,14 @@ const tyst = (g, on) => { const last = g.room.teams.at(-1).id; g.room.online = o
 
 // Laget har fyra mobiler som vill olika: två på samma biljett längst till höger, och en på en annan. Ansiktena och
 // namnen står vid förslagen. Mobilerna går sedan sin väg igen.
-function roster(g, team, kind, look) {
+function roster(g, team, look) {
   const { room } = g; const { trip } = room.slutstation;
   const more = [2, 3, 4].map((k) => `${team}${k}`);
   for (const who of more) { addDevice(room, `tok-${who}`, `dev-${who}`); g.as(who, { t: 'choose', role: 'team', team }); }
   const own = room.people.filter((p) => p.team === team); const was = own.map((p) => p.dev);
   [team, ...more].forEach((who, i) => { own[i].dev = room.devices[`tok-${who}`].id; });
-  const [a, b] = kind === 'barn' ? [trip.tickets[2], trip.tickets[4]] : ['sankt-petersburg', 'rom'];
+  const list = trip.tickets ?? sixAt(trip, room.slutstation.station);
+  const [a, b] = list ? [list[2], list[4]] : ['sankt-petersburg', 'rom'];
   for (const [who, id] of [[more[0], a], [more[1], a], [more[2], b]]) g.as(who, { t: 'pick', id });
   look();
   for (const who of more) { g.as(who, { t: 'pick', id: '' }); delete room.devices[`tok-${who}`]; }
@@ -84,7 +88,7 @@ export function slutstation({ setup, snap, longNames }) {
       if (n === 6) for (const id of ids.slice(1, 4)) g.as(id, { t: 'brake' });
       g.as(ids[0], { t: 'pick', id: wrong });
       look(`${kind}-valjer`, 2600);
-      if (n === 2) roster(g, ids[0], kind, () => look(`${kind}-roster`));
+      if (n === 2) roster(g, ids[0], () => look(`${kind}-roster`));
       for (const id of n === 6 ? ids.slice(0, 4) : ids.slice(0, 1)) { g.as(id, { t: 'pick', id: id === ids[2] ? s.trip.id : wrong }); g.as(id, { t: 'done' }); }
       look(`${kind}-kontroll`, 1200);
       g.as(ids.at(-1), { t: 'stamp', on: ids[0], ok: k === 0 });
@@ -102,7 +106,24 @@ export function slutstation({ setup, snap, longNames }) {
         s.trip.sky = sky;
         tyst(g, false);
       }
-      if (n !== 6) {
+      // Mot slutet av allas resa ligger det sex biljetter framme. Laget som redan har sin tutar, och det andra väljer.
+      // Med två lag är orten som det första laget har på sin biljett inte med bland dem.
+      if (kind === 'vuxen') s.trip.six = longSix(s.trip.id, n === 2 ? wrong : null);
+      if (n === 2 && kind === 'vuxen') {
+        g.admin({ t: 'next' });
+        look('vuxen-station4', 6000);
+        g.as(ids[0], { t: 'toot' });
+        look('vuxen-tutar', 700);
+        g.clock.add(3000);
+        g.as(ids[1], { t: 'brake' });
+        look('vuxen-sex-broms', 900);
+        roster(g, ids[1], () => look('vuxen-sex-roster', 2000));
+        g.as(ids[1], { t: 'pick', id: s.trip.id });
+        g.as(ids[1], { t: 'done' });
+        look('vuxen-sex-kontroll', 1200);
+        g.as(ids[0], { t: 'stamp', on: ids[1], ok: true });
+        while (s.step === 'ride') g.admin({ t: 'next' });
+      } else if (n !== 6) {
         g.as(ids[1], { t: 'brake' });
         g.as(ids[1], { t: 'pick', id: s.trip.id });
         g.as(ids[1], { t: 'done' });

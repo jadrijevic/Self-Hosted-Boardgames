@@ -5,7 +5,7 @@ import { pick, shuffle } from '../kit.js';
 import { RESMAL } from './resmal.js';
 import { BARNMAL, EGENSKAPER } from './barn.js';
 import { PROGRAM } from './program.js';
-import { VASKA } from './vaska.js';
+import { FLAGS, VASKA, isFlag } from './vaska.js';
 import { PLACE } from '../../public/slutstation-platser.js';
 import * as R from './rakna.js';
 
@@ -95,6 +95,23 @@ function onMap(place, km, rng) {
   };
 }
 
+// Från den fjärde stationen ligger det sex biljetter framme också i allas resa, så att den som inte kan stava är med:
+// resmålet, de två orterna som ligger närmast det, och tre andra. Det som redan har besökts i kväll är inte med.
+export const SIX_STATION = 3;
+export function sixTickets(id, visited, rng) {
+  const pool = drawable(RESMAL).map((d) => d.id).filter((x) => x !== id && !visited.includes(x));
+  const km = (x) => R.distanceKm(PLACE[x], PLACE[id]);
+  const near = [...pool].sort((a, b) => km(a) - km(b)).slice(0, 2);
+  const others = shuffle(pool.filter((x) => !near.includes(x)), rng).slice(0, 3);
+  return shuffle([id, ...near, ...others], rng);
+}
+export const sixAt = (trip, station) => (trip?.six && station >= SIX_STATION ? trip.six : null);
+// En biljett som den visas: orten, landet och flaggan. Har orten en egen flagga i väskan är det den som gäller.
+export const ticketTo = (id) => {
+  const { name, land } = PLACE[id];
+  return { id, name, land, flag: VASKA[id]?.find((x) => isFlag(x.id))?.id ?? (FLAGS[land] ? `flagga-${FLAGS[land]}` : null) };
+};
+
 // Stegen för en resa i kvällens program: skrivna ledtrådar för 10, 8, 6 och 4 poäng, var och en med en förklaring
 // som visas vid ankomsten. Ledtråden för 2 poäng är avståndet från Säffle, som vanligt.
 export function programLadder(d, resa, rng) {
@@ -151,8 +168,8 @@ export function kidsLadder(target, rng) {
 }
 
 // Hela resan: ledtrådarna, sakerna i väskan, himlen som den är på resmålet just nu, och landskapet där.
-// resa är raden i kvällens program, när det är den som gäller.
-export function makeTrip(kind, id, resa, now, rng) {
+// resa är raden i kvällens program, när det är den som gäller. visited är resmålen som redan har varit med i kväll.
+export function makeTrip(kind, id, resa, now, rng, visited = []) {
   const d = (kind === 'vuxen' ? RESMAL : BARNMAL).find((x) => x.id === id);
   const place = kind === 'vuxen' ? PLACE[id] : d;
   const ladder = kind === 'barn' ? kidsLadder(d, rng) : resa?.steg ? programLadder(d, resa, rng) : adultLadder(d, now, rng);
@@ -160,6 +177,7 @@ export function makeTrip(kind, id, resa, now, rng) {
   if (kind === 'barn' && resa?.efter) trip.why = [{ p: null, text: resa.efter }];
   // Fotots adress får en ny nyckel varje resa, så att mobilerna inte visar förra resans bild ur sitt minne.
   trip.photo = Math.floor(rng() * 1e9).toString(36);
+  if (kind === 'vuxen') trip.six = sixTickets(id, visited, rng);
   return trip;
 }
 

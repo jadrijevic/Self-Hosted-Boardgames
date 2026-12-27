@@ -50,6 +50,15 @@ export const SAKER = {
   spagetti: 'en tallrik spagetti', ost: 'en ostbit', ko: 'en ko', bat: 'en båt', croissant: 'en croissant',
 };
 export const isFlag = (id) => id.startsWith('flagga-');
+// Flaggan för varje land som ett resmål kan ligga i, till biljetterna i allas resa (ledtradar.js).
+export const FLAGS = {
+  Sverige: 'se', Norge: 'no', Danmark: 'dk', Island: 'is', Finland: 'fi', Estland: 'ee', Ryssland: 'ru', Polen: 'pl',
+  Tyskland: 'de', Nederländerna: 'nl', Storbritannien: 'gb', Irland: 'ie', Frankrike: 'fr', Spanien: 'es', Portugal: 'pt',
+  Italien: 'it', Österrike: 'at', Tjeckien: 'cz', Ungern: 'hu', Kroatien: 'hr', Grekland: 'gr', Turkiet: 'tr', Israel: 'il',
+  Egypten: 'eg', Marocko: 'ma', Sydafrika: 'za', 'Förenade Arabemiraten': 'ae', Indien: 'in', Thailand: 'th', Vietnam: 'vn',
+  Singapore: 'sg', Kina: 'cn', Sydkorea: 'kr', Japan: 'jp', Australien: 'au', 'Nya Zeeland': 'nz', USA: 'us', 'USA (Hawaii)': 'us',
+  Kanada: 'ca', Mexiko: 'mx', Kuba: 'cu', Brasilien: 'br', Argentina: 'ar',
+};
 export const thingName = (id) => (isFlag(id) ? 'en flagga' : SAKER[id]);
 // Namnet utan artikel, till lappen under saken: Ficklampa, Skidor. Fem lappar ska få plats i rad, så långa namn kortas.
 const SHORT = { forstoringsglas: 'Lupp', bergodalbana: 'Berg & dal', frihetsgudinnan: 'Staty', hockey: 'Hockeyklubba', pasar: 'Påsar' };

@@ -242,6 +242,15 @@ export function playMelody(notes, tempo, at = 0) {
   }
 }
 
+// Ett lag tutar i ångvisslan. Lagen har var sin tonhöjd, i den ordning de står, så att det hörs vilka det är.
+const PITCH = [1, 0.8, 1.26, 0.67, 1.5, 0.9];
+export function horn(at = 0, team = 0) {
+  if (!running()) return;
+  const pitch = PITCH[team] ?? 1;
+  for (const [f, gain] of [[466, 0.09], [587, 0.08], [698, 0.07], [932, 0.03]]) tone(f * pitch * 0.94, at, 1.35, { type: 'sawtooth', gain, attack: 0.05, hold: 0.8, to: [[f * pitch, 0.14], [f * pitch, 1.0], [f * pitch * 0.92, 1.35]], filter: { freq: 2600 } });
+  hiss(at, 1.5, { gain: 0.09, type: 'bandpass', freq: 3000 * pitch, q: 0.9, attack: 0.04 });
+}
+
 // Tågens tut i ställningen.
 export function toot(at = 0) {
   if (!running()) return;

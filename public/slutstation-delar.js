@@ -46,10 +46,12 @@ export function stationDone(g) {
   const left = g.stop ? g.stop.left : g.endsAt ? g.endsAt - g.now : 0;
   return Math.min(g.stationMs, Math.max(0, g.stationMs - left));
 }
-// Hur länge tåget har rullat vid stationen. När lagen vill ha nästa ledtråd kortas stationen, och då gasar tåget.
-function rolled(g) {
-  if (g.stop) return stationDone(g);
-  return g.resumed ? g.resumed.early + (g.now - g.resumed.at) : g.now - g.since;
+// Var på sträckan till nästa station tåget är, 0 till 1. När lagen vill ha nästa ledtråd eller någon tutar kortas
+// stationen, och då gasar tåget från platsen där det är.
+function along(g) {
+  if (g.stop) return g.stop.x ?? stationDone(g) / g.stationMs;
+  const { x, at } = g.run ?? { x: 0, at: g.since };
+  return Math.min(1, x + ((1 - x) * (g.now - at)) / Math.max(1, (g.endsAt ?? g.now) - at));
 }
 
 // Linjen: stationerna med sina poäng, en flagga för varje lag som har dragit i bromsen, och tåget som klocka.
@@ -59,11 +61,21 @@ export function track(s, g) {
     const on = g.step === 'ride' && i === g.station;
     return `<li class="${i < g.station ? 'forbi' : on ? 'nu' : ''}" style="--i:${i}" data-k="st:${i}"><span class="tg-flaggor n${flags.length}" data-over>${flags.map((t) => `<i data-k="fl:${esc(t.id)}" class="${g.tickets[t.id].done ? '' : 'valjer'}" style="--c:${esc(t.color)}">${initial(s, t.id)}</i>`).join('')}</span><b>${p}</b></li>`;
   }).join('');
-  const at = g.station + Math.min(1, rolled(g) / g.stationMs);
+  const at = g.station + along(g);
   const left = Math.max(0, (g.endsAt ?? g.now) - g.now);
   const run = g.stop ? `--x0:${at};--x1:${at};--ms:1ms` : `--x0:${at.toFixed(4)};--x1:${g.rush ? 5 : g.station + 1};--ms:${Math.round(left)}ms`;
   const key = `tag:${g.journey}:${g.station}:${g.stop ? `s${g.stop.at}` : g.endsAt}`;
   return `<ol class="tg-linje">${nodes}<li class="mal" style="--i:${g.points.length}" data-k="st:mal"><b>?</b></li><li class="tg-bana" data-k="bana" data-clip data-over><i class="tg-loket" data-fix="${key}" style="${run}"><img src="/saker/lok.webp" alt=""></i></li></ol>`;
+}
+
+// Någon har just tutat i ångvisslan: ångan bolmar över tavlan, med lagets namn. Den första tutningen får tåget att gasa.
+const TOOT_SHOWN = 2600;
+const PUFFS = [[6, 58, 14], [15, 24, 17], [27, 78, 16], [39, 12, 19], [52, 88, 18], [64, 14, 19], [75, 80, 16], [86, 26, 17], [95, 60, 14]]; // var ångan bolmar: från vänster och uppifrån i procent, och hur stort
+export function toot(s, g) {
+  const [id, at] = Object.entries(g.tooted ?? {}).sort((a, b) => b[1] - a[1])[0] ?? [];
+  if (!id || g.stop || g.now - at > TOOT_SHOWN) return '';
+  const first = Object.keys(g.tooted).length === 1;
+  return `<div class="tg-tut" data-k="tut:${at}" data-over style="--c:${col(s, id)};--d:${steady(`tut:${at}`, at - g.now)}"><span class="tg-anga" data-clip>${PUFFS.map(([x, y, size], i) => `<i style="--x:${x}%;--y:${y}%;--s:${size};--v:${i}"></i>`).join('')}</span><p><b>Tuuut!</b><span>${chip(s, id)} ${first ? 'Tåget gasar!' : 'tutar också!'}</span></p></div>`;
 }
 
 // ---- landskapet utanför fönstret ----
@@ -185,15 +197,18 @@ export function votesOn(s, votes = []) {
   return Object.fromEntries(votes.map((v) => [v.id, { faces: voters(s, v.by), names: voterNames(s, v.by), count: all > 1 ? v.by.length : 0 }]));
 }
 
-// ---- barnens biljetter ----
+// ---- de sex biljetterna ----
 
-// pick: attributen på en biljett som går att trycka på, eller null när de bara visas. chosen: den som laget har valt.
+// Barnens biljetter har en bild och en färg. I allas resa har de landets flagga. pick: attributen på en biljett som går
+// att trycka på, eller null när de bara visas. chosen: den som laget har valt.
+const longest = (name) => Math.max(...name.split(' ').map((w) => w.length));
 export function tickets(list, { pick = null, chosen = null, votes = {} } = {}) {
-  return `<ul class="tg-sex">${list.map((t) => {
+  return `<ul class="tg-sex${list[0]?.pic ? '' : ' flaggor'}">${list.map((t) => {
     const who = votes[t.id];
-    const inner = `<i class="pic">${t.pic}</i><b${t.name.length > 7 ? ' class="lang"' : ''}>${esc(t.name)}</b>${who?.faces || who?.count ? `<span class="tm-rost" data-bred>${who.faces || `<i>${who.count}</i>`}</span>` : ''}`;
+    const long = t.pic ? (t.name.length > 7 ? 'lang' : '') : longest(t.name) > 9 ? 'langst' : t.name.length > 9 ? 'tva' : longest(t.name) > 7 ? 'lang' : '';
+    const inner = `<i class="pic">${t.pic ?? (t.flag ? saker(t.flag) : '')}</i><b${long ? ` class="${long}"` : ''}>${esc(t.name)}</b>${who?.faces || who?.count ? `<span class="tm-rost" data-bred>${who.faces || `<i>${who.count}</i>`}</span>` : ''}`;
     const cls = `${t.crossed ? 'struken' : ''}${chosen === t.id ? ' vald' : ''}`;
-    return `<li data-k="b:${esc(t.id)}" class="${cls}" style="--bg:${esc(t.bg)}">${pick && !t.crossed ? `<button ${pick(t.id)}>${inner}</button>` : `<div>${inner}</div>`}</li>`;
+    return `<li data-k="b:${esc(t.id)}" class="${cls}"${t.bg ? ` style="--bg:${esc(t.bg)}"` : ''}>${pick && !t.crossed ? `<button ${pick(t.id)}>${inner}</button>` : `<div>${inner}</div>`}</li>`;
   }).join('')}</ul>`;
 }
 
