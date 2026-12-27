@@ -102,6 +102,7 @@ export function normalize(room) {
   if (room.rummet && room.rummet.v !== 2) room.rummet = null; // och inte Rummet svarar från före seriestilen
   if (room.kludd && room.kludd.v !== 2) room.kludd = null; // Kludd från före ansiktena
   if (room.slutstation && room.slutstation.v !== 2) room.slutstation = null; // och Slutstation från före resväskan
+  if (room.grottan && room.grottan.v !== 2) room.grottan = null; // och Grottan från när laget valde som ett
   if (room.phase !== 'game' || !room[room.game]) room.phase = 'lobby';
   if (room.phase !== 'game') room.paus = null;
   return room;

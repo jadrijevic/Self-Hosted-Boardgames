@@ -51,7 +51,7 @@ SHOTS = pathlib.Path(os.environ["SHOTS"]) if os.environ.get("SHOTS") else None
 STAGE_SIZES = [(1920, 1080), (1280, 720), (1280, 800), (1180, 820), (1024, 768), (820, 1180), (600, 960)]
 TABLETS = STAGE_SIZES[3:]
 # Spelen som ännu inte är ritade för surfplattan mäts bara på de breda skärmarna.
-NOT_ON_TABLETS = ("grottan",)
+NOT_ON_TABLETS = ()
 PHONE_SIZES = [(390, 844), (360, 640)]
 ONLY = os.environ["STORLEK"].split(",") if os.environ.get("STORLEK") else None
 if ONLY:
@@ -77,6 +77,11 @@ MEASURE = """
   const min = 3.5 * unit - 0.01;
   const bad = new Set();
   let margin = Infinity;
+  // Är det bara något märkt som gör rutan bredare, som de som springer ut ur bilden i Grottan, är rutan hel ändå.
+  const allowed = (el, edge) => {
+    const out = [...el.querySelectorAll('*')].filter((c) => !c.ownerSVGElement && c.getBoundingClientRect().right > edge);
+    return out.length > 0 && out.every((c) => c.closest('[data-clip], [data-bred]'));
+  };
   for (const el of root.querySelectorAll('*')) {
     // Det som ligger inuti en SVG (kartor, fönster) klipps av bilden själv och mäts inte för sig.
     if (el.ownerSVGElement) continue;
@@ -87,9 +92,9 @@ MEASURE = """
     // En ruta märkt data-clip klipper sitt innehåll (landskapet i Slutstation, där lagren är bredare
     // än bilden och glider förbi). Rutan själv ska rymmas. Det som ligger i den mäts bara på textens storlek.
     const clip = el.closest('[data-clip]');
-    const inside = clip && clip !== el;
+    const inside = el.parentElement?.closest('[data-clip]');
     if (!inside && (r.left < -0.5 || r.right > vw + 0.5)) bad.add(name + ': sticker ut i sidled');
-    if (!clip && !el.closest('[data-bred]') && el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).display !== 'inline') bad.add(name + ': innehållet är bredare än rutan');
+    if (!clip && !el.closest('[data-bred]') && el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).display !== 'inline' && !allowed(el, r.right + 1)) bad.add(name + ': innehållet är bredare än rutan');
     if (!big) continue;
     if (!inside) {
       margin = Math.min(margin, r.top, vh - r.bottom);

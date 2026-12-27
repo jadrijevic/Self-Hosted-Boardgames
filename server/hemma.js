@@ -37,6 +37,10 @@ export const LIGHTS_TEMPLATE = (ids) => `{% set ns = namespace(out={}) %}{% for 
 // Rummen som har lampor att styra, för värdens val i lobbyn.
 export const ROOMS_TEMPLATE = `{% set ns = namespace(out=[]) %}{% for a in areas() %}${LAMPS('a')}{% if l.v %}{% set ns.out = ns.out + [{'id': a, 'name': area_name(a), 'lights': l.v}] %}{% endif %}{% endfor %}{{ ns.out | tojson }}`;
 
+// Grottorna i Grottan har var sin färg. Djup 1 är vid ingången och djup 5 längst ner, där det är nästan svart.
+const CAVES = { droppsten: [255, 150, 60], svamp: [90, 255, 140], is: [90, 170, 255], drake: [255, 50, 20] };
+const DEPTHS = [42, 28, 17, 9, 4];
+
 // Hur lamporna lyser: ljusstyrka för alla, och färg för de som kan byta färg. transition är övergången i sekunder.
 // Lampor med färg lyser aldrig svagare än 40 %, så att färgen syns, utom där det ska vara mörkt (mork).
 export const MOODS = {
@@ -65,13 +69,9 @@ export const MOODS = {
   // Låtlinjen: dansgolvet medan låten spelas, och när ett annat lag kan sno den
   dansgolv: { brightness_pct: 30, rgb_color: [170, 70, 255], transition: 1 },
   stold: { brightness_pct: 14, rgb_color: [255, 60, 40], mork: true, transition: 2 },
-  // Grottan: facklans sken, ett steg mörkare för varje kort
+  // Grottan: elden vid tälten, grottornas färger (droppsten1 till drake5) och mörkret efter raset
   grotta: { brightness_pct: 40, rgb_color: [255, 140, 60], mork: true },
-  djup1: { brightness_pct: 26, rgb_color: [255, 130, 50], mork: true },
-  djup2: { brightness_pct: 16, rgb_color: [255, 120, 45], mork: true },
-  djup3: { brightness_pct: 9, rgb_color: [255, 110, 40], mork: true },
-  djup4: { brightness_pct: 5, rgb_color: [255, 100, 35], mork: true },
-  djup5: { brightness_pct: 2, rgb_color: [255, 90, 30], mork: true },
+  ...Object.fromEntries(Object.entries(CAVES).flatMap(([id, rgb_color]) => DEPTHS.map((brightness_pct, i) => [`${id}${i + 1}`, { brightness_pct, rgb_color, mork: true, transition: 1 }]))),
   ras: { brightness_pct: 1, rgb_color: [120, 20, 10], mork: true, transition: 0 },
   // Rummet svarar: en färg för varje sätt att svara, och nästan släckt när alla blundar
   rumgul: { brightness_pct: 85, rgb_color: [255, 205, 40], transition: 1 },
@@ -90,6 +90,7 @@ export const MOODS = {
 // Efteråt går lamporna till stämningen som gäller.
 const RED = [255, 30, 15];
 const GOLD = [255, 200, 60];
+const VIOLET = [190, 90, 255];
 export const CUES = {
   prov: [[100, 0, 900, GOLD], [5, 1, 1500], [100, 0, 800, GOLD]], // lobbyn: prova lamporna
   syna: [[100, 0, 350, RED], [5, 0, 300], [100, 0, 350, RED], [6, 0.5, 1200, RED]], // Syna: någon synar
@@ -103,6 +104,8 @@ export const CUES = {
   vinst: [[100, 0, 500, GOLD], [15, 0, 400], [100, 0, 500, GOLD], [15, 0, 400], [100, 0, 1500, GOLD]],
   ras: [[100, 0, 250, RED], [1, 0, 2800, RED]], // Grottan: en blixt och sedan svart
   skatt: [[70, 0.3, 700, GOLD]], // Grottan: ädelstenar som glimmar
+  staty: [[3, 1.2, 1500], [100, 0.2, 2200, GOLD]], // och någon smiter hem ensam med guldstatyn
+  skram: [[1, 0, 200], [70, 0, 150, VIOLET], [1, 0, 250], [90, 0, 200, VIOLET], [1, 0, 500]], // och de där hemma skräms
   upp: [[100, 0, 500, [255, 255, 255]]], // Rummet svarar: händerna åker upp
   peka: [[100, 0, 250, [255, 60, 150]], [40, 0, 200], [100, 0, 400, [255, 60, 150]]], // och alla pekar
   oppna: [[100, 0.4, 1200, [255, 235, 200]]], // och ögonen öppnas

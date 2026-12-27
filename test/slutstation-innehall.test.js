@@ -163,7 +163,8 @@ test('varje resmål har fem saker i väskan, med bild, namn och ett skäl, från
   // Ingen bild ligger kvar utan att användas.
   const used = new Set([...Object.values(VASKA).flat().map((t) => t.id), ...BAGS.map((b) => b.id), ...Object.keys(JUNK), 'tullare', 'tullhund', 'tjuvakare', 'kontrollant']);
   const awards = ['raket', 'kompass', 'medalj', 'rullvaska', 'portfolj'];
-  for (const f of pics) if (f.endsWith('.webp')) assert.ok(used.has(f.slice(0, -5)) || awards.includes(f.slice(0, -5)), `${f} används inte`);
+  const cave = ['spoke', 'fladdermus', 'sten']; // de som skräms i Grottan
+  for (const f of pics) if (f.endsWith('.webp')) assert.ok([...used, ...awards, ...cave].includes(f.slice(0, -5)), `${f} används inte`);
 });
 
 // ---- repliker ----

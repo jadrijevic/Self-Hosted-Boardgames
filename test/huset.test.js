@@ -247,7 +247,7 @@ test('en surfplatta i taget låter, storbilden får pausa, och provet når huset
     a.send({ t: 'next' });
     await until('storbilden får bara det den ska', () => a.errors.length);
     b2.send({ t: 'paus', on: false });
-    await until('spelet går vidare', () => !mobil.state.paus && lamps.at(-1) === 'intro');
+    await until('spelet går vidare', () => !mobil.state.paus && lamps.at(-1) === 'grotta');
     for (const x of [host, a, b2, c, mobil]) x.ws.close();
   } finally {
     await app.close();
