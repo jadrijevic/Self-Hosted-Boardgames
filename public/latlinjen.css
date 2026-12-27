@@ -566,7 +566,7 @@ body[data-spel=latlinjen]{--neon:"Latlinjen Neon","Latlinjen Text",sans-serif;--
 .ll.tur{grid-template-rows:auto minmax(0,1fr) auto calc(24*var(--u))}
 .ll.tur.rosta{grid-template-rows:auto minmax(0,1fr) auto calc(34*var(--u))}
 .upp.n2 .ll-skyltar li{flex:1 1 0}
-.upp.smal .ll-skyltar{grid-template-columns:repeat(2,minmax(0,1fr))}
+.upp.smal .ll-skyltar{grid-template-columns:repeat(2,minmax(0,1fr));gap:calc(1.8*var(--u)) calc(1.2*var(--u))}
 .upp.tur.n2 .ll-fraga{position:relative;left:auto;right:auto;bottom:auto;display:block;height:auto;margin-top:calc(4*var(--u))}
 .upp .ll-fraga p{font-size:calc(5.2*var(--u))}
 .upp.smal:not(.n3) .ll-fraga p{font-size:calc(4.5*var(--u))}
@@ -590,8 +590,10 @@ body[data-spel=latlinjen]{--neon:"Latlinjen Neon","Latlinjen Text",sans-serif;--
 .upp .ll-val p{max-width:none}
 .upp .ll-val>.mer,.upp .ll-val>.las{gap:calc(1*var(--u));font-size:calc(5*var(--u))}
 .upp .ll-liten{--ring:calc(8.6*var(--u))!important}
-.upp.smal .ll-skyltar li{gap:0 calc(1*var(--u));padding:calc(.6*var(--u)) calc(1.2*var(--u)) calc(.8*var(--u))}
-.upp.smal .ll-skyltar .langt h3{font-size:calc(3.6*var(--u));line-height:1;white-space:normal}
+/* Det längsta namnet (Glöggmästarna), nio låtar och två mynt ryms på en rad, också där texten ritas några procent bredare. */
+.upp.smal .ll-skyltar li{gap:0 calc(.6*var(--u));padding:calc(.6*var(--u)) calc(1*var(--u)) calc(.8*var(--u))}
+.upp.smal .ll-skyltar .langt h3{font-size:calc(3.5*var(--u));line-height:1;letter-spacing:-.02em;white-space:normal}
+.upp.smal.s-steal .ll-skyltar .ll-under em{padding:calc(.5*var(--u)) calc(.9*var(--u)) calc(.6*var(--u))}
 .upp.smal.langa .ll-skyltar{grid-auto-rows:calc(9.6*var(--u))}
 .upp.smal .ll-skyltar .ll-antal{font-size:calc(4.8*var(--u))}
 .upp.smal .ll-skyltar .ll-mynten{gap:calc(.3*var(--u));font-size:calc(3.7*var(--u))}
