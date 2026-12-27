@@ -4,7 +4,7 @@
 // före den sista grottan, och lönar det sig att alltid vara försiktig eller alltid modig?
 //
 // Hur en person väljer är ett antagande: var och en jämför risken att tappa det den bär med det nästa fynd kan ge, och
-// har ett eget mod för kvällen. Den som har en lagkamrat hemma lyssnar på henne. De andra lagens prat räknas inte med.
+// har ett eget mod för kvällen. Den som har en lagkamrat hemma lyssnar på den. De andra lagens prat räknas inte med.
 // Tiderna är spelets egna, och betänketiden är gissad till 2–9 sekunder.
 //
 //   node tools/storm/grottan.js [kvällar per uppställning]      (standard 1000)
@@ -15,7 +15,7 @@ import { CAVES, LAST, LOOT, TREASURES } from '../../games/grottan/game.js';
 
 const N = Number(process.argv[2]) || 1000;
 
-// Vill personen gå hem nu? nerve är modet: 1 räknar rätt, mer än 1 vågar mer.
+// Vill personen gå hem nu? nerve är modet: 1 väger risken mot nästa fynd och inget mer, mer än 1 räknar med fynden efter det.
 export function wantsHome(g, e, nerve, rnd) {
   const mates = g.inside.filter((id) => g.crew.find((x) => x.id === id).team === e.team).length;
   const carry = g.pack[e.team] / mates;
@@ -112,8 +112,8 @@ if (process.argv[1]?.endsWith('storm/grottan.js')) {
     console.log(`   ${name.padEnd(17)}  ${f1(avg(r.minutes)).padEnd(7)}  ${f1(avg(r.cards) / CAVES).padEnd(15)}  ${f1(avg(r.busts)).padEnd(13)}  ${f1(avg(r.picks)).padEnd(8)}  ${f1(avg(r.idle)).padEnd(10)}  ${f1(avg(r.solo)).padEnd(10)}  ${f1(avg(r.statues)).padEnd(12)}  ${f1(avg(r.crowds)).padEnd(8)}  ${pct(r.lead / N).padEnd(26)}  ${pct(r.ties / N)}   ${sizes.length === 2 ? `första laget vinner ${pct(r.wins[0] / N)}, vinnaren har ${Math.round(avg(r.top))}` : ''}`);
   }
   console.log('\n2. Ett lag med ett annat mod mot ett lag med blandat mod, 6 och 6. Andel vinster, 50 % är jämnt');
-  for (const [name, a] of [['alla försiktiga (0,5)', 0.5], ['räknar rätt (1,0)', 1], ['modiga (1,6)', 1.6], ['alltid djupare (4)', 4]]) {
+  for (const [name, a] of [['försiktiga (0,5)', 0.5], ['räknar bara på nästa fynd (1,0)', 1], ['modiga (1,6)', 1.6], ['mycket modiga (2,5)', 2.5], ['dumdristiga (4)', 4], ['går aldrig hem', 1e9]]) {
     const r = study([6, 6], (team, rnd) => (team === 0 ? a : mixed(team, rnd)), `mod-${name}`);
-    console.log(`   ${name.padEnd(22)} vinner ${pct(r.wins[0] / N)}, ras per kväll ${f1(avg(r.busts))}`);
+    console.log(`   ${name.padEnd(31)} vinner ${pct(r.wins[0] / N)}, ras per kväll ${f1(avg(r.busts))}`);
   }
 }

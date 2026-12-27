@@ -202,7 +202,7 @@ function pfind(s, g, now, own, mine) {
   const wait = g.crew.filter((e) => e.in && !e.done && !e.asleep).length;
   const rows = inside.map((e) => choice(s, g, e, own)).join('');
   const clock = g.step === 'choose' ? `<div class="gm-klocka" data-k="klocka">${ring(g.endsAt, total(g), now)}<p>${inside.length ? (inside.every((e) => e.done) ? `Valt. ${wait ? `Väntar på ${wait} till. ` : ''}Du kan ändra dig.` : 'Djupare, eller hem?') : `${g.inside.length} kvar där nere${wait ? `, ${wait} har inte valt` : ''}`}</p></div>` : '';
-  return `${fynd(s, g, inside.length > 2 ? 'liten' : '')}${strip(g)}${clock}<div class="gm-rader n${Math.min(4, inside.length)}${g.step === 'walk' ? ' snart' : ''}" data-k="rader:${g.cave}:${g.path.length}">${rows}</div>${home.length ? athome(s, g, home, own) : ''}${mine ? '' : watch(s, g)}`;
+  return `${fynd(s, g, inside.length > 2 ? 'liten' : '')}${strip(g)}${clock}<div class="gm-rader n${Math.min(4, inside.length)}${g.step === 'walk' ? ' snart' : ''}" data-k="rader:${g.cave}:${g.path.length}">${rows}</div>${home.length ? athome(s, g, home, own, now) : ''}${mine ? '' : watch(s, g, now)}`;
 }
 const withMe = (s, g, e, what) => { const ids = g.crew.filter((x) => x.team === e.team && x.id !== e.id && x.in && x.choice === what).map((x) => x.id); return `<span class="gm-med" data-k="med">${small(s, g, ids, 5)}</span>`; };
 function choice(s, g, e, own) {
@@ -223,14 +223,17 @@ function secret(g, e) {
   return [`Du såg ${what}`, more];
 }
 // Är flera hemma på samma mobil får de en rad var, och delar på knapparna som skrämmer.
-function athome(s, g, home, own) {
+function athome(s, g, home, own, now) {
   const fresh = g.inside.length > 0 && home.some((e) => e.saw && !e.saw.gone);
   const tip = fresh ? `<em>Bara ${home.length > 1 ? 'ni' : 'du'} vet. Berätta för dina, eller ljug för de andra!</em>` : '';
   const rows = home.map((e) => { const [head, line] = secret(g, e); return `<li data-k="hemma:${esc(e.id)}">${several(own) ? figure(s, e) : ''}${e.saw ? `<img src="${picture(e.saw)}" alt="">` : ''}<p>${several(own) ? `<small>${esc(nameOf(s, e))}</small>` : ''}<b>${esc(head)}</b><span>${esc(line)}</span>${home.length > 1 ? '' : tip}</p></li>`; }).join('');
-  return `<section class="gm-hemma" data-k="hemma"><ul class="gm-sag${several(own) ? ' flera' : ''}">${rows}</ul>${home.length > 1 && tip ? `<p class="gm-tips">${tip}</p>` : ''}${spook(g, home.filter((e) => !e.scared).length)}</section>`;
+  return `<section class="gm-hemma" data-k="hemma"><ul class="gm-sag${several(own) ? ' flera' : ''}">${rows}</ul>${home.length > 1 && tip ? `<p class="gm-tips">${tip}</p>` : ''}${spook(g, home.filter((e) => !e.scared).length, now)}</section>`;
 }
-const spook = (g, left) => `<div class="gm-skram" data-k="skram">${!left ? '<p>Du har skrämts färdigt i den här grottan.</p>' : `<p>${g.step === 'choose' ? `Skräm dem! De får kortare tid.${left > 1 ? ` ${left} gånger kvar.` : ''}` : 'Strax får du skrämma dem.'}</p>${Object.keys(SCARE).map((k) => `<button data-do="scare" data-kind="${k}"${g.step === 'choose' ? '' : ' disabled'}><img src="/saker/${{ ghost: 'spoke', bats: 'fladdermus', stones: 'sten' }[k]}.webp" alt=""><b>${SCARE[k].name}</b></button>`).join('')}`}</div>`;
-const watch = (s, g) => `<section class="gm-hemma" data-k="publik"><p class="gm-kvar">Kvar där nere:</p><div class="gm-ansikten">${small(s, g, g.inside, 14)}</div>${spook(g, g.scared ? 0 : 1)}</section>`;
+// Knapparna som skrämmer. En skräms i taget: så länge är de släckta för alla andra, och sedan tänds de i after.
+const GAP_MS = 2_600;
+const nyss = (g, now) => (g.scare && now - g.scare.at < GAP_MS ? ` disabled data-nyss="${g.scare.n}"` : '');
+const spook = (g, left, now) => `<div class="gm-skram" data-k="skram">${!left ? '<p>Du har skrämts färdigt i den här grottan.</p>' : `<p>${g.step === 'choose' ? `Skräm dem! De får kortare tid.${left > 1 ? ` ${left} gånger kvar.` : ''}` : 'Strax får du skrämma dem.'}</p>${Object.keys(SCARE).map((k) => `<button data-do="scare" data-kind="${k}"${g.step === 'choose' ? nyss(g, now) : ' disabled'}><img src="/saker/${{ ghost: 'spoke', bats: 'fladdermus', stones: 'sten' }[k]}.webp" alt=""><b>${SCARE[k].name}</b></button>`).join('')}`}</div>`;
+const watch = (s, g, now) => `<section class="gm-hemma" data-k="publik"><p class="gm-kvar">Kvar där nere:</p><div class="gm-ansikten">${small(s, g, g.inside, 14)}</div>${spook(g, g.scared ? 0 : 1, now)}</section>`;
 
 // Vad det blev för dem som spelar på den här mobilen.
 function pturn(s, g, now, own) {
@@ -269,6 +272,8 @@ export function after(app, s, link) {
   if (g.step === 'choose' && down) felt(`val:${g.cave}:${g.path.length}`, g.at, now, () => buzz(g.path.at(-1).kind === 'hazard' ? [60, 60, 160] : 40), 4000);
   if (g.scare && down) felt(`skram:${g.cave}:${g.scare.n}`, g.scare.at, now, () => buzz([200, 40, 200]));
   if (g.step === 'bust' && g.crew.some((e) => e.mine && g.bust.ids.includes(e.id))) felt(`ras:${g.at}`, g.at, now, () => buzz([120, 50, 120, 50, 400]));
+  const busy = g.scare ? g.scare.at + GAP_MS - now : 0;
+  if (busy > 0) setTimeout(() => app.querySelectorAll(`[data-nyss="${g.scare.n}"]`).forEach((b) => { b.disabled = false; }), busy);
 }
 
 // ---------------- värden ----------------
