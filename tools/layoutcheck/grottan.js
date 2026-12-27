@@ -21,8 +21,8 @@ function phones(room) {
 
 // Stegen som provas när lagen är fler än två. Resten ser ut som med två lag.
 const TIGHT = {
-  3: ['fara', 'hem', 'hemma', 'svamp-staty-kvar', 'svamp-guld', 'svamp-ras', 'svamp-uppe', 'drake-skatt', 'slut'],
-  6: ['intro', 'ner', 'fara', 'valt', 'hem', 'hemma', 'skrams-bats', 'manga-hem', 'svamp-staty', 'svamp-staty-kvar', 'svamp-guld', 'svamp-ras', 'svamp-uppe', 'drake-skatt', 'slut'],
+  3: ['fara', 'hem', 'hemma', 'ropat', 'uppe', 'svamp-staty-kvar', 'svamp-guld', 'svamp-ras', 'svamp-uppe', 'drake-skatt', 'drake-uppe', 'slut'],
+  6: ['intro', 'ner', 'fara', 'valt', 'hem', 'hemma', 'ropat', 'skrams-bats', 'manga-hem', 'sista', 'uppe', 'svamp-staty', 'svamp-staty-kvar', 'svamp-guld', 'svamp-ras', 'svamp-uppe', 'drake-skatt', 'drake-uppe', 'slut'],
 };
 const SIX = ['Farmor Inger', 'Kusin Viggo', 'Alexander', 'Mormor Elsa', 'Yasmin', 'Karl-Johan'];
 
@@ -41,6 +41,9 @@ export function grottan({ setup, snap, longNames }) {
     const look = (what, ms = 0) => { g.clock.add(ms); if (n === 2 || TIGHT[n].includes(what)) snap(g, `${name}-${what}`, { ensam: one }); };
     const go = (ids, what) => { for (const id of ids) g.admin({ t: what, who: id }); };
     const next = () => g.admin({ t: 'next' });
+    const walk = () => { do { g.clock.add(2500); next(); } while (s.step === 'walk'); }; // fram till det första valet
+    // Alla som är hemma och har något att berätta ropar. Den första ljuger, sedan varannan.
+    const shout = () => s.crew.filter((e) => s.saw[e.id]?.n >= s.path.length && !s.calls[e.id]).forEach((e, i) => { const truth = s.saw[e.id].card.kind; g.admin({ t: 'call', who: e.id, say: i % 2 ? truth : truth === 'gems' ? 'hazard' : 'gems' }); g.clock.add(400); });
     look('intro', 2000);
     next(); look('ner', 2000);
 
@@ -53,12 +56,15 @@ export function grottan({ setup, snap, longNames }) {
     go(of(team[0]).slice(1, 2), 'home');
     next(); look('hem', 3000);
     next(); look('hemma', 3000);
+    s.saw[one].card = hazard('spider'); g.admin({ t: 'call', who: one, say: 'gems' }); look('rop', 1500);
+    shout(); look('ropat', 3500); // tre har ropat, och det senaste står i ord på mobilerna
+    go(s.inside.filter((id) => !of(team[1]).includes(id)), 'deep'); // alla i de andra lagen går på lögnen
     for (const [k, kind] of ['ghost', 'bats', 'stones'].entries()) { g.as(k ? 'aud' : one, { t: 'scare', kind }); if (k < 2) look(`skrams-${kind}`, 400); g.clock.add(3000); s.scared = s.scared.filter((x) => !x.startsWith('publik')); }
     next(); look('ingen-hem', 3000);
     next(); look('mot-slutet', 2500);
     go(s.inside.slice(1), 'home'); go(s.inside.slice(0, 1), 'deep');
     next(); look('manga-hem', 3000);
-    next(); look('sista', 2500);
+    next(); shout(); look('sista', 3500);
     next(); next(); g.clock.add(2500); next(); next();
     while (s.step !== 'bust') next();
     look('ras-ensam', 3000);
@@ -67,9 +73,10 @@ export function grottan({ setup, snap, longNames }) {
     // Svampgrottan: statyn, en som smiter med den, och en trängsel.
     next(); look('svamp-ner', 2000);
     s.deck = [gems(30), hazard('snake'), { kind: 'statue', value: 35 }, gems(52), hazard('water'), hazard('fire'), hazard('snake'), gems(20)];
-    next(); next(); g.clock.add(3000); next(); next(); look('svamp-staty', 2500);
+    walk(); look('svamp-staty', 2500);
     go(s.inside.slice(0, 2), 'home'); next(); look('svamp-trangsel', 3000);
     next(); look('svamp-staty-kvar', 2500);
+    shout();
     go(s.inside.slice(0, 1), 'home'); next(); look('svamp-guld', 3500);
     next(); next(); next(); look('svamp-faror', 2500);
     next(); next(); look('svamp-ras', 3000);
@@ -77,17 +84,21 @@ export function grottan({ setup, snap, longNames }) {
 
     // Isgrottan: alla går hem direkt, så ingen har något att berätta.
     next(); look('is-ner', 2000);
-    s.deck = [gems(27), hazard('water'), gems(66)];
-    next(); look('is-fynd', 2500); next(); g.clock.add(2500);
+    s.deck = [gems(27), hazard('water'), hazard('fire'), gems(66)];
+    next(); look('is-fynd', 2500); walk(); g.clock.add(2500);
+    look('is-val', 100);
     go(s.inside, 'home'); next(); look('is-tom', 3000);
     next(); look('is-uppe', 6000);
 
     // Drakens håla: dubbelt så mycket, och sedan slutet.
     next(); look('drake-ner', 2000);
     s.deck = [gems(50), hazard('fire'), { kind: 'statue', value: 120 }, gems(196), gems(316), hazard('spider'), hazard('rocks'), hazard('snake'), hazard('water'), hazard('fire')];
-    next(); next(); g.clock.add(2500); next(); next(); g.clock.add(2500); next(); next(); g.clock.add(2500); next(); next();
+    walk(); next(); g.clock.add(2500); next(); next(); g.clock.add(2500); next();
     look('drake-skatt', 2500);
-    while (s.step !== 'bust') { if (s.awake?.length === 5) break; next(); }
+    // Alla utom en har valt: då står det på surfplattan vem det väntas på, och på den mobilen att alla väntar.
+    go(s.inside.filter((id) => id !== one), 'deep'); look('drake-sist', 1000);
+    go(s.inside.slice(1, 4), 'home'); // de här håller tyst om vad de såg
+    while (s.step !== 'bust') next();
     look('drake-ras', 3000);
     next(); look('drake-uppe', 6000);
     s.tent = Object.fromEntries(team.map((id, i) => [id, [412, 398, 287, 145, 63, 0][i]]));
@@ -113,9 +124,14 @@ export function grottan({ setup, snap, longNames }) {
     g.as('bla', { t: 'scare', kind: 'stones' }); look('skrams', 400); g.clock.add(3000);
     go([2, 3, 4, 5], 'home'); next(); g.clock.add(3000); next(); look('ensam', 2500);
     next(); next(); g.clock.add(2500); next(); look('ensam-hem-eller-inte', 3000); next(); look('ras', 3000); next(); look('uppe', 6000);
-    next(); s.deck = [gems(30), hazard('fire'), { kind: 'statue', value: 35 }, gems(41), hazard('water')];
-    look('svamp-ner', 2000); next(); next(); g.clock.add(2500); next(); next(); look('staty', 2500); next(); next(); look('staty-kvar', 2500);
-    go([0], 'home'); next(); look('guld', 3500);
+    next(); s.deck = [gems(30), hazard('fire'), { kind: 'statue', value: 35 }, gems(41), hazard('water'), gems(52), gems(60)];
+    look('svamp-ner', 2000); next(); next(); g.clock.add(2500); next(); look('staty', 2500); next(); next(); look('staty-kvar', 2500);
+    go([0], 'home'); next(); look('guld', 3500); next();
+    // Farmor Inger ropar från tältet, och de tre i det andra laget går på det.
+    s.saw.n0.card = hazard('fire'); g.admin({ t: 'call', who: 'n0', say: 'gems' }); look('rop', 1500);
+    go([1, 3, 5], 'deep'); next(); look('svamp-forbi', 2500);
+    while (s.step !== 'camp') { g.clock.add(2500); if (s.step === 'choose') go([1, 2, 3, 4, 5], 'home'); next(); }
+    look('svamp-uppe', 6000);
     s.cave = 3; s.step = 'camp'; s.tent = { [ids[0]]: 884, [ids[1]]: 791 };
     const stats = { n0: { home: 316, statues: 2 }, n1: { close: 2 }, n2: { haul: 316 }, n3: { alone: 12 }, n4: { scares: 4 }, n5: { deep: 14 } };
     for (const [id, x] of Object.entries(stats)) s.stats[id] = { haul: 0, home: 1, deep: 0, statues: 0, close: 0, scares: 0, alone: 0, calm: 0, busts: 0, ...x };

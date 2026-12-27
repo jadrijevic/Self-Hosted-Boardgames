@@ -4,8 +4,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CUES, MOODS } from '../server/hemma.js';
 import { addDevice, apply, logEntry, normalize, tick, viewFor } from '../server/room.js';
-import { AWARD_KINDS, BUST_MS, CAMP_MS, CAVES, CHOOSE_MS, COPIES, CREW, ENTER_MS, FIRST_MS, HAZARDS, LAST, LOCK_MS, LOOT, PACK, SCARE_FLOOR_MS, SCARE_GAP_MS, SCARE_MS, SHOW_MS, STATUES, TREASURES, TURN_MS, WALK_MS, effect } from '../games/grottan/game.js';
-import { CAVE_LIST, DOGS, FIGURE, HAZ, HOW, list, nameOf, odds, speechLine, tell } from '../public/grottan-repliker.js';
+import { AHEAD, AWARD_KINDS, BUST_MS, CALL_MS, CAMP_MS, CAVES, CHOOSE_MS, COPIES, CREW, ENTER_MS, FIRST_MS, HAZARDS, HEAR_MS, LAST, LAST_ONE_MS, LOCK_MS, LOOT, PACK, POCKET, SCARE_FLOOR_MS, SCARE_GAP_MS, SCARE_MS, SHOW_MS, STATUES, TREASURES, TURN_MS, WALK, WALK_MS, effect } from '../games/grottan/game.js';
+import { CALL, CAVE_LIST, DOGS, FIGURE, HAZ, HOW, list, nameOf, odds, speechLine, tell } from '../public/grottan-repliker.js';
 import { SAKER } from '../public/kludd-bilder.js';
 import * as V from '../public/grottan.js';
 import { seeded, setup } from './helpers.js';
@@ -38,10 +38,12 @@ function grotta({ teams = 2, people = {}, cards = null, seed = 4, phones = {}, l
     assert.equal(g.s.step, 'choose');
     const ids = home.map((n) => g.id(n) ?? n);
     for (const id of [...g.s.inside]) assert.equal(g.admin({ t: ids.includes(id) ? 'home' : 'deep', who: id }), null);
-    g.wait(SHOW_MS + LOCK_MS);
+    g.wait(Math.max(SHOW_MS + LOCK_MS, g.s.endsAt - g.clock.now)); // efter ett rop dröjer det lite till
     assert.equal(g.s.step, 'turn');
   };
   g.on = () => { g.wait(TURN_MS.gold); return g.s.step; }; // visningen är klar: nästa fynd
+  g.see = (name, kind) => { g.s.saw[g.id(name)].card = kind === 'gems' ? S(20) : F('water'); g.s.saw[g.id(name)].n = g.s.path.length + 1; }; // det den som gick hem såg, längre ner
+  g.call = (name, say) => g.admin({ t: 'call', who: g.id(name), say });
   if (cards) {
     assert.equal(g.admin({ t: 'lok' }), null);
     g.s.deck = cards.map((c) => ({ ...c }));
@@ -124,21 +126,30 @@ test('namnen på surfplattan: alla när de går in, och så länge de ryms där 
   assert.equal(crew(start(9, [S(40), F('fire'), S(40)])).names.length, 0, 'arton står i två rader utan namn');
 });
 
-test('vem ljög: en i taget, och surfplattan och mobilerna går i takt', () => {
-  const g = grotta({ people: SIX, cards: [S(60), F('fire'), S(40), F('rocks'), F('snake'), F('fire')] });
+test('vem ljög: en i taget, de som ropade först, och surfplattan och mobilerna går i takt', () => {
+  const g = grotta({ people: SIX, cards: [S(60), F('fire'), S(40), F('rocks'), F('snake'), F('water'), F('fire')] });
   g.pick(['Signe', 'Tage', 'Bo']); g.on();
+  g.see('Tage', 'hazard'); g.see('Bo', 'gems');
+  assert.equal(g.call('Tage', 'gems'), null);
+  g.wait(1000);
+  assert.equal(g.call('Bo', 'gems'), null);
+  g.pick();
   while (g.s.step !== 'camp') g.admin({ t: 'next' });
-  const rows = (html) => [...html.matchAll(/data-k="sag:([^"]+)" style="([^"]+)"/g)].map((m) => [m[1], m[2]]);
+  assert.equal(g.s.endsAt - g.s.at, CAMP_MS + 2 * CALL_MS, 'mer tid ju fler som ropade');
+  const rows = (html) => [...html.matchAll(/data-k="(?:sag|tyst):([^"]+)"[^>]* style="([^"]+)"/g)].map((m) => [m[1], m[2]]);
   const tablet = rows(V.stage(viewFor(g.room, null, 'stage'), g.clock.now));
-  assert.equal(tablet.length, 3);
+  assert.deepEqual(tablet.map(([id]) => g.name(id)), ['Tage', 'Bo', 'Signe'], 'i den ordning de ropade, och sist den som höll tyst');
   assert.equal(new Set(tablet.map(([, when]) => when)).size, 3, 'ingen visas samtidigt som en annan');
   for (const who of ['rod', 'bla', 'aud']) assert.deepEqual(rows(V.player(viewFor(g.room, `tok-${who}`, 'player'), g.clock.now)), tablet);
-  // Den sista har visats i god tid innan nästa grotta.
-  const last = Math.max(...tablet.map(([, when]) => Number(when.match(/--saw:(\d+)ms/)[1])));
-  assert.ok(last < CAMP_MS / 2);
+  // Stämpeln kommer efter ropet och det de såg, och allt har visats i god tid innan nästa grotta. Också när alla sex ropade.
+  const ms = (css, what) => Number(css.match(new RegExp(`--${what}:(\\d+)ms`))[1]);
+  for (const [, css] of tablet.slice(0, 2)) assert.ok(ms(css, 'd') < ms(css, 'saw') && ms(css, 'saw') < ms(css, 'st'), css);
+  assert.ok(ms(tablet[0][1], 'st') < ms(tablet[1][1], 'd'), 'den första får sin stämpel innan nästa kommer');
+  const each = ms(tablet[1][1], 'd') - ms(tablet[0][1], 'd');
+  assert.ok(ms(tablet[0][1], 'st') + 5 * each < CAMP_MS + 6 * CALL_MS - 5000);
 });
 
-test('leken: först en skatt, sedan en fara, och guldstatyn bland de fynd som de flesta hinner till', () => {
+test('leken: först en skatt, sedan en fara, från andra grottan en fara till, och guldstatyn bland de fynd som de flesta hinner till', () => {
   for (let seed = 1; seed < 40; seed++) {
     const g = grotta({ people: SIX, seed });
     for (let c = 0; c < CAVES; c++) {
@@ -147,6 +158,9 @@ test('leken: först en skatt, sedan en fara, och guldstatyn bland de fynd som de
       const d = g.s.deck;
       assert.equal(d[0].kind, 'gems');
       assert.equal(d[1].kind, 'hazard');
+      const awake = d.filter((x) => x.kind !== 'statue').slice(1, WALK[c]).map((x) => x.hazard);
+      assert.equal(new Set(awake).size, WALK[c] - 1, 'olika faror innan det första valet');
+      assert.ok(awake.every(Boolean));
       assert.equal(d.filter((x) => x.kind === 'gems').length, TREASURES);
       const statue = d.findIndex((x) => x.kind === 'statue');
       if (c === 0) assert.equal(statue, -1); else assert.ok(statue >= 2 && statue <= 5, `${statue}`);
@@ -197,7 +211,12 @@ test('samma fara två gånger: det som bärs försvinner, det som är hemma är 
   assert.deepEqual([...v.bust.ids].map(g.name).sort(), ['Bo', 'Oskar', 'Signe', 'Yasmin']);
   assert.ok(v.bust.lost.rod > 0 && v.bust.lost.bla > 0);
   assert.deepEqual(v.pack, { rod: 0, bla: 0 });
-  assert.ok(v.tent.bla > home && v.tent.rod === 0);
+  assert.ok(v.tent.bla > home + POCKET);
+  // Alla som är kvar när det rasar har lite i fickan.
+  assert.equal(v.tent.rod, 3 * POCKET);
+  assert.equal(v.bust.saved, POCKET);
+  assert.equal(g.s.hauls[g.id('Bo')], POCKET);
+  assert.match(tell(v, g.room).small, new RegExp(`Men alla har ${POCKET} i fickan\\.$`));
   assert.equal(g.s.removed.snake, 1);
   assert.equal(tell(v, g.room).big, HAZ.snake.again);
   assert.equal(g.s.stats[g.id('Tage')].close, 1, 'gick precis i tid');
@@ -331,7 +350,175 @@ test('den som gick hem såg ett av fynden längre ner, och bara den mobilen vet 
   // Uppe vid tälten får alla veta. Då syns det vem som ljög.
   while (g.s.step !== 'camp') g.admin({ t: 'next' });
   for (const v of [g.phone('bla'), g.stage()]) assert.equal(of(v).kind, saw.card.kind);
-  assert.match(plain(V.stage(viewFor(g.room, null, 'stage'), g.clock.now)), /Vem ljög\? Det här såg de som gick hem Signe såg/);
+  assert.match(plain(V.stage(viewFor(g.room, null, 'stage'), g.clock.now)), /Alla höll tyst Det här såg de som gick hem Signe såg/);
+});
+
+// Den som är hemma ropar ner till dem som är kvar.
+test('ropet: en gång i varje grotta, medan det den såg inte har kommit, och ingen annan får veta om det är sant', () => {
+  const g = grotta({ people: SIX, phones: { rod: ['r2'] }, cards: [S(30), F('rocks'), S(11), S(22), F('fire'), F('water'), S(44), S(5), S(5)] });
+  const says = (who, msg) => g.as(who, { t: 'call', ...msg });
+  assert.equal(says('rod', { say: 'gems' }), 'bara den som är hemma kan ropa');
+  g.pick(['Signe', 'Bo', 'Tage']);
+  assert.equal(says('rod', { say: 'gems' }), 'vänta tills de väljer');
+  g.on();
+  g.see('Signe', 'hazard'); g.see('Bo', 'hazard'); g.see('Tage', 'gems');
+  assert.equal(says('rod', { say: 'en drake', who: g.id('Signe') }), 'okänt rop');
+  assert.equal(says('rod', {}), 'okänt rop');
+  assert.equal(says('rod', { say: 'statue', who: g.id('Signe') }), 'statyn är inte längre ner', 'den första grottan har ingen');
+  assert.equal(says('rod', { say: 'gems', who: g.id('Yasmin') }), 'bara den som är hemma kan ropa');
+  assert.equal(says('bla', { say: 'gems', who: g.id('Signe') }), 'bara den som är hemma kan ropa', 'ingen annan ropar åt henne');
+  for (const who of ['aud', 'r2']) assert.equal(says(who, { say: 'gems' }), 'bara den som är hemma kan ropa');
+  assert.equal(says('rod', { say: 'gems', who: { $: 1 } }), 'bara den som är hemma kan ropa');
+  // Signe ljuger och Tage talar sanning. Det ser likadant ut för alla andra.
+  assert.equal(says('rod', { say: 'gems', who: g.id('Signe') }), null);
+  assert.equal(says('bla', { say: 'gems' }), null);
+  assert.equal(says('rod', { say: 'hazard', who: g.id('Signe') }), 'du har redan ropat i den här grottan');
+  assert.equal(says('rod', { say: 'hazard' }), null, 'utan namn är det nästa på mobilen som ropar');
+  assert.equal(g.s.calls[g.id('Bo')].say, 'hazard');
+  for (const v of [g.phone('r2'), g.phone('bla'), g.phone('aud'), g.phone('rod'), g.stage(), g.host()]) {
+    const call = (name) => v.crew.find((e) => e.id === g.id(name)).call;
+    assert.deepEqual(call('Signe'), { say: 'gems', at: g.clock.now, fresh: true });
+    assert.deepEqual(call('Tage'), call('Signe'));
+    assert.equal(v.call, g.id('Bo'));
+    assert.doesNotMatch(JSON.stringify(v), /honest|fooled/);
+  }
+  // Med nästa fynd tystnar det, men det står kvar vad de ropade så länge det kan stämma.
+  g.pick(); g.on();
+  assert.equal(g.stage().call, null);
+  const fresh = () => g.stage().crew.find((e) => e.id === g.id('Signe')).call.fresh ?? false;
+  assert.equal(fresh(), true);
+  while (g.s.path.length <= 2 + AHEAD) { assert.equal(fresh(), true); g.pick(); g.on(); }
+  assert.equal(fresh(), false, 'nu har det säkert kommit');
+});
+
+test('ropet går inte när det man såg har kommit, och statyn går bara att ropa innan någon har sett den', () => {
+  const g = grotta({ people: SIX, cards: [S(30), F('rocks'), S(11), S(22), F('fire'), F('water'), S(44), S(5), S(5)] });
+  g.pick(['Signe', 'Tage']);
+  while (g.s.path.length <= g.s.saw[g.id('Signe')].n) { g.on(); if (g.s.step === 'choose' && g.s.path.length <= g.s.saw[g.id('Signe')].n) g.pick(); }
+  assert.equal(g.call('Signe', 'gems'), 'det du såg har redan kommit');
+  // I den andra grottan finns statyn.
+  while (g.s.cave === 0) g.admin({ t: 'next' });
+  g.s.deck = [S(20), F('snake'), F('fire'), S(9), { ...G(40) }, S(9), S(9), S(9)];
+  while (g.s.step !== 'choose') g.admin({ t: 'next' });
+  g.pick(['Bo']); g.on();
+  g.see('Bo', 'gems');
+  const buttons = () => [...V.player(viewFor(g.room, 'tok-rod', 'player'), g.clock.now).matchAll(/data-do="call" data-say="(\w+)"/g)].map((m) => m[1]);
+  assert.deepEqual(buttons(), ['gems', 'hazard', 'statue']);
+  g.s.path.push({ ...G(40), taken: true });
+  g.s.saw[g.id('Bo')].n = 99;
+  assert.equal(g.call('Bo', 'statue'), 'statyn är inte längre ner', 'någon har redan tagit den');
+  assert.deepEqual(buttons(), ['gems', 'hazard']);
+  assert.equal(g.call('Bo', 'gems'), null);
+  assert.deepEqual(buttons(), [], 'ett rop i varje grotta');
+});
+
+test('uppe vid tälten syns det vem som ljög, och vilka i de andra lagen som gick på det', () => {
+  const g = grotta({ people: SIX, cards: [S(30), F('rocks'), S(11), S(22), F('fire'), F('water'), S(44), S(5), S(5)] });
+  g.pick(['Signe', 'Tage']); g.on();
+  g.see('Signe', 'hazard'); g.see('Tage', 'hazard');
+  // Tyra hade redan valt att gå hem när Signe ropade om en skatt, och ändrar sig. Oskar väljer aldrig. Bo är i Signes lag.
+  g.as('bla', { t: 'home', who: g.id('Tyra') });
+  assert.equal(g.call('Signe', 'gems'), null);
+  assert.equal(g.call('Tage', 'hazard'), null);
+  g.as('bla', { t: 'deep', who: g.id('Tyra') });
+  g.as('rod', { t: 'deep', who: g.id('Bo') });
+  g.as('rod', { t: 'home', who: g.id('Yasmin') });
+  g.admin({ t: 'next' });
+  assert.deepEqual(g.s.calls[g.id('Signe')].fooled.map(g.name), ['Tyra'], 'den som inte valde gick inte på något, och de egna räknas inte');
+  assert.deepEqual(g.s.calls[g.id('Tage')].fooled, [], 'sanningen lurar ingen, fast Yasmin gick hem');
+  // Nästa val räknas inte: då har ett nytt fynd kommit.
+  g.on(); g.pick(['Bo']);
+  assert.equal(g.s.calls[g.id('Signe')].fooled.length, 1);
+  assert.equal(g.stage().crew.find((e) => e.id === g.id('Signe')).call.honest, undefined);
+  while (g.s.step !== 'camp') g.admin({ t: 'next' });
+  const call = (name) => g.phone('aud').crew.find((e) => e.id === g.id(name)).call;
+  assert.deepEqual([call('Signe').honest, call('Signe').fooled.map(g.name)], [false, ['Tyra']]);
+  assert.deepEqual([call('Tage').honest, call('Tage').fooled], [true, []]);
+  const tablet = plain(V.stage(viewFor(g.room, null, 'stage'), g.clock.now));
+  assert.match(tablet, /Vem ljög\? Signe lurade Ljög! Tage Sant/);
+  assert.match(plain(V.player(viewFor(g.room, 'tok-bla', 'player'), g.clock.now)), /Signe ropade en skatt såg .+? Tyra gick på det! Ljög! Tage ropade en fara såg .+? Sant/);
+  assert.deepEqual(logEntry(g.room).calls, [{ say: 'gems', honest: false, fooled: 1 }, { say: 'hazard', honest: true, fooled: 0 }]);
+  // Och i slutet får de var sin utmärkelse för det.
+  assert.deepEqual([g.s.stats[g.id('Signe')].fooled, g.s.stats[g.id('Tage')].honest, g.s.stats[g.id('Tage')].fooled], [1, 1, 0]);
+  while (g.s.step !== 'end') g.admin({ t: 'next' });
+  const won = (name) => g.stage().awards.find((a) => a.id === g.id(name));
+  assert.deepEqual([won('Signe').kind, won('Signe').line], ['liar', 'lurade en med ett rop']);
+});
+
+test('ett rop hörs: de där nere får några sekunder på sig också när alla redan har valt', () => {
+  const g = grotta({ people: SIX, cards: [S(30), F('rocks'), S(11), S(22), F('fire'), F('water'), S(44)] });
+  g.pick(['Signe']); g.on();
+  g.see('Signe', 'hazard');
+  g.wait(SHOW_MS);
+  for (const id of g.s.inside) g.admin({ t: 'deep', who: id });
+  assert.equal(g.s.endsAt, g.clock.now + LOCK_MS);
+  assert.equal(g.call('Signe', 'hazard'), null);
+  assert.equal(g.s.endsAt, g.clock.now + HEAR_MS);
+  assert.equal(g.wait(500), false, 'klockan klipps inte igen');
+  assert.equal(g.as('bla', { t: 'home', who: g.id('Tyra') }), null, 'nu ångrar sig Tyra');
+  assert.equal(g.s.endsAt, g.clock.now + HEAR_MS - 500);
+  g.wait(HEAR_MS - 500);
+  assert.deepEqual(g.s.left.ids.map(g.name), ['Tyra']);
+  // Är det gott om tid kvar ändrar ropet ingenting.
+  const h = grotta({ people: SIX, cards: [S(30), F('rocks'), S(11), S(22), F('fire'), F('water'), S(44)] });
+  h.pick(['Signe']); h.on();
+  const ends = h.s.endsAt;
+  h.see('Signe', 'gems'); h.call('Signe', 'hazard');
+  assert.equal(h.s.endsAt, ends);
+});
+
+test('när en mobil är kvar får den några sekunder till, och alla ser vem det väntas på', () => {
+  const g = grotta({ people: { rod: ['Signe'], r2: ['Bo'], bla: ['Tage'], b2: ['Tyra'] }, phones: { rod: ['r2'], bla: ['b2'] }, cards: [S(30), F('rocks'), S(11), S(22), F('fire'), F('water'), S(44)] });
+  const own = (who) => g.phone(who).crew.filter((e) => e.mine && e.in).map((e) => e.id);
+  const all = (who) => own(who).forEach((id) => assert.equal(g.as(who, { t: 'deep', who: id }), null));
+  const ends = g.s.endsAt;
+  all('rod');
+  assert.equal(g.s.endsAt, ends);
+  all('r2');
+  assert.equal(g.s.endsAt, ends, 'två är kvar');
+  assert.doesNotMatch(plain(V.stage(viewFor(g.room, null, 'stage'), g.clock.now)), /Väntar på/);
+  all('b2');
+  assert.equal(g.s.endsAt, g.clock.now + SHOW_MS + LAST_ONE_MS, 'och tiden räknas från det att knapparna kommer');
+  g.wait(3000);
+  assert.equal(g.s.endsAt, g.clock.now - 3000 + SHOW_MS + LAST_ONE_MS, 'den räknar ner som vanligt');
+  // Två grottkrypare på den sista mobilen: då står det inget namn. När bara en är kvar står det.
+  const [one, two] = own('bla');
+  assert.ok(two, 'Tage har en hund med sig');
+  g.as('bla', { t: 'deep', who: two });
+  assert.match(plain(V.stage(viewFor(g.room, null, 'stage'), g.clock.now)), new RegExp(`Väntar på ${g.name(one)}`));
+  assert.match(plain(V.player(viewFor(g.room, 'tok-bla', 'player'), g.clock.now)), /Alla väntar på dig!/);
+  assert.doesNotMatch(plain(V.player(viewFor(g.room, 'tok-b2', 'player'), g.clock.now)), /Alla väntar/);
+  // Bara två mobiler: ingen får kortare tid för att den andra var snabb.
+  const h = grotta({ people: SIX, cards: [S(30), F('rocks'), S(11), S(22)] });
+  const before = h.s.endsAt;
+  for (const id of h.team('rod')) h.as('rod', { t: 'deep', who: id });
+  assert.equal(h.s.endsAt, before);
+});
+
+test('ropen på skärmarna: en pratbubbla på surfplattan, en remsa i mobilen, och sant eller lögn bara på den egna knappen', () => {
+  const g = grotta({ people: SIX, cards: [S(30), F('rocks'), S(11), S(22), F('fire'), F('water'), S(44)] });
+  g.pick(['Signe', 'Tage']); g.on();
+  g.see('Signe', 'hazard'); g.see('Tage', 'gems');
+  const phone = (who) => V.player(viewFor(g.room, `tok-${who}`, 'player'), g.clock.now);
+  const stage = () => V.stage(viewFor(g.room, null, 'stage'), g.clock.now);
+  assert.match(plain(phone('rod')), /Signe, ropa ner till dem! Skatt lögn Fara sant/);
+  assert.match(plain(phone('bla')), /Tage, ropa ner till dem! Skatt sant Fara lögn/);
+  assert.doesNotMatch(plain(phone('aud')) + plain(stage()), /lögn|sant/);
+  assert.deepEqual(V.action({ do: 'call', say: 'gems', who: 'x' }), { t: 'call', say: 'gems', who: 'x' });
+  g.call('Signe', 'gems');
+  assert.match(plain(stage()), /Signe ropar: Jag såg en skatt!/);
+  assert.match(stage(), /class="ropat"/);
+  for (const who of ['rod', 'bla', 'aud']) assert.match(plain(phone(who)), /Signe: Jag såg en skatt!/);
+  assert.match(plain(phone('rod')), /Signe ropade: Jag såg en skatt!/);
+  assert.doesNotMatch(plain(phone('rod')), /ropa ner/);
+  assert.doesNotMatch(plain(phone('bla')) .replace(/Tage, ropa ner till dem! Skatt sant Fara lögn/, ''), /lögn|sant/);
+  // Rösten säger ropet om fyndet hann läsas upp först, och aldrig om det var sant.
+  const line = () => { const s = viewFor(g.room, null, 'stage'); return speechLine(s.grottan, s).text; };
+  assert.doesNotMatch(line(), /ropar/);
+  g.wait(5000);
+  g.call('Tage', 'hazard');
+  assert.equal(line(), 'Tage ropar: Jag såg en fara!');
+  for (const { what } of Object.values(CALL)) assert.ok(what);
 });
 
 test('de som går hem samtidigt ser olika fynd, och är grottan tom ser ingen något', () => {
@@ -604,4 +791,20 @@ test('ett sparat spel av den gamla sorten släpps, och ett av den nya fortsätte
   const old = normalize({ ...JSON.parse(JSON.stringify(g.room)), grottan: { step: 'choose', expedition: 1, pack: {}, tent: {} } });
   assert.equal(old.grottan, null);
   assert.equal(old.phase, 'lobby');
+  // En kväll som sparades innan ropen fanns går att spela klart.
+  const h = grotta({ people: SIX, cards: [S(30), F('rocks'), S(6), S(6), S(6), S(6), F('rocks')] });
+  h.pick(['Signe']);
+  for (const key of ['calls', 'call', 'heard']) delete h.s[key];
+  for (const x of Object.values(h.s.saw)) delete x.from;
+  for (const x of Object.values(h.s.stats)) { delete x.fooled; delete x.honest; }
+  h.on();
+  assert.equal(h.call('Signe', 'gems'), null);
+  for (let k = 0; k < 400 && h.s.step !== 'end'; k++) { h.admin({ t: 'next' }); const v = viewFor(h.room, null, 'stage'); assert.doesNotMatch(plain(V.stage(v, h.clock.now)) + plain(V.player(viewFor(h.room, 'tok-rod', 'player'), h.clock.now)), /undefined|NaN/); }
+  assert.equal(h.s.step, 'end');
+  // Och ett ras som visades när servern startades om.
+  const b = grotta({ people: SIX, cards: [S(30), F('rocks'), F('rocks')] });
+  b.pick(); b.on();
+  assert.equal(b.s.step, 'bust');
+  delete b.s.bust.saved;
+  assert.doesNotMatch(plain(V.stage(viewFor(b.room, null, 'stage'), b.clock.now)) + plain(V.player(viewFor(b.room, 'tok-rod', 'player'), b.clock.now)), /undefined|NaN|fickan/);
 });

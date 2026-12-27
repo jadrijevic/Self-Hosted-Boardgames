@@ -134,6 +134,12 @@ const CREATURE = {
     <g class="ogon"><circle cx="78" cy="118" r="26" fill="url(#g)"/><circle cx="124" cy="118" r="26" fill="url(#g)"/><path d="M60,108Q80,102 94,122Q80,134 66,126Z" fill="#fff"/><path d="M142,108Q122,102 108,122Q122,134 136,126Z" fill="#fff"/><circle cx="81" cy="119" r="6" fill="#06254F"/><circle cx="121" cy="119" r="6" fill="#06254F"/></g>`,
 };
 export const creature = (id) => url(`fara:${id}`, 200, 200, CREATURE[id]);
+// En fara, vilken som helst: två ögon och ett tandat gap i mörkret. Den som ropar ner säger bara att det är en fara.
+export const danger = () => url('fara', 200, 200, () => `<defs>${glow('g', '#FFD23E')}</defs>
+    <path d="M100,8L118,34L150,18L152,50L188,56L170,86L196,112L164,122L170,158L134,152L120,190L98,164L72,190L62,154L28,160L36,124L4,110L32,86L14,54L50,50L54,18L84,34Z" fill="#D8352A" stroke="#FFB25A" stroke-width="4" stroke-linejoin="round"/>
+    <path d="M100,40L112,54L136,46L138,68L162,74L150,94L166,112L144,120L144,142L118,138L102,156L82,138L58,142L56,120L36,112L52,92L40,72L64,68L66,46L90,54Z" fill="#2A0714"/>
+    <path d="M58,112Q100,104 142,112Q136,146 100,146Q64,146 58,112Z" fill="#5C0714"/><path d="M62,111l9,17l9,-19zM84,108l8,18l8,-18zM102,108l8,18l8,-17zM122,109l8,18l8,-16zM76,140l8,-13l8,17zM96,145l7,-15l7,14zM114,143l6,-14l7,9z" fill="#fff"/>
+    <g class="ogon"><circle cx="78" cy="84" r="30" fill="url(#g)"/><circle cx="122" cy="84" r="30" fill="url(#g)"/><path d="M58,72L94,86Q88,100 74,98Q60,92 58,72Z" fill="#FFE27A"/><path d="M142,72L106,86Q112,100 126,98Q140,92 142,72Z" fill="#FFE27A"/><circle cx="78" cy="88" r="5" fill="#2A0714"/><circle cx="122" cy="88" r="5" fill="#2A0714"/></g>`);
 
 // ---------------- skatterna ----------------
 const GEM = [['#E0457B', '#FFB3CE', '#A82558'], ['#19B8A6', '#A5FFF2', '#0E8C80'], ['#F7C948', '#FFF6CE', '#C08A12'], ['#7A5BD1', '#D3C4FF', '#4F359C'], ['#2D93F0', '#BFE6FF', '#1660B4'], ['#F2622E', '#FFC9A8', '#A8380F']];
@@ -148,6 +154,9 @@ export const gems = (size) => url(`hog:${size}`, 240, 170, () => {
   const pieces = rows.flatMap((n, row) => Array.from({ length: n }, (_, i) => gem(120 + (i - (n - 1) / 2) * 33 * s + (rnd() - 0.5) * 8, 146 - row * 25 * s + (rnd() - 0.5) * 6, s * (0.82 + rnd() * 0.3), GEM[Math.floor(rnd() * GEM.length)], (rnd() - 0.5) * 44)));
   return `<ellipse cx="120" cy="156" rx="${60 + size * 13}" ry="11" fill="#12060F" opacity=".35"/>${pieces.join('')}${star(120 - 44 - size * 6, 96 - size * 12, 1.5)}${star(120 + 50 + size * 7, 80 - size * 6, 1.1)}${star(128, 60 - size * 9, 1)}`;
 });
+
+// En enda stor ädelsten: skatten på knappen och i ropet.
+export const jewel = () => url('sten', 120, 120, () => `${gem(60, 60, 2, GEM[1], -8)}${star(96, 24, 1.8)}${star(22, 92, 1.2)}`);
 
 // Guldstatyn: en rund liten gudom med rubinögon.
 export const idol = () => url('staty', 160, 220, () => `<defs><linearGradient id="a" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#FFF0A0"/><stop offset=".45" stop-color="#FFC52E"/><stop offset="1" stop-color="#B86A0A"/></linearGradient><linearGradient id="b" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#FFD95E"/><stop offset="1" stop-color="#8F4C06"/></linearGradient></defs>

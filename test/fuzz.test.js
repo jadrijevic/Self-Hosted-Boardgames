@@ -14,8 +14,8 @@ const TYPES = ['person', 'person', 'seat', 'personDel', 'facePic', 'fun', 'again
   'pick', 'brake', 'brake', 'stamp', 'stamp', 'hurry', 'toot', 'hide', 'setResor', 'ljud', 'foto', 'fotoBort', 'setProgram',
   'place', 'artist', 'buy', 'lock', 'hold', 'rush', 'replay', 'setMal', 'steal', 'pass', 'setSteal', 'setKort', 'setTempo', 'more', 'bank',
   'okänd', undefined, null, 5, {}, '__proto__', 'constructor', 'toString'];
-const KEYS = ['ok', 're', 'who', 'bag', 'person', 'fig', 'a', 'paper', 'cat', 'c', 'more', 'kort', 'tempo', 'team', 'value', 'points', 'part', 'word', 'option', 'count', 'game', 'role', 'on', 'id', 'n', 'lat', 'lon', 'year', 'slot', 'name', 'pick', 'key', 'by', 'd', 'i', 'w', 'yes', 'made', 'lage', 'device', 'target', 'kind', 'pin', 'token', '__proto__', 'constructor'];
-const ODD = ['yes', undefined, null, 0, -1, 1, 2, 3, 7, 1e9, -1e9, NaN, Infinity, 0.5, '', 'x', 'rod', 'bla', 'gron', 'team', 'audience', 'judge', 'flip', 'lika', 'hand', 'who:rod', '__proto__', 'constructor', 'hasOwnProperty', [], [1], {}, { a: 1 }, [[1, 2, 3]], [[0, 0, 1000, 1000]], true, false, 'foton', 'hets', 'barn', 'ko', 'nose', 'rod-0', 'portfolj', 'ryggsack', 'ghost', 'stones', 'rom', 'drawers:4', 'a'.repeat(5000), '<script>', 'dev-rod'];
+const KEYS = ['ok', 're', 'who', 'say', 'bag', 'person', 'fig', 'a', 'paper', 'cat', 'c', 'more', 'kort', 'tempo', 'team', 'value', 'points', 'part', 'word', 'option', 'count', 'game', 'role', 'on', 'id', 'n', 'lat', 'lon', 'year', 'slot', 'name', 'pick', 'key', 'by', 'd', 'i', 'w', 'yes', 'made', 'lage', 'device', 'target', 'kind', 'pin', 'token', '__proto__', 'constructor'];
+const ODD = ['yes', 'gems', 'hazard', 'statue', undefined, null, 0, -1, 1, 2, 3, 7, 1e9, -1e9, NaN, Infinity, 0.5, '', 'x', 'rod', 'bla', 'gron', 'team', 'audience', 'judge', 'flip', 'lika', 'hand', 'who:rod', '__proto__', 'constructor', 'hasOwnProperty', [], [1], {}, { a: 1 }, [[1, 2, 3]], [[0, 0, 1000, 1000]], true, false, 'foton', 'hets', 'barn', 'ko', 'nose', 'rod-0', 'portfolj', 'ryggsack', 'ghost', 'stones', 'rom', 'drawers:4', 'a'.repeat(5000), '<script>', 'dev-rod'];
 
 // Som meddelandet ser ut efter JSON över nätet. Servern släpper bara igenom objekt.
 const wire = (value) => { const json = JSON.stringify(value); return json === undefined ? undefined : JSON.parse(json); };
@@ -34,7 +34,7 @@ const STEPS = {
 // i Grottan måste några gå hem och skrämma de andra, och i Låtlinjen måste ett lag rösta och låsa.
 const REAL = {
   kludd: [{ t: 'open' }, { t: 'open' }, { t: 'stroke', points: [0, 0, 1000, 1000], c: 0 }],
-  grottan: [{ t: 'deep' }, { t: 'deep' }, { t: 'deep' }, { t: 'home' }, { t: 'scare', kind: 'ghost' }],
+  grottan: [{ t: 'deep' }, { t: 'deep' }, { t: 'deep' }, { t: 'home' }, { t: 'scare', kind: 'ghost' }, { t: 'call', say: 'gems' }, { t: 'call', say: 'hazard' }],
   latlinjen: [{ t: 'place', slot: 0 }, { t: 'place', slot: 1 }, { t: 'lock' }, { t: 'hold' }, { t: 'rush' }, { t: 'steal' }, { t: 'pass' }, { t: 'more' }, { t: 'bank' }],
 };
 

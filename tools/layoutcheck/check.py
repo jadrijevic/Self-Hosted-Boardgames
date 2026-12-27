@@ -164,6 +164,18 @@ MEASURE = """
       }
     }
   }
+  // Ett ansikte på storbilden får inte gömmas bakom en ruta. En bild räknas bara om den ligger i en: hjälmen i Grottan är
+  // genomskinlig nedtill.
+  const cover = (top, el) => { for (let e = top; e && !e.contains(el); e = e.parentElement) if (panel(e)) return e; return null; };
+  for (const el of big ? root.querySelectorAll('.ans') : []) {
+    const r = el.getBoundingClientRect();
+    if (r.width < 4 || el.closest('[aria-hidden=true], [data-over]') || r.top < 0 || r.bottom > vh || r.left < 0 || r.right > vw || !seen(el)) continue;
+    const over = [0.25, 0.5, 0.75].flatMap((h) => [0.2, 0.5, 0.8].map((k) => {
+      const top = document.elementFromPoint(r.left + r.width * k, r.top + r.height * h);
+      return !top || el.contains(top) || !seen(top) || top.closest('.ans, [aria-hidden=true], [data-over]') ? null : cover(top, el);
+    })).filter(Boolean);
+    if (over.length > 3) bad.add(`${label(el)} i ${label(el.parentElement)}: ${label(over[0])} ligger framför ansiktet`);
+  }
   // Ett ord får inte brytas mitt i utan bindestreck, som när ett lagnamn har fått för lite plats bredvid sin poäng.
   for (const el of root.querySelectorAll('*')) {
     if (el.ownerSVGElement || el.closest('[aria-hidden=true], [data-clip]')) continue;
