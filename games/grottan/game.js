@@ -15,8 +15,8 @@ export const meta = {
   icon: '💎',
   name: 'Grottan',
   tagline: 'Gå djupare, eller spring hem?',
-  about: 'Alla kryper ner i samma grotta. Gå djupare efter ädelstenar, eller spring hem med det du bär. Den som är hemma vet vad som väntar, och får ljuga om det. 10–15 minuter.',
-  facts: ['Chansa', '10–15 minuter', 'Från två personer'],
+  about: 'Alla kryper ner i samma grotta. Gå djupare efter ädelstenar, eller spring hem med det du bär. Den som är hemma vet vad som väntar, och får ljuga om det. Omkring 10 minuter.',
+  facts: ['Chansa', 'Omkring 10 minuter', 'Från två personer'],
   teams: [2, 6],
 };
 
@@ -262,7 +262,7 @@ function camp(room, now) {
   const g = room.grottan;
   for (const team of teamIds(room)) { // tog leken slut går de som är kvar hem med det de bär
     const all = insideOf(g, team);
-    all.forEach((id, k) => { g.hauls[id] = Math.floor(g.pack[team] / all.length) + (k < g.pack[team] % all.length ? 1 : 0); g.stats[id].home += g.hauls[id]; });
+    all.forEach((id, k) => { g.hauls[id] = Math.floor(g.pack[team] / all.length) + (k < g.pack[team] % all.length ? 1 : 0); const st = g.stats[id]; st.home += g.hauls[id]; st.haul = Math.max(st.haul, g.hauls[id]); });
     g.tent[team] += g.pack[team];
     g.best[team] = Math.max(g.best[team], g.pack[team]);
     g.pack[team] = 0;
@@ -385,6 +385,7 @@ const AWARDS = [
   ['brave', 'Modigast i berget', (x) => x.busts, (n) => times(n, 'stod kvar när det rasade', 'stod kvar när det rasade, # gånger')],
 ];
 const KIND = [['rope', 'Stadigast på repet', 'släppte aldrig taget'], ['lamp', 'Ljusast lampa', 'lyste vägen för de andra'], ['mate', 'Bästa sällskapet i mörkret', 'höll humöret uppe'], ['map', 'Bästa lokalsinnet', 'hittade alltid hem']];
+export const AWARD_KINDS = [...AWARDS, ...KIND].map(([kind]) => kind);
 export function awards(room) {
   const g = room.grottan;
   const free = new Map(g.crew.filter((e) => g.stats[e.id]).map((e) => [e.id, e.team]));
