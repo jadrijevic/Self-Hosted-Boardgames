@@ -98,6 +98,7 @@ body[data-spel=kludd]{--hand:"Kludd Hand","Comic Sans MS",cursive;--black:#221E2
 .kl-staffli::before{left:12%;transform:rotate(9deg)}
 .kl-staffli::after{right:12%;transform:rotate(-9deg)}
 .kl-staffli>b{grid-column:1/-1;justify-self:start;max-width:100%;padding:0 calc(1.4*var(--u)) calc(.2*var(--u));border-radius:calc(1*var(--u)) calc(1.8*var(--u)) calc(1.2*var(--u)) calc(1.6*var(--u));background:var(--c);color:#fff;font-size:calc(max(4.6,6.4*var(--p))*var(--u));line-height:1.12;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.n2.langa .kl-atelje.n4 .kl-staffli>b{font-size:calc(4*var(--u));line-height:1.04;text-align:left;white-space:normal;overflow-wrap:anywhere;hyphens:auto}
 .kl-staffli>span:not(.ring):not(.kl-lapp){grid-column:1;font-size:calc(max(4.4,6*var(--p))*var(--u));line-height:1.1}
 .kl-staffli .ring,.kl-bock{grid-column:2;grid-row:2}
 .kl-staffli .ring{--ring:calc(max(9.4,14*var(--p))*var(--u))}
@@ -160,6 +161,9 @@ body[data-spel=kludd]{--hand:"Kludd Hand","Comic Sans MS",cursive;--black:#221E2
 .kl-vagg figcaption{display:flex;align-items:center;justify-content:center;gap:calc(1.4*var(--u));max-width:100%;font-size:calc(5*var(--u));line-height:1.1;white-space:nowrap}
 .kl-vagg figcaption b{min-width:0;overflow:hidden;text-overflow:ellipsis;padding:0 calc(1.2*var(--u)) calc(.2*var(--u));border-radius:calc(1.4*var(--u));background:var(--c);color:#fff}
 .kl-vagg.n4 figcaption{font-size:calc(4.5*var(--u))}
+/* Två lag med två mobiler var: ett långt lagnamn står på två rader. */
+.langa .kl-vagg.n4 figcaption{gap:calc(1*var(--u));font-size:calc(3.9*var(--u))}
+.langa .kl-vagg.n4 figcaption b{line-height:1.04;text-align:left;white-space:normal;overflow-wrap:anywhere;hyphens:auto}
 .kl-vagg.n5 .antal,.kl-vagg.n6 .antal{display:none}
 .kl-vagg.n5 figure,.kl-vagg.n6 figure{padding:0 calc(.4*var(--u))}
 .kl-vagg.n5 .kl-ark,.kl-vagg.n6 .kl-ark{width:calc(var(--b)*var(--u))}
@@ -223,6 +227,7 @@ body[data-spel=kludd]{--hand:"Kludd Hand","Comic Sans MS",cursive;--black:#221E2
 .kl-ram figcaption{display:grid;max-width:100%;padding:calc(.6*var(--u)) calc(2*var(--u)) calc(.8*var(--u));border:calc(.35*var(--u)) solid var(--black);border-left:calc(2*var(--u)) solid var(--c);border-radius:calc(.8*var(--u));background:#fff;font-size:calc(5.4*var(--u));line-height:1.05;text-align:left;text-wrap:balance}
 .kl-ram small{font-size:calc(3.9*var(--u));line-height:1.1}
 .kl .kl-ramar.n1 .kl-ram{--r:calc(56*var(--u))}
+.kl.n2.langa .kl-ramar .kl-ram,.kl.n3.langa .kl-ramar .kl-ram{--r:calc(42*var(--u));--x:8}
 .kl.n5 .kl-ramar .kl-ram,.kl.n6 .kl-ramar .kl-ram{--r:calc(38*var(--u));--x:6;gap:calc(.8*var(--u))}
 .kl.n5 .kl-ramar figcaption,.kl.n6 .kl-ramar figcaption{font-size:calc(4.6*var(--u))}
 .kl-tavla{display:flex;flex-wrap:wrap;justify-content:center;gap:calc(1.4*var(--u))}
@@ -234,6 +239,7 @@ body[data-spel=kludd]{--hand:"Kludd Hand","Comic Sans MS",cursive;--black:#221E2
 .n4 .kl-tavla i,.n5 .kl-tavla i,.n6 .kl-tavla i{font-size:calc(4.2*var(--u));padding:0 calc(.7*var(--u))}
 .kl-rubrik{display:flex;align-items:center;justify-content:center;gap:calc(6*var(--u));width:100%}
 .n4 .kl-rubrik .kl-rop,.n5 .kl-rubrik .kl-rop,.n6 .kl-rubrik .kl-rop{font-size:calc(11*var(--u))}
+.langa.s-end .kl-rop{font-size:calc(9.6*var(--u))}
 .kl-slut{display:flex;align-items:center;justify-content:center;gap:calc(4*var(--u));width:100%}
 .kl .pall{flex:none;gap:calc(1.4*var(--u));padding:0 calc(1.4*var(--u));border-bottom:var(--kant);font-family:var(--hand)}
 .kl .pall.folk{padding-top:calc(9*var(--u))}
@@ -313,6 +319,8 @@ body[data-spel=kludd]{--hand:"Kludd Hand","Comic Sans MS",cursive;--black:#221E2
   .kl-ger i>span{display:none}
   .kl-ger p,.n5 .kl-ger p,.n6 .kl-ger p{font-size:calc(4.6*var(--u));gap:calc(1*var(--u));padding:calc(1.2*var(--u)) calc(1.2*var(--u))}
   .kl-ger b{padding-left:calc(.9*var(--u));padding-right:calc(.9*var(--u))}
+  .n2.langa .kl-ger p,.n3.langa .kl-ger p{font-size:calc(3.7*var(--u))}
+  .n2.langa .kl-ger .kl-pil,.n3.langa .kl-ger .kl-pil{width:calc(9*var(--u))}
   .n5 .kl-ger,.n6 .kl-ger{gap:calc(1.6*var(--u))}
   .n5 .kl-ger p,.n6 .kl-ger p{font-size:calc(4.4*var(--u))}
   .kl-vagg.n1{--b:76}
@@ -347,6 +355,8 @@ body[data-spel=kludd]{--hand:"Kludd Hand","Comic Sans MS",cursive;--black:#221E2
   .kl .kl-ramar.n1 .kl-ram{--r:calc(60*var(--u))}
   .kl-ram small{font-size:calc(3.7*var(--u))}
   .kl-ramar{gap:calc(3*var(--u))}
+  .kl.n2.langa .kl-ramar .kl-ram,.kl.n3.langa .kl-ramar .kl-ram{--r:calc(37*var(--u));--x:0}
+  .langa.s-end .kl-rop{font-size:calc(8*var(--u))}
   .kl.n5 .kl-ramar .kl-ram,.kl.n6 .kl-ramar .kl-ram{--r:calc(34*var(--u));--x:3.6}
   .kl-ram figcaption{font-size:calc(4.6*var(--u))}
   .kl-atelje.n5 .kl-staffli,.kl-atelje.n6 .kl-staffli{padding:calc(.8*var(--u)) calc(.9*var(--u));column-gap:calc(.5*var(--u))}
@@ -359,6 +369,11 @@ body[data-spel=kludd]{--hand:"Kludd Hand","Comic Sans MS",cursive;--black:#221E2
   .kl .pall .p1{min-height:calc(28*var(--u))}
   .kl .pall .p2{min-height:calc(22*var(--u))}
   .kl-stall{gap:calc(1.8*var(--u))}
+  .n2.langa .kl-galleri .kl-ram{--r:calc(23*var(--u));--x:12}
+  .n2.langa .kl-slut{gap:calc(2.2*var(--u))}
+  .n2.langa .pall li{width:calc(37*var(--u))}
+  .n2.langa .pall b{font-size:calc(4.5*var(--u));white-space:nowrap}
+  .n2.langa .pall small{font-size:calc(3.7*var(--u))}
   .kl .kl-galleri.n3,.kl .kl-galleri.n4,.kl .kl-galleri.n5,.kl .kl-galleri.n6{flex-wrap:nowrap;max-width:none;width:auto}
   .kl .kl-galleri.n3 .kl-ram{--r:calc(24*var(--u))}
   .kl .kl-galleri.n4{align-items:flex-start;gap:calc(.7*var(--u))}

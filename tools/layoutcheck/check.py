@@ -98,12 +98,13 @@ MEASURE = """
     if (text && !el.classList.contains('ctl') && parseFloat(getComputedStyle(el).fontSize) < min) bad.add(name + ': text under 3,5 % av bildhöjden');
   }
   // Rutor märkta data-solo är skyltar och paneler som ska kunna läsas hela. De får inte ligga över varandra.
-  // En ruta utan egen bakgrund och kant är bara en plats. Då är det sakerna i den som räknas, var för sig.
+  // En ruta utan egen bakgrund och kant är bara en plats. Då är det sakerna i den som räknas, var för sig: bilder,
+  // knappar och själva raderna i en text. Prydnader (aria-hidden) räknas inte.
   const panel = (el) => { const c = getComputedStyle(el); return c.backgroundImage !== 'none' || !/, 0[)]$/.test(c.backgroundColor) || parseFloat(c.borderTopWidth) > 0; };
   const paints = (el) => el.ownerSVGElement || ['IMG', 'svg', 'CANVAS', 'VIDEO'].includes(el.tagName) || panel(el);
-  const spoken = (el) => [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
-  const parts = (el) => (getComputedStyle(el).visibility === 'hidden' ? [] : paints(el) || spoken(el) ? [el] : [...el.children].flatMap(parts));
-  const solo = [...root.querySelectorAll('[data-solo]')].map((el) => [el, parts(el).map((p) => p.getBoundingClientRect()).filter((r) => r.width && r.height)]).filter(([, r]) => r.length);
+  const words = (el) => [...el.childNodes].filter((n) => n.nodeType === 3 && n.textContent.trim()).flatMap((n) => { const range = document.createRange(); range.selectNodeContents(n); return [...range.getClientRects()]; });
+  const parts = (el) => (getComputedStyle(el).visibility === 'hidden' || el.getAttribute('aria-hidden') === 'true' ? [] : paints(el) ? [el.getBoundingClientRect()] : [...words(el), ...[...el.children].flatMap(parts)]);
+  const solo = [...root.querySelectorAll('[data-solo]')].map((el) => [el, parts(el).filter((r) => r.width && r.height)]).filter(([, r]) => r.length);
   const label = (el) => '.' + String(el.getAttribute('class') || el.tagName).trim().split(' ')[0];
   for (let i = 0; i < solo.length; i++) {
     for (let j = i + 1; j < solo.length; j++) {
@@ -324,11 +325,18 @@ def jpeg_size(body):
 WIFI = {"WIFI_SSID": "Gästnätet på övervåningen jul 26", "WIFI_PASSWORD": "ett-langt-losenord-for-provet-0123456789"}
 
 
+# Medan lägena mäts ritar bara kontrollen i sidan. Servern skickar ett nytt läge varje gång någon annan sida ansluter,
+# och sidans eget skript hann ibland byta vy mellan ritningen och måttet.
+SOCKETS = "window.sockets = []; window.WebSocket = class extends WebSocket { constructor(url) { super(url); window.sockets.push(this); } };"
+SILENCE = "() => { for (const s of window.sockets) s.onmessage = s.onclose = null; }"
+
+
 # Öppnar en sida mot servern. Den har ett gästnät inställt; med wifi=False får sidan svaret att inget är inställt.
 def opener(browser, errors):
     def open_page(path, w, h, wait, wifi=True):
         page = browser.new_context(viewport={"width": w, "height": h}).new_page()
         page.on("pageerror", lambda e: errors.append(f"{path}: {e}"))
+        page.add_init_script(SOCKETS)
         if not wifi:
             page.route("**/wifi", lambda route: route.fulfill(json={"ssid": None}))
         page.route("**/ansikte/*", lambda route: route.fulfill(content_type="image/svg+xml", body=PORTRAIT) if route.request.method == "GET" and "v=1" in route.request.url[-4:] else route.continue_())
@@ -385,6 +393,7 @@ def part(kind, w, h, statefile):
         if kind == "stage":
             page = open_page("/scen", w, h, "#lobby .fo", False)
             page.evaluate("document.getElementById('borja').style.display = 'none'")
+            page.evaluate(SILENCE)
             for c in foyers:
                 # Med wifi-kod, det vanliga fallet, och utan. Nätets namn är så långt som det får vara.
                 for ssid in (WIFI["WIFI_SSID"], None):
@@ -409,6 +418,8 @@ def part(kind, w, h, statefile):
         else:
             page = open_page("/", w, h, "button.big")
             host = open_page("/admin", w, h, "#pinform")
+            page.evaluate(SILENCE)
+            host.evaluate(SILENCE)
             for c in foyers:
                 for role, state in c["phones"].items():
                     failures += [f"mobil {role} {size}, {c['name']}: {b}" for b in page.evaluate(FOYER_PHONE, {"state": state, "now": c["now"]})["bad"]]
@@ -706,8 +717,10 @@ def main():
             table.wait_for_timeout(600)
             table.tap("[data-stage=flip]")
             table.wait_for_selector(".sy-stampel.dov")
-            if "+3" not in table.inner_text(".sy-fick") or "Kusinerna Berg" not in table.inner_text(".sy-fick"):
-                failures.append(f"surfplattan: den ändrade domen säger {table.inner_text('.sy-fick')!r}")
+            # I ett nummer med saker eller ord står poängen bara på lagets spade, så det är där den läses av.
+            gained = table.evaluate("Object.fromEntries([...document.querySelectorAll('.sy-plus')].map((e) => [e.closest('.sy-spade').querySelector('b').textContent, e.textContent]))")
+            if gained != {"Kusinerna Berg": "+3"}:
+                failures.append(f"surfplattan: den ändrade domen ger poängen {gained}")
             if SHOTS:
                 table.screenshot(path=str(SHOTS / "platta-syna-dom.png"))
             table.context.close()

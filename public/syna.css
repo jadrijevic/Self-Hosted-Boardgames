@@ -122,9 +122,10 @@ body[data-spel=syna]{--guld:#F2C14E;--gradde:#FFF3DC;--natt:#1D0309;--vin:#3A061
 .sy-mal{padding:calc(1*var(--u)) calc(3*var(--u));border-radius:calc(1.8*var(--u));background:var(--guld);color:var(--vin);font-size:calc(7*var(--u));font-weight:900;line-height:1.15;text-wrap:balance}
 .sy-mal.lang{font-size:calc(5.8*var(--u))}
 .s-ready .sy-mitt,.s-verdict .sy-mitt,.s-play .sy-mitt{gap:calc(1.4*var(--u))}
-@media (orientation:landscape){ /* plats för den höjda spaden under lagets namn */
-  .s-verdict .sy-mitt{padding-bottom:calc(3.4*var(--u))}
-  .s-verdict .sy-stampel{font-size:calc(18.5*var(--u))}
+@media (orientation:landscape){ /* plats för den höjda spaden under texten */
+  .s-verdict .sy-mitt,.s-play .sy-mitt{padding-bottom:calc(3.4*var(--u))}
+  .sy.s-play .ring.jatte{--ring:calc(34*var(--u))}
+  .s-verdict .sy-stampel:not(.dov):not(.liten){font-size:calc(18.5*var(--u))}
   .s-verdict .sy-fick{font-size:calc(6.2*var(--u))}
 }
 .sy-regler li{text-wrap:balance}
@@ -269,6 +270,9 @@ body[data-spel=syna]{--guld:#F2C14E;--gradde:#FFF3DC;--natt:#1D0309;--vin:#3A061
   .sy.n5 .sy-spade,.sy.n6 .sy-spade{transform:translateY(calc(2.4*var(--u)))}
   .sy.n5 .sy-spade.uppe,.sy.n6 .sy-spade.uppe{transform:translateY(calc(.2*var(--u))) rotate(-1.5deg)}
   .sy.n5 .sy-spade::before,.sy.n6 .sy-spade::before{height:calc(4*var(--u))}
+  .sy.n5 .sy-rop b,.sy.n6 .sy-rop b{line-height:1}
+  .sy.n5.s-verdict .sy-mitt,.sy.n6.s-verdict .sy-mitt{padding-bottom:calc(2*var(--u))}
+  .s-ready .sy-klubba{width:calc(20*var(--u));height:calc(20.5*var(--u))}
   .sy.n5 .sy-klubba,.sy.n6 .sy-klubba{width:calc(18*var(--u));height:calc(19*var(--u))}
   .sy.n5 .sy-ropare,.sy.n6 .sy-ropare{padding-bottom:calc(2*var(--u))}
   .sy.n5 .sy-ramp,.sy.n6 .sy-ramp{height:calc(31*var(--u))}

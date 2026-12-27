@@ -2,7 +2,7 @@
 // Plattan (slutstation-scen.js) och mobilen (slutstation-mobil.js) bygger sina vyer av dem.
 import { esc } from './common.js';
 import { face, faces, names, person } from './ansikten.js';
-import { col, team } from './vy.js';
+import { col, longName, team } from './vy.js';
 import { LAND, LAKES } from './slutstation-karta.js';
 import { project, kmToUnits } from './slutstation-projektion.js';
 import { GLIDE_MS, NEAR_MS, scene } from './slutstation-landskap.js';
@@ -32,8 +32,6 @@ export function standing(key, cls, draw) {
 // ---- lagen ----
 
 export const teamName = (s, id) => esc(team(s, id)?.name ?? '');
-// Ett lagnamn får vara 14 tecken. Med två lag är namnen stora, och då behöver ett långt namn egna mått och färre ansikten.
-export const longName = (s, id) => (team(s, id)?.name ?? '').length > 10;
 export const chip = (s, id, cls = '') => `<b class="tg-lag ${cls}${longName(s, id) ? ' lang' : ''}" style="--c:${col(s, id)}">${teamName(s, id)}</b>`;
 export const chips = (s, ids, cls = '') => ids.map((id) => chip(s, id, cls)).join(' ');
 export const saker = (id, cls = '') => `<img class="tg-sak ${cls}" src="/saker/${esc(id)}.webp" alt="" draggable="false">`;

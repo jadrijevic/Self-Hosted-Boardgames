@@ -3,6 +3,7 @@
 import { esc } from './common.js';
 import { affisch } from './affischer.js';
 import { faces, inTeam } from './ansikten.js';
+import { longName } from './vy.js';
 
 // Medan servern lottar mellan spel som fick lika många röster byter den stora affischen motiv, snabbt först och
 // sedan långsammare, och stannar på det lottade spelet.
@@ -31,7 +32,8 @@ const dots = (list = []) => list.map((c) => `<i style="--c:${esc(c)}"></i>`).joi
 function lagkort(s, t) {
   const folk = inTeam(s, t.id);
   const status = online(t) ? (folk.length ? folk.map((p) => esc(p.name)).join(', ') : 'Med!') : t.devices.length ? 'Tappat kontakten' : 'Ledigt';
-  return `<section class="fo-lagkort${online(t) ? ' med' : ''}" data-k="lag:${esc(t.id)}" style="--c:${esc(t.color)}" data-solo><b>${s.teams.length > 2 ? '' : 'Lag '}${esc(t.name)}</b><small data-clip>${status}</small>${faces(s, t.id, { max: s.teams.length > 4 ? 4 : 9 })}</section>`;
+  // Ett långt namn får stå utan ordet lag framför.
+  return `<section class="fo-lagkort${online(t) ? ' med' : ''}" data-k="lag:${esc(t.id)}" style="--c:${esc(t.color)}" data-solo><b${longName(s, t.id) ? ' class="lang"' : ''}>${s.teams.length > 2 || longName(s, t.id) ? '' : 'Lag '}${esc(t.name)}</b><small data-clip>${status}</small>${faces(s, t.id, { max: s.teams.length > 4 ? 4 : 9 })}</section>`;
 }
 
 export function foaje(s, now, { url = '', ssid = null } = {}) {
