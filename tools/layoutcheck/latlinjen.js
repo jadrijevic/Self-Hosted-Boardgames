@@ -16,6 +16,12 @@ const WORDY = [1950, 1960, 1970, 1980, 1990, 2000, 2010, 2020].map((d) => {
   return LATAR.map((s, i) => i).filter((i) => Math.floor(LATAR[i].year / 10) * 10 === d).sort((a, b) => size(LATAR[b]) - size(LATAR[a]))[0];
 });
 
+// Lagens första låtar är alltid från 1975–1995. Här de längsta titlarna, från olika år och med 80-talet först.
+const STARTS = LATAR.map((s, i) => i).filter((i) => LATAR[i].year >= 1975 && LATAR[i].year <= 1995)
+  .sort((a, b) => LATAR[b].title.length - LATAR[a].title.length)
+  .filter((i, k, all) => all.findIndex((x) => LATAR[x].year === LATAR[i].year) === k)
+  .slice(0, 6).sort((a, b) => Math.abs(LATAR[a].year - 1987) - Math.abs(LATAR[b].year - 1987));
+
 export function latlinjen({ setup, snap, longNames }) {
   // Lagets mobiler: var och en har sin, och den sista delas av dem som är kvar.
   const phones = (g, team, n) => {
@@ -26,8 +32,9 @@ export function latlinjen({ setup, snap, longNames }) {
       for (const p of k < n - 1 ? own.slice(k, k + 1) : own.slice(k)) p.dev = `dev-${who}`;
     }
   };
-  // Ett spel som har kommit en bit: linjerna, polletterna och låten som kommer härnäst.
-  const begin = (teams, { long = false, lines = () => NINE, next, tempo = 'lugn', steal = true, seats = 0, anonym = false, tokens = (k) => (k === 2 ? 0 : k === 0 ? 5 : 2) }) => {
+  // Ett spel som har kommit en bit: linjerna, polletterna och låten som kommer härnäst. intro är namnet på början,
+  // där varje lag har sin första låt.
+  const begin = (teams, { intro, long = false, lines = () => NINE, next, tempo = 'lugn', steal = true, seats = 0, anonym = false, tokens = (k) => (k === 2 ? 0 : k === 0 ? 5 : 2) }) => {
     const g = setup(teams, 6);
     if (anonym) g.room.people = [];
     if (long) longNames(g);
@@ -42,6 +49,10 @@ export function latlinjen({ setup, snap, longNames }) {
     const s = g.room.latlinjen;
     s.offset = 0;
     const ids = g.room.teams.map((t) => t.id);
+    if (intro) {
+      ids.forEach((id, k) => { s.lines[id] = [STARTS[k]]; });
+      snap(g, intro, seats > 1 ? { andra: `${ids[0]}2` } : undefined);
+    }
     ids.forEach((id, k) => { s.lines[id] = [...lines(k)]; s.tokens[id] = tokens(k); });
     s.deck = s.deck.filter((i) => !NINE.includes(i));
     if (next != null) s.deck.unshift(typeof next === 'number' ? next : idx(next));
@@ -51,10 +62,9 @@ export function latlinjen({ setup, snap, longNames }) {
 
   // Två lag är det vanligaste, med fyra mobiler i varje: korta namn först, sedan de längsta.
   for (const long of [false, true]) {
-    const { g, s, ids: [a, b] } = begin(2, { long, seats: 4, next: LONGEST, lines: (k) => (k ? NINE.slice(1, 4) : [2, 3, 4, 6, 7].map((i) => NINE[i])) });
+    const { g, s, ids: [a, b] } = begin(2, { intro: `${long ? 'tva-langa' : 'tva'}-intro`, long, seats: 4, next: LONGEST, lines: (k) => (k ? NINE.slice(1, 4) : [2, 3, 4, 6, 7].map((i) => NINE[i])) });
     const look = (name, ms = 0) => { g.clock.add(ms); tick(g.room, g.clock.now, g.rng); snap(g, `${long ? 'tva-langa' : 'tva'}-${name}`, { andra: `${a}2` }); };
     const all = (team, msg) => { for (const k of ['', '2', '3', '4']) g.as(`${team}${k}`, msg); };
-    look('intro');
     g.admin({ t: 'next' });
     look('listen-tom', 2000);
     // Laget tror olika, och det andra laget gissar i smyg.
@@ -134,13 +144,17 @@ export function latlinjen({ setup, snap, longNames }) {
     g.room.people.forEach((p, k) => { s.folk[p.id] = { n: 14, right: 12 - k, dec: { [195 + (k % 8)]: 4, 198: 2 }, lone: k === 1 ? 3 : 0, artist: k === 2 ? 5 : 0, stole: k === 5 ? 2 : 0, rush: k === 6 ? 4 : 0, more: k === 3 ? 6 : 0 }; });
     g.admin({ t: 'next' });
     look('slutet');
+    // Titeln kvällens öra delas av två, och sedan av fem.
+    for (const many of [2, 5]) {
+      g.room.people.slice(0, many).forEach((p) => Object.assign(s.folk[p.id], { n: 14, right: 12, lone: 0, artist: 0 }));
+      look(`slutet-delat${many}`);
+    }
   }
 
   // Sex lag med långa namn och nio låtar i linjen: laget lägger, köper, blir utmanat av alla som kan, får rätt, blir
   // bestulet och ingen får låten.
   {
-    const { g, s, ids } = begin(6, { long: true, lines: (k) => (k === 3 ? NINE.slice(0, 5) : NINE), next: LONGEST });
-    snap(g, 'tur-intro');
+    const { g, s, ids } = begin(6, { intro: 'tur-intro', long: true, lines: (k) => (k === 3 ? NINE.slice(0, 5) : NINE), next: LONGEST });
     g.admin({ t: 'next' });
     snap(g, 'tur-listen-tom');
     g.as(ids[0], { t: 'artist', name: s.options[0] });
@@ -166,6 +180,8 @@ export function latlinjen({ setup, snap, longNames }) {
     s.choice = null;
     g.admin({ t: 'next' });
     snap(g, 'tur-slutet');
+    for (const p of g.room.people) s.folk[p.id] = { n: 14, right: 12, dec: { 198: 2 }, lone: 0, artist: 0, stole: 0, rush: 0, more: 0 };
+    snap(g, 'tur-slutet-delat');
   }
   {
     // Laget i tur har rätt och når målet. Två utmanare förlorar sina polletter.
@@ -180,7 +196,7 @@ export function latlinjen({ setup, snap, longNames }) {
   }
   {
     // Fyra lag med korta linjer, som i början av en kväll. Låten hörs inte, och ingen får den.
-    const { g, ids } = begin(4, { lines: (k) => NINE.slice(2, 4 + (k % 2)), next: 'Dancing Queen' });
+    const { g, ids } = begin(4, { intro: 'fyra-intro', lines: (k) => NINE.slice(2, 4 + (k % 2)), next: 'Dancing Queen' });
     g.admin({ t: 'next' });
     snap(g, 'tur4-listen-tom');
     g.as(ids[0], { t: 'place', slot: 0 });
@@ -197,8 +213,7 @@ export function latlinjen({ setup, snap, longNames }) {
   }
   {
     // Tre lag med långa namn och två mobiler i varje.
-    const { g, ids } = begin(3, { long: true, seats: 2, tempo: 'snabb', lines: () => NINE.slice(1, 7), next: 'Dancing Queen' });
-    snap(g, 'tur3-intro');
+    const { g, ids } = begin(3, { intro: 'tur3-intro', long: true, seats: 2, tempo: 'snabb', lines: () => NINE.slice(1, 7), next: 'Dancing Queen' });
     g.admin({ t: 'next' });
     g.as(ids[0], { t: 'place', slot: 1 }); g.as(`${ids[0]}2`, { t: 'place', slot: 2 });
     for (const id of ids.slice(1)) g.as(id, { t: 'place', slot: 2 });
@@ -228,8 +243,7 @@ export function latlinjen({ setup, snap, longNames }) {
   // Alla samtidigt, sex lag med långa namn: linjer med nio låtar (en från målet), den längsta titeln som text, ett svar
   // där varje sorts utfall finns med och alla når målet, och slutet med utmärkelser.
   {
-    const { g, s, ids } = begin(6, { long: true, steal: false, next: LONGEST, tokens: () => 5 });
-    snap(g, 'intro');
+    const { g, s, ids } = begin(6, { intro: 'intro', long: true, steal: false, next: LONGEST, tokens: () => 5 });
     g.admin({ t: 'next' });
     ids.slice(0, 3).forEach((id) => { g.as(id, { t: 'place', slot: 4 }); g.as(id, { t: 'lock' }); });
     g.as(ids[3], { t: 'artist', name: s.options[0] });
@@ -260,8 +274,7 @@ export function latlinjen({ setup, snap, longNames }) {
   }
   {
     // Två lag samtidigt, med tre mobiler i varje.
-    const { g, s, ids: [a, b] } = begin(2, { steal: false, seats: 3, lines: () => NINE.slice(2, 7), next: LONGEST });
-    snap(g, 'alla2-intro');
+    const { g, s, ids: [a, b] } = begin(2, { intro: 'alla2-intro', steal: false, seats: 3, lines: () => NINE.slice(2, 7), next: LONGEST });
     g.admin({ t: 'next' });
     g.as(a, { t: 'place', slot: 2 }); g.as(`${a}2`, { t: 'place', slot: 3 });
     g.as(b, { t: 'place', slot: 2 }); g.as(`${b}2`, { t: 'place', slot: 2 }); g.as(`${b}3`, { t: 'place', slot: 2 }); g.as(b, { t: 'lock' });

@@ -12,14 +12,19 @@
 // Tiderna är gissade: 40 s per låt när alla lägger samtidigt, 35 s när ett lag lägger, 12 s för stölden,
 // 15 s för svaret och 60 s för början.
 //
-//   node tools/storm/latlinjen.js [kvällar per uppställning]      (standard 2000)
+// I del 1–6 svarar en person för varje lag, som före omröstningen. I del 7 har varje person en egen mobil och ett eget
+// fel, och rösterna går genom den riktiga omröstningen: flest röster gäller, och lagen som väntar gissar i smyg.
+//
+//   node tools/storm/latlinjen.js [kvällar per uppställning] [delar]      (standard 2000 och alla delar, annars till exempel 2,7)
 
-import { newRoom, apply } from '../../server/room.js';
+import { addDevice, newRoom, apply, tick } from '../../server/room.js';
 import { rng32 } from './scenarios.js';
 import { LATAR } from '../../games/latlinjen/latar.js';
-import { BUY } from '../../games/latlinjen/game.js';
+import { BUY, HOLD_MS, LISTEN_MS, NEXT_AFTER_MS, RUSH, STEAL_MS } from '../../games/latlinjen/game.js';
 
 const N = Number(process.argv[2]) || 2000;
+const PARTS = process.argv[3]?.split(',');
+const part = (n, run) => { if (!PARTS || PARTS.includes(String(n))) run(); };
 const OWN = 10; // spridningen i lagets eget fel, i år
 const SHARED = 4; // spridningen i det fel som alla lag delar, i år
 const BOLD = 0.7; // hur ofta ett lag utmanar när det tror att laget i tur har fel
@@ -126,43 +131,124 @@ const mean = (list) => list.reduce((a, b) => a + b, 0) / list.length;
 const even = (teams, own = OWN) => Array(teams).fill(own);
 console.log(`${N} kvällar per uppställning genom den riktiga spellogiken. Lagens kunnande är antaganden.\n`);
 
-console.log('1. Alla samtidigt');
-console.log('   lag  mål  låtar  minuter (snitt, 90 % under)  slut på låtar  lika i topp');
-for (const teams of [2, 3, 4, 5, 6]) for (const target of [6, 8, 10]) {
-  const r = study({ teams, target, steal: false, levels: even(teams) }, 'samtidigt');
-  console.log(`   ${teams}    ${String(target).padEnd(5)}${(r.songs / N).toFixed(1).padEnd(7)}${`${mean(r.minutes).toFixed(1)}, ${r.minutes[Math.floor(N * 0.9)].toFixed(1)}`.padEnd(29)}${pct(r.out / N).padEnd(15)}${pct(r.ties / N)}`);
-}
-
 const stealLine = (r) => `${pct(r.spotRight / r.songs).padEnd(11)}${pct(r.bought / r.songs).padEnd(7)}${pct(r.stolen / r.songs).padEnd(7)}${pct(r.nobody / r.songs).padEnd(7)}${(r.challenges / r.songs).toFixed(2).padEnd(11)}${pct(r.broke / Math.max(1, r.chances)).padEnd(14)}${(r.tokens / N).toFixed(1)}`;
 const STEAL_HEAD = 'i tur rätt  köpt   snodd  ingen  utmaningar  utan pollett  polletter kvar';
-console.log('\n2. En i taget, med stöld. Per låt: laget i tur hade rätt (köp inräknat), låten köptes, snoddes eller gick till ingen');
-console.log(`   lag  mål  låtar  minuter (snitt, 90 % under)  slut på låtar  lika i topp  ${STEAL_HEAD}`);
-for (const teams of [2, 3, 4, 5, 6]) for (const target of [6, 8, 10]) {
-  const r = study({ teams, target, steal: true, levels: even(teams) }, 'stold');
-  console.log(`   ${teams}    ${String(target).padEnd(5)}${(r.songs / N).toFixed(1).padEnd(7)}${`${mean(r.minutes).toFixed(1)}, ${r.minutes[Math.floor(N * 0.9)].toFixed(1)}`.padEnd(29)}${pct(r.out / N).padEnd(15)}${pct(r.ties / N).padEnd(13)}${stealLine(r)}`);
-}
 
-console.log('\n3. En i taget, fyra lag, mål 6: hur mycket beror på hur bra lagen är på årtal?');
-console.log(`   eget fel  låtar  minuter  ${STEAL_HEAD}`);
-for (const own of [5, 10, 15, 20]) {
-  const r = study({ teams: 4, target: 6, steal: true, levels: even(4, own) }, `fel${own}`);
-  console.log(`   ${`${own} år`.padEnd(10)}${(r.songs / N).toFixed(1).padEnd(7)}${mean(r.minutes).toFixed(1).padEnd(9)}${stealLine(r)}`);
-}
+part(1, () => {
+  console.log('1. Alla samtidigt');
+  console.log('   lag  mål  låtar  minuter (snitt, 90 % under)  slut på låtar  lika i topp');
+  for (const teams of [2, 3, 4, 5, 6]) for (const target of [6, 8, 10]) {
+    const r = study({ teams, target, steal: false, levels: even(teams) }, 'samtidigt');
+    console.log(`   ${teams}    ${String(target).padEnd(5)}${(r.songs / N).toFixed(1).padEnd(7)}${`${mean(r.minutes).toFixed(1)}, ${r.minutes[Math.floor(N * 0.9)].toFixed(1)}`.padEnd(29)}${pct(r.out / N).padEnd(15)}${pct(r.ties / N)}`);
+  }
+});
 
-console.log('\n4. Mål 8: ett lag kan mer (fel 4 år) än de andra (fel 12 år). Andel vinster');
-for (const teams of [2, 4]) for (const steal of [false, true]) {
-  const r = study({ teams, target: 8, steal, levels: [4, ...even(teams - 1, 12)] }, `bast${steal}`);
-  console.log(`   ${teams} lag, ${steal ? 'en i taget ' : 'samtidigt  '} det kunniga laget vinner ${pct(r.wins[0] / N)}`);
-}
+part(2, () => {
+  console.log('\n2. En i taget, med stöld. Per låt: laget i tur hade rätt (köp inräknat), låten köptes, snoddes eller gick till ingen');
+  console.log(`   lag  mål  låtar  minuter (snitt, 90 % under)  slut på låtar  lika i topp  ${STEAL_HEAD}`);
+  for (const teams of [2, 3, 4, 5, 6]) for (const target of [6, 8, 10]) {
+    const r = study({ teams, target, steal: true, levels: even(teams) }, 'stold');
+    console.log(`   ${teams}    ${String(target).padEnd(5)}${(r.songs / N).toFixed(1).padEnd(7)}${`${mean(r.minutes).toFixed(1)}, ${r.minutes[Math.floor(N * 0.9)].toFixed(1)}`.padEnd(29)}${pct(r.out / N).padEnd(15)}${pct(r.ties / N).padEnd(13)}${stealLine(r)}`);
+  }
+});
 
-console.log('\n5. En i taget: spelar platsen i turordningen någon roll? Lika lag, andel vinster per plats räknat från laget som började');
-for (const [teams, target] of [[2, 6], [2, 8], [2, 10], [3, 6], [3, 8], [4, 6], [4, 8], [5, 6], [5, 8], [6, 6]]) {
-  const r = study({ teams, target, steal: true, levels: even(teams) }, `plats${teams}${target}`);
-  console.log(`   ${teams} lag, mål ${target}: ${r.seat.map((x) => pct(x / N)).join('  ')}   (jämnt vore ${pct(1 / teams)})   förbi målet ${pct(r.extra / N)} av kvällarna, längsta linjen ${r.longest}`);
-}
+part(3, () => {
+  console.log('\n3. En i taget, fyra lag, mål 6: hur mycket beror på hur bra lagen är på årtal?');
+  console.log(`   eget fel  låtar  minuter  ${STEAL_HEAD}`);
+  for (const own of [5, 10, 15, 20]) {
+    const r = study({ teams: 4, target: 6, steal: true, levels: even(4, own) }, `fel${own}`);
+    console.log(`   ${`${own} år`.padEnd(10)}${(r.songs / N).toFixed(1).padEnd(7)}${mean(r.minutes).toFixed(1).padEnd(9)}${stealLine(r)}`);
+  }
+});
 
-console.log('\n6. Två lag, mål 8: när lönar det sig att låsa? Lag 1 låser vid så många olåsta, lag 2 vid två. Andel vinster för lag 1');
-for (const at of [1, 2, 3, 4, 99]) {
-  const r = study({ teams: 2, target: 8, steal: true, levels: even(2), lockAt: [at, 2] }, `las${at}`);
-  console.log(`   ${at === 99 ? 'aldrig' : `vid ${at} `}  ${pct(r.wins[0] / N)}   ${(r.songs / N).toFixed(1)} låtar, ${mean(r.minutes).toFixed(1)} minuter i snitt, ${r.minutes[Math.floor(N * 0.9)].toFixed(1)} för 90 %`);
+part(4, () => {
+  console.log('\n4. Mål 8: ett lag kan mer (fel 4 år) än de andra (fel 12 år). Andel vinster');
+  for (const teams of [2, 4]) for (const steal of [false, true]) {
+    const r = study({ teams, target: 8, steal, levels: [4, ...even(teams - 1, 12)] }, `bast${steal}`);
+    console.log(`   ${teams} lag, ${steal ? 'en i taget ' : 'samtidigt  '} det kunniga laget vinner ${pct(r.wins[0] / N)}`);
+  }
+});
+
+part(5, () => {
+  console.log('\n5. En i taget: spelar platsen i turordningen någon roll? Lika lag, andel vinster per plats räknat från laget som började');
+  for (const [teams, target] of [[2, 6], [2, 8], [2, 10], [3, 6], [3, 8], [4, 6], [4, 8], [5, 6], [5, 8], [6, 6]]) {
+    const r = study({ teams, target, steal: true, levels: even(teams) }, `plats${teams}${target}`);
+    console.log(`   ${teams} lag, mål ${target}: ${r.seat.map((x) => pct(x / N)).join('  ')}   (jämnt vore ${pct(1 / teams)})   förbi målet ${pct(r.extra / N)} av kvällarna, längsta linjen ${r.longest}`);
+  }
+});
+
+part(6, () => {
+  console.log('\n6. Två lag, mål 8: när lönar det sig att låsa? Lag 1 låser vid så många olåsta, lag 2 vid två. Andel vinster för lag 1');
+  for (const at of [1, 2, 3, 4, 99]) {
+    const r = study({ teams: 2, target: 8, steal: true, levels: even(2), lockAt: [at, 2] }, `las${at}`);
+    console.log(`   ${at === 99 ? 'aldrig' : `vid ${at} `}  ${pct(r.wins[0] / N)}   ${(r.songs / N).toFixed(1)} låtar, ${mean(r.minutes).toFixed(1)} minuter i snitt, ${r.minutes[Math.floor(N * 0.9)].toFixed(1)} för 90 %`);
+  }
+});
+
+// Del 7: samma lag, men var och en röstar på sin egen mobil. Allt går genom mobilernas egna meddelanden.
+function voting({ teams, target, people }, rnd) {
+  const room = newRoom(teams);
+  let now = 1_800_000_000_000;
+  const admin = (m) => apply(room, null, m, true, now, rnd);
+  const ids = room.teams.map((t) => t.id);
+  const phones = Object.fromEntries(ids.map((id) => [id, Array.from({ length: people }, (_, k) => `tok-${id}-${k}`)]));
+  room.people = [];
+  for (const id of ids) for (const [k, tok] of phones[id].entries()) {
+    addDevice(room, tok, `dev-${id}-${k}`);
+    apply(room, tok, { t: 'choose', role: 'team', team: id });
+    room.people.push({ id: `p-${id}-${k}`, name: `${id} ${k}`, fig: 0, team: id, dev: `dev-${id}-${k}` });
+  }
+  admin({ t: 'setGame', game: 'latlinjen' });
+  admin({ t: 'setMal', n: target });
+  admin({ t: 'setSteal', on: true });
+  admin({ t: 'start' });
+  const g = room.latlinjen;
+  const out = { songs: 0, right: 0, stolen: 0, split: 0, alone: 0 };
+  for (let guard = 0; guard < 3000 && g.step !== 'end'; guard++) {
+    now += 1000;
+    if (g.step === 'intro') { admin({ t: 'next' }); continue; }
+    if (g.step === 'listen') {
+      out.songs += 1;
+      const year = LATAR[g.song].year + SHARED * gauss(rnd);
+      const line = g.lines[g.spot];
+      for (const id of ids) for (const tok of phones[id]) { now += 50; apply(room, tok, { t: 'place', slot: gap(line, year + OWN * gauss(rnd)) }, false, now, rnd); }
+      if (new Set(Object.values(g.picks[g.spot].votes).map((v) => v.id)).size > 1) out.split += 1;
+      apply(room, phones[g.spot][0], { t: 'lock' }, false, now, rnd);
+      if (g.step === 'listen') { now += HOLD_MS; tick(room, now, rnd); }
+      continue;
+    }
+    if (g.step === 'steal') {
+      for (const id of ids) if (id !== g.spot) for (const tok of phones[id]) {
+        if (g.step !== 'steal' || g.picks[id].locked) break;
+        now += 50;
+        // Var och en vill sno om hen själv hade gissat på en annan plats än laget i tur.
+        const other = g.picks[id].votes[`dev-${tok.slice(4)}`].id !== g.picks[g.spot].slot;
+        apply(room, tok, { t: other && g.picks[id].guess != null && rnd() < BOLD ? 'steal' : 'pass' }, false, now, rnd);
+      }
+      if (g.step === 'steal') { now += STEAL_MS; tick(room, now, rnd); }
+      continue;
+    }
+    if (g.result[g.spot].right) out.right += 1; else if (ids.some((id) => g.result[id].stole)) out.stolen += 1;
+    if (!g.result[g.spot].right && g.knew.teams[g.spot].n) out.alone += 1;
+    if (g.choice === 'pick') { const more = g.loose.length + 1 < LOCK_AT; for (const tok of phones[g.spot]) { if (g.step !== 'reveal' || g.choice !== 'pick') break; apply(room, tok, { t: more ? 'more' : 'bank' }, false, now, rnd); } } else admin({ t: 'next' });
+  }
+  out.heard = Object.values(g.folk).filter((f) => f.right > 0).length / (teams * people);
+  return out;
 }
+part(7, () => {
+  console.log('\n7. Två lag, mål 8: en svarar för laget, eller var och en röstar på sin mobil');
+  console.log('   per lag  låtar  i tur rätt  snodd  oense i laget  någon hade rätt när laget hade fel  personer som hörde rätt på minst en låt');
+  for (const people of [1, 3, 5]) {
+    const rnd = rng32(people * 104_729);
+    const n = Math.ceil(N / 2);
+    const t = { songs: 0, right: 0, stolen: 0, split: 0, alone: 0, heard: 0 };
+    for (let i = 0; i < n; i++) { const e = voting({ teams: 2, target: 8, people }, rnd); for (const k of Object.keys(t)) t[k] += e[k]; }
+    console.log(`   ${String(people).padEnd(9)}${(t.songs / n).toFixed(1).padEnd(7)}${pct(t.right / t.songs).padEnd(12)}${pct(t.stolen / t.songs).padEnd(7)}${pct(t.split / t.songs).padEnd(15)}${pct(t.alone / t.songs).padEnd(36)}${pct(t.heard / n)}`);
+  }
+});
+
+part(8, () => {
+  // Hur länge de andra som mest väntar på laget i tur: utan hets, och när någon hetsar så fort det går.
+  const soon = RUSH.after + Math.max(RUSH.listen, (LISTEN_MS - RUSH.after) / 2);
+  console.log(`\n8. Lugnt tempo: så länge kan laget i tur som längst fundera på en låt: ${LISTEN_MS / 1000} s, och ${soon / 1000} s om någon hetsar så fort det går. Stölden tar högst ${STEAL_MS / 1000} s och svaret ${NEXT_AFTER_MS / 1000} s.`);
+});

@@ -17,13 +17,13 @@
 import { LATAR } from './latar.js';
 import { elected, holder } from '../kit.js';
 import { ljus } from '../ljus.js';
-import { CHOICE_MS, NEXT_AFTER_MS } from '../../public/latlinjen-tider.js';
+import { CHOICE_MS, NEXT_AFTER_MS, RUSH_AFTER_MS } from '../../public/latlinjen-tider.js';
 
 export const meta = {
   icon: '🎵',
   name: 'Låtlinjen',
   tagline: 'Vilket år kom låten?',
-  about: 'En låt spelas i högtalaren. Lagen lägger den på rätt plats i sin tidslinje på mobilen. Rätt placerad låt stannar kvar, och först till målet vinner. 15–25 minuter.',
+  about: 'En låt spelas i högtalaren. Laget röstar på mobilerna om var i tidslinjen den hör hemma, och de som väntar gissar i smyg och får hetsa. Rätt placerad låt stannar kvar, och först till målet vinner. 15–25 minuter.',
   facts: ['Lyssna', '15–25 minuter', 'Från två personer'],
   teams: [2, 6],
 };
@@ -38,7 +38,7 @@ export const TEMPO = {
   hets: { place: [30_000, 25_000, 20_000, 15_000], alla: 20_000, choose: 8_000 },
 };
 export const HOLD_MS = 3_000; // när en i laget låser utan att alla tror lika har de andra så här lång tid att säga vänta
-export const RUSH = { after: 6_000, listen: 8_000, choice: 10_000, least: 4_000 }; // hetsa: tidigast efter, minst kvar att placera, och att välja utan och med klocka
+export const RUSH = { after: RUSH_AFTER_MS, listen: 8_000, choice: 10_000, least: 4_000 }; // hetsa: tidigast efter, minst kvar att placera, och att välja utan och med klocka
 export const SPLIT_MS = 8_000; // står laget lika om att fortsätta har det så här lång tid på sig att ena sig
 export const START_TOKENS = 2; // polletter från början när spelet har stöld
 export { NEXT_AFTER_MS }; // storbildens knapp går vidare tidigast så här länge efter svaret
@@ -399,6 +399,7 @@ function openSteal(room, now) {
     p.pass = p.locked;
   }
   if (sp) Object.assign(sp, { locked: true, locking: null });
+  for (const id of rivals) g.picks[id].guess = aim(room, g.picks[id]);
   if (bought || rivals.every((id) => g.picks[id].locked)) return revealTurn(room, now);
   g.step = 'steal';
   g.at = now;
@@ -569,6 +570,7 @@ function turnAction(room, team, p, msg, now, from) {
       if (g.step === 'steal' && p.locked) return 'laget har redan valt';
       if (g.step === 'steal' && !freeGaps(room).includes(msg.slot)) return msg.slot === g.picks[g.spot]?.slot ? 'där ligger låten redan' : 'där ligger redan en pollett';
       votePlace(p, from, msg.slot, now);
+      if (g.step === 'steal') p.guess = aim(room, p);
     }
     return null;
   }
@@ -597,6 +599,13 @@ function freeGaps(room) {
   return out;
 }
 
+// Var ett lag som väntar kan lägga sin pollett: den lediga plats som flest i laget tror på. Tror de flesta som laget i
+// tur kan den som tror något annat ändå få med sig de andra.
+function aim(room, p) {
+  const free = freeGaps(room);
+  return elected(Object.fromEntries(Object.entries(p.votes).filter(([, v]) => free.includes(v.id))));
+}
+
 // De andra lagen har bestämt sig: polletten läggs där de tror att låten hör hemma, eller så står de över.
 function settleRival(room, team, what, now) {
   const g = room.latlinjen;
@@ -613,6 +622,7 @@ function settleRival(room, team, what, now) {
     const q = g.picks[t.id];
     if (t.id === g.spot || q.locked) continue;
     if (!free.length) Object.assign(q, { locked: true, pass: true });
+    else q.guess = aim(room, q);
   }
   if (room.teams.every((t) => t.id === g.spot || g.picks[t.id].locked)) revealTurn(room, now);
 }
@@ -711,8 +721,9 @@ export function apply(room, ctx, msg, now = Date.now(), rng = Math.random) {
           if (!inLine(g, g.spot, msg.slot)) return 'okänd plats i linjen';
           if (!freeGaps(room).includes(msg.slot)) return msg.slot === g.picks[g.spot]?.slot ? 'där ligger låten redan' : 'där ligger redan en pollett';
           votePlace(p, from, msg.slot, now);
+          p.guess = aim(room, p);
         }
-        if (!freeGaps(room).includes(p.guess)) return 'välj var låten ska ligga först';
+        if (p.guess == null) return 'välj var låten ska ligga först';
       }
       if (proxy) { settleRival(room, team, msg.t, now); return null; }
       p.wants[from] = { id: msg.t, at: now };
@@ -842,14 +853,16 @@ export function awards(room) {
 }
 
 // Var och en som hörde rätt på något får veta vad: årtiondet hen kan bäst, och kanske en egen utmärkelse. Kvällens öra
-// är den som hörde rätt flest gånger. De som delar på en mobil har svarat tillsammans och får samma.
+// är den som hörde rätt flest gånger. Vid lika vinner den som gissade färre gånger, sedan den som oftast hade rätt mot
+// sitt lag och sedan den som kände igen flest artister. De som delar på en mobil har svarat tillsammans och får samma.
 export function ears(room) {
   const g = room.latlinjen;
   const seated = new Set((room.people ?? []).filter((p) => p.team).map((p) => p.id));
   const all = Object.entries(g.folk).filter(([id]) => seated.has(id)).map(([id, f]) => ({ id, ...f }));
-  const heard = all.filter((f) => f.right > 0).sort((a, b) => b.right - a.right || a.n - b.n);
+  const order = (a, b) => b.right - a.right || a.n - b.n || b.lone - a.lone || b.artist - a.artist;
+  const heard = all.filter((f) => f.right > 0).sort(order);
   const first = heard[0];
-  const best = first && first.right > 1 ? heard.filter((f) => f.right === first.right && f.n === first.n).map((f) => f.id) : [];
+  const best = first && first.right > 1 ? heard.filter((f) => !order(f, first)).map((f) => f.id) : [];
   const special = {};
   const give = (kind, score, least = 1) => {
     const free = all.filter((f) => !special[f.id] && !best.includes(f.id) && score(f) >= least);
@@ -929,7 +942,7 @@ export function view(room, ctx) {
     textOnly: g.textOnly,
     replay: g.replay,
     picks,
-    crowd: { guesses: Object.keys(g.crowd).length, mine: me ? g.crowd[me]?.id ?? null : null },
+    crowd: { guesses: Object.keys(g.crowd).length, mine: g.crowd[me]?.id ?? null, right: open && g.crowd[me] ? rightSlot(g.lines[g.spot] ?? [], g.song, g.crowd[me].id, list) : null },
     knew: open ? g.knew : null,
     wish: open && g.choice === 'pick' ? { votes: gather(g.wish), mine: me ? g.wish[me]?.id ?? null : null, split: Boolean(g.split) } : null,
     rushed: [...g.rushed],

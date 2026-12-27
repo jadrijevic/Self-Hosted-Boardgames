@@ -1,19 +1,67 @@
 # Låtlinjen – regler
 
-En låt spelas i högtalaren. Lagen lägger den på rätt plats i en tidslinje av låtar, ordnade efter år. Hamnar den rätt stannar den kvar. Först till målet vinner. Spelet bygger på Hitster.
+En låt spelas i högtalaren. Laget röstar om var den hör hemma i en tidslinje av låtar, ordnade efter år. Hamnar den rätt stannar den kvar. Först till målet vinner. Spelet bygger på Hitster.
 
 ## Två sätt att spela
 
 Värden väljer i lobbyn.
 
-- **Alla samtidigt.** Varje lag lägger samma låt i sin egen linje. Ingen väntar, och en kväll till 8 låtar tar ungefär tio låtar. Lagen möts inte: varje lag spelar mot sin egen linje, och ofta når flera lag målet på samma låt.
-- **En i taget, med stöld.** Lagen turas om. Laget i tur lägger låten så att alla ser var. Har det rätt väljer det: fortsätta med en låt till, eller låsa. Har det fel försvinner allt som inte är låst. De andra lagen kan lägga en pollett där de tror att låten hör hemma, och sno den om laget i tur har fel. Med två lag tar det ungefär 12 låtar till 6 och 17 till 8.
+- **En i taget, med stöld.** Så spelar familjen. Lagen turas om. Laget i tur lägger låten så att alla ser var. Har det rätt väljer det: ta en låt till, eller låsa. Har det fel försvinner allt som inte är låst, och ett annat lag kan sno låten. Lagen som väntar gissar i smyg på samma låt och får hetsa. Med två lag tar det ungefär 12 låtar till 6 och 17 till 8.
+- **Alla samtidigt.** Varje lag lägger samma låt i sin egen linje. Lagen möts inte, och ofta når flera lag målet på samma låt. En kväll till 8 låtar tar ungefär tio låtar.
 
 ## Början
 
 - Varje lag börjar med en egen låt i linjen, med år, titel och artist synliga. Den är från 1975–1995 (barnläget 1975–2000), så att det finns plats både före och efter. Inga två lag börjar på samma år. Startlåten är låst.
 - Målet är 6, 8 eller 10 låtar i linjen, startlåten inräknad. Hitster spelas till 10.
-- En i taget: varje lag börjar med två polletter, och vilket lag som börjar lottas. Storbilden och mobilerna säger vilket.
+- En i taget: varje lag börjar med två polletter, och vilket lag som börjar lottas. Surfplattan och mobilerna säger vilket.
+
+## Alla i laget röstar
+
+Ett lag kan ha en mobil eller många. Var och en trycker där hen tror att låten hör hemma, och ansiktet hamnar på platsen, så att alla ser vad de andra tror.
+
+- Platsen med flest röster är lagets. Står det lika gäller den senaste rösten. Alla kan ändra sig tills laget har låst.
+- Vem som helst i laget låser. Tror alla mobiler lika låses det genast. Annars har de andra tre sekunder på sig att trycka *Vänta!*. En ny röst avbryter också låsningen.
+- Artisten väljs på samma sätt: flest röster gäller.
+- Ett köp gäller hela laget och syns för alla i laget. Den som ångrar sig trycker igen.
+- En mobil som har somnat räknas inte och håller inte upp laget.
+- Den som inte har skrivit in sig med namn röstar ändå, och syns som en not.
+
+## En låt när lagen spelar en i taget
+
+1. Låten spelas. Skivan går upp som en sol bakom linjen hos laget i tur, och skivans kant är klockan.
+2. Laget i tur röstar och låser inom 60 sekunder, eller kortare enligt tempot. Går tiden ut gäller platsen med flest röster.
+3. Under tiden gissar lagen som väntar på samma linje. Var de gissar ser bara de själva. Alla andra ser hur många som har gissat.
+4. *Har de rätt?* Nu säger lagen som väntar *Sno den!* eller *Stå över*, inom 15 sekunder. Att sno kostar en pollett, som läggs på den lediga plats som flest i laget har gissat på. Tror de flesta som laget i tur, men en i laget något annat, står det vem, och de andra får avgöra om de litar på hen. Har alla gissat likadant som laget i tur får laget välja en annan plats eller stå över. Fler än hälften av mobilerna avgör, och står det lika vinner den som vågar. Bara en pollett får ligga på varje plats, så det lag som är först får platsen. Ett lag utan pollett står över av sig självt.
+5. Svaret: årets siffror stannar en i taget. Den tredje säger vilket årtionde det är, och då byter allt stil och lamporna färg.
+6. Har laget i tur rätt får det låten, och polletterna som lades är förbrukade. Har det fel går låten till det lag vars pollett ligger rätt, in i det lagets egen linje. Ligger ingen pollett rätt får ingen låten.
+7. Hade laget i tur rätt är låten olåst, och laget väljer. *En till:* en låt till, i samma linje. *Lås:* de olåsta låtarna låses och nästa lag står i tur. Fler än hälften av mobilerna avgör. Står laget lika har det åtta sekunder på sig att enas, sedan låses det.
+8. Har laget fel försvinner alla olåsta låtar, och turen går vidare. Det som är låst kan aldrig försvinna. Exempel: startlåten och två rätt är tre låtar. Låser laget har det alltid minst tre.
+9. Lagen turas om i samma ordning varje varv. En snodd låt är låst direkt.
+10. Har laget i tur inte valt någon plats när tiden går ut står låten öppen för de andra. Köper laget i tur låten blir det ingen stöld.
+
+Samma år som en granne räknas som rätt på båda sidor, i båda sätten att spela.
+
+## Hetsa
+
+Lagen som väntar, och publiken, får skynda på laget i tur.
+
+- Medan laget lägger låten: tiden som är kvar halveras, och en siren går över bordet. Laget får alltid höra låten i sex sekunder först, och har alltid minst åtta sekunder kvar.
+- Medan laget väljer mellan en till och lås: finns ingen klocka får laget tio sekunder, annars halveras tiden, till minst fyra. En höna undrar om de inte vågar. Tar tiden slut låses låtarna.
+- Varje lag får hetsa en gång per tur, och publiken en gång tillsammans. En tur kan vara flera låtar. Laget i tur kan inte hetsa sig självt.
+- Hetsen tar inget från någon: den kortar bara tiden.
+
+## Publiken
+
+Den som sitter i publiken gissar på samma linje, i smyg, och får veta om hen hade rätt. Publikens gissningar räknas inte för något lag.
+
+## En låt när alla lägger samtidigt
+
+1. Låten spelas från början. Surfplattan visar skivan, inte låten.
+2. Varje lag röstar och låser i sin egen linje, och kan samtidigt gissa artisten.
+3. Lagen har 60 sekunder, eller kortare enligt tempot. Svaret visas när alla har låst eller tiden är ute. Ett lag som har röstat men inte låst behåller sin plats. Ett lag utan röster får ingen låt.
+4. Svaret: året rullar fram, och sedan syns lag för lag. Rätt plats ger låten i linjen. Fel plats ger ingenting.
+
+Här finns ingen stöld och ingen hets, för ingen väntar.
 
 ## Tempo
 
@@ -22,52 +70,45 @@ Värden väljer hur bråttom lagen har.
 | | Lugnt | Snabbt | Hets |
 |---|---|---|---|
 | En i taget: placera låten | 60 s | 30 s | 30 s, sedan 25, 20 och 15 s för varje låt i rad |
-| En i taget: fortsätta eller låsa | ingen klocka | 10 s | 8 s |
+| En i taget: en till eller lås | ingen klocka | 10 s | 8 s |
 | Alla samtidigt: placera låten | 60 s | 30 s | 20 s |
 
-- Väljer laget inte i tid mellan att fortsätta och låsa låses låtarna. Ingen förlorar något på att tveka.
+- Väljer laget inte i tid mellan en till och lås låses låtarna. Ingen förlorar något på att tveka.
 - I Hets börjar tiden om på 30 sekunder när turen går till nästa lag.
-- Stölden har alltid 20 sekunder.
-- I Snabbt och Hets tickar storbilden de sista fem sekunderna och klockan blir röd.
+- Stölden har alltid 15 sekunder. Lagen har redan gissat medan låten spelades.
 - Hörs låten inte står den som text, och laget får då hela tiden från början i Snabbt och Hets.
-
-Tempot kom till efter juldagen 2026, då familjen bad om att hetsa laget i tur. I kvällens sista spel tog laget mellan 9 och 58 sekunder på sig att låsa, och 12 av 30 låtar tog mer än 30 sekunder. Snabbt hade alltså märkts på ungefär två av fem låtar. Hets stöder sig på P16 i forskningsunderlaget: laget väljer själv hur svårt det blir, eftersom varje låt till ger kortare tid.
-
-## En låt när alla lägger samtidigt
-
-1. Låten spelas i högtalaren från början. Storbilden visar en snurrande skiva, inte låten.
-2. Varje lag trycker på mobilen där låten ska ligga: före den första, mellan två låtar eller efter den sista. Laget kan ändra sig tills det låser.
-3. Samtidigt kan laget gissa artisten bland fyra. En av de fyra är från samma årtionde som låten och två från andra, så alternativen säger inget om året.
-4. Lagen har 60 sekunder, eller kortare enligt tempot. Svaret visas när alla har låst eller tiden är ute. Ett lag som har valt plats men inte låst behåller sin plats. Ett lag utan plats får ingen låt.
-5. Svaret: trumvirvel, året vänds fram, och sedan lag för lag. Rätt plats ger låten i linjen. Fel plats ger ingenting, och låten faller ur linjen där laget lade den.
-
-## En låt när lagen spelar en i taget
-
-1. Låten spelas. Storbilden visar linjen hos laget i tur, stor, och de andra lagen under.
-2. Laget i tur trycker där låten ska ligga. Platsen syns direkt som ett frågetecken i linjen, på storbilden och i de andra lagens mobiler. Laget kan ändra sig tills det låser, och har 60 sekunder eller kortare enligt tempot. Går tiden ut gäller platsen laget har valt.
-3. Stölden: de andra lagen har 20 sekunder på sig att lägga en pollett på en annan plats i samma linje, eller stå över. Det kostar en pollett. Bara en pollett får ligga på varje plats, så den som trycker först får platsen. Ett lag utan pollett står över av sig självt. Steget tar slut när alla har valt.
-4. Svaret: trumvirvel och året. Har laget i tur rätt får det låten, och polletterna som lades är förbrukade. Har laget i tur fel går låten till det lag vars pollett ligger rätt, in i det lagets egen linje. Ligger ingen pollett rätt får ingen låten.
-5. Har laget i tur rätt är låten olåst, och laget väljer. *Fortsätt:* en låt till, i samma linje. *Lås:* de olåsta låtarna låses och nästa lag står i tur. Har laget fel försvinner alla olåsta låtar och turen går vidare. Det som är låst kan aldrig försvinna. Exempel: startlåten och två rätt är tre låtar. Låser laget har det alltid minst tre.
-6. Lagen turas om i samma ordning varje varv. En snodd låt är låst direkt.
-7. Har laget i tur inte valt någon plats när tiden går ut står låten öppen för de andra. Köper laget i tur låten blir det ingen stöld.
-
-Samma år som en granne räknas som rätt på båda sidor, i båda sätten att spela.
 
 ## Polletter
 
-- Rätt artist bland fyra ger en pollett. Ett lag har som mest fem.
+- Rätt artist bland fyra ger en pollett. En av de fyra är från samma årtionde som låten och två från andra, så alternativen säger inget om året. Ett lag har som mest fem polletter.
 - Tre polletter köper låten: laget slipper placera och låten läggs in på rätt plats. En i taget köper laget bara på sin egen tur.
 - Alla samtidigt: alla lag gissar artisten på varje låt.
-- En i taget: laget i tur gissar artisten. Ett lag som står helt utan pollett när låten börjar får också gissa, så att inget lag blir sittande utan något att göra. Övriga lag gissar inte. Får alla lag gissa på varje låt fylls polletterna på fortare än de går åt, och då kostar en utmaning ingenting.
-- Med låten som text (se nedan) går det inte att gissa artisten, och då ges inga polletter.
+- En i taget: laget i tur gissar artisten. Ett lag som står helt utan pollett när låten börjar får också gissa. Övriga lag gissar inte artisten. Får alla lag gissa på varje låt fylls polletterna på fortare än de går åt, och då kostar en stöld ingenting.
+- Med låten som text går det inte att gissa artisten, och då ges inga polletter.
 
 ## Slutet
 
 - Alla samtidigt: när minst ett lag har nått målet efter ett svar är spelet slut. Flest låtar vinner, och vid lika flest polletter. Är det också lika delar lagen segern.
 - En i taget: når laget i tur målet låses låtarna av sig självt. Ett lag som inte har haft sin tur i varvet får då en sista chans, så att alla får lika många turer. Det spelar tills det är ikapp eller får fel, och kan inte låsa innan dess. Leder ett lag ensamt efter varvet vinner det. Står det lika höjs målet med ett och ett nytt varv börjar.
 - Tar låtarna slut innan någon har nått målet vinner den som har flest, och vid lika den med flest polletter. Högen har 40 låtar.
-- Alla lag får en utmärkelse: flest snodda låtar, längsta sviten av rätt placerade låtar i rad, flest rätt artister, den äldsta låten som hamnade rätt, eller bästa lyssnarna. Ingen utmärkelse pekar ut någon som sist.
 - Det som är låst blir aldrig färre. En stöld tar inget från laget i tur: låten hade laget ändå inte fått.
+
+### Kvällens öra
+
+Var och en med egen mobil har svarat på varje låt, också medan ett annat lag stod i tur. I slutet står alla som hörde rätt på något med ansikte och årtiondet de kan bäst: *80-talist*. Den som hörde rätt flest gånger är kvällens öra. Vid lika många vinner den som gissade färre gånger, sedan den som oftast hade rätt mot sitt lag, och sedan den som kände igen flest artister. Är det fortfarande lika delar de på titeln.
+
+En del får dessutom en egen rad: den som hade rätt när laget lade fel, den som snodde, den som kände igen artisterna, den som hetsade mest och den som oftast ville ta en till. De som delar på en mobil har svarat tillsammans och får samma.
+
+När svaret kommer visas de som hade rätt, med namn. Den som hade fel pekas aldrig ut. Hade någon i laget rätt trots att laget lade fel står det, så att laget kan lyssna på hen nästa gång.
+
+Alla lag får också en utmärkelse: flest snodda låtar, längsta sviten av rätt placerade låtar i rad, flest rätt artister, den äldsta låten som hamnade rätt, eller bästa lyssnarna. Ingen utmärkelse pekar ut någon som sist.
+
+## Bild, ljud och ljus
+
+Rummet är ett dansgolv på natten. Varje årtionde har sin egen värld, sina egna skivomslag och bokstäver, sin färg i lamporna och en egen kort ljudsignal: 50-talets jukebox, 60-talets blommor, 70-talets guld, 80-talets neon, 90-talets kassett, 00-talets krom, 10-talets app och 20-talets aurora. Allt är ritat för spelet.
+
+- Medan låten spelas hörs inga toner från spelet, bara korta klick, så att de inte stör låten.
+- Med lamporna påslagna i lobbyn lyser de valda rummen i färgen hos laget i tur medan låten spelas, och blir röda och dova medan den kan bli snodd. När siffran för årtiondet stannar tar rummet årtiondets färg. Får ingen låten släcks ljuset ett ögonblick. När någon hetsar blinkar lamporna. Lampor som bara går att dimma visar samma sak med ljusstyrkan. Efter spelet blir lamporna som förut.
 
 ## Låtarna
 
@@ -82,33 +123,44 @@ Samma år som en granne räknas som rätt på båda sidor, i båda sätten att s
 ## Värden
 
 - Värden ser vilken låt som spelas bakom ett tryck, för att kunna höra om högtalaren spelar fel version.
-- Byt låt: en ny låt från högen, medan lagen lyssnar. Placeringarna nollställs, och samma lag står kvar i tur.
+- Byt låt: en ny låt från högen, medan lagen lyssnar. Rösterna nollställs, och samma lag står kvar i tur.
 - Spela igen: låten börjar om.
-- Fortsätt eller Lås åt laget i tur. Storbildens knapp väntar tills laget har valt.
-- Vidare till stölden, Visa svaret nu och Nästa låt. Storbilden har en egen knapp för att starta och gå vidare, tidigast sex sekunder efter svaret.
-- Värden kan placera, låsa, utmana och stå över åt ett lag utan mobil.
+- En till eller Lås åt laget i tur. Surfplattans knapp väntar tills laget har valt.
+- Vidare till stölden, Visa svaret nu och Nästa låt. Surfplattan har en egen knapp för att starta och gå vidare, tidigast 6,5 sekunder efter svaret.
+- Värden kan placera, låsa, sno och stå över åt ett lag utan mobil. Det gäller direkt, utan omröstning.
 
 ## Familjens foton
 
-Värden kan välja familjens foton i stället för låtar i lobbyn. Då är spelet en tidslinje av foton: lagen lägger varje foto där de tror att det hör hemma bland åren.
+Värden kan välja familjens foton i stället för låtar i lobbyn. Då heter spelet Fotolinjen och är en tidslinje av foton: lagen lägger varje foto där de tror att det hör hemma bland åren.
 
-- Fotot visas på storbilden och i mobilerna, utan datum. Inget ljud spelas.
-- Allt annat går som med låtar: båda sätten att spela, stöld, polletter och mål. Samma år som en granne räknas som rätt.
+- Fotot visas på surfplattan och i mobilerna, utan datum. Inget ljud spelas.
+- Allt annat går som med låtar: båda sätten att spela, röster, stöld, hets, polletter och mål. Samma år som en granne räknas som rätt.
 - I stället för artisten gissar laget var fotot togs, bland fyra platser. Rätt plats ger en pollett. Saknar fotot plats blir det ingen gissning för det fotot.
 - Varje lag får ett eget startfoto från den mittersta tredjedelen av åren bland fotona.
 - Det behövs minst 12 foton. Lobbyn säger hur många som finns på servern.
 
 Fotona läggs på servern med `deploy/fotolinjen-exportera-v1.sh`, som läser ett urval ur Immich. Varje foto sparas om utan EXIF och får ett slumpat namn, så att varken filen eller namnet säger året. Året och platsen står bara i `fotolinjen/kort.json` bredvid läget. Servern lämnar bara ut fotot som spelas och foton som redan ligger i en linje, och aldrig året förrän svaret visas.
 
-## Lamporna
-
-Med lamporna påslagna i lobbyn dimmas de valda rummen medan låten spelas, och blir mörkare när ett annat lag kan sno den. När svaret visas far ljuset genom rummet: guld när någon fick låten, annars släcks det ett ögonblick. Efter spelet blir lamporna som förut.
-
 ## Utan musik
 
 - Utan högtalare vald i lobbyn står titel och artist på skärmen, och lagen gissar året.
-- Går låten inte att spela byts den till text för den låten, och storbilden säger att musiken inte hörs.
+- Går låten inte att spela byts den till text för den låten, och surfplattan säger att musiken inte hörs.
 - Spotify spelar bara på ett ställe i taget. Spelar huset redan egen musik ur Spotify stoppas den, och spelets låt spelas i den valda högtalaren. Den egna musiken startas inte igen av sig själv.
+
+## Varför reglerna ser ut så här
+
+På juldagen 2026 spelade familjen tre hela spel i rad med två lag och en mobil per lag. Två saker märktes i loggen och i det de sa efteråt:
+
+- Laget i tur tog mellan 9 och 58 sekunder på sig, och 12 av 30 låtar tog mer än 30 sekunder. Under tiden hade halva rummet inget att göra. Därför gissar alla på varje låt, och därför får de som väntar hetsa.
+- En person höll mobilen. Därför röstar var och en på sin egen.
+
+Principerna finns i forskningsunderlaget (`FORSKNING-sallskapsspel.md`):
+
+- P2, samarbeta inom laget och tävla mellan lagen: ansiktena vid platserna gör att laget måste prata sig samman.
+- P3, alla ska känna att de kan något: kvällens öra räknar det var och en hörde, också när laget lade fel, och årtiondet säger vad den är bra på.
+- P8, ingen väntar länge: lagen som väntar gissar i smyg, och har svaret klart när stölden kommer.
+- P14, slump ger svagare lag en chans, och P16, laget väljer själv hur svårt det blir: en till eller lås. Den regeln är Boris egen.
+- P15, rygghugg ska vara små: hetsen kostar ingen något och går att göra en gång per tur. Stölden tar en låt som laget ändå inte hade fått.
 
 ## Vad simuleringen visar
 
@@ -123,25 +175,27 @@ Med lamporna påslagna i lobbyn dimmas de valda rummen medan låten spelas, och 
 | Kvällar som slutar lika i topp, två lag till 8 | 17 % | 0 % |
 | Ett av två lag kan mer och vinner (50 % vore slump) | 78 % | 81 % |
 
-Före och efter, en i taget med två lag. Före: samma startlåt, en låt per tur, turen fram och tillbaka och först till målet.
+Två lag till 8, en i taget, när var och en röstar på sin egen mobil och flest röster gäller:
 
-| | Före | Efter |
-|---|---|---|
-| Låtar till 6 / 8 / 10 | 10 / 15 / 20 | 12 / 17 / 24 |
-| Laget som börjar vinner, till 6 / 8 / 10 | 53 / 50 / 49 % | 47 / 48 / 49 % |
+| Mobiler per lag | 1 | 3 | 5 |
+|---|---|---|---|
+| Laget i tur lägger rätt | 68 % | 73 % | 76 % |
+| Laget är oense om platsen | 0 % | 55 % | 68 % |
+| Någon hade rätt när laget lade fel, av alla låtar | 0 % | 18 % | 20 % |
+| Låtar till 8 | 19 | 18 | 17 |
+
+Rösterna gör alltså laget lite bättre och spelet lite kortare. Mer än varannan låt finns det något att prata om, och på var femte låt hade någon rätt mot sitt lag.
+
+Laget i tur kan fundera i högst 60 sekunder i Lugnt. Hetsar någon så fort det går blir det högst 33.
 
 När lönar det sig att låsa? Två lika lag till 8, där det ena alltid låser vid två olåsta. Det andra vinner 32 % om det låser efter varje låt, 53 % vid tre olåsta, 57 % vid fyra och 44 % om det aldrig låser. Det är alltså ett riktigt val: både den som är för försiktig och den som aldrig låser förlorar på det.
 
 Fler lag gör spelet långt: med fyra lag till 8 tar det en halvtimme, och med sex lag tar låtarna ofta slut innan någon vinner klart. Sättet passar bäst för två eller tre lag.
 
-Ändringen är Boris egen, efter att ha spelat på juldagen 2026. Den stöder sig på P14 i forskningsunderlaget (slump ger svagare lag en chans) och P16 (laget väljer själv hur svårt det blir). Den kostar i väntan: det andra laget får bara utmana medan ett lag har en lång svit.
-
 ## Inte provat
 
-- Inget av de två sätten är spelat med människor. Vad som är roligast går inte att simulera.
-- Om 20 sekunder räcker för stölden, och om 60 sekunder är lagom för laget i tur. Båda tiderna är tak: steget tar slut när alla har valt.
+- Omröstningen, gissningarna i smyg, hetsen och kvällens öra är inte spelade med människor. Reglerna för en till och lås är spelade på juldagen 2026, med en mobil per lag.
+- Om 15 sekunder räcker för stölden, och om 60 sekunder är lagom för laget i tur. Båda tiderna är tak: steget tar slut när alla har valt.
 - Tiderna i Snabbt och Hets. Klockan går från att låten begärs, så högtalarens starttid räknas in. Hur mycket oftare lag lägger fel under tidspress är inte uppskattat, och simuleringen räknar inte med det.
-- Hur ofta riktiga lag lägger rätt. Simuleringens 79 % bygger på antaganden om hur bra folk är på årtal.
-- Att inspelningarna låter som originalen. Ingen är avlyssnad: valet bygger på titel, artist och albumets namn. Samlingsskivor kan innehålla nyinspelningar.
-- Att en låt faktiskt spelas i högtalaren. Uppslagningen söker bara.
-- Fotoläget är bara provat med påhittade bilder i testerna och layoutkontrollen. Urvalet ur Immich är inte granskat, och året kommer från bildens EXIF utan kontroll.
+- Lampornas färger för årtiondena är inte sedda i rummet.
+- Att inspelningarna låter som originalen. Ingen är avlyssnad i förväg: valet bygger på titel, artist och albumets namn. Samlingsskivor kan innehålla nyinspelningar.

@@ -225,5 +225,4 @@ body.paus #game *,body.paus #app *{animation-play-state:paused!important}
 /* Stående: en spalt i stället för två. Allt räknas i --u, som här följer både bredden och höjden. */
 @media (orientation:portrait){
   .stage{--u:min(.72vh,1.1vw)}
-  
 }

@@ -20,8 +20,8 @@ body[data-spel=latlinjen]{--neon:"Latlinjen Neon","Latlinjen Text",sans-serif;--
 .ll i,.lm i,.ll em,.lm em{font-style:normal}
 .ll u,.lm u{text-decoration:none}
 .klar{--nu:0}
-.ll-mynt,.ll-not,.ll-las,.ll-siren{flex:none;width:1.15em;height:1.15em;vertical-align:-.2em}
-.ll-siren{width:1.4em}
+.ll-mynt,.ll-not,.ll-las,.ll-siren,.ll-hona{flex:none;width:1.15em;height:1.15em;vertical-align:-.2em}
+.ll-siren,.ll-hona{width:1.4em}
 
 /* ---- natten, dansgolvet och årtiondenas världar ---- */
 .ll-natt,.ll-varld,.lm-bak{position:absolute;top:0;right:0;bottom:0;left:0;z-index:-1;overflow:hidden}
@@ -38,8 +38,8 @@ body[data-spel=latlinjen]{--neon:"Latlinjen Neon","Latlinjen Text",sans-serif;--
 .ll-omslag{--s:calc(var(--e)*var(--u));position:relative;display:block;flex:none;width:var(--s);height:var(--s);border-radius:calc(var(--s)*.05);box-shadow:0 calc(.6*var(--u)) calc(1.6*var(--u)) rgba(6,0,22,.6);line-height:1}
 .ll-omslag img{display:block;width:100%;height:100%;border-radius:inherit;object-fit:cover}
 .ll-omslag b{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);text-align:center;font-weight:400;line-height:1;white-space:nowrap}
-.d50 b{font-family:"Latlinjen 50"}.d60 b{font-family:"Latlinjen 60"}.d70 b{font-family:"Latlinjen 70"}.d80 b{font-family:"Latlinjen 80"}
-.d90 b{font-family:"Latlinjen 90"}.d00 b{font-family:"Latlinjen 00"}.d10 b{font-family:"Latlinjen 10"}.d20 b{font-family:"Latlinjen 20"}
+.ll-omslag.d50 b{font-family:"Latlinjen 50"}.ll-omslag.d60 b{font-family:"Latlinjen 60"}.ll-omslag.d70 b{font-family:"Latlinjen 70"}.ll-omslag.d80 b{font-family:"Latlinjen 80"}
+.ll-omslag.d90 b{font-family:"Latlinjen 90"}.ll-omslag.d00 b{font-family:"Latlinjen 00"}.ll-omslag.d10 b{font-family:"Latlinjen 10"}.ll-omslag.d20 b{font-family:"Latlinjen 20"}
 .ll-omslag.d50 b{left:-2%;top:57%;font-size:calc(var(--s)*.325);color:#C31F26}
 .ll-omslag.d50.v1 b{color:#0B7D77}
 .ll-omslag.d60 b{font-size:calc(var(--s)*.295);color:#FFF1D0}
@@ -255,10 +255,10 @@ body[data-spel=latlinjen]{--neon:"Latlinjen Neon","Latlinjen Text",sans-serif;--
 .ll.s-intro,.ll.s-end{grid-template-rows:minmax(0,1fr)!important}
 .ll.s-intro{padding:calc(2.4*var(--u)) calc(4*var(--u))}
 .ll-start{display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;align-content:space-evenly;gap:calc(1*var(--u))}
-.ll-neon{padding-top:.12em;color:#FFE3F1;font:400 calc(17*var(--u))/1 var(--neon)!important;text-shadow:0 0 .06em #FF5FA8,0 0 .22em #FF2E8E,0 0 .5em #FF2E8E;white-space:nowrap}
+.ll-neon{padding-top:.12em;color:#FFE3F1;font:400 calc(15*var(--u))/1 var(--neon)!important;text-shadow:0 0 .06em #FF5FA8,0 0 .22em #FF2E8E,0 0 .5em #FF2E8E;white-space:nowrap}
 .ll-mal{font-size:calc(5.4*var(--u));text-wrap:balance;text-shadow:0 0 calc(2*var(--u)) #12062B}
 .ll-sa{display:flex;justify-content:center;gap:calc(2*var(--u));width:100%}
-.ll-sa li{flex:1 1 0;max-width:calc(40*var(--u));min-width:0;display:grid;grid-template-rows:calc(11*var(--u)) auto;justify-items:center;align-items:center;gap:calc(1*var(--u));padding:calc(1.4*var(--u)) calc(2*var(--u)) calc(1.8*var(--u));border:calc(.5*var(--u)) solid var(--cyan);border-radius:calc(2.6*var(--u));background:var(--platt);text-align:center}
+.ll-sa li{flex:1 1 0;max-width:calc(40*var(--u));min-width:0;display:grid;grid-template-rows:calc(10*var(--u)) auto;justify-items:center;align-items:center;gap:calc(1*var(--u));padding:calc(1.2*var(--u)) calc(2*var(--u)) calc(1.6*var(--u));border:calc(.5*var(--u)) solid var(--cyan);border-radius:calc(2.6*var(--u));background:var(--platt);text-align:center}
 .ll-sa li>span{--e:11;display:flex;align-items:center;justify-content:center;font-size:calc(10*var(--u));line-height:1;color:var(--gul)}
 .ll-sa li>.tre{font-size:calc(7*var(--u))}
 .ll-sa li>.tre .ll-mynt+.ll-mynt{margin-left:calc(-2*var(--u))}
@@ -266,18 +266,17 @@ body[data-spel=latlinjen]{--neon:"Latlinjen Neon","Latlinjen Text",sans-serif;--
 .ll-borjan{display:flex;justify-content:center;gap:calc(2*var(--u));width:100%}
 .ll-borjan li{flex:0 1 auto;min-width:0;display:flex;align-items:center;gap:calc(2*var(--u));padding:calc(1.4*var(--u)) calc(3*var(--u)) calc(1.4*var(--u)) calc(1.4*var(--u));border:calc(.6*var(--u)) solid var(--c);border-radius:calc(2.4*var(--u));background:var(--platt);box-shadow:0 0 calc(2*var(--u)) var(--c)}
 .ll-borjan p{display:grid;gap:calc(.4*var(--u));min-width:0;line-height:1.1}
-.ll-borjan b{font:400 calc(6*var(--u))/1.05 var(--text)}
-.ll-borjan small{font-size:calc(4*var(--u))}
+.ll-borjan p b{font:400 calc(6*var(--u))/1.05 var(--text)}
+.ll-borjan small{font-size:calc(3.8*var(--u));line-height:1.1;text-wrap:balance}
 .ll-borjan .ansikten{--a:calc(6*var(--u))}
 .n4 .ll-borjan,.n5 .ll-borjan,.n6 .ll-borjan{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
 .n5 .ll-borjan,.n6 .ll-borjan{grid-template-columns:repeat(3,minmax(0,1fr));gap:calc(1.6*var(--u)) calc(2*var(--u))}
 .n4 .ll-borjan li,.n5 .ll-borjan li,.n6 .ll-borjan li{padding:calc(1*var(--u))}
-.n4 .ll-borjan b,.n5 .ll-borjan b,.n6 .ll-borjan b{font-size:calc(4.8*var(--u))}
-.n4 .ll-borjan .langt b{font-size:calc(3.6*var(--u))}
+.n4 .ll-borjan p b,.n5 .ll-borjan p b,.n6 .ll-borjan p b{font-size:calc(4.8*var(--u))}
+.n4 .ll-borjan .langt p b{font-size:calc(3.6*var(--u))}
 .alla .ll-sa li{grid-template-rows:calc(9.6*var(--u)) auto;padding:calc(1*var(--u)) calc(1.8*var(--u)) calc(1.3*var(--u))}
 .alla .ll-sa p{font-size:calc(4.2*var(--u))}
-.n3 .ll-neon{font-size:calc(15*var(--u))!important}
-.n3 .ll-borjan .langt b{font-size:calc(4.8*var(--u))}
+.n3 .ll-borjan .langt p b{font-size:calc(4.8*var(--u))}
 /* Fem och sex lag i två rader: då får rubriken och reglerna vara lägre. */
 .n5 .ll-neon,.n6 .ll-neon{font-size:calc(13*var(--u))!important}
 .n5 .ll-mal,.n6 .ll-mal{font-size:calc(4.8*var(--u))}
@@ -372,9 +371,15 @@ body[data-spel=latlinjen]{--neon:"Latlinjen Neon","Latlinjen Text",sans-serif;--
 .ll-pers .ll-omslag{position:absolute;top:0;left:0}
 .ll-pers .ans{position:absolute;right:0;bottom:0}
 .ll-pers.utan .ans{right:auto;left:calc(1.4*var(--u));bottom:calc(.8*var(--u));--a:calc(9.2*var(--u))}
-.ll-pers.utan .ans+.ans{left:calc(5*var(--u))}
+/* Delar flera på en titel står de på en egen rad, med alla ansikten och alla namn. */
+.ll-pers.rad{display:flex;width:auto;height:auto}
+.ll-pers.rad .ans{--a:calc(8.4*var(--u));position:relative;right:auto;bottom:auto;margin-left:calc(-2*var(--u))}
+.ll-pers.rad .ans:first-child{margin-left:0}
+.guld.bred em,.lm-talist em{font-style:normal;white-space:nowrap}
+.ll-folk .bred{grid-column:1/-1;justify-content:center}
+.ll-folk .bred p b{white-space:normal}
 .ll-folk p{display:grid;min-width:0}
-.ll-folk li b{font-size:calc(4.4*var(--u))}
+.ll-folk li p b{font-size:calc(4.4*var(--u))}
 .ll-folk p b{white-space:nowrap}
 .ll-folk p b.lang{font-size:calc(3.6*var(--u))}
 .ll-folk p span{font:400 calc(3.9*var(--u))/1.1 var(--text);color:var(--gul)}
@@ -384,6 +389,7 @@ body[data-spel=latlinjen]{--neon:"Latlinjen Neon","Latlinjen Text",sans-serif;--
 .ll-folk.manga li{gap:calc(1.2*var(--u));padding:calc(.6*var(--u)) calc(.9*var(--u)) calc(.6*var(--u)) calc(.7*var(--u))}
 .ll-folk.manga .ll-pers{--a:calc(6.2*var(--u));--e:7;width:calc(8.2*var(--u));height:calc(8*var(--u))}
 .ll-folk.manga .ll-pers.utan .ans{--a:calc(7.4*var(--u));left:calc(.4*var(--u));bottom:calc(.3*var(--u))}
+.ll-folk.manga .ll-pers.rad{width:auto;height:auto}
 .ll-folk.manga p b{font-size:calc(3.8*var(--u))}
 .ll-folk.manga p b.lang{font-size:calc(3.6*var(--u))}
 .ll-folk.manga p span{font:700 calc(3.5*var(--u))/1.1 Inter,sans-serif}
@@ -393,7 +399,7 @@ body[data-spel=latlinjen]{--neon:"Latlinjen Neon","Latlinjen Text",sans-serif;--
 /* ---- mobilen ---- */
 .player.ingame[data-spel=latlinjen]{background:#12062B;color:#fff}
 .player.ingame[data-spel=latlinjen] main{--sida:0px;max-width:430px;gap:0;padding:0 0 calc(10px + env(safe-area-inset-bottom))}
-.player.ingame[data-spel=latlinjen] .link{position:relative;color:#CDB9FF;font-size:.95rem}
+.player.ingame[data-spel=latlinjen] .link{position:relative;padding:5px 14px;border-radius:14px;background:rgba(18,6,43,.6);color:#CDB9FF;font-size:.95rem}
 .lm{--u:calc(min(100vw,430px)/91);position:relative;z-index:0;flex:1;display:flex;flex-direction:column;gap:calc(2.4*var(--u));padding:calc(calc(2.4*var(--u)) + env(safe-area-inset-top)) calc(3*var(--u)) calc(2*var(--u));font-weight:700}
 .lm .ll-varld,.lm-bak{position:fixed}
 .lm-topp{position:relative;z-index:1;display:flex;align-items:center;gap:calc(2*var(--u));padding:calc(1.6*var(--u)) calc(3*var(--u));border-radius:calc(3*var(--u));background:var(--c);box-shadow:0 0 calc(3*var(--u)) var(--c);line-height:1.05}
@@ -408,9 +414,10 @@ body[data-spel=latlinjen]{--neon:"Latlinjen Neon","Latlinjen Text",sans-serif;--
 .lm-ruta{position:relative;padding:calc(3*var(--u));border-radius:calc(3.4*var(--u));background:var(--platt)}
 .lm-ruta h3{font-size:calc(5.4*var(--u))}
 .lm .ll-neon{padding:.2em 0 0;font-size:calc(12.6*var(--u))!important;text-align:center}
+.lm .ll-neon.foto{font-size:calc(11.4*var(--u))!important}
 .lm-start{--e:22;display:flex;align-items:center;gap:calc(3*var(--u))}
 .lm-start p{display:grid;gap:calc(.5*var(--u));min-width:0;line-height:1.15}
-.lm-start b{font:400 calc(6.4*var(--u))/1.05 var(--text)}
+.lm-start p b{font:400 calc(6.4*var(--u))/1.05 var(--text)}
 .lm-start small,.lm-start span{font-size:calc(4.4*var(--u))}
 .lm-sa{display:grid;gap:calc(1.6*var(--u))!important}
 .lm-sa li{display:grid;grid-template-columns:calc(15*var(--u)) minmax(0,1fr);align-items:center;gap:calc(2.4*var(--u));padding:calc(1.6*var(--u)) calc(3*var(--u)) calc(1.6*var(--u)) calc(1.6*var(--u));border-radius:calc(3*var(--u));background:var(--platt);font-size:calc(4.8*var(--u));line-height:1.2}
@@ -525,21 +532,20 @@ body[data-spel=latlinjen]{--neon:"Latlinjen Neon","Latlinjen Text",sans-serif;--
 .lm-vinst{padding:calc(3*var(--u)) 0 calc(1*var(--u));font-size:calc(11*var(--u));text-align:center;text-wrap:balance;text-shadow:0 0 calc(1.6*var(--u)) #12062B}
 .lm-talist{--e:22;display:flex;align-items:center;gap:calc(3.4*var(--u))}
 .lm-talist p,.lm-pris p{display:grid;gap:calc(.6*var(--u));line-height:1.15}
-.lm-talist b,.lm-pris b{font:400 calc(7.6*var(--u))/1.05 var(--text)}
+.lm-talist p b,.lm-pris p b{font:400 calc(7.6*var(--u))/1.05 var(--text)}
 .lm-talist small,.lm-talist span,.lm-pris span{font-size:calc(4.5*var(--u))}
 .lm-pris{--a:calc(15*var(--u));display:flex;align-items:center;gap:calc(3*var(--u))}
 .lm-folk{display:grid;gap:calc(1.4*var(--u))!important;margin:calc(2.4*var(--u)) 0!important}
 .lm-folk .guld{border-left-color:#fff!important;background:linear-gradient(135deg,#FFE9A6,#F0B93A 60%,#D99A1E)!important;color:#3A1E06}
 .lm-folk li{display:flex;align-items:center;gap:calc(2*var(--u));padding:calc(1.2*var(--u)) calc(2*var(--u));border-left:calc(1.6*var(--u)) solid var(--c);border-radius:calc(2.4*var(--u));background:rgba(43,17,88,.8)}
 .lm-folk li p{display:grid;gap:calc(.2*var(--u));min-width:0;line-height:1.15}
-.lm-folk li b{font-size:calc(4.9*var(--u))}
+.lm-folk li p b{font-size:calc(4.9*var(--u))}
 .lm-folk li span:not(.ans),.lm-folk li small{font-size:calc(4.1*var(--u));font-weight:600}
 .lm-lista summary{padding:calc(1*var(--u));font-size:calc(5*var(--u));cursor:pointer}
 .lm-lista ol{display:grid;gap:calc(1.4*var(--u));margin-top:calc(2*var(--u))}
 .lm-lista li{--e:11;display:flex;align-items:center;gap:calc(2.4*var(--u))}
 .lm-lista li p{display:grid;gap:calc(.3*var(--u));min-width:0;line-height:1.15}
-.lm-lista li b{font-size:calc(4.6*var(--u))}
-.lm-lista li p b{font-family:inherit}
+.lm-lista li p b{font-size:calc(4.6*var(--u))}
 .lm-lista li p span{font-size:calc(4*var(--u));font-weight:600}
 
 /* ---- värden ---- */
@@ -563,7 +569,10 @@ body[data-spel=latlinjen]{--neon:"Latlinjen Neon","Latlinjen Text",sans-serif;--
 .upp.tur .ll-svar .ll-latnamn{display:block;font-size:calc(5.2*var(--u));line-height:1.15;text-wrap:balance}
 .upp.tur .ll-svar .ll-latnamn b,.upp.tur .ll-svar .ll-latnamn b.lang{font-size:calc(5.2*var(--u))}
 .upp.tur .ll-svar .ll-latnamn span{font-size:calc(4.6*var(--u))}
-.upp.tur .ll-svar .ll-latnamn span::before{content:", "}
+/* Låten och artisten på samma rad om de ryms, annars artisten på nästa. */
+.upp.tur:not(.foto) .ll-svar .ll-latnamn>*{display:inline-block}
+.upp.tur:not(.foto) .ll-svar .ll-latnamn b::after{content:","}
+.upp.tur:not(.foto) .ll-svar .ll-latnamn span{margin-left:.3em}
 .upp .ll-dom{font-size:calc(7.6*var(--u))!important}
 .upp .ll-dom.lang{font-size:calc(5.6*var(--u))!important}
 .upp.tur .ll-fot{flex-wrap:wrap;align-content:center;justify-content:center;gap:calc(1.8*var(--u)) calc(2.4*var(--u))}
@@ -587,9 +596,10 @@ body[data-spel=latlinjen]{--neon:"Latlinjen Neon","Latlinjen Text",sans-serif;--
 .upp .ll-sa li>.tre{font-size:calc(5*var(--u))}
 .upp .ll-borjan{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:calc(2*var(--u))}
 .upp .ll-borjan li{gap:calc(1.6*var(--u));padding:calc(1.2*var(--u)) calc(1.6*var(--u)) calc(1.2*var(--u)) calc(1.2*var(--u))}
-.upp .ll-borjan b{font-size:calc(5.2*var(--u))}
-.upp .ll-borjan .langt b{font-size:calc(3.55*var(--u))}
+.upp .ll-borjan p b{font-size:calc(5.2*var(--u))}
+.upp .ll-borjan .langt p b{font-size:calc(3.55*var(--u))}
 .upp .ll-borjan small{font-size:calc(3.7*var(--u))}
+.upp.n3 .ll-borjan li:last-child,.upp.n5 .ll-borjan li:last-child{grid-column:1/-1;justify-self:center;width:calc(50% - calc(1*var(--u)))}
 .upp .ll-borjan .ansikten{--a:calc(5.2*var(--u))}
 .upp.n5 .ll-borjan,.upp.n6 .ll-borjan{grid-template-columns:repeat(2,minmax(0,1fr))}
 .upp .ll-rader>li,.upp.n5 .ll-rader>li,.upp.n6 .ll-rader>li{grid-template-columns:minmax(0,1fr);gap:calc(.7*var(--u))}
