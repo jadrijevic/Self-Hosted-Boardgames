@@ -166,6 +166,7 @@ body[data-spel=slutstation]{--natt:#0E1B2E;--vin:#6B1D2A;--massing:#E0B25A;--lju
 .tg-kartram .tg-karta{width:auto;max-width:100%;height:100%}
 .tg-karta{position:relative;width:100%;aspect-ratio:var(--k);overflow:hidden;border:calc(.9*var(--u)) solid #8A5A2A;border-radius:calc(1.2*var(--u));background:#A9CDC6;box-shadow:0 calc(1*var(--u)) calc(2.6*var(--u)) rgba(0,0,0,.45)}
 .tg-land,.tg-karta svg{position:absolute;left:0;top:0;width:100%;height:100%}
+.tg-karta svg{overflow:visible} /* är rutan högre eller bredare än kartans form fortsätter landet ut till kanten */
 .tg-land path{fill:#F4E3B5;stroke:#B98F4F;stroke-linejoin:round}
 .tg-land .sjo{fill:#A9CDC6;stroke:none}
 .tg-ring{fill:none;stroke:#1E4E8C;stroke-dasharray:1.2 .8}
@@ -176,7 +177,10 @@ body[data-spel=slutstation]{--natt:#0E1B2E;--vin:#6B1D2A;--massing:#E0B25A;--lju
 .tg-malet{fill:rgba(255,255,255,.7);stroke:var(--rod)}
 .tg-hem{fill:#1E4E8C;stroke:#fff}
 .tg-over text{fill:#1C130D;stroke:#FBF1D6;paint-order:stroke;stroke-linejoin:round;font-family:var(--skylt);font-weight:900;text-transform:uppercase}
-.tg-vykort{position:absolute;left:calc(-3*var(--u));top:calc(-1*var(--u));width:calc(22*var(--u));transform:rotate(-6deg);pointer-events:none}
+.tg-vykort{position:absolute;left:calc(-.2*var(--u));top:calc(-.4*var(--u));width:calc(22*var(--u));transform:rotate(-5deg);pointer-events:none}
+.tg-kartram.sv .tg-vykort{top:auto;bottom:calc(-.4*var(--u))}
+.tg-kartram.no .tg-vykort,.tg-kartram.so .tg-vykort{left:auto;right:calc(-3*var(--u));transform:rotate(5deg)}
+.tg-kartram.so .tg-vykort{top:auto;bottom:calc(-.4*var(--u))}
 .tg-vykort .tg-foto{width:100%;height:calc(16*var(--u));border:calc(.9*var(--u)) solid #fff;border-radius:calc(.6*var(--u));object-fit:cover;box-shadow:0 calc(.9*var(--u)) calc(2.4*var(--u)) rgba(0,0,0,.5)}
 .tg-bildkarta{position:relative;flex:1;min-height:0}
 .tg-fotoram{position:absolute;top:0;right:0;bottom:0;left:0;overflow:hidden;border:calc(.9*var(--u)) solid var(--papper);border-radius:calc(1.2*var(--u));background:#0E1B2E;box-shadow:0 calc(1*var(--u)) calc(2.6*var(--u)) rgba(0,0,0,.45)}
@@ -238,6 +242,7 @@ body[data-spel=slutstation]{--natt:#0E1B2E;--vin:#6B1D2A;--massing:#E0B25A;--lju
 .tg-har{display:grid;gap:calc(1*var(--u))}
 .tg-har li{--a:calc(7.4*var(--u));display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:0 calc(1.6*var(--u));padding:calc(.9*var(--u)) calc(2*var(--u)) calc(.7*var(--u)) calc(2.4*var(--u));border-radius:calc(1*var(--u));border-left:calc(2.4*var(--u)) solid var(--c);background:radial-gradient(circle at 100% 50%,rgba(0,0,0,0) 0 calc(1.6*var(--u)),#F6E7C0 calc(1.7*var(--u)));color:var(--svart);filter:drop-shadow(0 calc(.8*var(--u)) calc(1.4*var(--u)) rgba(0,0,0,.45))}
 .tg-har .ansikten,.tg-har .tg-marke{grid-area:1/1}
+.tg-har p:first-child{grid-row:1/span 2}
 .tg-har p{grid-column:1;display:flex;flex-wrap:wrap;align-items:baseline;gap:0 calc(1.4*var(--u));min-width:0}
 .tg-har p b{overflow:hidden;max-width:100%;font-size:calc(5.4*var(--u));font-weight:900;line-height:1.15;text-overflow:ellipsis;white-space:nowrap}
 .tg-har p b.lang{font-size:calc(4*var(--u))}
@@ -258,6 +263,10 @@ body[data-spel=slutstation]{--natt:#0E1B2E;--vin:#6B1D2A;--massing:#E0B25A;--lju
 .tg-fraga{display:grid;justify-items:center;gap:calc(1*var(--u));padding:calc(1.1*var(--u)) calc(1.4*var(--u)) calc(1*var(--u));border-radius:calc(1.8*var(--u));background:rgba(14,27,46,.94);text-align:center}
 .tg-fraga p{color:var(--ljus);font:900 calc(6.2*var(--u))/1 var(--skylt);text-transform:uppercase}
 .tg-fraga div{display:flex;align-items:center;gap:calc(.9*var(--u));padding:calc(.9*var(--u)) calc(1.8*var(--u));border-radius:calc(1*var(--u));background:#F6E7C0;color:var(--svart);font-size:calc(4.8*var(--u))}
+.s-ride>.tg-stopp .tg-har.n1 li{grid-template-columns:auto minmax(0,1fr) auto}
+.s-ride>.tg-stopp .tg-har.n1 p{grid-column:2;grid-row:1/span 2}
+.s-ride>.tg-stopp .tg-har.n1 em{grid-column:3}
+.s-ride>.tg-stopp .tg-har.n1 .ansikten{grid-row:1/span 2}
 .s-ride>.tg-stopp .tg-fraga p{font-size:calc(7.4*var(--u))}
 .s-ride>.tg-stopp .tg-fraga div{font-size:calc(6*var(--u))}
 .tg-sida .tg-fraga{padding:calc(1.1*var(--u)) calc(1*var(--u)) calc(1*var(--u))}
@@ -359,7 +368,7 @@ body[data-spel=slutstation]{--natt:#0E1B2E;--vin:#6B1D2A;--massing:#E0B25A;--lju
 .tg-tullare .tg-sak{position:absolute;bottom:0;width:calc(31*var(--u))}
 .tg-tullare .tg-sak:first-child{left:calc(-2*var(--u))}
 .tg-tullare .tg-sak:last-child{right:calc(-1*var(--u));width:calc(26*var(--u))}
-.tg-disk{position:absolute;z-index:1;left:calc(28*var(--u));right:calc(26*var(--u));top:calc(23.4*var(--u));bottom:calc(2.4*var(--u));display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:calc(2.4*var(--u))}
+.tg-disk{position:absolute;z-index:1;left:calc(28*var(--u));right:calc(26*var(--u));top:calc(23.4*var(--u));bottom:calc(2.4*var(--u));display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:calc(2.4*var(--u))}
 .tg-disk section{--a:calc(8*var(--u));position:relative;display:flex;flex-direction:column;align-items:center;min-width:0;border-radius:calc(2.4*var(--u));background:rgba(8,20,22,.72);box-shadow:inset 0 0 0 calc(.7*var(--u)) var(--c);animation:tg-tur .4s var(--da) both}
 .s-bags .tg-disk section{animation-name:tg-tur}
 .s-hide .tg-disk section,.s-search .tg-disk section{animation:none}
@@ -601,24 +610,32 @@ body[data-spel=slutstation]{--natt:#0E1B2E;--vin:#6B1D2A;--massing:#E0B25A;--lju
 .n4 .tg-lagen.rad b,.n5 .tg-lagen.rad b,.n6 .tg-lagen.rad b{font-size:calc(3.5*var(--u));letter-spacing:-.02em}
 .n4 .tg-lagen.rad small,.n5 .tg-lagen.rad small,.n6 .tg-lagen.rad small,.n4 .tg-lagen.rad u,.n5 .tg-lagen.rad u,.n6 .tg-lagen.rad u{display:none}
 .tg-kartram{justify-content:center}
+.tg-kartram.nv .tg-vykort,.tg-kartram.sv .tg-vykort{left:calc(-3*var(--u))}
 .n5 .tg-brev p,.n6 .tg-brev p{--f:calc(4.6*var(--u))}
 .tg-brev.xl p{--f:calc(7.4*var(--u))}
-.tg-brev.l p{--f:calc(7*var(--u))}
-.tg-brev.m p{--f:calc(5.6*var(--u))}
+.tg-brev.l p{--f:calc(6.1*var(--u))}
+.tg-brev.m p{--f:calc(5.5*var(--u))}
 .tg-brev.xs p{--f:calc(4.4*var(--u))}
 .tg-brev.xxs p{--f:calc(4.1*var(--u))}
 .tg-brev.s~.tg-vykort,.tg-brev.xs~.tg-vykort{display:none}
+.tg-brev.xs header{float:right;width:calc(17*var(--u));height:calc(9*var(--u));min-height:0;padding:0;border:0}
+.tg-brev.xs header b{display:none}
+.tg-brev.xs p{padding-top:0;text-wrap:wrap}
 .s-ride>.tg-vykort{right:calc(7.6*var(--u));top:calc(42*var(--u));bottom:auto;width:calc(19*var(--u))}
 .s-ride>.tg-vykort .tg-foto{height:calc(14*var(--u))}
 .tg-har.n2 li{padding-right:calc(3*var(--u))}
 .tg-sida .tg-stopp{justify-content:flex-end;gap:calc(1*var(--u))}
-.tg-sida .tg-har.n1 li{grid-template-columns:auto minmax(0,1fr) auto;padding:calc(.7*var(--u)) calc(1.6*var(--u)) calc(.5*var(--u)) calc(2*var(--u))}
-.tg-sida .tg-har.n1 p{grid-column:2;grid-row:1}
-.tg-sida .tg-har.n1 em{grid-column:3;grid-row:1;font-size:calc(8.4*var(--u))}
+.tg-stopp .tg-har.n1 li{grid-template-columns:auto minmax(0,1fr) auto;padding:calc(.7*var(--u)) calc(1.6*var(--u)) calc(.5*var(--u)) calc(2*var(--u))}
+.tg-stopp .tg-har.n1 p{grid-column:2;grid-row:1}
+.tg-stopp .tg-har.n1 small{white-space:nowrap}
+.tg-stopp .tg-har.n1 p small{font-size:calc(3.8*var(--u))}
+.tg-stopp .tg-har.n1 .ansikten{--a:calc(6.6*var(--u))}
+.tg-stopp .tg-har.n1 em{grid-column:3;grid-row:1;font-size:calc(8.4*var(--u))}
 .tg-sida .tg-fraga{gap:calc(.7*var(--u));padding:calc(.9*var(--u)) calc(1*var(--u)) calc(.8*var(--u))}
 .tg-sida .tg-fraga p{font-size:calc(5.6*var(--u))}
 .n3 .tg-har .ansikten,.n4 .tg-har .ansikten,.n5 .tg-har .ansikten,.n6 .tg-har .ansikten,.n3 .tg-har .tg-marke,.n4 .tg-har .tg-marke,.n5 .tg-har .tg-marke,.n6 .tg-har .tg-marke{display:none}
-.s-ride>.tg-stopp{left:calc(6.4*var(--u));right:calc(6.4*var(--u));top:calc(24*var(--u));bottom:auto;height:calc(40*var(--u))}
+.barn .tg-sida{height:calc(29.6*var(--u))}
+.s-ride>.tg-stopp{left:calc(6.4*var(--u));right:calc(6.4*var(--u));top:calc(23.4*var(--u));bottom:calc(30% + calc(33.2*var(--u)))} /* slutar där biljetterna börjar */
 .tg-vaska{left:calc(4*var(--u));right:calc(4*var(--u));height:30%}
 .tg-saker li>span{width:calc(14*var(--u));margin-left:calc(-7*var(--u));bottom:calc(10.6*var(--u))}
 .tg-saker .tg-sak{height:calc(14*var(--u))}
@@ -692,6 +709,7 @@ body[data-spel=slutstation]{--natt:#0E1B2E;--vin:#6B1D2A;--massing:#E0B25A;--lju
 .tg-panel h2{font-size:calc(6.6*var(--u))}
 .tg-panel h2.lang{font-size:calc(5.4*var(--u))}
 .tg-vaggkarta{width:calc(84*var(--u))}
+.n3 .tg-vaggkarta,.n4 .tg-vaggkarta,.n5 .tg-vaggkarta,.n6 .tg-vaggkarta{width:calc(74*var(--u))}
 .tg-panel{gap:calc(1.2*var(--u))}
 .tg-panel .ring{--ring:calc(11*var(--u))}
 .tg-grammofon{height:calc(11*var(--u))}
@@ -713,9 +731,9 @@ body[data-spel=slutstation]{--natt:#0E1B2E;--vin:#6B1D2A;--massing:#E0B25A;--lju
 /* perrongen och slutet */
 .s-platform{grid-template:"avgang" minmax(0,1fr) "uppdrag" auto "utrop" auto/minmax(0,1fr);gap:calc(2.4*var(--u));padding:calc(3*var(--u)) calc(3*var(--u)) calc(19*var(--u))}
 .tg-uppdrag{gap:calc(1.4*var(--u))}
-.tg-uppdrag .tg-forare{--a:calc(13*var(--u))}
+.tg-uppdrag .tg-forare{--a:calc(11.6*var(--u))}
 .tg-uppdrag .tg-forare b{font-size:calc(7*var(--u))}
-.tg-uppdrag .tg-forare>.tg-sak{width:calc(13*var(--u))}
+.tg-uppdrag .tg-forare>.tg-sak{width:calc(11.6*var(--u))}
 .tg-uppdrag ul li{display:block;font-size:calc(4*var(--u))}
 .tg-uppdrag ul li .tg-lag{margin-right:calc(1*var(--u))}
 .tg-avgang header span{font-size:calc(3.6*var(--u));white-space:nowrap}
@@ -736,7 +754,7 @@ body[data-spel=slutstation]{--natt:#0E1B2E;--vin:#6B1D2A;--massing:#E0B25A;--lju
 .tg-spar.stort.n2 li{gap:calc(.4*var(--u)) calc(1.4*var(--u));--a:calc(6.4*var(--u))}
 .tg-spar.stort.n2 b{font-size:calc(5.6*var(--u))}
 .tg-spar.stort.n2 em{font-size:calc(9.4*var(--u))}
-.tg-spar.stort.n2 div{--l:calc(25*var(--u));height:calc(10*var(--u))}
+.tg-spar.stort.n2 div{--l:calc(22*var(--u));height:calc(8.8*var(--u))}
 .tg-spar.stort.n3 li{grid-template-columns:minmax(0,calc(18*var(--u))) minmax(0,1fr) auto}
 .tg-spar.stort.n3 li{gap:calc(.2*var(--u)) calc(1.4*var(--u));--a:calc(5.9*var(--u))}
 .tg-spar.stort.n3 b{padding:calc(.3*var(--u)) calc(.9*var(--u));font-size:calc(4.2*var(--u))}

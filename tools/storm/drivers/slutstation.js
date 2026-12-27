@@ -92,13 +92,13 @@ export default {
       const should = Object.fromEntries(ids.map((id) => [id, 0]));
       const went = `${before.step}>${g.step}`;
       if (went === 'ride>arrive') {
-        const times = g.journey === g.journeys - 1 ? 2 : 1;
+        const times = g.journey === g.journeys - 1 ? 2 : 1; // på den sista resan är allt värt dubbelt
         const right = (id) => before.tickets[id]?.id === g.trip.id;
         for (const [id, k] of Object.entries(before.tickets)) {
           if (right(id)) should[id] += GAME.POINTS[k.station] * times;
-          else if (!k.auto && !Object.values(before.stamps).some((x) => x.on === id && !x.ok)) should[id] += 3;
+          else if (!k.auto && !Object.values(before.stamps).some((x) => x.on === id && !x.ok)) should[id] += 3 * times;
         }
-        for (const [by, x] of Object.entries(before.stamps)) if (x.ok === right(x.on)) should[by] += x.ok ? 1 : 3;
+        for (const [by, x] of Object.entries(before.stamps)) if (x.ok === right(x.on)) should[by] += (x.ok ? 1 : 3) * times;
       } else if (went === 'search>bags') {
         for (const [id, b] of Object.entries(g.bags)) should[b.opened === b.hid ? b.by : id] += 3;
       } else if (went === 'quiz>quizend') {

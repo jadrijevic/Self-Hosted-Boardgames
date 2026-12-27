@@ -98,20 +98,22 @@ MEASURE = """
     if (text && !el.classList.contains('ctl') && parseFloat(getComputedStyle(el).fontSize) < min) bad.add(name + ': text under 3,5 % av bildhöjden');
   }
   // Rutor märkta data-solo är skyltar och paneler som ska kunna läsas hela. De får inte ligga över varandra.
-  const solo = [...root.querySelectorAll('[data-solo]')].map((el) => [el, el.getBoundingClientRect()]).filter(([, r]) => r.width && r.height);
+  // En ruta utan egen bakgrund och kant är bara en plats. Då är det sakerna i den som räknas, var för sig.
+  const panel = (el) => { const c = getComputedStyle(el); return c.backgroundImage !== 'none' || !/, 0[)]$/.test(c.backgroundColor) || parseFloat(c.borderTopWidth) > 0; };
+  const paints = (el) => el.ownerSVGElement || ['IMG', 'svg', 'CANVAS', 'VIDEO'].includes(el.tagName) || panel(el);
+  const spoken = (el) => [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
+  const parts = (el) => (getComputedStyle(el).visibility === 'hidden' ? [] : paints(el) || spoken(el) ? [el] : [...el.children].flatMap(parts));
+  const solo = [...root.querySelectorAll('[data-solo]')].map((el) => [el, parts(el).map((p) => p.getBoundingClientRect()).filter((r) => r.width && r.height)]).filter(([, r]) => r.length);
   const label = (el) => '.' + String(el.getAttribute('class') || el.tagName).trim().split(' ')[0];
   for (let i = 0; i < solo.length; i++) {
     for (let j = i + 1; j < solo.length; j++) {
-      const [a, ra] = solo[i], [b, rb] = solo[j];
-      const wide = Math.min(ra.right, rb.right) - Math.max(ra.left, rb.left);
-      const high = Math.min(ra.bottom, rb.bottom) - Math.max(ra.top, rb.top);
-      if (wide > 1 && high > 1) bad.add(`${label(a)} och ${label(b)} ligger över varandra`);
+      const [a, as] = solo[i], [b, bs] = solo[j];
+      if (as.some((ra) => bs.some((rb) => Math.min(ra.right, rb.right) - Math.max(ra.left, rb.left) > 1 && Math.min(ra.bottom, rb.bottom) - Math.max(ra.top, rb.top) > 1))) bad.add(`${label(a)} och ${label(b)} ligger över varandra`);
     }
   }
   // Det som hör till en sådan ruta ska också rymmas i den på höjden. Det som är placerat för sig (stämplar, märken) räknas inte.
-  // Rutor som bara är en plats, utan egen bakgrund eller kant, får svämma över så länge inget annat täcks.
-  const panel = (el) => { const c = getComputedStyle(el); return c.backgroundImage !== 'none' || !/, 0[)]$/.test(c.backgroundColor) || parseFloat(c.borderTopWidth) > 0; };
-  if (big) for (const [box, rb] of solo.filter(([el]) => panel(el))) for (const el of box.querySelectorAll('*')) {
+  // Rutor som bara är en plats får svämma över så länge inget annat täcks.
+  if (big) for (const [box, [rb]] of solo.filter(([el]) => panel(el))) for (const el of box.querySelectorAll('*')) {
     if (el.ownerSVGElement || el.closest('[data-clip]')) continue;
     let own = false;
     for (let e = el; e !== box; e = e.parentElement) if (['absolute', 'fixed'].includes(getComputedStyle(e).position)) { own = true; break; }
@@ -142,7 +144,7 @@ MEASURE = """
           const [x, y] = [r.left + r.width * k, r.top + r.height / 2];
           const top = document.elementFromPoint(x, y);
           // data-over är en ruta som med flit läggs över resten när det andra har lästs, som tågracet i Slutstation.
-          if (!top || el.contains(top) || top.contains(el) || !seen(top) || top.closest('[data-over]')) return null;
+          if (!top || el.contains(top) || top.contains(el) || !seen(top) || !paints(top) || top.closest('[data-over]')) return null;
           // Stora siffror tar emot tryck en bit utanför sin egen ruta. Där finns inget att se.
           const t = top.getBoundingClientRect();
           return x < t.left || x > t.right || y < t.top || y > t.bottom ? null : top;
@@ -187,6 +189,7 @@ MEASURE = """
   };
   for (let i = 0; i < lines.length; i++) for (let j = i + 1; j < lines.length; j++) {
     const [a, b] = [lines[i], lines[j]];
+    if (a.el.parentElement === b.el.parentElement && a.n.length + b.n.length === 2) continue; // bokstäverna i en titel får gå omlott
     if (a.n === b.n || a.el.contains(b.el) || b.el.contains(a.el) || (!big && fast(a.el) !== fast(b.el))) continue; // i mobilen rullar texten fram under knapparna
     if (hit(a, b) || hit(b, a)) bad.add(`${label(a.el)} (${a.n.textContent.trim().slice(0, 20)}) ligger på texten i ${label(b.el)} (${b.n.textContent.trim().slice(0, 20)})`);
   }

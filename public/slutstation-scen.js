@@ -48,10 +48,12 @@ function ride(s, g) {
   const letter = telegram(g);
   const stop = g.stop ? stopPanel(s, g) : '';
   // Barnen väljer bland sex biljetter, som ligger framme hela resan. Annars kommer en karta mot slutet.
-  const map = !kids && t.circle ? D.map({ points: [D.HOME], circle: t.circle, ring: t.ring, labels: [{ ...D.HOME, text: 'Säffle' }], aspect: 1.62, minKm: 900, thick: 1.4, text: 8 }) : '';
+  const view = { points: [D.HOME], circle: t.circle, aspect: 1.62, minKm: 900 };
+  const cover = !kids && t.circle && g.photo && !g.foto ? D.corner(view) : ''; // hörnet där bilden kan ligga på kartan
+  const map = !kids && t.circle ? D.map({ ...view, ring: t.ring, labels: [{ ...D.HOME, text: 'Säffle' }], thick: 1.4, text: 8, cover }) : '';
   const own = g.foto && !kids ? `<div class="tg-fotoram" data-clip>${D.photo(g, 'fyll')}</div>` : ''; // värdens eget foto klarnar station för station
   const pic = g.photo && !g.foto ? `<div class="tg-vykort">${D.photo(g)}</div>` : '';
-  const list = kids ? D.tickets(t.tickets) : own ? `<div class="tg-bildkarta">${own}${map}</div>` : map ? `<div class="tg-kartram">${map}${pic}</div>`
+  const list = kids ? D.tickets(t.tickets) : own ? `<div class="tg-bildkarta">${own}${map}</div>` : map ? `<div class="tg-kartram ${cover}">${map}${pic}</div>`
     : g.journey < 2 && !g.station && s.teams.length < 5 ? '<p class="tg-tips">Vet ni redan? Dra i nödbromsen!</p>' : '';
   const tight = Boolean(kids || map || own); // då finns bara plats för en rad om lagen, och bara om de är två
   return `<div class="tg s-ride n${s.teams.length} ${t.kind}${g.stop ? ' stopp' : ''}${flash ? ` skak${last % 2}` : ''}">${wood}
@@ -217,7 +219,7 @@ function quiz(s, g) {
   const right = q.input === 'map' ? `<div class="tg-vaggkarta" data-solo>${D.map({ box: q.box, pins, labels: open && q.answer.lat != null ? [{ ...q.answer, text: q.answer.name, big: true }] : [], grow: open ? 1.12 : 1, aspect: wide() > 120 ? 1.2 : 1.36, thick: 0.8 })}</div>`
     : q.input === 'pick' ? `<ol class="tg-fyra">${q.options.map((o, i) => `<li data-k="o:${i}" class="${!open ? '' : q.answer.i === i ? 'ratt' : 'fel'}"><i class="pic">${o.pic}</i><b>${esc(o.name)}</b></li>`).join('')}</ol>`
       : `<div class="tg-tal" data-solo><b>${open ? esc(q.answer.text ?? '') : '?'}</b></div>`;
-  return `<div class="tg s-quiz ${q.input}${open ? ' svar' : ''}">${wood}<section class="tg-panel" data-solo>${quizHead(q)}
+  return `<div class="tg s-quiz n${s.teams.length} ${q.input}${open ? ' svar' : ''}">${wood}<section class="tg-panel" data-solo>${quizHead(q)}
     <h2 class="${q.text.length > 36 ? 'lang' : ''}">${esc(q.text)}</h2>${facit}${rows}${open ? '' : `<div class="tg-klocka">${music ? `<div class="tg-grammofon" aria-hidden="true">${saker('noter')}<i></i><i></i><i></i></div>` : ''}${ring(g.endsAt, 25_000, g.now)}</div>`}</section>${right}${open && lastOne ? lokButton(g, 'Till perrongen') : ''}</div>`;
 }
 

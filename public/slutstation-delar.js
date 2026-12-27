@@ -178,7 +178,8 @@ export function tickets(list, { pick = null, chosen = null, votes = {} } = {}) {
 // en given ruta (frågan på plats), och grow förstorar den något och tar med lagens nålar när svaren visas. text är
 // namnens storlek, i hundradelar av kartans bredd.
 // Landet ritas en gång per ruta. Nålarna, ringarna och namnen ligger i en egen bild ovanpå och ritas om fritt.
-export function map({ points = [], pins = [], circle = null, ring = null, lines = [], aspect = 1.6, minKm = 1600, labels = [], box = null, tap = '', thick = 1, grow = 1, text = 4.6 }) {
+// cover är det hörn (se corner) där ett vykort ligger, så att namnen inte hamnar under det.
+function frame({ points = [], pins = [], circle = null, aspect = 1.6, minKm = 1600, box = null, grow = 1 }) {
   const all = [...points, ...pins, ...(circle ? [circle] : [])].map((p) => project(p.lat, p.lon));
   if (circle) {
     const [cx, cy] = project(circle.lat, circle.lon);
@@ -198,8 +199,26 @@ export function map({ points = [], pins = [], circle = null, ring = null, lines 
     h = Math.max(y1 - y0, least / aspect) * 1.35;
   }
   if (w / h > aspect) h = w / aspect; else w = h * aspect;
-  const cx = (x0 + x1) / 2;
-  const cy = (y0 + y1) / 2;
+  return { cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, w, h };
+}
+
+// Ett vykort på kartan tar så här stor del av den, i ett av hörnen.
+const CARD = { wide: 0.36, high: 0.54 };
+const CORNERS = { nv: [0, 0], sv: [0, 1], no: [1, 0], so: [1, 1] };
+// Det hörn där vykortet varken täcker hemmet eller den röda ringen.
+export function corner({ points = [], circle, ...rest }) {
+  const { cx, cy, w, h } = frame({ points, circle, ...rest });
+  const spots = [...points.map((p) => [project(p.lat, p.lon), w * 0.05]), [project(circle.lat, circle.lon), kmToUnits(circle.km, circle.lat) + w * 0.02]];
+  const free = ([right, low]) => spots.every(([[x, y], r]) => {
+    const fromSide = right ? cx + w / 2 - x : x - (cx - w / 2);
+    const fromEdge = low ? cy + h / 2 - y : y - (cy - h / 2);
+    return fromSide - r > w * CARD.wide || fromEdge - r > h * CARD.high;
+  });
+  return Object.keys(CORNERS).find((k) => free(CORNERS[k])) ?? 'nv';
+}
+
+export function map({ points = [], pins = [], circle = null, ring = null, lines = [], aspect = 1.6, minKm = 1600, labels = [], box = null, tap = '', thick = 1, grow = 1, text = 4.6, cover = '' }) {
+  const { cx, cy, w, h } = frame({ points, pins, circle, aspect, minKm, box, grow });
   const u = w / 100; // en hundradel av bildens bredd
   const pin = u * Math.max(1, thick);
   const safe = { x0: cx - w / 2 + u, x1: cx + w / 2 - u, y0: cy - h / 2 + u, y1: cy + h / 2 - u };
@@ -223,10 +242,15 @@ export function map({ points = [], pins = [], circle = null, ring = null, lines 
   const [hx, hy] = P(HOME);
   over += `<circle cx="${hx}" cy="${hy}" r="${u * 1.1 * thick}" class="tg-hem" style="stroke-width:${u * 0.4 * thick}"/>`;
   const taken = pins.filter((p) => !p.target).map(P).map(([x, y]) => ({ x0: x - pin * 1.7, x1: x + pin * 1.7, y0: y - pin * 6, y1: y }));
+  if (cover) {
+    const [right, low] = CORNERS[cover];
+    const [x, y] = [right ? cx + w / 2 - w * CARD.wide : cx - w / 2, low ? cy + h / 2 - h * CARD.high : cy - h / 2];
+    taken.push({ x0: x, x1: x + w * CARD.wide, y0: y, y1: y + h * CARD.high });
+  }
   over += place(labels.map((l) => ({ ...l, xy: P(l) })), { u, safe, cx, cy, h, text, taken });
   const vb = [cx - w / 2, cy - h / 2, w, h].map((n) => n.toFixed(2)).join(' ');
-  const land = standing(`karta:${vb.replace(/ /g, '_')}`, 'tg-land', () => `<svg viewBox="${vb}" preserveAspectRatio="none" aria-hidden="true"><g transform="scale(.1)"><path d="${LAND}" style="stroke-width:${u * 2.4}"/><path class="sjo" d="${LAKES}"/></g></svg>`);
-  return `<div class="tg-karta" style="--k:${aspect}">${land}<svg class="tg-over" ${tap} viewBox="${vb}" preserveAspectRatio="none" aria-hidden="true">${over}</svg></div>`;
+  const land = standing(`karta:${vb.replace(/ /g, '_')}`, 'tg-land', () => `<svg viewBox="${vb}" aria-hidden="true"><g transform="scale(.1)"><path d="${LAND}" style="stroke-width:${u * 2.4}"/><path class="sjo" d="${LAKES}"/></g></svg>`);
+  return `<div class="tg-karta" style="--k:${aspect}">${land}<svg class="tg-over" ${tap} viewBox="${vb}" aria-hidden="true">${over}</svg></div>`;
 }
 
 // Namnen på kartan. Ett namn står bredvid sin punkt om det ryms där, annars under eller över den, och flyttas undan
