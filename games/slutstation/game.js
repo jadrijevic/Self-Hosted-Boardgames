@@ -465,6 +465,7 @@ export function apply(room, ctx, msg, now = Date.now(), rng = Math.random) {
         if (!ticket) return 'dra i nödbromsen först';
         if (ticket.done) return 'ni har redan svarat';
         if (!ticket.id) return 'välj först vart tåget ska';
+        if (ticket.re && !Object.keys(ticket.votes).length) return 'välj en ny biljett först'; // den gamla är inget nytt svar
         Object.assign(ticket, { done: true, doneAt: now });
         settle(room, now);
         return null;

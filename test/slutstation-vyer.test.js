@@ -144,11 +144,28 @@ test('rösterna på barnens biljetter: ansiktena på biljetten, och under dem ve
   const html = phone(g, 'a2');
   assert.match(plain(html), new RegExp(`Signe och Tyra säger ${x.name}\\.`));
   assert.equal(html.match(/class="tm-rost"/g).length, 2);
-  assert.match(html, /class="tm-rost"><i>1<\/i>/);
+  assert.match(html, /class="tm-rost"[^>]*><i>1<\/i>/);
   assert.equal(g.as('a2', { t: 'person', name: 'Farmor Inger' }), null);
   assert.match(plain(phone(g, 'a2')), new RegExp(`Farmor Inger säger ${y.name}\\.`));
   g.as('a2', { t: 'pick', id: x.id });
   assert.match(plain(phone(g, a)), new RegExp(`Signe, Tyra och Farmor Inger säger ${x.name}\\.`));
+});
+
+test('den som byter biljett måste välja en ny ort: den gamla går inte att bli klar med av misstag', () => {
+  const g = game({ set: vuxna });
+  const [a] = g.ids;
+  g.until((s) => s.step === 'ride');
+  const klar = () => phone(g, a).match(/<button class="tm-klar"[^>]*>[^<]*/)[0];
+  g.as(a, { t: 'brake' });
+  assert.match(klar(), / disabled>Välj en ort$/);
+  g.as(a, { t: 'pick', id: 'paris' });
+  assert.match(klar(), /[^d]>Klara! Paris$/);
+  g.as(a, { t: 'done' });
+  g.until((s) => s.station === 1);
+  assert.equal(g.as(a, { t: 'brake', re: true }), null);
+  assert.match(klar(), / disabled>Välj en ny ort$/);
+  g.as(a, { t: 'pick', id: 'rom' });
+  assert.match(klar(), /[^d]>Klara! Rom$/);
 });
 
 test('mobilen läser bara upp de meningar som har visats', () => {

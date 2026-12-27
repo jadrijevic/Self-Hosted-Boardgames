@@ -911,6 +911,7 @@ body[data-spel=slutstation]{--natt:#0E1B2E;--vin:#6B1D2A;--massing:#E0B25A;--lju
 .tm-sager{display:flex;flex-wrap:wrap;gap:calc(.4*var(--u)) calc(2*var(--u));margin:0 0 calc(2*var(--u))!important;font-size:calc(4.4*var(--u));line-height:1.25}
 .tm-valj .tg-sex .vald button{box-shadow:0 0 0 calc(1.3*var(--u)) var(--gron),0 calc(.7*var(--u)) calc(1.6*var(--u)) rgba(0,0,0,.4)}
 .tm-valj .tm-klar{position:sticky;z-index:4;bottom:calc(calc(2*var(--u)) + env(safe-area-inset-bottom))}
+.tm-valj.oppen .tm-klar{position:static} /* annars ligger den över orterna i listan */
 .tm-rost{display:flex;--a:calc(7.4*var(--u))}
 .tm-rost .ans+.ans{margin-left:calc(-2.2*var(--u))}
 .tm-valj .tg-sex .tm-rost{position:absolute;top:calc(-1.2*var(--u));right:calc(-1.2*var(--u));--a:calc(8.4*var(--u))}

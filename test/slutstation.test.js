@@ -358,6 +358,7 @@ test('ombokningen: en gång per kväll, vid en senare station, och den som har s
   assert.deepEqual(g.s.stamps, {}, 'stämpeln på den gamla biljetten är tillbaka');
   assert.equal(g.s.tickets[a].station, 1);
   assert.equal(g.s.stop.line.kind, 'change');
+  assert.equal(g.as(a, { t: 'done' }), 'välj en ny biljett först', 'den gamla orten för färre poäng är inget nytt svar');
   g.as(a, { t: 'pick', id: g.right() });
   g.as(a, { t: 'done' });
   assert.deepEqual(g.see(b).mine.stampable, [a]);

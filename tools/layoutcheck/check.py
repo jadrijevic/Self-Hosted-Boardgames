@@ -693,6 +693,28 @@ def fingers(browser, open_page, errors, tmp, data):
     table.wait_for_function("document.querySelector('.tg-fraga .stamplat')")
     if SHOTS:
         table.screenshot(path=str(SHOTS / "platta-slutstation-stopp.png"))
+    # Nästa resa är allas, och orterna väljs ur en lista som är längre än skärmen. Klara-knappen får inte ligga över
+    # den: då gav ett tryck på en ort långt ner det som redan var valt. Listan stängs när en ort är vald.
+    for _ in range(60):
+        if phone.query_selector("text=Resa 2 av") and phone.query_selector("[data-hold=brake]"):
+            break
+        host.click("button[data-do=next]")
+        phone.wait_for_timeout(120)
+    box = phone.locator("[data-hold=brake]").bounding_box()
+    phone.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+    phone.mouse.down()
+    phone.wait_for_timeout(1300)
+    phone.mouse.up()
+    phone.tap("[data-ui=letter][data-l=S]")
+    phone.wait_for_selector(".tm-lista")
+    covered = phone.evaluate("""() => { const k = document.querySelector('.tm-klar').getBoundingClientRect();
+      return [...document.querySelectorAll('.tm-lista button')].filter((b) => { const r = b.getBoundingClientRect(); return r.bottom > k.top + 1 && r.top < k.bottom - 1; }).map((b) => b.innerText.split('\\n')[0]); }""")
+    if covered:
+        failures.append(f"mobilen när laget väljer ort: Klara-knappen ligger över {', '.join(covered)}")
+    phone.tap(".tm-lista [data-do=pick] >> nth=-1")
+    phone.wait_for_selector(".tm-roster .vald")
+    phone.wait_for_selector(".tm-lista", state="detached", timeout=3000)
+    phone.wait_for_selector("button[data-do=done]:not([disabled])")
     table.context.close()
     phone.context.close()
     host.click("button[data-do=endGame]")

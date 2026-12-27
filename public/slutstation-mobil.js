@@ -94,11 +94,14 @@ export function choose(s, g, k, team = '') {
   const votes = D.votesOn(s, k.votes);
   // Barnens biljetter har bara plats för ansiktena. Vem som säger vad står under dem.
   const said = kids ? Object.entries(votes).filter(([, v]) => v.names).map(([id, v]) => `<span><b>${esc(v.names)}</b> säger ${esc((g.trip.tickets.find((t) => t.id === id)?.name ?? '').replace(/ /g, '\u00a0'))}.</span>`).join(' ') : '';
-  return `<section class="tm-kort tm-valj" data-k="valj"><header><p><b>Vart ska väskan?</b><small>${k.auto ? 'Sista chansen' : k.re ? 'Ny biljett' : 'Er biljett'}, ${g.points[k.station]} poäng</small></p>${st ? ring(st.until, Math.max(1000, st.until - Math.max(st.at, k.at ?? 0)), g.now) : ''}</header>
+  // Vid en ombokning är den gamla orten kvar tills någon väljer en ny. Den går inte att bli klar med av misstag.
+  const ready = k.id && (!k.re || k.votes?.length);
+  return `<section class="tm-kort tm-valj${letter && !kids ? ' oppen' : ''}" data-k="valj"><header><p><b>Vart ska väskan?</b><small>${k.auto ? 'Sista chansen' : k.re ? 'Ny biljett' : 'Er biljett'}, ${g.points[k.station]} poäng</small></p>${st ? ring(st.until, Math.max(1000, st.until - Math.max(st.at, k.at ?? 0)), g.now) : ''}</header>
     ${kids ? D.tickets(g.trip.tickets, { pick: (id) => `data-do="pick" data-id="${esc(id)}"${by(team)}`, chosen: k.id, votes }) : picker(k, votes, team)}${said ? `<p class="tm-sager" data-k="sager">${said}</p>` : ''}
-    <button class="tm-klar" data-do="done" data-k="klar"${by(team)}${k.id ? '' : ' disabled'}>${k.id ? `Klara! ${esc(k.name)}` : kids ? 'Välj en biljett' : 'Välj en ort'}</button></section>`;
+    <button class="tm-klar" data-do="done" data-k="klar"${by(team)}${ready ? '' : ' disabled'}>${ready ? `Klara! ${esc(k.name)}` : `Välj en ${k.re ? 'ny ' : ''}${kids ? 'biljett' : 'ort'}`}</button></section>`;
 }
-// Orterna: första bokstaven, sedan orten. Det någon i laget redan har föreslagit ligger överst, ett tryck bort.
+// Orterna: första bokstaven, sedan orten. Listan stängs när en ort är vald, och det laget har föreslagit ligger överst,
+// ett tryck bort. När listan är öppen följer Klara-knappen inte med på skärmen, så att den inte ligger över orterna.
 let letter = '';
 function picker(k, votes, team) {
   const said = Object.entries(votes).map(([id, who]) => `<button data-do="pick" data-id="${esc(id)}"${by(team)} data-k="r:${esc(id)}" class="${id === k.id ? 'vald' : ''}"><b>${esc(PLACE[id]?.name ?? '')}</b><small>${esc(who.names || (who.count > 1 ? `${who.count} röster` : who.count ? 'En röst' : ''))}</small>${who.faces ? `<span class="tm-rost">${who.faces}</span>` : ''}</button>`).join('');
@@ -265,12 +268,21 @@ export function tapped(svg, e) {
   return unproject(u.x, u.y);
 }
 
-const refill = (app) => { const box = app.querySelector('.tm-orter'); if (box) box.innerHTML = places(box.dataset.team); };
+function refill(app) {
+  const box = app.querySelector('.tm-orter');
+  if (!box) return;
+  box.innerHTML = places(box.dataset.team);
+  box.closest('.tm-valj').classList.toggle('oppen', Boolean(letter));
+}
 
 // Ett tryck i listan över orter, på kartan, på en bild eller på ett tal. send skickar svaret, från laget eller värden.
 export function pressed(app, e, send) {
   const svg = e.target.closest('svg[data-tap]');
   if (svg) { const [lat, lon] = tapped(svg, e); send({ lat, lon }); return; }
+  if (e.target.closest('.tm-lista [data-do=pick]')) { // trycket är inte färdigbehandlat förrän sidans egen lyssnare har fått det
+    setTimeout(() => { letter = ''; refill(app); app.querySelector('.tm-valj')?.scrollIntoView({ block: 'nearest' }); });
+    return;
+  }
   const b = e.target.closest('[data-ui]');
   if (!b) return;
   if (b.dataset.ui === 'letter') {
