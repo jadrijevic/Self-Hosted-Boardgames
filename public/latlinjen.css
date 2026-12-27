@@ -138,6 +138,21 @@ body[data-spel=latlinjen]{--neon:"Latlinjen Neon","Latlinjen Text",sans-serif;--
 .ll-tid circle{stroke-width:4}
 .ll-tid b{font-weight:400;text-shadow:0 0 calc(.6*var(--u)) #12062B,0 0 calc(1.6*var(--u)) #12062B,0 0 calc(1.6*var(--u)) #12062B}
 .ll-latnamn{display:grid;gap:calc(.4*var(--u));text-align:center;line-height:1.1}
+/* En barnlåt: fyra bilder svävar runt skivan. Måtten kommer från around i latlinjen.js. */
+.ll-bild{display:block;width:100%;height:100%;object-fit:contain}
+.ll-bilder i{display:block;width:calc(var(--b)*calc(1*var(--u)));height:calc(var(--b)*calc(1*var(--u)));padding:calc(var(--b)*calc(.13*var(--u)));border-radius:50%;background:radial-gradient(closest-side,rgba(255,255,255,.34),rgba(255,255,255,.12) 72%,rgba(255,255,255,.04) 98%,transparent)}
+.ll-bilder .ll-bild{animation:ll-svava 2.6s calc(var(--n)*-.7s) ease-in-out infinite alternate}
+.ll-skiva .ll-bilder i{position:absolute;left:50%;top:50%;margin:calc(var(--y)*calc(1*var(--u)) - var(--b)*calc(.5*var(--u))) 0 0 calc(var(--x)*calc(1*var(--u)) - var(--b)*calc(.5*var(--u)));animation:ll-smack .5s calc(.5s + var(--n)*.16s) cubic-bezier(.2,1.5,.4,1) both}
+.ll-bilder.rad{--b:17;display:flex;gap:calc(1.6*var(--u))}
+.ll-fraga .ll-bilder.rad{--b:13;margin-top:calc(1.2*var(--u))}
+.ll-bilder.rad i{animation:ll-smack .5s calc(.3s + var(--n)*.14s) cubic-bezier(.2,1.5,.4,1) both}
+@keyframes ll-svava{from{transform:translateY(calc(-.7*var(--u))) rotate(-4deg)}to{transform:translateY(calc(.7*var(--u))) rotate(4deg)}}
+@keyframes ll-smack{from{opacity:0;transform:scale(.2)}to{opacity:1;transform:none}}
+/* Svaret: bilden före låtens namn, och de som kände igen den efter. */
+.ll-kand{position:relative;z-index:1;display:flex;align-items:center;justify-content:center;max-width:100%}
+.ll-kand>.ll-bild{flex:none;width:calc(17*var(--u));height:calc(17*var(--u));margin:calc(-2*var(--u)) calc(-2.6*var(--u)) calc(-2*var(--u)) 0;padding:calc(1.6*var(--u));z-index:1;border-radius:50%;background:#1D0A40;box-shadow:0 calc(.4*var(--u)) calc(1.6*var(--u)) rgba(16,5,40,.6);animation:ll-smack .5s .5s cubic-bezier(.2,1.5,.4,1) both}
+.ll-kand>.ll-latnamn{min-width:0}
+.ll-kand>.ll-roster{--a:calc(8*var(--u));flex:none;margin-left:calc(-1.4*var(--u));z-index:1;animation:ll-smack .5s .9s cubic-bezier(.2,1.5,.4,1) both}
 .ll-latnamn b{font:400 calc(6.4*var(--u))/1.05 var(--text);text-wrap:balance}
 .ll-latnamn b.lang{font-size:calc(5.4*var(--u))}
 .ll-latnamn span{font-size:calc(4.6*var(--u));font-weight:800}
@@ -308,6 +323,7 @@ body[data-spel=latlinjen]{--neon:"Latlinjen Neon","Latlinjen Text",sans-serif;--
 .alla .ll-ar{grid-area:ar}
 .alla .ll-kort{grid-area:kort}
 .alla.s-reveal .ll-latnamn{grid-area:namn;padding:calc(1*var(--u)) calc(3*var(--u)) calc(1.2*var(--u));border-radius:calc(2*var(--u));background:var(--platt)}
+.alla.s-reveal .ll-kand{grid-area:namn}
 .alla .ll-dom{grid-area:dom;justify-self:center;font-size:calc(6.4*var(--u))!important}
 .ll-rader{position:relative;z-index:1;display:grid;gap:calc(1.4*var(--u))}
 .ll-rader>li{position:relative;display:grid;grid-template-columns:calc(46*var(--u)) minmax(0,1fr);align-items:center;gap:calc(2*var(--u));padding:calc(.7*var(--u));border-radius:calc(2*var(--u));background:rgba(16,5,40,.7)}
@@ -389,6 +405,7 @@ body[data-spel=latlinjen]{--neon:"Latlinjen Neon","Latlinjen Text",sans-serif;--
 .ll-folk p b{white-space:nowrap}
 .ll-folk p b.lang{font-size:calc(3.6*var(--u))}
 .ll-folk p span{font:400 calc(3.9*var(--u))/1.1 var(--text);color:var(--gul)}
+.ll-folk p .lang{font-size:calc(3.5*var(--u))}
 .ll-folk .guld p span{color:#7A2A08}
 .ll-folk p small{font-size:calc(3.5*var(--u));font-weight:600}
 .ll-folk.manga{grid-template-columns:repeat(4,minmax(0,1fr))}
@@ -448,7 +465,7 @@ body[data-spel=latlinjen]{--neon:"Latlinjen Neon","Latlinjen Text",sans-serif;--
 
 /* Luckorna: skivan före, skivan efter och däremellan de som tror på platsen. */
 .lm-luckor{--e:12;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:calc(1.8*var(--u))}
-.lm-lucka{position:relative;display:grid;grid-template-columns:calc(12*var(--u)) minmax(0,1fr) calc(12*var(--u));grid-template-rows:calc(12*var(--u)) auto;align-items:center;min-height:calc(16*var(--u));padding:calc(1.6*var(--u));border:calc(.6*var(--u)) solid #6B4BA8;border-radius:calc(2.6*var(--u));background:rgba(43,17,88,.92);color:#fff;font:700 calc(4.2*var(--u))/1.1 inherit;font-family:inherit;text-align:center;cursor:pointer}
+.lm-lucka{position:relative;display:grid;grid-template-columns:calc(12*var(--u)) minmax(0,1fr) calc(12*var(--u));grid-template-rows:calc(12*var(--u)) auto;align-items:center;min-height:calc(16*var(--u));padding:calc(1.6*var(--u));border:calc(.6*var(--u)) solid #6B4BA8;border-radius:calc(2.6*var(--u));background:rgba(43,17,88,.92);color:#fff;font-family:inherit;font-size:calc(4.2*var(--u));font-weight:700;line-height:1.1;text-align:center;cursor:pointer}
 .lm-lucka>span{min-width:0}
 .lm-lucka em{display:block;font:400 calc(4.6*var(--u))/1 var(--text);color:#CDB9FF}
 .lm-lucka small{grid-column:1/-1;margin-top:calc(1*var(--u));overflow:hidden;font-size:calc(3.7*var(--u));font-weight:700;line-height:1.15;text-overflow:ellipsis;white-space:nowrap}
@@ -465,20 +482,30 @@ body[data-spel=latlinjen]{--neon:"Latlinjen Neon","Latlinjen Text",sans-serif;--
 
 .lm-vem{padding:calc(2.4*var(--u));border-radius:calc(3*var(--u));background:var(--platt)}
 .lm-vem h3{margin-bottom:calc(1.6*var(--u));font-size:calc(5.2*var(--u))}
-.lm-vem h3 small{font:700 calc(3.9*var(--u))/1 inherit;font-family:Inter,sans-serif;color:#CDB9FF}
+.lm-vem h3 small{font-family:Inter,sans-serif;font-size:calc(3.9*var(--u));font-weight:700;line-height:1.1;color:#CDB9FF}
 .lm-vem>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:calc(1.6*var(--u))}
-.lm-vem button{position:relative;display:flex;align-items:center;justify-content:center;gap:calc(1*var(--u));min-width:0;min-height:calc(12*var(--u));padding:calc(1.2*var(--u)) calc(1.6*var(--u));border:calc(.6*var(--u)) solid #6B4BA8;border-radius:calc(2.4*var(--u));background:rgba(43,17,88,.92);color:#fff;font:700 calc(4.3*var(--u))/1.1 inherit;font-family:inherit;cursor:pointer}
+.lm-vem button{position:relative;display:flex;align-items:center;justify-content:center;gap:calc(1*var(--u));min-width:0;min-height:calc(12*var(--u));padding:calc(1.2*var(--u)) calc(1.6*var(--u));border:calc(.6*var(--u)) solid #6B4BA8;border-radius:calc(2.4*var(--u));background:rgba(43,17,88,.92);color:#fff;font-family:inherit;font-size:calc(4.3*var(--u));font-weight:700;line-height:1.1;cursor:pointer}
 .lm-vem button b{min-width:0;overflow-wrap:anywhere}
 .lm-vem button b.lang{font-size:calc(3.6*var(--u))}
 .lm-vem .ledar{border-color:var(--gul);background:#5B1F7A}
 .lm-vem .min{border-color:#fff}
 .lm-vem .ll-roster{--a:calc(6.4*var(--u));flex:none;padding:0}
+/* Bilderna i en rad: stora nog för en sexåring. Rösterna ligger i hörnet. */
+.lm-bilder>div{grid-template-columns:repeat(4,minmax(0,1fr))}
+.lm-bilder button{min-height:calc(18.4*var(--u));padding:calc(1.2*var(--u))}
+.lm-bilder .ll-bild{width:calc(15.6*var(--u));height:calc(15.6*var(--u))}
+.lm-bilder .ll-roster{position:absolute;right:calc(-1*var(--u));bottom:calc(-1.6*var(--u))}
+.lm-bilder h3{margin-bottom:calc(1.4*var(--u))}
+.lm-bilder h3 small{display:block;margin-top:calc(.7*var(--u))}
+.lm .ll-kand>.ll-bild{width:calc(15*var(--u));height:calc(15*var(--u))}
+.lm .ll-kand>.ll-roster{--a:calc(6.8*var(--u))}
+.lm-artist .ll-bild{display:inline-block;width:calc(9*var(--u));height:calc(9*var(--u));margin:calc(-2*var(--u)) 0;vertical-align:middle}
 .lm-vem .ll-roster i{margin-right:calc(var(--a)*-.5)}
 .lm-vem .ll-roster i:last-child{margin-right:0}
 
 /* Nederkanten: låsa, vänta, hetsa och sno. */
 .lm-fot{position:sticky;z-index:5;bottom:0;display:grid;gap:calc(1.6*var(--u));margin:auto calc(-3*var(--u)) calc(-2*var(--u));padding:calc(3.4*var(--u)) calc(3*var(--u)) calc(calc(2.4*var(--u)) + env(safe-area-inset-bottom));background:linear-gradient(180deg,rgba(18,6,43,0),rgba(18,6,43,.94) calc(5*var(--u)),#12062B calc(12*var(--u)))}
-.lm-stor{position:relative;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:calc(.4*var(--u)) calc(2*var(--u));width:100%;min-height:calc(17*var(--u));padding:calc(1.6*var(--u)) calc(3*var(--u)) calc(1.8*var(--u));border:0;border-radius:calc(3.6*var(--u));background:linear-gradient(180deg,#FFE28A,#FFC52E 45%,#FF8A3C);color:#2B0B3A;font:700 calc(4.4*var(--u))/1.1 inherit;font-family:inherit;box-shadow:inset 0 calc(.6*var(--u)) 0 rgba(255,255,255,.55),0 calc(1*var(--u)) 0 #8A2A5C;cursor:pointer}
+.lm-stor{position:relative;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:calc(.4*var(--u)) calc(2*var(--u));width:100%;min-height:calc(17*var(--u));padding:calc(1.6*var(--u)) calc(3*var(--u)) calc(1.8*var(--u));border:0;border-radius:calc(3.6*var(--u));background:linear-gradient(180deg,#FFE28A,#FFC52E 45%,#FF8A3C);color:#2B0B3A;font-family:inherit;font-size:calc(4.4*var(--u));font-weight:700;line-height:1.1;box-shadow:inset 0 calc(.6*var(--u)) 0 rgba(255,255,255,.55),0 calc(1*var(--u)) 0 #8A2A5C;cursor:pointer}
 .lm-stor:active{transform:translateY(calc(.7*var(--u)))}
 .lm-stor b{font:400 calc(7.4*var(--u))/1 var(--text)}
 .lm-stor small{flex-basis:100%;font-size:calc(4.1*var(--u));font-weight:700}
@@ -502,7 +529,7 @@ body[data-spel=latlinjen]{--neon:"Latlinjen Neon","Latlinjen Text",sans-serif;--
 @keyframes lm-borta{0%,85%{opacity:1}100%{opacity:0}}
 .lm-stor.hetsa{animation:lm-vaken .4s var(--in,0ms) both}
 @keyframes lm-vaken{from{opacity:.35}to{opacity:1}}
-.lm-liten{display:flex;align-items:center;justify-content:center;gap:calc(1.6*var(--u));min-height:calc(12*var(--u));padding:calc(1.4*var(--u)) calc(3*var(--u));border:calc(.6*var(--u)) solid var(--gul);border-radius:calc(3*var(--u));background:rgba(43,17,88,.92);color:#fff;font:700 calc(4.6*var(--u))/1.1 inherit;font-family:inherit;cursor:pointer}
+.lm-liten{display:flex;align-items:center;justify-content:center;gap:calc(1.6*var(--u));min-height:calc(12*var(--u));padding:calc(1.4*var(--u)) calc(3*var(--u));border:calc(.6*var(--u)) solid var(--gul);border-radius:calc(3*var(--u));background:rgba(43,17,88,.92);color:#fff;font-family:inherit;font-size:calc(4.6*var(--u));font-weight:700;line-height:1.1;cursor:pointer}
 .lm-liten.pa{background:var(--gul);color:#2B0B3A}
 
 /* Skivhyllan: lagets linje i små omslag. */

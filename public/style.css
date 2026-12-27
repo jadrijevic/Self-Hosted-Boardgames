@@ -157,6 +157,7 @@ input{font:inherit;padding:10px 12px;border-radius:12px;border:2px solid var(--l
 
 .gproxy{display:grid;gap:6px;padding:6px 0}
 .gtwo{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.gtwo+.gtwo{margin-top:8px}
 .gtwo .btn{min-width:0;padding-left:8px;padding-right:8px;overflow-wrap:anywhere}
 @media (max-width:370px){.gtwo .btn{padding-left:4px;padding-right:4px;font-size:.94rem}}
 .gthree{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:8px}

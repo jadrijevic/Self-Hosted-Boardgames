@@ -16,6 +16,9 @@ const WORDY = [1950, 1960, 1970, 1980, 1990, 2000, 2010, 2020].map((d) => {
   return LATAR.map((s, i) => i).filter((i) => Math.floor(LATAR[i].year / 10) * 10 === d).sort((a, b) => size(LATAR[b]) - size(LATAR[a]))[0];
 });
 
+// Barnlåten med den längsta titeln, ihop med artisterna.
+const WORDY_PIC = LATAR.map((s, i) => i).filter((i) => LATAR[i].bild).sort((a, b) => LATAR[b].title.length + LATAR[b].artist.length - LATAR[a].title.length - LATAR[a].artist.length)[0];
+
 // Lagens första låtar är alltid från 1975–1995. Här de längsta titlarna, från olika år och med 80-talet först.
 const STARTS = LATAR.map((s, i) => i).filter((i) => LATAR[i].year >= 1975 && LATAR[i].year <= 1995)
   .sort((a, b) => LATAR[b].title.length - LATAR[a].title.length)
@@ -110,6 +113,56 @@ export function latlinjen({ setup, snap, longNames }) {
     g.as(a, { t: 'lock' });
     for (const k of ['', '2', '3']) g.as(`${b}${k}`, { t: 'pass' });
     look('fel');
+  }
+
+  // En barnlåt: frågan är vilken bild som hör till låten. Två lag med fyra mobiler i varje, först korta namn, sedan de
+  // längsta namnen och den längsta titeln, där det andra laget saknar polletter och gissar med ändå.
+  for (const long of [false, true]) {
+    const { g, s, ids: [a, b] } = begin(2, { long, seats: 4, next: long ? WORDY_PIC : 'Let It Go', lines: (k) => (k ? NINE.slice(1, 4) : [0, 2, 3, 4, 6, 7].map((i) => NINE[i])), tokens: (k) => (k && long ? 0 : 2) });
+    const look = (name, ms = 0) => { g.clock.add(ms); tick(g.room, g.clock.now, g.rng); snap(g, `bild${long ? '-langa' : ''}-${name}`, { andra: `${a}2` }); };
+    const other = (n) => s.options.filter((x) => x !== LATAR[s.song].bild)[n];
+    g.admin({ t: 'next' });
+    look('listen-tom', 2000);
+    for (const k of ['', '2', '3']) g.as(`${a}${k}`, { t: 'artist', name: k === '3' ? other(0) : LATAR[s.song].bild });
+    for (const k of ['', '2', '3', '4']) g.as(`${b}${k}`, { t: 'artist', name: k === '2' ? other(1) : LATAR[s.song].bild });
+    g.as(a, { t: 'place', slot: long ? 0 : right(s) }); g.as(`${a}2`, { t: 'place', slot: long ? 0 : right(s) });
+    look('listen', 5000);
+    g.as(b, { t: 'rush' });
+    g.clock.add(1000);
+    if (!long) { g.as(`${b}2`, { t: 'rush' }); g.as('aud', { t: 'rush' }); look('hetsade'); } // taket: två gånger per låt
+    g.as(a, { t: 'lock' });
+    if (!long) look('steal', 3200); // laget utan polletter kan inte sno, och då kommer svaret direkt
+    for (const k of ['', '2', '3', '4']) g.as(`${b}${k}`, { t: 'pass' });
+    look('svar', 4600);
+    if (long) continue;
+    // Slutet: en person har känt igen flest bilder.
+    s.over = true;
+    s.choice = null;
+    s.history = Array.from({ length: 6 }, (_, k) => ({ song: NINE[k], pics: true, results: { [a]: { right: k % 2 === 1, artist: k === 0 }, [b]: { right: false, artist: k < 5 } } }));
+    s.rush = null;
+    g.admin({ t: 'next' });
+    // Så många som hörde rätt på något: från en gles vägg till en full.
+    for (const many of [4, 6, 7, 8, 9]) {
+      s.folk = Object.fromEntries(g.room.people.slice(0, many).map((q, k) => [q.id, { n: 14, right: 12 - k, dec: { [195 + (k % 8)]: 2 }, lone: k === 2 ? 3 : 0, artist: 0, pics: k === 3 ? 11 : 1, stole: 0, rush: 0, more: 0 }]));
+      look(`slutet${many}`);
+    }
+  }
+  // Bildfrågan när alla lägger samtidigt: fyra lag med en mobil var, och sex lag med långa namn.
+  for (const n of [4, 6]) {
+    const { g, s, ids } = begin(n, { long: n === 6, steal: false, next: n === 6 ? WORDY_PIC : 'Yellow Submarine', lines: () => (n === 6 ? NINE : NINE.slice(2, 6)) });
+    g.admin({ t: 'next' });
+    ids.slice(0, n - 2).forEach((id, k) => { g.as(id, { t: 'artist', name: k ? LATAR[s.song].bild : s.options.find((x) => x !== LATAR[s.song].bild) }); g.as(id, { t: 'place', slot: 2 }); });
+    ids.slice(0, 2).forEach((id) => g.as(id, { t: 'lock' }));
+    snap(g, `bild${n}-listen`);
+    g.admin({ t: 'next' });
+    snap(g, `bild${n}-reveal`);
+  }
+  {
+    // Musiken hörs inte: då står titeln där, och ingen bild behövs.
+    const { g } = begin(2, { seats: 2, next: 'Let It Go', lines: () => NINE.slice(1, 5) });
+    g.admin({ t: 'next' });
+    g.admin({ t: 'ljud', ok: false });
+    snap(g, 'bild-text');
   }
 
   // Slutet av ett spel med två lag: sista chansen, lika i topp, en linje med tretton låtar, vinsten och kvällens öra.

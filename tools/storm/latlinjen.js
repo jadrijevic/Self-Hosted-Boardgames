@@ -8,7 +8,8 @@
 // en del som alla lag delar (låten låter äldre eller yngre än den är, 4 år i spridning) och en egen del
 // (lagets nivå, 10 år i spridning om inget annat sägs). Laget lägger låten där gissningen hamnar.
 // Ett lag som inte står i tur utmanar sju gånger av tio när dess egen gissning hamnar på en annan plats,
-// och gissar artisten rätt 55 gånger av 100. Ett lag med tre polletter köper låten var fjärde gång.
+// och gissar artisten rätt 55 gånger av 100. Bilden till en barnlåt svarar det rätt på 85 gånger av 100, för där hjälper
+// barnen till. Ett lag med tre polletter köper låten var fjärde gång.
 // Tiderna är gissade: 40 s per låt när alla lägger samtidigt, 35 s när ett lag lägger, 12 s för stölden,
 // 15 s för svaret och 60 s för början.
 //
@@ -29,6 +30,7 @@ const OWN = 10; // spridningen i lagets eget fel, i år
 const SHARED = 4; // spridningen i det fel som alla lag delar, i år
 const BOLD = 0.7; // hur ofta ett lag utmanar när det tror att laget i tur har fel
 const ARTIST = 0.55;
+const PICTURE = 0.85;
 const BUYS = 0.25;
 const gauss = (rnd) => Math.sqrt(-2 * Math.log(1 - rnd())) * Math.cos(2 * Math.PI * rnd());
 // Platsen i en linje där ett år hör hemma.
@@ -49,7 +51,7 @@ function evening({ teams, target, steal, levels, lockAt = Array(teams).fill(LOCK
   const g = room.latlinjen;
   const ids = room.teams.map((t) => t.id);
   const sigma = Object.fromEntries(ids.map((id, k) => [id, levels[k]]));
-  const out = { seconds: 60, bought: 0, songs: 0, spotRight: 0, stolen: 0, nobody: 0, chances: 0, broke: 0, challenges: 0, first: null };
+  const out = { seconds: 60, bought: 0, songs: 0, spotRight: 0, stolen: 0, nobody: 0, chances: 0, broke: 0, challenges: 0, pics: 0, first: null };
   let guess = {};
   for (let guard = 0; guard < 2000 && g.step !== 'end'; guard++) {
     now += 1000;
@@ -59,8 +61,9 @@ function evening({ teams, target, steal, levels, lockAt = Array(teams).fill(LOCK
       if (out.first == null) out.first = g.spot;
       const year = LATAR[g.song].year + SHARED * gauss(rnd);
       guess = Object.fromEntries(ids.map((id) => [id, year + sigma[id] * gauss(rnd)]));
-      const right = LATAR[g.song].artist;
-      for (const id of ids) if (!steal || g.picks[id].quiz) admin({ t: 'artist', team: id, name: rnd() < ARTIST ? right : g.options.find((o) => o !== right) });
+      const right = g.pics ? LATAR[g.song].bild : LATAR[g.song].artist;
+      for (const id of ids) if (!steal || g.picks[id].quiz || g.pics) admin({ t: 'artist', team: id, name: rnd() < (g.pics ? PICTURE : ARTIST) ? right : g.options.find((o) => o !== right) });
+      if (g.pics) out.pics += 1;
       out.had = { ...g.tokens };
       const turn = steal ? [g.spot] : ids;
       for (const id of turn) {
@@ -106,7 +109,7 @@ function evening({ teams, target, steal, levels, lockAt = Array(teams).fill(LOCK
 
 function study(setup, label) {
   const rnd = rng32(label.length * 7919 + setup.teams * 31 + setup.target);
-  const r = { minutes: [], bought: 0, songs: 0, out: 0, ties: 0, wins: Array(setup.teams).fill(0), seat: Array(setup.teams).fill(0), spotRight: 0, stolen: 0, nobody: 0, chances: 0, broke: 0, challenges: 0, tokens: 0, longest: 0, extra: 0 };
+  const r = { minutes: [], bought: 0, songs: 0, out: 0, ties: 0, wins: Array(setup.teams).fill(0), seat: Array(setup.teams).fill(0), spotRight: 0, stolen: 0, nobody: 0, chances: 0, broke: 0, challenges: 0, pics: 0, tokens: 0, longest: 0, extra: 0 };
   for (let i = 0; i < N; i++) {
     const e = evening(setup, rnd);
     r.minutes.push(e.seconds / 60);
@@ -119,7 +122,7 @@ function study(setup, label) {
     // Vinsterna per plats i turordningen, räknat från laget som började.
     const f = e.ids.indexOf(e.first);
     if (f >= 0) for (const id of e.winners) r.seat[(e.ids.indexOf(id) - f + setup.teams) % setup.teams] += 1 / e.winners.length;
-    for (const k of ['bought', 'spotRight', 'stolen', 'nobody', 'chances', 'broke', 'challenges']) r[k] += e[k];
+    for (const k of ['bought', 'spotRight', 'stolen', 'nobody', 'chances', 'broke', 'challenges', 'pics']) r[k] += e[k];
     r.tokens += e.tokens.reduce((a, b) => a + b, 0) / e.tokens.length;
   }
   r.minutes.sort((a, b) => a - b);
@@ -145,10 +148,10 @@ part(1, () => {
 
 part(2, () => {
   console.log('\n2. En i taget, med stöld. Per låt: laget i tur hade rätt (köp inräknat), låten köptes, snoddes eller gick till ingen');
-  console.log(`   lag  mål  låtar  minuter (snitt, 90 % under)  slut på låtar  lika i topp  ${STEAL_HEAD}`);
+  console.log(`   lag  mål  låtar  bilder  minuter (snitt, 90 % under)  slut på låtar  lika i topp  ${STEAL_HEAD}`);
   for (const teams of [2, 3, 4, 5, 6]) for (const target of [6, 8, 10]) {
     const r = study({ teams, target, steal: true, levels: even(teams) }, 'stold');
-    console.log(`   ${teams}    ${String(target).padEnd(5)}${(r.songs / N).toFixed(1).padEnd(7)}${`${mean(r.minutes).toFixed(1)}, ${r.minutes[Math.floor(N * 0.9)].toFixed(1)}`.padEnd(29)}${pct(r.out / N).padEnd(15)}${pct(r.ties / N).padEnd(13)}${stealLine(r)}`);
+    console.log(`   ${teams}    ${String(target).padEnd(5)}${(r.songs / N).toFixed(1).padEnd(7)}${(r.pics / N).toFixed(1).padEnd(8)}${`${mean(r.minutes).toFixed(1)}, ${r.minutes[Math.floor(N * 0.9)].toFixed(1)}`.padEnd(29)}${pct(r.out / N).padEnd(15)}${pct(r.ties / N).padEnd(13)}${stealLine(r)}`);
   }
 });
 
@@ -249,6 +252,8 @@ part(7, () => {
 
 part(8, () => {
   // Hur länge de andra som mest väntar på laget i tur: utan hets, och när någon hetsar så fort det går.
-  const soon = RUSH.after + Math.max(RUSH.listen, (LISTEN_MS - RUSH.after) / 2);
-  console.log(`\n8. Lugnt tempo: så länge kan laget i tur som längst fundera på en låt: ${LISTEN_MS / 1000} s, och ${soon / 1000} s om någon hetsar så fort det går. Stölden tar högst ${STEAL_MS / 1000} s och svaret ${NEXT_AFTER_MS / 1000} s.`);
+  const once = Math.max(RUSH.listen, (LISTEN_MS - RUSH.after) / 2);
+  const soon = RUSH.after + once;
+  const twice = RUSH.after + Math.max(RUSH.again, once / 2);
+  console.log(`\n8. Lugnt tempo: så länge kan laget i tur som längst fundera på en låt: ${LISTEN_MS / 1000} s, ${soon / 1000} s om någon hetsar så fort det går och ${twice / 1000} s om två gör det. Stölden tar högst ${STEAL_MS / 1000} s och svaret ${NEXT_AFTER_MS / 1000} s.`);
 });

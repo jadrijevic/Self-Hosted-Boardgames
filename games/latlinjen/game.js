@@ -1,6 +1,7 @@
 // Låtlinjen: en låt spelas i högtalaren, och varje lag lägger den på rätt plats i sin egen tidslinje.
 // Hamnar den rätt stannar den kvar. Först till målet vinner. Alla lag spelar samtidigt på samma låt.
-// Rätt artist bland fyra ger en pollett, och tre polletter köper en låt utan att gissa.
+// Rätt artist bland fyra ger en pollett, och tre polletter köper en låt utan att gissa. De flesta barnlåtar har
+// en bild i stället: då är frågan vilken av fyra bilder som hör till låten, så att den yngsta kan svara.
 //
 // Två sätt att spela. Alla samtidigt: varje lag lägger låten i sin egen linje. En i taget, med stöld:
 // ett lag står i tur och lägger låten så att alla ser det. Sedan får de andra lagen lägga en pollett
@@ -14,10 +15,10 @@
 // Med familjens foton är korten bilder i stället för låtar: bilden visas utan datum, lagen lägger den
 // efter året den togs, och frågan om artisten blir frågan om var bilden togs. Fotona och deras år ligger
 // på servern (DATA_DIR/fotolinjen, se deploy/fotolinjen-exportera-v1.sh) och kopieras in i spelet vid start.
-import { LATAR } from './latar.js';
-import { GONE_MS, elected, holder, phones as online, skipGone } from '../kit.js';
+import { LATAR, LIKA, PASSAR_ALLT } from './latar.js';
+import { GONE_MS, elected, holder, hurryLast, phones as online, skipGone } from '../kit.js';
 import { ljus } from '../ljus.js';
-import { CHOICE_MS, NEXT_AFTER_MS, RUSH_AFTER_MS } from '../../public/latlinjen-tider.js';
+import { CHOICE_MS, NEXT_AFTER_MS, RUSH_AFTER_MS, RUSH_AGAIN_MS, RUSH_LEAST_MS, RUSH_MAX, TOGETHER_FROM } from '../../public/latlinjen-tider.js';
 
 export const meta = {
   icon: '🎵',
@@ -31,14 +32,15 @@ export const meta = {
 export const LISTEN_MS = 60_000; // tid att lyssna och placera
 export const STEAL_MS = 15_000; // tid för de andra lagen att lägga en pollett. De har redan gissat medan låten spelades
 // Hur bråttom laget i tur har. place: tiden att placera, först för turens första låt och sedan för varje låt i rad.
-// alla: tiden när alla lag lägger samtidigt. choose: tiden att välja mellan att fortsätta och låsa, null är utan klocka.
+// alla: tiden när alla lag lägger samtidigt. choose: tiden att välja mellan att fortsätta och låsa.
 export const TEMPO = {
-  lugn: { place: [LISTEN_MS], alla: LISTEN_MS, choose: null },
+  lugn: { place: [LISTEN_MS], alla: LISTEN_MS, choose: 30_000 },
   snabb: { place: [30_000], alla: 30_000, choose: 10_000 },
   hets: { place: [30_000, 25_000, 20_000, 15_000], alla: 20_000, choose: 8_000 },
 };
 export const HOLD_MS = 3_000; // när en i laget låser utan att alla tror lika har de andra så här lång tid att säga vänta
-export const RUSH = { after: RUSH_AFTER_MS, listen: 8_000, choice: 10_000, least: 4_000 }; // hetsa: tidigast efter, minst kvar att placera, och att välja utan och med klocka
+export const RUSH = { after: RUSH_AFTER_MS, listen: RUSH_LEAST_MS, again: RUSH_AGAIN_MS, max: RUSH_MAX, choice: 10_000, least: 4_000 }; // hetsa: tidigast efter, minst kvar att placera första och andra gången, högst så många gånger per låt, och att välja utan och med klocka
+export const LAST_LEAST_MS = 30_000; // så länge får det sista laget minst höra låten, när alla lägger samtidigt
 export const SPLIT_MS = 8_000; // står laget lika om att fortsätta har det så här lång tid på sig att ena sig
 export const WISH_MS = 10_000; // har någon i laget röstat om att fortsätta har de andra så här lång tid på sig
 export const WANT_MS = 6_000; // och så lång tid när de andra lagen har börjat rösta om sin pollett
@@ -152,6 +154,20 @@ export function artistOptions(i, rng) {
   return shuffle([...names], rng);
 }
 
+// Fyra bilder att välja bland. En bild som också passar till låten får inte vara ett felaktigt val: granen står inte
+// bredvid tomten, och ett glatt ansikte passar till vad som helst.
+export function pictureOptions(i, rng) {
+  const right = LATAR[i].bild;
+  const near = new Set(LIKA.filter((x) => x.includes(right)).flat());
+  const others = [...new Set(LATAR.map((s) => s.bild))].filter((b) => b && b !== right && !near.has(b) && !PASSAR_ALLT.includes(b));
+  return shuffle([right, ...shuffle(others, rng).slice(0, 3)], rng);
+}
+// Svaret på frågan om låten: bilden, artisten eller platsen där fotot togs.
+const answerTo = (g) => (g.pics ? LATAR[g.song].bild : listOf(g)[g.song].artist);
+
+// Lagen turas om, tills de är så många att väntan blir för lång. Värden kan välja själv i lobbyn.
+export const takesTurns = (room) => room.settings?.turns ?? room.teams.length < TOGETHER_FROM;
+
 // Platsen är luckan före kort nummer slot i linjen (0 = först, linjens längd = sist).
 // Samma år som grannen räknas som rätt på båda sidor.
 export function rightSlot(line, i, slot, list = LATAR) {
@@ -175,7 +191,8 @@ export function start(room, now = Date.now(), rng = Math.random) {
   const foto = room.settings?.kort === 'foton';
   const cards = foto ? photoCards(room.fotokort) : null;
   if (foto && cards.length < MIN_FOTON) return `Det finns ${cards.length} foton på servern. Det behövs minst ${MIN_FOTON}.`;
-  const offset = room.settings?.steal ? Math.floor(rng() * ids.length) : 0; // vilket lag som börjar lottas
+  const steal = takesTurns(room);
+  const offset = steal ? Math.floor(rng() * ids.length) : 0; // vilket lag som börjar lottas
   const { starts, deck } = foto ? buildPhotoDeck(cards, rng, ids.length, room.heard) : buildDeck(lage, rng, ids.length, room.heard);
   for (const i of starts) remember(room, cards ?? LATAR, i); // startkorten har alla sett
   room.latlinjen = {
@@ -187,7 +204,7 @@ export function start(room, now = Date.now(), rng = Math.random) {
     cards, // fotona, kopierade vid start så att en ny export inte ändrar ett pågående spel
     target: TARGETS.includes(room.settings?.mal) ? room.settings.mal : 8,
     music: !foto && Boolean(room.settings?.hogtalare), // utan högtalare visas låten som text
-    steal: Boolean(room.settings?.steal), // en i taget, med stöld
+    steal, // en i taget, med stöld
     tempo: Object.hasOwn(TEMPO, room.settings?.tempo ?? '') ? room.settings.tempo : 'lugn',
     spot: null, // laget som står i tur
     offset,
@@ -196,10 +213,11 @@ export function start(room, now = Date.now(), rng = Math.random) {
     round: -1, // låtens nummer i omgången
     song: null,
     options: [],
+    pics: false, // frågan är vilken bild som hör till låten, inte vem artisten är
     textOnly: false, // låten hörs inte: titel och artist visas i stället
     replay: 0,
     lines: Object.fromEntries(ids.map((id, k) => [id, [starts[k]]])),
-    tokens: Object.fromEntries(ids.map((id) => [id, room.settings?.steal ? START_TOKENS : 0])),
+    tokens: Object.fromEntries(ids.map((id) => [id, steal ? START_TOKENS : 0])),
     picks: {},
     result: null,
     revealAt: null,
@@ -218,6 +236,7 @@ export function start(room, now = Date.now(), rng = Math.random) {
     asked: null, // när den första i laget röstade om det
     rushed: [], // vilka som har hetsat under turen: lag, eller 'publik'
     rushTurn: 0,
+    rushes: 0, // hur många gånger det har hetsats på den här låten
     rush: null, // den senaste hetsen under låten: { team, by, at, n }
     knew: null, // vilka som hade rätt, när svaret har kommit
     folk: {}, // person: vad hen har hört rätt på under kvällen, till utmärkelserna
@@ -264,7 +283,8 @@ function beginSong(room, now, rng) {
   g.song = g.deck.shift();
   remember(room, listOf(g), g.song);
   g.round += 1;
-  g.options = g.foto ? placeOptions(g.cards, g.song, rng) : g.music ? artistOptions(g.song, rng) : [];
+  g.pics = g.music && !g.foto && g.lage !== 'vuxen' && Boolean(LATAR[g.song].bild);
+  g.options = g.foto ? placeOptions(g.cards, g.song, rng) : !g.music ? [] : g.pics ? pictureOptions(g.song, rng) : artistOptions(g.song, rng);
   g.textOnly = !g.music && !g.foto;
   g.replay = 0;
   g.picks = Object.fromEntries(room.teams.map((t) => [t.id, freshPick()]));
@@ -273,10 +293,12 @@ function beginSong(room, now, rng) {
   g.split = null;
   g.asked = null;
   g.rush = null;
+  g.rushes = 0;
   g.knew = null;
   if (g.rushTurn !== g.turn) { g.rushed = []; g.rushTurn = g.turn; } // en ny tur: alla får hetsa igen
   g.spot = g.steal ? spotFor(room, g.turn, g.offset) : null;
   // Med stöld gissar laget i tur artisten, och lag utan pollett, så att inget lag blir sittande utan något att göra.
+  // Bilden får alla lag svara på, men polletten är bara för dem som har quiz.
   if (g.steal) for (const t of room.teams) g.picks[t.id].quiz = t.id === g.spot || (g.tokens[t.id] ?? 0) === 0;
   g.stealAt = null;
   g.result = null;
@@ -299,7 +321,7 @@ function settleTokens(g, id, bought, artist) {
 function showAnswer(room, now) {
   const g = room.latlinjen;
   hear(room);
-  g.history.push({ song: g.song, results: Object.fromEntries(Object.entries(g.result).map(([id, r]) => [id, { right: r.right, bought: r.bought, artist: r.artist, stole: Boolean(r.stole) }])) });
+  g.history.push({ song: g.song, pics: Boolean(g.pics), results: Object.fromEntries(Object.entries(g.result).map(([id, r]) => [id, { right: r.right, bought: r.bought, artist: r.artist, stole: Boolean(r.stole) }])) });
   const counts = room.teams.map((t) => (g.lines[t.id]?.length ?? 0) + (g.result[t.id].right ? 1 : 0));
   if (g.steal) judgeTurn(room, counts);
   else g.over = counts.some((n) => n >= g.target) || !g.deck.length;
@@ -312,13 +334,13 @@ function showAnswer(room, now) {
 }
 
 // Vilka som hade hört rätt, med eller mot sitt lag. Det är det som gör kvällens öra och de andra utmärkelserna.
-const person = (g, id) => (g.folk[id] ??= { n: 0, right: 0, dec: {}, lone: 0, artist: 0, stole: 0, rush: 0, more: 0 });
+const person = (g, id) => (g.folk[id] ??= { n: 0, right: 0, dec: {}, lone: 0, artist: 0, pics: 0, stole: 0, rush: 0, more: 0 });
 function hear(room) {
   const g = room.latlinjen;
   const list = listOf(g);
   const devs = Object.fromEntries(Object.values(room.devices).map((d) => [d.id, d]));
   const right = (line, v) => rightSlot(line ?? [], g.song, v.id, list);
-  g.knew = { teams: {}, crowd: { n: 0, of: 0 } };
+  g.knew = { teams: {}, crowd: { n: 0, of: 0 }, pics: [] }; // pics: vilka som kände igen bilden
   for (const t of room.teams) {
     const p = g.picks[t.id];
     const line = g.lines[g.steal ? g.spot : t.id];
@@ -340,7 +362,10 @@ function hear(room) {
         if (g.result[t.id].stole && p.wants[dev]?.id === 'steal' && v.id === p.slot) f.stole += 1;
       }
     }
-    if (!g.textOnly) for (const [dev, v] of Object.entries(p.names)) if (v.id === list[g.song].artist) for (const id of devs[dev]?.team === t.id ? holder(room, devs[dev]).ids : []) person(g, id).artist += 1;
+    if (!g.textOnly) for (const [dev, v] of Object.entries(p.names)) if (v.id === answerTo(g)) for (const id of devs[dev]?.team === t.id ? holder(room, devs[dev]).ids : []) {
+      const f = person(g, id);
+      if (g.pics) { f.pics = (f.pics ?? 0) + 1; g.knew.pics.push(id); } else f.artist += 1;
+    }
     g.knew.teams[t.id] = hit;
   }
   for (const v of Object.values(g.crowd)) { g.knew.crowd.of += 1; if (right(g.lines[g.spot], v)) g.knew.crowd.n += 1; }
@@ -434,8 +459,8 @@ function revealTurn(room, now) {
     const id = t.id;
     const p = g.picks[id] ?? {};
     const spot = id === g.spot;
-    const artist = !g.textOnly && p.artist != null && p.artist === s.artist;
-    const token = settleTokens(g, id, spot && bought, artist);
+    const artist = !g.textOnly && p.artist != null && p.artist === answerTo(g);
+    const token = settleTokens(g, id, spot && bought, artist && Boolean(p.quiz));
     const challenged = !spot && Number.isInteger(p.slot);
     g.result[id] = { right: id === winner, bought: spot && bought, placed: spot ? placed : challenged, slot: Number.isInteger(p.slot) ? p.slot : null, at: insertAt(g.lines[id] ?? [], g.song, list), artist, token, quiz: Boolean(p.quiz), spot, challenged, stole: !spot && id === winner };
   }
@@ -456,7 +481,7 @@ function reveal(room, now) {
     const bought = p.buy && (g.tokens[t.id] ?? 0) >= BUY;
     const placed = Number.isInteger(p.slot);
     const right = bought || (placed && rightSlot(line, g.song, p.slot, list));
-    const artist = !g.textOnly && p.artist != null && p.artist === s.artist;
+    const artist = !g.textOnly && p.artist != null && p.artist === answerTo(g);
     const token = settleTokens(g, t.id, bought, artist);
     g.result[t.id] = { right, bought, placed, slot: placed ? p.slot : null, at: insertAt(line, g.song, list), artist, token };
   }
@@ -559,8 +584,8 @@ function turnAction(room, team, p, msg, now, from) {
   if (msg.t === 'artist') {
     if (!['listen', 'steal'].includes(g.step)) return 'det är inte dags att gissa';
     if (g.textOnly) return 'låten står redan på skärmen';
-    if (!p.quiz) return 'artisten gissar laget i tur och lag utan pollett';
-    if (typeof msg.name !== 'string' || !g.options.includes(msg.name)) return g.foto ? 'okänd plats' : 'okänd artist';
+    if (!p.quiz && !g.pics) return 'artisten gissar laget i tur och lag utan pollett';
+    if (typeof msg.name !== 'string' || !g.options.includes(msg.name)) return unknown(g);
     nameFor(p, from, msg.name, now);
     return null;
   }
@@ -589,6 +614,7 @@ function turnAction(room, team, p, msg, now, from) {
   }
   return lock(room, team, from, now);
 }
+const unknown = (g) => (g.foto ? 'okänd plats' : g.pics ? 'okänd bild' : 'okänd artist');
 const inLine = (g, team, n) => Number.isInteger(n) && n >= 0 && n <= (g.lines[team]?.length ?? 0);
 function nameFor(p, from, name, now) {
   p.names[from] = { id: name, at: now };
@@ -631,18 +657,22 @@ function settleRival(room, team, what, now) {
   if (room.teams.every((t) => t.id === g.spot || g.picks[t.id].locked)) revealTurn(room, now);
 }
 
-// Hetsa: laget i tur får hälften så lång tid på sig. Varje lag som väntar får göra det en gång per tur, och publiken tillsammans en gång.
+// Hetsa: laget i tur får hälften så lång tid på sig. Varje lag som väntar får göra det en gång per tur, och publiken
+// tillsammans en gång. På en låt går det högst två gånger, och efter den andra finns det mer tid kvar.
 function rush(room, who, from, now) {
   const g = room.latlinjen;
   if (!g.steal) return 'det går bara att hetsa när lagen spelar en i taget';
   if (who === g.spot) return 'ni kan inte hetsa er själva';
   if (g.rushed.includes(who)) return who === 'publik' ? 'publiken har redan hetsat i den här turen' : 'ni har redan hetsat i den här turen';
+  const times = g.rushes ?? 0;
+  if (times >= RUSH.max) return `de har redan hetsats ${RUSH.max} gånger på den här låten`;
   const left = g.endsAt == null ? null : g.endsAt - now;
   if (g.step === 'listen') {
+    const least = times ? RUSH.again : RUSH.listen;
     if (g.picks[g.spot]?.locked) return 'de har redan låst';
     if (now - g.at < RUSH.after) return 'låt dem höra låten först';
-    if (left <= RUSH.listen) return 'de har redan bråttom';
-    g.endsAt = now + Math.max(RUSH.listen, Math.round(left / 2));
+    if (left <= least) return 'de har redan bråttom';
+    g.endsAt = now + Math.max(least, Math.round(left / 2));
   } else if (g.step === 'reveal' && g.choice === 'pick') {
     if (now - g.revealAt < CHOICE_MS) return 'inte än';
     if (left != null && left <= RUSH.least) return 'de har redan bråttom';
@@ -650,6 +680,7 @@ function rush(room, who, from, now) {
     g.endsAt = now + (left == null ? RUSH.choice : Math.max(RUSH.least, Math.round(left / 2)));
   } else return 'det finns inget att hetsa nu';
   g.rushed.push(who);
+  g.rushes = times + 1;
   g.rush = { team: who, by: from, at: now, n: g.rushed.length };
   for (const id of owners(room, from)) person(g, id).rush += 1;
   return null;
@@ -697,7 +728,7 @@ export function apply(room, ctx, msg, now = Date.now(), rng = Math.random) {
       if (g.steal) return p ? turnAction(room, team, p, msg, now, from) : ['listen', 'steal'].includes(g.step) ? 'bara ett lag kan placera' : 'det är inte dags att placera';
       if (g.step !== 'listen') return 'det är inte dags att placera';
       if (!p) return 'bara ett lag kan placera';
-      if (p.locked) return 'laget har redan låst';
+      if (p.locked && msg.t !== 'artist') return 'laget har redan låst'; // artisten och bilden går att svara på tills svaret kommer
       if (msg.t === 'hold') return hold(p, from, now);
       if (msg.t === 'lock') return lock(room, team, from, now);
       if (msg.t === 'place') {
@@ -705,7 +736,7 @@ export function apply(room, ctx, msg, now = Date.now(), rng = Math.random) {
         placeFor(p, from, msg.slot, now);
       } else if (msg.t === 'artist') {
         if (g.textOnly) return 'låten står redan på skärmen';
-        if (typeof msg.name !== 'string' || !g.options.includes(msg.name)) return g.foto ? 'okänd plats' : 'okänd artist';
+        if (typeof msg.name !== 'string' || !g.options.includes(msg.name)) return unknown(g);
         nameFor(p, from, msg.name, now);
       } else {
         if (msg.on && (g.tokens[team] ?? 0) < BUY) return `det kostar ${BUY} polletter`;
@@ -789,7 +820,7 @@ export function apply(room, ctx, msg, now = Date.now(), rng = Math.random) {
 // resten av mobilerna. Ett lag utan ansluten mobil väntar de andra på i GONE_MS, så att värden hinner svara åt det.
 function hurry(room, now) {
   const g = room.latlinjen;
-  if (g.step === 'listen' && !g.steal) return skipGone(room, g, (id) => g.picks[id].locked, now);
+  if (g.step === 'listen' && !g.steal) { const ready = (id) => g.picks[id].locked; return skipGone(room, g, ready, now) || hurryLast(room, g, ready, now, { least: g.at + LAST_LEAST_MS }); }
   if (g.step !== 'steal') return false;
   const late = room.teams.filter((t) => t.id !== g.spot && !g.picks[t.id].locked);
   const here = late.filter((t) => phones(room, t.id).length);
@@ -846,7 +877,7 @@ export function awards(room) {
   const g = room.latlinjen;
   const yearOf = (i) => yearIn(listOf(g), i);
   const ids = room.teams.map((t) => t.id);
-  const stat = Object.fromEntries(ids.map((id) => [id, { streak: 0, run: 0, artists: 0, oldest: null, steals: 0 }]));
+  const stat = Object.fromEntries(ids.map((id) => [id, { streak: 0, run: 0, artists: 0, pics: 0, oldest: null, steals: 0 }]));
   for (const h of g.history) {
     for (const id of ids) {
       const r = h.results[id];
@@ -854,7 +885,7 @@ export function awards(room) {
       if (!r) continue;
       st.run = r.right && !r.bought ? st.run + 1 : 0;
       st.streak = Math.max(st.streak, st.run);
-      if (r.artist) st.artists += 1;
+      if (r.artist) st[h.pics ? 'pics' : 'artists'] += 1;
       if (r.stole) st.steals += 1;
       if (r.right && !r.bought && (st.oldest == null || yearOf(h.song) < yearOf(st.oldest))) st.oldest = h.song;
     }
@@ -870,6 +901,7 @@ export function awards(room) {
   give('tjuv', (id) => stat[id].steals, (id) => `Snodde flest: ${stat[id].steals} ${ord(stat[id].steals)}`);
   give('svit', (id) => (stat[id].streak >= 2 ? stat[id].streak : 0), (id) => `Längsta sviten: ${stat[id].streak} rätt i rad`);
   give('artist', (id) => stat[id].artists, (id) => (g.foto ? `Kartkännarna: ${stat[id].artists} rätt platser` : `Artistkännarna: ${stat[id].artists} rätt artister`));
+  give('bild', (id) => (stat[id].pics >= 2 ? stat[id].pics : 0), (id) => `Barnlåtskännarna: ${stat[id].pics} rätt bilder`);
   give('aldst', (id) => (stat[id].oldest == null ? 0 : 3000 - yearOf(stat[id].oldest)), (id) => `Tidsresenärerna: ${yearOf(stat[id].oldest)} hamnade rätt`);
   for (const id of ids) out[id] ??= { kind: 'lyssnare', text: g.foto ? 'Bästa minnet' : 'Bästa lyssnarna' };
   return out;
@@ -894,6 +926,7 @@ export function ears(room) {
   };
   give('ensam', (f) => f.lone);
   give('tjuv', (f) => f.stole);
+  give('bild', (f) => f.pics ?? 0, 2);
   give('artist', (f) => f.artist, 2);
   give('hets', (f) => f.rush, 2);
   give('mod', (f) => f.more, 3);
@@ -961,7 +994,8 @@ export function view(room, ctx) {
     tokens: { ...g.tokens },
     song: now, // låten, när den får visas
     options: g.step === 'listen' || g.step === 'steal' || open ? [...g.options] : [],
-    right: open ? list[g.song].artist : null,
+    pics: Boolean(g.pics),
+    right: open ? answerTo(g) : null,
     textOnly: g.textOnly,
     replay: g.replay,
     picks,
@@ -969,6 +1003,7 @@ export function view(room, ctx) {
     knew: open ? g.knew : null,
     wish: open && g.choice === 'pick' ? { votes: gather(g.wish), mine: me ? g.wish[me]?.id ?? null : null, split: Boolean(g.split), waits: Object.keys(g.wish).length ? phones(room, g.spot).filter((dev) => !g.wish[dev]).map(who) : [] } : null,
     rushed: [...g.rushed],
+    rushes: g.rushes ?? 0,
     rush: g.rush ? { team: g.rush.team, by: who(g.rush.by), at: g.rush.at, n: g.rush.n } : null,
     result: g.result ? JSON.parse(JSON.stringify(g.result)) : null,
     revealAt: g.revealAt,
