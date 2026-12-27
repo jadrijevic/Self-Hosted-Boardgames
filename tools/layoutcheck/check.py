@@ -5,7 +5,7 @@ Ritar varje läge från states.js på storbilden, mobilen och värdsidan och mä
 - storbilden: inget hamnar utanför bilden, inget innehåll är bredare än sin ruta och
   ingen text är mindre än 3,5 % av bildhöjden (i 16:9 och 16:10, och på surfplattor liggande och stående,
   där gränsen följer enheten --u i style.css)
-- skyltar och paneler märkta data-solo ligger inte över varandra
+- skyltar och paneler märkta data-solo rymmer sitt innehåll och ligger inte över varandra, och ingen text ligger på annan text
 - foajén på storbilden och i mobilen: två till sex lag, tom och full, med och utan wifi-kod, i omröstningen, lottningen
   och när spelet är valt, och hur breda koderna blir
 - mobilen, värdsidan och startsidan: ingenting sticker ut i sidled
@@ -13,6 +13,7 @@ Ritar varje läge från states.js på storbilden, mobilen och värdsidan och mä
 - foajén med fingret: välja affisch och antal lag, sätta sig i laget med namn och foto, rösta, räkna och starta
 - värdsidans knappar: att ångra kräver två tryck, och ett tryck på något annat avbryter
 - alla sidor: typsnittet som följer med appen är laddat, så att måtten gäller på alla skärmar
+- nödbromsen i Slutstation hålls in i mobilen, laget väljer biljett och värden stämplar åt laget utan mobil
 - fotona till kvällens program: knappen i lobbyn hämtar dem (från ett låtsat Wikimedia Commons), webbläsaren
   gör sex versioner av varje foto och servern sparar dem
 
@@ -107,12 +108,22 @@ MEASURE = """
       if (wide > 1 && high > 1) bad.add(`${label(a)} och ${label(b)} ligger över varandra`);
     }
   }
+  // Det som hör till en sådan ruta ska också rymmas i den på höjden. Det som är placerat för sig (stämplar, märken) räknas inte.
+  // Rutor som bara är en plats, utan egen bakgrund eller kant, får svämma över så länge inget annat täcks.
+  const panel = (el) => { const c = getComputedStyle(el); return c.backgroundImage !== 'none' || !/, 0[)]$/.test(c.backgroundColor) || parseFloat(c.borderTopWidth) > 0; };
+  if (big) for (const [box, rb] of solo.filter(([el]) => panel(el))) for (const el of box.querySelectorAll('*')) {
+    if (el.ownerSVGElement || el.closest('[data-clip]')) continue;
+    let own = false;
+    for (let e = el; e !== box; e = e.parentElement) if (['absolute', 'fixed'].includes(getComputedStyle(e).position)) { own = true; break; }
+    const r = el.getBoundingClientRect();
+    if (!own && r.width && r.height && (r.bottom > rb.bottom + 2 || r.top < rb.top - 2)) { bad.add(`${label(el)} sticker ut ur ${label(box)} på höjden`); break; }
+  }
   const fast = (el) => { for (let e = el; e; e = e.parentElement) if (['sticky', 'fixed'].includes(getComputedStyle(e).position)) return true; return false; };
   // En knapp som syns ska gå att trycka på. Inget får ligga framför mitten av den, inte heller något genomskinligt.
   for (const b of root.querySelectorAll('button, [data-stage]')) {
     const r = b.getBoundingClientRect();
     const [x, y] = [r.left + r.width / 2, r.top + r.height / 2];
-    if (!r.width || !r.height || x < 0 || y < 0 || x >= vw || y >= vh) continue;
+    if (!r.width || !r.height || x < 0 || y < 0 || x >= vw || y >= vh || getComputedStyle(b).visibility === 'hidden') continue;
     const top = document.elementFromPoint(x, y);
     if (!big && fast(top)) continue; // på en sida som rullar går det att rulla fram knappen
     if (top && !b.contains(top)) bad.add(`${label(b)} (${b.textContent.trim().slice(0, 20)}): ${label(top)} ligger framför knappen`);
@@ -140,6 +151,45 @@ MEASURE = """
       }
     }
   }
+  // Text får inte ligga på annan text. Varje rad blir en ruta lika hög som bokstäverna, vriden som texten är vriden,
+  // och prövas mot alla andra rader i ett rutnät av punkter.
+  const lines = [];
+  for (const el of root.querySelectorAll('*')) {
+    if (el.ownerSVGElement || el.closest('[aria-hidden=true], [data-clip], [data-over]') || !seen(el) || getComputedStyle(el).visibility === 'hidden' || el.checkVisibility?.() === false) continue;
+    for (const n of el.childNodes) {
+      if (n.nodeType !== 3 || !n.textContent.trim()) continue;
+      let turn = 0;
+      for (let e = el; e && e !== root; e = e.parentElement) { const t = getComputedStyle(e).transform; if (t !== 'none') { const m = new DOMMatrix(t); turn += Math.atan2(m.b, m.a); } }
+      const [sin, cos] = [Math.abs(Math.sin(turn)), Math.cos(turn)];
+      const range = document.createRange();
+      range.selectNodeContents(n);
+      // Text som en ruta klipper eller rullar syns bara innanför rutan.
+      const frames = [];
+      for (let e = el; e && e !== root; e = e.parentElement) if (getComputedStyle(e).overflowX !== 'visible') frames.push(e.getBoundingClientRect());
+      for (const whole of range.getClientRects()) {
+        const [left, right] = [Math.max(whole.left, ...frames.map((f) => f.left)), Math.min(whole.right, ...frames.map((f) => f.right))];
+        const [top, bottom] = [Math.max(whole.top, ...frames.map((f) => f.top)), Math.min(whole.bottom, ...frames.map((f) => f.bottom))];
+        const r = { left, top, width: right - left, height: bottom - top };
+        if (r.width < 4 || r.height < 4) continue;
+        const det = cos * cos - sin * sin;
+        lines.push({ el, n, turn, x: r.left + r.width / 2, y: r.top + r.height / 2, w: (r.width * cos - r.height * sin) / det, h: 0.58 * (r.height * cos - r.width * sin) / det });
+      }
+    }
+  }
+  const hit = (a, b) => {
+    let hits = 0;
+    for (const u of [-0.48, -0.32, -0.16, 0, 0.16, 0.32, 0.48]) for (const v of [-0.5, 0, 0.5]) {
+      const [x, y] = [a.x + u * a.w * Math.cos(a.turn) - v * a.h * Math.sin(a.turn) - b.x, a.y + u * a.w * Math.sin(a.turn) + v * a.h * Math.cos(a.turn) - b.y];
+      const [p, q] = [x * Math.cos(b.turn) + y * Math.sin(b.turn), y * Math.cos(b.turn) - x * Math.sin(b.turn)];
+      if (Math.abs(p) < b.w / 2 - 1 && Math.abs(q) < b.h / 2 - 1) hits++;
+    }
+    return hits;
+  };
+  for (let i = 0; i < lines.length; i++) for (let j = i + 1; j < lines.length; j++) {
+    const [a, b] = [lines[i], lines[j]];
+    if (a.n === b.n || a.el.contains(b.el) || b.el.contains(a.el) || (!big && fast(a.el) !== fast(b.el))) continue; // i mobilen rullar texten fram under knapparna
+    if (hit(a, b) || hit(b, a)) bad.add(`${label(a.el)} (${a.n.textContent.trim().slice(0, 20)}) ligger på texten i ${label(b.el)} (${b.n.textContent.trim().slice(0, 20)})`);
+  }
   // Kartor: namn, målpunkt och lagens nålar ska synas hela. Kartan klipper det som hamnar utanför dess ruta,
   // och rutans form ändras med antalet lag och med skärmen. På kartan som laget pekar på räcker det att
   // nålens spets syns: den står där laget tryckte, också vid kartans kant.
@@ -149,7 +199,6 @@ MEASURE = """
     const out = (r) => r.left < m.left - 0.5 || r.right > m.right + 0.5 || r.top < m.top - 0.5 || r.bottom > m.bottom + 0.5;
     const whole = (el) => out(el.getBoundingClientRect());
     const tip = (el) => { const r = el.getBoundingClientRect(); const x = (r.left + r.right) / 2; return out({ left: x, right: x, top: r.bottom, bottom: r.bottom }); };
-    // Namnet skrivs inte ut: i kvällens program är det resmålet, och värden ska kunna läsa en logg utan att få veta det.
     if ([...map.querySelectorAll('text')].some(whole)) bad.add('kartan: ett namn sticker ut ur kartan');
     const names = [...map.querySelectorAll('text')].map((el) => el.getBoundingClientRect());
     for (let i = 0; i < names.length; i++) for (let j = i + 1; j < names.length; j++) {
@@ -291,6 +340,11 @@ def opener(browser, errors):
 
 
 # En del av kontrollen: alla lägen i en skärmstorlek, på storbilden eller på mobilen och värdsidan.
+def told(case, bad):
+    """Felen i ett läge. Texter ur kvällens program skrivs inte ut: värden ska kunna läsa en logg utan att få veta resmålen."""
+    return [re.sub(r"\(.*?\)(?=:| ligger|$)", "(dold text)", b) for b in bad] if "program" in case["name"] else bad
+
+
 def part(kind, w, h, statefile):
     data = json.loads(pathlib.Path(statefile).read_text())
     cases, foyers = data["cases"], data["foajeer"]
@@ -318,7 +372,7 @@ def part(kind, w, h, statefile):
                 if (w, h) in TABLETS and c["stage"]["game"] in NOT_ON_TABLETS:
                     continue
                 res = page.evaluate(STAGE, {"state": c["stage"], "now": c["now"]})
-                failures += [f"storbild {size}, {c['name']}: {b}" for b in res["bad"]]
+                failures += [f"storbild {size}, {c['name']}: {b}" for b in told(c, res["bad"])]
                 if size not in tightest or res["margin"] < tightest[size][1]:
                     tightest[size] = (c["name"], res["margin"])
                 if SHOTS and w == 1920:
@@ -333,7 +387,7 @@ def part(kind, w, h, statefile):
                 views = [(f"mobil {role}", page, s, False) for role, s in c["phones"].items()] + [("värd", host, c["admin"], True)]
                 for label, pg, state, is_host in views:
                     res = pg.evaluate(PHONE, {"state": state, "now": c["now"], "host": is_host})
-                    failures += [f"{label} {size}, {c['name']}: {b}" for b in res["bad"]]
+                    failures += [f"{label} {size}, {c['name']}: {b}" for b in told(c, res["bad"])]
                     if not is_host and res["height"] > h and res["height"] > tall.get(label, ("", 0))[1]:
                         tall[label] = (c["name"], res["height"])
                     if SHOTS and w == 390:
@@ -476,7 +530,7 @@ def main():
             # Det första fotot är ett panorama, 2,5 gånger så brett som högt: i bredden 1920 blir det för lågt, så
             # webbläsaren ska fråga en gång till efter den större versionen. De andra tre är vanliga foton.
             cors = {"access-control-allow-origin": "*"}
-            meta = {"Artist": {"value": "<a href='//commons.wikimedia.org/wiki/User:A'>Anna Andersson</a>"}, "LicenseShortName": {"value": "CC BY-SA 4.0"}}
+            meta = {"Artist": {"value": "<a href='//commons.wikimedia.org/wiki/User:A'>Astrid Andersson</a>"}, "LicenseShortName": {"value": "CC BY-SA 4.0"}}
             asked = []
 
             def commons(route):
@@ -504,14 +558,14 @@ def main():
             host.wait_for_selector("button.game.on[data-game=slutstation]")
             host.click("button[data-do=setProgram][data-id=jul2026]")
             host.wait_for_selector("[data-ui=foton]")
-            if "0 av 4 foton finns" not in host.inner_text("#ss-fotolage"):
-                failures.append(f"värdsidan: lobbyn säger {host.inner_text('#ss-fotolage')!r} innan något foto är hämtat")
+            if "0 av 4 foton finns" not in host.inner_text("#tg-fotolage"):
+                failures.append(f"värdsidan: lobbyn säger {host.inner_text('#tg-fotolage')!r} innan något foto är hämtat")
             failures += [f"värdsidan i Slutstations lobby: {b}" for b in host.evaluate(PAGE)["bad"]]
             host.click("[data-ui=foton]")
             try:
-                host.wait_for_function("document.querySelector('#ss-fotolage')?.textContent.startsWith('Alla 4 foton')", timeout=30000)
+                host.wait_for_function("document.querySelector('#tg-fotolage')?.textContent.startsWith('Alla 4 foton')", timeout=30000)
             except Exception:
-                failures.append(f"fotona hämtades inte: {host.inner_text('#ss-fotolage')!r}")
+                failures.append(f"fotona hämtades inte: {host.inner_text('#tg-fotolage')!r}")
             if len(asked) != 5 or fetched != ["stor", "vanlig", "vanlig", "vanlig"]:
                 failures.append(f"Commons fick {len(asked)} frågor om fyra foton och lämnade ut {fetched}: panoramat ska hämtas i den större bredden")
             host.wait_for_timeout(600)  # läget sparas strax efter den sista uppladdningen
@@ -526,7 +580,7 @@ def main():
                 if sizes != small + [(1229, 768) if n == 1 else (960, 600)]:
                     failures.append(f"fotot till resa {n} har versionerna {sizes}")
             saved = json.loads(pathlib.Path(tmp, "room.json").read_text())
-            if sorted(saved.get("foton", {})) != [f"jul2026-{n}" for n in range(1, 5)] or any(f.get("by") != "Anna Andersson" or f.get("licens") != "CC BY-SA 4.0" for f in saved.get("foton", {}).values()):
+            if sorted(saved.get("foton", {})) != [f"jul2026-{n}" for n in range(1, 5)] or any(f.get("by") != "Astrid Andersson" or f.get("licens") != "CC BY-SA 4.0" for f in saved.get("foton", {}).values()):
                 failures.append(f"servern har sparat fotona som {saved.get('foton')}")
             if "Hämta fotona igen" not in host.inner_text("[data-ui=foton]"):
                 failures.append("värdsidan: knappen säger inte att fotona redan finns")
@@ -535,6 +589,47 @@ def main():
             host.unroute("https://commons.wikimedia.org/w/api.php*")
             host.unroute("https://thumb.wikimedia.org/**")
             host.click("button[data-do=setProgram][data-id='']")
+
+            # Slutstation med fingret: avgång från surfplattan, ett lag drar i nödbromsen i sin mobil genom att hålla in
+            # den, väljer biljett, och värden stämplar åt laget utan mobil.
+            phone = browser.new_context(viewport={"width": 390, "height": 844}, has_touch=True, reduced_motion="reduce").new_page()
+            phone.on("pageerror", lambda e: errors.append(f"/ (Slutstation): {e}"))
+            phone.goto(URL + "/")
+            phone.click("button[data-role=team][data-team=rod]")
+            host.click("button[data-do=start]")
+            table = browser.new_context(viewport={"width": 800, "height": 1280}, has_touch=True, reduced_motion="reduce").new_page()
+            table.on("pageerror", lambda e: errors.append(f"/scen (Slutstation): {e}"))
+            table.goto(URL + "/scen")
+            table.tap("#borja")
+            table.wait_for_timeout(2600)  # knappen tar emot tryck när alla har hunnit läsa de tre bilderna
+            table.tap("[data-stage=lok]")
+            table.wait_for_selector(".s-ride")
+            lever = phone.locator("[data-hold=brake]")
+            box = lever.bounding_box()
+            for hold in (300, 1300):  # ett kort tryck räknas inte
+                phone.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+                phone.mouse.down()
+                phone.wait_for_timeout(hold)
+                phone.mouse.up()
+                phone.wait_for_timeout(300)
+                if bool(table.query_selector(".tg-larm")) != (hold > 1000):
+                    failures.append(f"nödbromsen: {hold} ms ger {'inget stopp' if hold > 1000 else 'ett stopp'}")
+            phone.wait_for_selector(".tm-valj button[data-do=pick]")
+            failures += [f"mobilen när laget väljer biljett: {b}" for b in phone.evaluate(PAGE)["bad"]]
+            if SHOTS:
+                phone.screenshot(path=str(SHOTS / "mobil-slutstation-valjer.png"), full_page=True)
+            phone.tap(".tm-valj button[data-do=pick] >> nth=0")
+            phone.tap("button[data-do=done]")
+            host.click("[data-ui=lag][data-team=bla]")
+            host.click(".tm-vard button[data-do=stamp] >> nth=1")
+            table.wait_for_function("document.querySelector('.tg-fraga .stamplat')")
+            if SHOTS:
+                table.screenshot(path=str(SHOTS / "platta-slutstation-stopp.png"))
+            table.context.close()
+            phone.context.close()
+            host.click("button[data-do=endGame]")
+            host.click("button[data-do=endGame]")
+            host.wait_for_selector("button[data-do=setGame][data-game=syna]")
             host.click("button[data-do=setGame][data-game=syna]")
             host.wait_for_selector("button.game.on[data-game=syna]")
 

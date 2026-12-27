@@ -14,7 +14,7 @@ import { HIDE_MS, SEARCH_MS, STARE_MS } from '../games/slutstation/tull.js';
 import { QUIZ_MS } from '../games/slutstation/plats.js';
 import { revealEnd, revealOrder } from '../public/slutstation-tider.js';
 
-const { POINTS, STATION_MS } = S;
+const { POINTS, STATION_MS, TRICK_POINTS, VALID_POINTS } = S;
 
 // Ett spel som har börjat. set är inställningarna i lobbyn, och folk är namnen i varje lag.
 function game({ teams = 2, seed = 2, set = [], folk = null } = {}) {
@@ -147,7 +147,7 @@ test('ett lag som inte hinner trycka klart får det som de flesta har valt, och 
   g.wait();
   assert.equal(g.s.step, 'arrive');
   const { guesses } = g.s.results[0];
-  assert.deepEqual([guesses[a].right, guesses[a].points, guesses[b].empty, guesses[b].points], [true, 10, true, S.DODGE_POINTS]);
+  assert.deepEqual([guesses[a].right, guesses[a].points, guesses[b].empty, guesses[b].points], [true, 10, true, TRICK_POINTS]);
 });
 
 test('fler lag kan bromsa medan tåget står, för samma poäng, och då kör tåget in när alla är klara', () => {
@@ -230,9 +230,10 @@ test('rätt biljett ger stationens poäng och sista resan dubbelt', () => {
   assert.equal(g.s.results[1].guesses[a].points, 20);
 });
 
-test('stämplarna: rätt stämpel ger två poäng, och en falsk biljett som ingen avslöjar ger också två', () => {
+test('stämplarna: en falsk biljett är värd tre poäng, för den som avslöjar den eller för laget som åkte på den', () => {
+  assert.deepEqual([TRICK_POINTS, VALID_POINTS], [3, 1], 'att ropa tjuvåkare ska vara värt risken');
   // [biljetten är rätt, kontrollanten säger giltig] -> poäng för laget med biljetten och för kontrollanten
-  for (const [right, ok, forTicket, forStamp] of [[true, true, 10, 2], [true, false, 10, 0], [false, false, 0, 2], [false, true, 2, 0], [false, null, 2, 0]]) {
+  for (const [right, ok, forTicket, forStamp] of [[true, true, 10, 1], [true, false, 10, 0], [false, false, 0, 3], [false, true, 3, 0], [false, null, 3, 0]]) {
     const g = game({ set: vuxna });
     const [a, b] = g.ids;
     g.admin({ t: 'next' });
@@ -243,6 +244,21 @@ test('stämplarna: rätt stämpel ger två poäng, och en falsk biljett som inge
     assert.deepEqual([g.s.scores[a], g.s.scores[b]], [forTicket, forStamp], JSON.stringify([right, ok]));
     assert.equal(r.guesses[a].dodged, !right && ok !== false);
     assert.ok(Object.values(g.s.scores).every((x) => x >= 0), 'inget ger minus');
+  }
+});
+
+test('sista resan är allt värt dubbelt: biljetten, stämplarna och den falska biljetten', () => {
+  for (const [right, ok, forTicket, forStamp] of [[true, true, 20, 2], [false, false, 0, 6], [false, true, 6, 0]]) {
+    const g = game({ set: [...vuxna, { t: 'setResor', n: 2 }] });
+    const [a, b] = g.ids;
+    g.until((s) => s.step === 'ride' && s.journey === 1);
+    const { stamp } = g.see(b);
+    assert.deepEqual([stamp.valid, stamp.trick], [2, 6], 'mobilen visar vad stämplarna är värda nu');
+    const before = { ...g.s.scores };
+    g.ticket(a, right);
+    g.as(b, { t: 'stamp', on: a, ok });
+    g.until((s) => s.step === 'arrive');
+    assert.deepEqual([g.s.scores[a] - before[a], g.s.scores[b] - before[b]], [forTicket, forStamp], JSON.stringify([right, ok]));
   }
 });
 
@@ -291,7 +307,7 @@ test('ombokningen: en gång per kväll, vid en senare station, och den som har s
   assert.deepEqual(g.see(b).mine.stampable, [a]);
   g.as(b, { t: 'stamp', on: a, ok: true });
   g.until((s) => s.step === 'arrive');
-  assert.deepEqual([g.s.scores[a], g.s.scores[b]], [8, 2]);
+  assert.deepEqual([g.s.scores[a], g.s.scores[b]], [8, VALID_POINTS]);
   g.until((s) => s.step === 'ride');
   g.ticket(a, false);
   g.until((s) => s.station === 1);
@@ -430,7 +446,7 @@ test('tullen: varje lag gömmer en sak och öppnar en väska hos nästa lag', ()
   assert.equal(shown[a].in, shown[a].thing.id);
   assert.ok(shown[b].junk, 'i den tomma väskan låg det skräp');
   const won = Object.fromEntries(g.ids.map((id) => [id, g.s.scores[id] - before[id]]));
-  assert.deepEqual(won, { [a]: 2, [b]: 4, [c]: 0 }, 'beslag till b och a, och b kom undan med sin egen');
+  assert.deepEqual(won, { [a]: TRICK_POINTS, [b]: 2 * TRICK_POINTS, [c]: 0 }, 'beslag till b och a, och b kom undan med sin egen');
   g.wait();
   assert.equal(g.s.step, 'platform');
 });
@@ -446,7 +462,7 @@ test('tullen: när alla har gömt går det vidare, och en väska som ingen öppn
   g.wait();
   const before = { ...g.s.scores };
   g.wait();
-  assert.deepEqual(g.ids.map((id) => g.s.scores[id] - before[id]), [2, 2]);
+  assert.deepEqual(g.ids.map((id) => g.s.scores[id] - before[id]), [TRICK_POINTS, TRICK_POINTS]);
   assert.equal(g.see(null).bags[a].in, null);
 });
 
@@ -478,7 +494,7 @@ test('frågan på plats: svaren är hemliga tills tiden är slut, och närmast f
   g.wait();
   assert.equal(g.s.step, 'quizend');
   assert.deepEqual(g.see(null).q.result.won, [a]);
-  assert.deepEqual([g.s.scores[a] - before[a], g.s.scores[b] - before[b]], [S.QUIZ_POINTS, 0]);
+  assert.deepEqual([g.s.scores[a] - before[a], g.s.scores[b] - before[b]], [TRICK_POINTS, 0]);
 });
 
 test('låten spelas bara medan frågan pågår, titeln syns först i svaret, och en låt som inte hörs blir en melodi', () => {

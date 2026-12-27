@@ -51,16 +51,17 @@ export const PLATFORM_MS = 25_000;
 export const REMEMBER = 200; // så många resor sparas i resedagboken, så att samma resmål inte kommer för ofta
 export const PHOTO_STATION = { vuxen: 3, barn: 2 }; // stationen där fotot visas första gången
 
-export const STAMP_POINTS = 2; // rätt stämpel på en annans biljett
-export const DODGE_POINTS = 2; // en falsk biljett som ingen har avslöjat
-export const CUSTOMS_POINTS = 2; // ett beslag, eller en sak som kom igenom tullen
-export const QUIZ_POINTS = 2; // närmast på kartan, eller rätt i en fråga ur kvällens program
+// Allt bus är värt lika mycket: en falsk biljett, för dem som avslöjar den eller annars för dem som åkte på den, ett
+// beslag eller en sak som kom igenom tullen, och närmast på kartan. Att stämpla en giltig biljett rätt ger mindre, för
+// de flesta biljetter är giltiga. Annars skulle det alltid löna sig att säga det (tools/storm/slutstation.js).
+export const TRICK_POINTS = 3;
+export const VALID_POINTS = 1;
 
 // Vad som händer mellan två resor. Tullen är med varannan gång, och finns det en högtalare kommer musiken tidigt.
 const between = (g) => (g.speaker ? ['tull', 'musik', 'tull', 'karta'] : ['tull', 'karta', 'tull', 'musik'])[g.journey % 4];
 const written = (g) => (g.program ? PROGRAM[g.program]?.resor[g.journey]?.plats : null) ?? null; // programmets egna frågor för resan
 const last = (g) => g.journey >= g.journeys - 1;
-const mult = (g) => (last(g) ? 2 : 1); // sista resan ger dubbla biljettpoäng
+const mult = (g) => (last(g) ? 2 : 1); // sista resan ger dubbla poäng för allt
 const stationMs = (g) => STATION_MS[g.trip?.written ? 'written' : g.trip?.kind ?? 'vuxen'];
 const enter = (g, step, now, ms) => { g.step = step; g.since = now; g.endsAt = ms == null ? null : now + ms; };
 
@@ -280,15 +281,16 @@ function arrive(room, now) {
   const stamps = {};
   for (const [by, s] of Object.entries(g.stamps)) {
     const right = s.ok === guesses[s.on].right;
-    stamps[by] = { on: s.on, ok: s.ok, right, points: right ? STAMP_POINTS : 0 };
-    if (right) { g.scores[by] += STAMP_POINTS; g.tally[by].caught += s.ok ? 0 : 1; g.tally[by].checked = (g.tally[by].checked ?? 0) + 1; }
+    const points = right ? (s.ok ? VALID_POINTS : TRICK_POINTS) * mult(g) : 0;
+    stamps[by] = { on: s.on, ok: s.ok, right, points };
+    if (right) { g.scores[by] += points; g.tally[by].caught += s.ok ? 0 : 1; g.tally[by].checked = (g.tally[by].checked ?? 0) + 1; }
   }
   for (const [team, x] of Object.entries(guesses)) {
     if (!x) continue;
     // En falsk biljett som ingen har avslöjat. I sista chansen finns det inga kontrollanter, och inget att lura.
     if (!x.right && !x.auto && !Object.values(stamps).some((s) => s.on === team && !s.ok)) {
       x.dodged = true;
-      x.points = DODGE_POINTS;
+      x.points = TRICK_POINTS * mult(g);
       g.tally[team].dodged += 1;
     }
     g.scores[team] += x.points;
@@ -318,7 +320,7 @@ function openBags(room, now) {
   for (const [team, b] of Object.entries(outcome(g.bags))) {
     g.bags[team].found = b.found;
     const to = b.found ? b.by : team;
-    g.scores[to] += CUSTOMS_POINTS;
+    g.scores[to] += TRICK_POINTS;
     g.tally[to][b.found ? 'seized' : 'smuggled'] += 1;
   }
   enter(g, 'bags', now, bagsEnd(Object.keys(g.bags)) + BAG.after + 5000);
@@ -337,10 +339,10 @@ function reveal(room, now) {
   const g = room.slutstation;
   const { off, won } = judge(g.q, g.answers);
   for (const id of won) {
-    g.scores[id] += QUIZ_POINTS;
+    g.scores[id] += TRICK_POINTS;
     if (g.q.input !== 'pick') g.tally[id].nearest += 1; // passet räknar gångerna laget var närmast
   }
-  g.q.result = { off, won, points: QUIZ_POINTS };
+  g.q.result = { off, won, points: TRICK_POINTS };
   enter(g, 'quizend', now, lastQuestion(g) ? ANSWERS_MS : ANSWERS_NEXT_MS);
 }
 
@@ -606,7 +608,7 @@ export function view(room, ctx) {
       // Vilka som har biljett och vid vilken station syns för alla, men inte vart de tror att tåget ska.
       tickets: each((id) => seen(id) ?? null),
       stop: g.stop ? { ...g.stop, teams: waiting(g) } : null,
-      stamp: { open: ids.filter((id) => stampable(g, id).length), done: Object.fromEntries(Object.entries(g.stamps).map(([by, s]) => [by, s.on])) },
+      stamp: { open: ids.filter((id) => stampable(g, id).length), done: Object.fromEntries(Object.entries(g.stamps).map(([by, s]) => [by, s.on])), valid: VALID_POINTS * mult(g), trick: TRICK_POINTS * mult(g) },
       stopped: g.stopped,
       departed: g.departedAt,
       rush: g.rush,
@@ -655,7 +657,7 @@ export function view(room, ctx) {
     const shown = g.step === 'bags';
     const bagName = (id) => BAGS.find((b) => b.id === id)?.name ?? null;
     out.bags = Object.fromEntries(Object.entries(g.bags).map(([id, b]) => [id, {
-      thing: thing({ id: b.thing }), by: b.by, hidden: Boolean(b.hid), chosen: Boolean(b.opened),
+      thing: thing({ id: b.thing }), by: b.by, points: TRICK_POINTS, hidden: Boolean(b.hid), chosen: Boolean(b.opened),
       ...(shown ? { opened: b.opened, hid: b.hid, found: b.found, bag: bagName(b.hid), in: b.opened ? contents(b)[b.opened] : null, junk: b.opened && !b.found ? JUNK[contents(b)[b.opened]] : null } : {}),
     }]));
     if (out.mine) {
@@ -669,7 +671,7 @@ export function view(room, ctx) {
     const shown = g.step === 'quizend';
     out.q = {
       kind: q.kind, input: q.input, text: q.text, box: q.box ?? null, notes: q.notes ?? null, tempo: q.tempo ?? null,
-      n: q.n, of: q.of, points: QUIZ_POINTS,
+      n: q.n, of: q.of, points: TRICK_POINTS,
       options: q.options ?? null, // bildfrågans fyra bilder. Vilken som är rätt står i answer.
       min: q.min ?? null, max: q.max ?? null, start: q.start ?? null, unit: q.unit ?? null,
       answer: shown ? q.answer : null, result: shown ? q.result : null,

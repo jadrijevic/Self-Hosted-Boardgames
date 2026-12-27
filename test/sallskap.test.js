@@ -53,9 +53,9 @@ test('de som sitter i laget följer med när mobilen byter lag, och reser sig n�
   addDevice(g.room, 'tok-rod2', 'dev-rod2');
   g.as('rod2', { t: 'choose', role: 'team', team: 'rod' });
   g.as('rod', { t: 'person', name: 'Siri' });
-  g.as('rod2', { t: 'person', name: 'Boris' });
+  g.as('rod2', { t: 'person', name: 'Viggo' });
   assert.equal(g.as('rod', { t: 'leave' }), null);
-  assert.deepEqual(names(g.room, 'rod'), ['Boris'], 'den andra mobilens folk sitter kvar');
+  assert.deepEqual(names(g.room, 'rod'), ['Viggo'], 'den andra mobilens folk sitter kvar');
   assert.equal(g.as('rod', { t: 'choose', role: 'team', team: 'gron' }), null);
   assert.deepEqual(names(g.room, 'gron'), ['Siri']);
   assert.equal(g.admin({ t: 'setTeamCount', count: 2 }), null);

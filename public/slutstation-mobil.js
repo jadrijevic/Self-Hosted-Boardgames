@@ -116,9 +116,9 @@ export function stampCards(s, g, m, team = '') {
   if (!list.length) return m.stamp ? `<p class="tm-text" data-k="stamplat">Ni stämplade ${D.chip(s, m.stamp.on)}: ${m.stamp.ok ? 'giltig' : 'tjuvåkare'}.</p>` : '';
   return list.map((id) => {
     const on = m.stamp?.on === id ? m.stamp.ok : null;
-    const key = (ok) => `<button class="${ok ? 'giltig' : 'falsk'}${on === ok ? ' vald' : on == null ? '' : ' inte'}" data-do="stamp" data-ok="${ok ? 1 : 0}" data-on="${esc(id)}"${by(team)}>${D.stampMark(ok)}<small>${ok ? 'de vet' : 'de bluffar'}</small></button>`;
+    const key = (ok) => `<button class="${ok ? 'giltig' : 'falsk'}${on === ok ? ' vald' : on == null ? '' : ' inte'}" data-do="stamp" data-ok="${ok ? 1 : 0}" data-on="${esc(id)}"${by(team)}>${D.stampMark(ok)}<small>${ok ? 'de vet' : 'de bluffar'}</small>${S.coin(ok ? g.stamp.valid : g.stamp.trick)}</button>`;
     return `<section class="tm-kort tm-kontroll" data-k="kontroll:${esc(id)}" style="--c:${col(s, id)}"><header><p><b>Är ${D.teamName(s, id)} säkra?</b><small>De drog vid ${g.points[g.tickets[id].station]} poäng. Titta på dem!</small></p>${D.crowd(s, id, 3)}</header>
-      <div class="tm-stamplar">${key(true)}${key(false)}</div><p class="tm-liten">${on == null ? `${who}Rätt stämpel ger 2 poäng.` : 'Ni kan ändra er tills tåget går.'}</p></section>`;
+      <div class="tm-stamplar">${key(true)}${key(false)}</div><p class="tm-liten">${on == null ? `${who}Poängen får ni om ni har rätt.` : 'Ni kan ändra er tills tåget går.'}</p></section>`;
   }).join('');
 }
 
@@ -151,8 +151,8 @@ const sign = (g, ms) => `<header class="tm-tull" data-k="tull"><b>Tull</b><stron
 function hide(s, g) {
   const m = g.mine?.bags;
   if (!m) return `${sign(g, 20_000)}<p class="tm-text" data-k="t">Lagen gömmer sina saker. Titta på dem, så ser ni vem som är nervös.</p><div class="tg-disk" data-k="disk">${S.bagCards(s, g, true)}</div>`;
-  const { thing } = g.bags[g.mine.team];
-  return `${sign(g, 20_000)}<section class="tm-kort tm-gomma" data-k="gomma"><h2>Göm ${esc(their(thing.name))}!</h2>${saker(thing.id, 'stor')}<p>Håll mobilen så att ingen annan ser.</p>${bagKeys('hide', m.hid)}<p class="tm-liten">${m.hid ? `Den ligger i ${inBag[m.hid]}. Säg inget!` : 'Tryck på en väska.'}</p></section>`;
+  const { thing, points } = g.bags[g.mine.team];
+  return `${sign(g, 20_000)}<section class="tm-kort tm-gomma" data-k="gomma"><h2>Göm ${esc(their(thing.name))}!</h2>${saker(thing.id, 'stor')}<p>Håll mobilen så att ingen annan ser.</p>${bagKeys('hide', m.hid)}<p class="tm-liten">${m.hid ? `Den ligger i ${inBag[m.hid]}. Säg inget!` : `Kommer den genom tullen får ni ${points} poäng.`}</p></section>`;
 }
 const their = (name) => name.replace(/^(en|ett|två|några) /, 'er ').replace(/^er par /, 'ert par ');
 
@@ -160,7 +160,7 @@ function search(s, g) {
   const m = g.mine?.bags;
   if (!m) return `${sign(g, 30_000)}<div class="tg-disk" data-k="disk">${S.bagCards(s, g, true)}</div>`;
   const b = g.bags[m.target];
-  return `${sign(g, 30_000)}<section class="tm-kort tm-gomma" data-k="leta" style="--c:${col(s, m.target)}"><header>${D.crowd(s, m.target, 5)}${D.chip(s, m.target)}</header><h2>De smugglar ${esc(b.thing.name)}</h2>${saker(b.thing.id, 'stor')}<p>Fråga dem. Titta dem i ögonen. Vilken väska?</p>${bagKeys('open', m.opened)}<p class="tm-liten">${m.opened ? `Ni öppnar ${inBag[m.opened]}. Ni kan ändra er.` : 'Hittar ni den får ni 2 poäng.'}</p></section>
+  return `${sign(g, 30_000)}<section class="tm-kort tm-gomma" data-k="leta" style="--c:${col(s, m.target)}"><header>${D.crowd(s, m.target, 5)}${D.chip(s, m.target)}</header><h2>De smugglar ${esc(b.thing.name)}</h2>${saker(b.thing.id, 'stor')}<p>Fråga dem. Titta dem i ögonen. Vilken väska?</p>${bagKeys('open', m.opened)}<p class="tm-liten">${m.opened ? `Ni öppnar ${inBag[m.opened]}. Ni kan ändra er.` : `Hittar ni den får ni ${b.points} poäng.`}</p></section>
     ${m.packed ? `<p class="tm-text" data-k="packad">Ni hann inte gömma er sak. Tullen la den i ${inBag[m.hid]}.</p>` : ''}`;
 }
 const bags = (s, g) => `${sign(g)}<div class="tg-disk" data-k="disk">${S.bagCards(s, g, true)}</div>${driver(s, g, 'Till perrongen')}`;

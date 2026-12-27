@@ -521,8 +521,8 @@ test('servern spelar låten på högtalaren, byter till en melodi när den inte 
     assert.equal(res.status, 200, 'barnresans foto vid 6 poäng');
     assert.match(await res.text(), /^foto av /);
     assert.match(res.headers.get('cache-control'), /max-age/);
-    // Fram till låtfrågan efter den tredje resan.
-    while (!(state.slutstation.step === 'arrive' && state.slutstation.journey === 2)) await send({ t: 'next' });
+    // Förbi tullen och fram till låtfrågan efter den andra resan.
+    while (!(state.slutstation.step === 'arrive' && state.slutstation.journey === 1)) await send({ t: 'next' });
     assert.equal(plays.length, 0, 'ingen musik före låtfrågan');
     // Låten går inte att spela: servern säger till spelet, som byter till en melodi.
     host.send({ t: 'next' });
@@ -531,14 +531,14 @@ test('servern spelar låten på högtalaren, byter till en melodi när den inte 
     assert.equal(plays[0].player, 'media_player.koket');
     assert.ok(errors.some((e) => e.includes('Musiken gick inte att spela') && e.includes('Spotify svarar inte')));
     await send({ t: 'next' });
-    assert.equal(state.slutstation.step, 'platssvar');
+    assert.equal(state.slutstation.step, 'quizend');
     await new Promise((resolve) => setTimeout(resolve, 50));
     assert.deepEqual(stops, ['media_player.koket'], 'högtalaren tystnar när frågan är över');
     assert.equal(plays.length, 1, 'låten spelas bara en gång');
     // Konduktören läste upp introt och varje station en gång, i den valda högtalaren, men inte under melodin.
     assert.ok(said.every((x) => x.player === 'media_player.koket'));
-    assert.equal(said.filter((x) => x.text.startsWith('Slutstation. Vid varje station')).length, 1);
-    assert.equal(said.filter((x) => x.text.startsWith('Resa 1. Barnresa')).length, 1);
+    assert.equal(said.filter((x) => x.text.startsWith('Välkomna ombord. Någon har glömt sin resväska')).length, 1);
+    assert.equal(said.filter((x) => x.text.startsWith('Barnens resa. Barnen bestämmer')).length, 1);
     assert.ok(!said.some((x) => x.text.includes('melodin')), 'konduktören tiger när melodin spelas');
     assert.equal(state.slutstation.konduktor, true, 'storbilden vet att konduktören läser');
     // Lamporna: en ögonblicksbild först, sedan resans stämningar, och tillbaka när spelet är slut.
@@ -546,7 +546,8 @@ test('servern spelar låten på högtalaren, byter till en melodi när den inte 
     await new Promise((resolve) => setTimeout(resolve, 100));
     assert.equal(lamps[0], 'bild:light.tak,light.ring');
     assert.equal(lamps.filter((x) => x.startsWith('bild:')).length, 1);
-    for (const mode of ['intro:2', 'arrive:2', 'plats:2', 'cue:tunnel:2', 'cue:framme:2']) assert.ok(lamps.includes(mode), mode);
+    for (const mode of ['intro:2', 'arrive:2', 'smuggla:2', 'forhor:2', 'perrong:2', 'plats:2', 'cue:tunnel:2', 'cue:framme:2']) assert.ok(lamps.includes(mode), mode);
+    assert.ok(lamps.some((x) => ['cue:beslag:2', 'cue:undan:2'].includes(x)), 'tullens lampa');
     assert.ok(lamps.some((x) => /^(dag|skymning|natt):2$/.test(x)), 'ljuset utanför tåget');
     assert.ok(lamps.indexOf('cue:framme:2') < lamps.indexOf('arrive:2'), 'ögonblicket först, stämningen sedan');
     assert.equal(lamps.at(-1), 'tillbaka');
@@ -632,7 +633,7 @@ test('utan Home Assistant blir en låtfråga en melodi direkt', async () => {
     await send({ t: 'setGame', game: 'slutstation' });
     await send({ t: 'setHogtalare', id: 'media_player.koket' });
     await send({ t: 'start' });
-    while (!(state.slutstation.step === 'arrive' && state.slutstation.journey === 2)) await send({ t: 'next' });
+    while (!(state.slutstation.step === 'arrive' && state.slutstation.journey === 1)) await send({ t: 'next' });
     host.ws.close();
     await first.close();
     const app = await startServer({ port: 0, dataDir, adminPin: '4321' });
@@ -640,7 +641,7 @@ test('utan Home Assistant blir en låtfråga en melodi direkt', async () => {
     state = (await host.next((m) => m.t === 'state')).state;
     host.send({ t: 'next' });
     const m = await host.next((x) => x.t === 'state' && x.state.slutstation.q?.kind === 'melodi');
-    assert.equal(m.state.slutstation.step, 'plats');
+    assert.equal(m.state.slutstation.step, 'quiz');
     host.ws.close();
     await app.close();
   } finally {
@@ -648,24 +649,37 @@ test('utan Home Assistant blir en låtfråga en melodi direkt', async () => {
   }
 });
 
-test('lokförarens knapp tas emot från storbilden men inte från en mobil', async () => {
+test('lokförarens knapp tas emot från plattan och från lokförarens egen mobil, men inte från en annan mobil', async () => {
   const dataDir = mkdtempSync(path.join(tmpdir(), 'boardgames-'));
   const app = await startServer({ port: 0, dataDir, adminPin: '4321' });
   try {
     const host = client(app.port, { kind: 'admin', pin: '4321' });
     await host.next((m) => m.t === 'state');
+    // En mobil i laget med en person i, som därför får köra tåget, och en mobil utan plats.
+    const driver = client(app.port, { kind: 'player' });
+    const { state } = await driver.next((m) => m.t === 'state');
+    driver.send({ t: 'choose', role: 'team', team: state.teams[0].id });
+    driver.send({ t: 'person', name: 'Signe' });
+    await host.next((m) => m.t === 'state' && m.state.people?.length === 1);
     host.send({ t: 'setGame', game: 'slutstation' });
     host.send({ t: 'start' });
-    await host.next((m) => m.t === 'state' && m.state.slutstation?.step === 'intro');
+    const intro = await driver.next((m) => m.t === 'state' && m.state.slutstation?.step === 'intro');
+    assert.equal(intro.state.slutstation.mine.drives, true);
     const phone = client(app.port, { kind: 'player' });
     await phone.next((m) => m.t === 'state');
     phone.send({ t: 'lok' });
-    assert.equal((await phone.next((m) => m.t === 'error')).error, 'bara storbilden har den knappen');
+    assert.equal((await phone.next((m) => m.t === 'error')).error, 'bara lokföraren kan köra');
+    driver.send({ t: 'lok' });
+    await host.next((m) => m.t === 'state' && m.state.slutstation?.step === 'ride');
+    // Och plattan på bordet, i nästa spel.
+    host.send({ t: 'endGame' });
+    host.send({ t: 'start' });
+    await host.next((m) => m.t === 'state' && m.state.slutstation?.step === 'intro');
     const stage = client(app.port, { kind: 'stage' });
     await stage.next((m) => m.t === 'state');
     stage.send({ t: 'lok' });
     await host.next((m) => m.t === 'state' && m.state.slutstation?.step === 'ride');
-    for (const c of [host, phone, stage]) c.ws.close();
+    for (const c of [host, driver, phone, stage]) c.ws.close();
   } finally {
     await app.close();
   }
@@ -749,7 +763,7 @@ test('egna foton: bara värden lägger upp dem, och servern lämnar aldrig ut en
     // Fem versioner för stationerna och den skarpa. Fotot finns för spelet först när den skarpa är uppe.
     for (let n = 0; n < 5; n++) assert.equal((await post('jul2026-1', n, jpg(n), auth)).status, 204);
     assert.equal((await get(0)).status, 404, 'i lobbyn lämnas inget foto ut');
-    const info = encodeURIComponent(JSON.stringify({ by: 'Anna <b>Andersson</b>', licens: 'CC BY-SA 4.0' }));
+    const info = encodeURIComponent(JSON.stringify({ by: 'Astrid <b>Andersson</b>', licens: 'CC BY-SA 4.0' }));
     assert.equal((await post('jul2026-1', 5, jpg(5), { ...auth, 'X-Foto-Info': info })).status, 204);
     await host.next((m) => m.t === 'state' && m.state.foton?.includes('jul2026-1'));
     assert.deepEqual(readdirSync(path.join(dataDir, 'foton', 'jul2026-1')).sort(), ['0.jpg', '1.jpg', '2.jpg', '3.jpg', '4.jpg', '5.jpg']);
@@ -780,7 +794,7 @@ test('egna foton: bara värden lägger upp dem, och servern lämnar aldrig ut en
     host.send({ t: 'next' });
     host.send({ t: 'next' });
     v = await stage.next((m) => m.t === 'state' && m.state.slutstation?.step === 'arrive');
-    assert.deepEqual([v.state.slutstation.foto.n, v.state.slutstation.foto.by, v.state.slutstation.foto.licens], [5, 'Anna  b Andersson /b', 'CC BY-SA 4.0']);
+    assert.deepEqual([v.state.slutstation.foto.n, v.state.slutstation.foto.by, v.state.slutstation.foto.licens], [5, 'Astrid  b Andersson /b', 'CC BY-SA 4.0']);
     assert.deepEqual(Buffer.from(await (await get(5)).arrayBuffer()), jpg(5));
 
     // Nästa resa har inget foto på servern: då visas inget, och inget lämnas ut.

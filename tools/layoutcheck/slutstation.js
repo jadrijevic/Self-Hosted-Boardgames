@@ -102,6 +102,30 @@ export function slutstation({ setup, snap, longNames }) {
     look('slut', 3000);
   }
 
+  // Den sista resan, med dubbla poäng och de längsta ledtrådarna.
+  {
+    const g = setup(2, 4);
+    g.admin({ t: 'setGame', game: 'slutstation' });
+    g.admin({ t: 'setResor', n: 2 });
+    g.admin({ t: 'start' });
+    const [a, b] = g.room.teams.map((t) => t.id);
+    const s = g.room.slutstation;
+    const look = (what, ms = 0) => { g.clock.add(ms); snap(g, `2lag-dubbel-${what}`); };
+    while (!(s.step === 'platform' && s.journey === 1)) g.admin({ t: 'next' });
+    look('perrong', 4000);
+    g.admin({ t: 'next' });
+    s.trip.clues.slice(0, 3).forEach((c, i) => { c.text = longest[i]; });
+    look('station1', 9000);
+    g.as(a, { t: 'brake' });
+    look('broms', 900);
+    g.as(a, { t: 'pick', id: s.trip.id === 'rom' ? 'sankt-petersburg' : 'rom' });
+    g.as(a, { t: 'done' });
+    look('kontroll', 1200);
+    g.as(b, { t: 'stamp', on: a, ok: false });
+    while (s.step === 'ride') g.admin({ t: 'next' });
+    look('framme-klar', 40_000);
+  }
+
   // Kvällens program: de skrivna ledtrådarna är de längsta, tre frågor kommer efter varje resa, och två av resorna har
   // värdens foton. Upphovsmannens namn är så långt som servern tar emot.
   const g = setup(2, 4);
