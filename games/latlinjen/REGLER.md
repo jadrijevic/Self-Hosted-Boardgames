@@ -19,6 +19,7 @@ Två och tre lag turas om, och från fyra lag lägger alla samtidigt, för då b
 
 Ett lag kan ha en mobil eller många. Var och en trycker där hen tror att låten hör hemma, och ansiktet hamnar på platsen, så att alla ser vad de andra tror.
 
+- En person är en röst. Delar flera på en mobil räknas den som så många, och en mobil utan namn räknas som en.
 - Platsen med flest röster är lagets. Står det lika gäller den senaste rösten. Alla kan ändra sig tills laget har låst.
 - Vem som helst i laget låser. Tror alla mobiler lika låses det genast. Annars har de andra tre sekunder på sig att trycka *Vänta!*. En ny röst avbryter också låsningen.
 - Artisten väljs på samma sätt: flest röster gäller.
@@ -31,11 +32,11 @@ Ett lag kan ha en mobil eller många. Var och en trycker där hen tror att låte
 1. Låten spelas. Skivan går upp som en sol bakom linjen hos laget i tur, och skivans kant är klockan.
 2. Laget i tur röstar och låser inom 60 sekunder, eller kortare enligt tempot. Går tiden ut gäller platsen med flest röster.
 3. Under tiden gissar lagen som väntar på samma linje. Var de gissar ser bara de själva. Alla andra ser hur många som har gissat.
-4. *Har de rätt?* Nu säger lagen som väntar *Sno den!* eller *Stå över*, inom 15 sekunder. Har alla lag börjat svara är det sex sekunder kvar för resten. Att sno kostar en pollett, som läggs på den lediga plats som flest i laget har gissat på. Tror de flesta som laget i tur, men en i laget något annat, står det vem, och de andra får avgöra om de litar på hen. Har alla gissat likadant som laget i tur får laget välja en annan plats eller stå över. Fler än hälften av mobilerna avgör, och står det lika vinner den som vågar. Bara en pollett får ligga på varje plats, så det lag som är först får platsen. Ett lag utan pollett står över av sig självt.
+4. *Har de rätt?* Nu säger lagen som väntar *Sno den!* eller *Stå över*, inom 15 sekunder. Har alla lag börjat svara är det sex sekunder kvar för resten. Att sno kostar en pollett, som läggs på den lediga plats som flest i laget har gissat på. Tror de flesta som laget i tur, men en i laget något annat, står det vem, och de andra får avgöra om de litar på hen. Har alla gissat likadant som laget i tur får laget välja en annan plats eller stå över. Mer än hälften av laget avgör. Annars gäller det som flest har tryckt när tiden är ute, och står det lika vinner den som vågar. Bara en pollett får ligga på varje plats, så det lag som är först får platsen. Ett lag utan pollett står över av sig självt.
 5. Svaret: årets siffror stannar en i taget. Den tredje säger vilket årtionde det är, och då byter allt stil och lamporna färg.
 6. Har laget i tur rätt får det låten, och polletterna som lades är förbrukade. Har det fel går låten till det lag vars pollett ligger rätt, in i det lagets egen linje. Ligger ingen pollett rätt får ingen låten.
-7. Hade laget i tur rätt är låten olåst, och laget väljer inom 30 sekunder, eller kortare enligt tempot. *En till:* en låt till, i samma linje. *Lås:* de olåsta låtarna låses och nästa lag står i tur. Fler än hälften av mobilerna avgör. När den första har röstat har de andra tio sekunder på sig, om klockan inte redan är kortare, och sedan gäller det som flest har sagt. Står laget lika har det åtta sekunder på sig att enas, sedan låses det.
-8. Har laget fel försvinner alla olåsta låtar, och turen går vidare. Det som är låst kan aldrig försvinna. Exempel: startlåten och två rätt är tre låtar. Låser laget har det alltid minst tre.
+7. Hade laget i tur rätt är låten olåst, och laget väljer inom 30 sekunder, eller kortare enligt tempot. *En till:* en låt till, i samma linje. *Lås:* de olåsta låtarna låses och nästa lag står i tur. Mer än hälften av laget avgör. När den första har röstat har de andra tio sekunder på sig, om klockan inte redan är kortare, och sedan gäller det som flest har sagt. Står laget lika har det åtta sekunder på sig att enas, sedan låses det.
+8. Har laget fel försvinner alla olåsta låtar, och turen går vidare. Laget som spelar nästa låt trycker *Vi är redo!* i en av sina mobiler, eller på surfplattans knapp, tidigast 6,5 sekunder efter svaret. Det som är låst kan aldrig försvinna. Exempel: startlåten och två rätt är tre låtar. Låser laget har det alltid minst tre.
 9. Lagen turas om i samma ordning varje varv. En snodd låt är låst direkt.
 10. Har laget i tur inte valt någon plats när tiden går ut står låten öppen för de andra. Köper laget i tur låten blir det ingen stöld.
 
@@ -127,8 +128,8 @@ Rummet är ett dansgolv på natten. Varje årtionde har sin egen värld, sina eg
 - Låtarna står i `latar.js`, från 1950-talet till 2025, med minst tio från varje årtionde.
 - Året är när inspelningen som spelas först kom ut, som singel eller på album, det som kom först. Låtar där det året är omtvistat är inte med.
 - En låt som har spelats kommer inte tillbaka förrän alla andra låtar har spelats. Spelet minns låtarna mellan omgångarna och mellan kvällarna, startlåtarna inräknade. När alla är spelade börjar det om med den som spelades för längst sedan. I Blandat gäller det barnlåtarna och de andra låtarna var för sig. Familjens foton minns spelet på samma sätt.
-- Blandat: var tredje låt är en som barnen känner igen. Bara vuxna: alla låtar. Bara barn: bara låtar som barnen känner igen.
-- Bilden till en barnlåt står som `bild` i `latar.js`, och ligger i `public/saker/`. Vilka bilder som liknar varandra och därför aldrig är alternativ till varandra står i `LIKA` på samma ställe. Tretton barnlåtar har ingen bild, för att det inte finns något i dem som går att visa. Där är frågan vem artisten är.
+- Blandat: var tredje låt är en som barnen känner igen. Bara vuxna: alla låtar. Bara barn: bara låtar som barnen känner igen, och med högtalare bara de 70 som har en bild. Då har den som inte kan läsa något att svara på varje gång.
+- Bilden till en barnlåt står som `bild` i `latar.js`, och ligger i `public/saker/`. Vilka bilder som liknar varandra och därför aldrig är alternativ till varandra står i `LIKA` på samma ställe. Tretton barnlåtar har ingen bild, för att det inte finns något i dem som går att visa. De kommer bara i Blandat och Bara vuxna, och där är frågan vem artisten är.
 - Varje låt har en `uri` som pekar ut inspelningen hos Spotify i Music Assistant. De slogs upp på servern den 5 december 2026 med `tools/latlinjen/sla-upp.mjs`: 176 av 181 hittades direkt, 4 med en annan stavning av titeln och 1 inte alls. Nio är valda för hand, där första träffen var en nyinspelning, en remix eller en klubbversion, eller där artisten heter något annat hos Spotify.
 - Den 25 december 2026 utökades listan från 181 till 560 låtar, varav 83 som barnen känner igen. Inspelningarna slogs upp på servern med `tools/latlinjen/prova-nya.mjs`. Årtalen är jämförda med MusicBrainz för ungefär hälften, resten är inte kontrollerade mot någon källa.
 - Går en inspelning inte att spela söker Music Assistant på titel och artist i stället. Går inte det heller står låten som text.
@@ -169,9 +170,9 @@ På juldagen 2026 spelade familjen tre hela spel i rad med två lag och en mobil
 
 Principerna finns i forskningsunderlaget (`FORSKNING-sallskapsspel.md`):
 
-- P2, samarbeta inom laget och tävla mellan lagen: ansiktena vid platserna gör att laget måste prata sig samman.
+- P2, samarbeta inom laget och tävla mellan lagen: ansiktena vid platserna gör att laget måste prata sig samman. En person är en röst, så den som har egen mobil väger inte mer än två som delar.
 - P3, alla ska känna att de kan något: kvällens öra räknar det var och en hörde, också när laget lade fel, och årtiondet säger vad den är bra på. Bildfrågan gör barnlåtarna till en uppgift som den yngsta klarar själv.
-- P8, ingen väntar länge: lagen som väntar gissar i smyg, och har svaret klart när stölden kommer. Från fyra lag lägger alla samtidigt, och det sista laget håller inte kvar de andra.
+- P8, ingen väntar länge: lagen som väntar gissar i smyg, och har svaret klart när stölden kommer. Från fyra lag lägger alla samtidigt, och det sista laget håller inte kvar de andra. Laget som spelar nästa låt startar den i sin egen mobil, så att ingen undrar vem som ska trycka.
 - P13, synliga roller: den yngsta svarar på bilden, och får sitt ansikte bredvid låten när hen har rätt.
 - P14, slump ger svagare lag en chans, och P16, laget väljer själv hur svårt det blir: en till eller lås. Den regeln är Boris egen.
 - P15, rygghugg ska vara små och ha ett tak: hetsen kostar ingen något, går att göra en gång per tur och drabbar ett lag högst två gånger per låt. Stölden tar en låt som laget ändå inte hade fått.

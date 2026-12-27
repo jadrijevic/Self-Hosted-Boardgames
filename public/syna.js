@@ -11,20 +11,21 @@ import * as L from './ljud.js';
 
 export const css = true; // stilmallen ligger i syna.css
 const CALLS_MS = 3600; // första, andra och tredje kommer i slutet av klockan
-const KIND = { body: 'Kropp', voice: 'Röst', mind: 'Huvud' };
 
 const teamOf = (s, id) => s.teams.find((t) => t.id === id);
 const lag = (s, id) => esc(teamOf(s, id)?.name ?? '');
 const col = (s, id) => esc(teamOf(s, id)?.color ?? '#8A93A5');
 const chip = (s, id, extra = '') => `<b class="sy-lag ${extra}" style="--c:${col(s, id)}">Lag ${lag(s, id)}</b>`;
 // De långa namnen får brytas på mitten, så att de ryms på korten.
-const bryt = (name) => esc(name).replace(/^(.{4,})(skrivaren|maskinen|sångaren|spelaren|ansiktet|vrickaren|jakten|kastet|golvet|gården|kvarnen|lappen|smeden|dagen)$/, '$1&shy;$2');
+const bryt = (name) => esc(name).replace(/^(.{4,})(skrivaren|maskinen|sångaren|spelaren|ansiktet|vrickaren|jakten|kastet|golvet|gården|kvarnen|lappen|smeden|dagen|ordet)$/, '$1&shy;$2');
 const longest = (text) => Math.max(1, ...text.split(/[\s-]+/).map((w) => w.length)); // så ryms det längsta ordet på en rad
 // Efter domen kastar alla från sina mobiler. Rosorna landar på scengolvet, och tomaterna träffar ridån och rinner. Allt
-// ligger bakom domen, så att den går att läsa. Några kommer av sig själva, så att scenen aldrig är tom.
+// ligger bakom domen, så att den går att läsa. Några rosor kommer av sig själva när det gick vägen, och alltid till de
+// yngsta. Tomater kommer bara från någon i rummet.
 const THING = { rose: ['🌹', '💐', '🌷'], tomato: ['🍅'] };
 const FLIGHT = { rose: 1050, tomato: 700 }; // så länge är den i luften
 const AUTO = 4;
+const auto = (g) => (g.made || g.young ? AUTO : 0);
 const part = (x) => x - Math.floor(x);
 // Lagets saker kommer från lagets spade, och publikens från mitten.
 const spot = (s, id) => {
@@ -36,7 +37,7 @@ const spot = (s, id) => {
 const thing = (key, what, i, style) => `<i class="${what}" data-k="${key}" data-fix="${key}" style="--h:${part(i * 0.414 + 0.37).toFixed(2)};--r:${(i * 47) % 50 - 25}deg;--s:${(0.8 + part(i * 0.27) * 0.5).toFixed(2)};${style}"><b>${THING[what][i % THING[what].length]}</b>${what === 'tomato' ? '<u></u>' : ''}</i>`;
 function kast(s, g) {
   const fly = (key, what, i, from, d = 0) => thing(key, what, i, `--fran:${from.toFixed(1)}vw;--till:${(4 + part(i * 0.618 + 0.2) * 92).toFixed(1)}vw;--d:${d.toFixed(2)}s`);
-  return `<div class="sy-kast${g.thrown.length > 36 ? ' manga' : ''}" data-k="kast:${g.lot}" data-clip aria-hidden="true">${Array.from({ length: AUTO }, (_, i) => fly(`a:${g.made}:${i}`, g.made || g.young ? 'rose' : 'tomato', i, part(i * 0.37 + 0.1) * 100, 0.5 + i * 0.23)).join('')}${g.thrown.map(([what, team], i) => fly(`k:${i}`, what, i + AUTO, spot(s, team))).join('')}</div>`;
+  return `<div class="sy-kast${g.thrown.length > 36 ? ' manga' : ''}" data-k="kast:${g.lot}" data-clip aria-hidden="true">${Array.from({ length: auto(g) }, (_, i) => fly(`a:${i}`, 'rose', i, part(i * 0.37 + 0.1) * 100, 0.5 + i * 0.23)).join('')}${g.thrown.map(([what, team], i) => fly(`k:${i}`, what, i + AUTO, spot(s, team))).join('')}</div>`;
 }
 const total = (g, id) => (g.scores[id] ?? 0) + (g.points?.[id] ?? 0);
 const LENGTH = { choose: 15_000, vote: 9_000, look: 8_000 };
@@ -146,8 +147,15 @@ const intro = () => `<h1 class="sy-titel">Syna</h1><div class="sy-hur">${HOW.map
 
 // De i laget som har röstat på kortet. Inget är hemligt i Syna, så ansiktena syns på surfplattan också.
 const onCard = (s, g, c, cls) => voters(s, g.picks.filter((v) => v.id === c.id), cls);
-const choosing = (s, g, now) => `<div class="sy-rad"><h2>${chip(s, g.chooser)} väljer</h2>${ring(g.endsAt, steps(g), now, 'liten')}</div>
-  <div class="sy-kort" style="--rost:${col(s, g.chooser)}">${g.cards.map((c, i) => `<button data-stage="card:${esc(c.id)}" style="--i:${i}"><i>${c.icon}</i><b>${bryt(c.name)}</b><small>${KIND[c.kind]}</small>${onCard(s, g, c, 'sy-roster')}</button>`).join('')}</div>`;
+// Kortet: bilden, namnet och vad man gör, så att ingen behöver känna till Kims lek för att välja.
+const kort = (c) => `<i>${c.icon}</i><b>${bryt(c.name)}</b><small>${esc(c.short)}</small>`;
+// Laget väljer i mobilen. Har det ingen går korten att trycka på här.
+function choosing(s, g, now) {
+  const here = mute(teamOf(s, g.chooser));
+  const tag = (c) => (here ? `button data-stage="card:${esc(c.id)}"` : 'div');
+  return `<div class="sy-rad"><h2>${chip(s, g.chooser)} ${here ? 'väljer\u00A0här' : 'väljer'}</h2>${ring(g.endsAt, steps(g), now, 'liten')}</div>
+  <div class="sy-kort" style="--rost:${col(s, g.chooser)}">${g.cards.map((c, i) => `<${tag(c)} class="kort" style="--i:${i}">${kort(c)}${onCard(s, g, c, 'sy-roster')}</${here ? 'button' : 'div'}>`).join('')}</div>`;
+}
 
 const lot = (s, g) => `<i class="sy-ikon">${g.task.icon}</i><h1 class="sy-namn">${bryt(g.task.name)}</h1><p class="sy-fraga">${esc(g.task.ask)}</p>
   ${g.best ? `<p class="sy-rekord">Rekord: ${g.best.value} (${esc(g.best.team)})</p>` : ''}`;
@@ -301,7 +309,7 @@ export function onStage(s, now = Date.now()) {
     if (g.made) { L.fanfare(t(100)); L.applause(t(500), 3.2); } else if (g.young) { L.gasp(t(), true); L.applause(t(700), 2.4); } else { L.trombone(t(100)); L.applause(t(2300), 1.6, 0.04); }
   });
   if (g.step === 'verdict') {
-    for (let i = 0; i < AUTO; i++) once(`auto:${k}:${g.made}:${i}`, g.at, now, (t) => { const w = g.made || g.young ? 'rose' : 'tomato'; land(t(500 + i * 230 + FLIGHT[w]), w); });
+    for (let i = 0; i < auto(g); i++) once(`auto:${k}:${i}`, g.at, now, (t) => land(t(500 + i * 230 + FLIGHT.rose), 'rose'));
     g.thrown.forEach(([w], i) => once(`kast:${k}:${i}`, null, now, (t) => land(t(FLIGHT[w]), w)));
   }
   if (g.step === 'end') once('slut', g.at, now, (t) => { L.fanfare(t(200)); L.applause(t(700), 5); });
@@ -324,10 +332,10 @@ export function player(s, now) {
 
 const pintro = () => `<div class="sp-hur">${HOW.map(([i, t]) => `<p><i>${i}</i><b>${t}</b></p>`).join('')}</div><p class="sp-text">Klarar laget med högsta budet det får de 3 poäng. Annars får den som synade dem.</p>`;
 function pchoose(s, g, now, mine) {
-  if (mine !== g.chooser) return `<h2>${chip(s, g.chooser)} väljer</h2><div class="sp-kort bara" style="--rost:${col(s, g.chooser)}">${g.cards.map((c) => `<p><i>${c.icon}</i><b>${bryt(c.name)}</b>${onCard(s, g, c, 'sp-roster')}</p>`).join('')}</div>`;
+  if (mine !== g.chooser) return `<h2>${chip(s, g.chooser)} väljer</h2><div class="sp-kort bara" style="--rost:${col(s, g.chooser)}">${g.cards.map((c) => `<p>${kort(c)}${onCard(s, g, c, 'sp-roster')}</p>`).join('')}</div>`;
   const split = new Set(g.picks.map((v) => v.id)).size > 1;
   return `<h2>Välj nummer</h2>${g.many ? `<p class="sp-text">${split ? '<b>Ni är inte överens!</b> Enas innan tiden är ute.' : 'Rösta, var och en på sin mobil.'}</p>` : ''}
-    <div class="sp-kort" style="--rost:${col(s, mine)}">${g.cards.map((c) => `<button data-do="card" data-id="${esc(c.id)}" class="${g.picks.some((v) => v.mine && v.id === c.id) ? 'pa' : ''}"><i>${c.icon}</i><b>${bryt(c.name)}</b>${onCard(s, g, c, 'sp-roster')}</button>`).join('')}</div>`;
+    <div class="sp-kort" style="--rost:${col(s, mine)}">${g.cards.map((c) => `<button data-do="card" data-id="${esc(c.id)}" class="${g.picks.some((v) => v.mine && v.id === c.id) ? 'pa' : ''}">${kort(c)}${onCard(s, g, c, 'sp-roster')}</button>`).join('')}</div>`;
 }
 const plot = (s, g) => `<i class="sp-ikon">${g.task.icon}</i><h1>${bryt(g.task.name)}</h1><p class="sp-fraga">${esc(g.task.ask)}</p>${g.best ? `<p class="sp-text">Rekordet är ${g.best.value}, satt av ${esc(g.best.team)}.</p>` : ''}`;
 

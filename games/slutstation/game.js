@@ -8,7 +8,7 @@
 // Inget ger minus. Reglerna står i REGLER.md.
 
 import { ljus } from '../ljus.js';
-import { draw, elected, holder, hurryLast, phones, pick, ranking, remember, seatedIn, shuffle, skipGone } from '../kit.js';
+import { draw, elected, holder, hurryLast, most, phones, pick, ranking, remember, seatedIn, shuffle, skipGone, voices } from '../kit.js';
 import { RESMAL } from './resmal.js';
 import { BARNMAL } from './barn.js';
 import { PROGRAM } from './program.js';
@@ -51,6 +51,7 @@ export const ARRIVE_AFTER = 7000; // så länge står ankomsten kvar när allt h
 export const ANSWERS_MS = 12_000; // så länge visas svaren på en fråga på plats
 export const ANSWERS_NEXT_MS = 9000; // och när en fråga till väntar
 export const PLATFORM_MS = 25_000;
+export const MUSIC_LEAST_MS = 30_000; // så länge får det sista laget minst höra låten eller melodin
 export const REMEMBER = 200; // så många resor sparas i resedagboken, så att samma resmål inte kommer för ofta
 export const PHOTO_STATION = { vuxen: 3, barn: 2 }; // stationen där fotot visas första gången
 
@@ -94,7 +95,7 @@ export function start(room, now = Date.now(), rng = Math.random) {
     tickets: {}, // lagens biljetter: { station, id, votes, done, doneAt, at, auto, re }
     stamps: {}, // kontrollanternas stämplar under resan: lag -> { on, ok }
     rebooked: {}, // lag som har bytt biljett i kväll. Det går en gång
-    hurry: {}, // lag som vill ha nästa ledtråd nu
+    hurry: {}, // vilka av lagets mobiler som vill ha nästa ledtråd nu
     stop: null, // tåget står stilla: { at, left, until, final, line }
     stopped: 0, // hur länge tåget har stått stilla under resan, för landskapet utanför fönstret
     scores: each(0),
@@ -181,6 +182,11 @@ function depart(room, now, rng) {
 }
 
 const open = (g) => Object.keys(g.scores).filter((id) => !g.tickets[id]); // lag som inte har någon biljett än
+// Vill laget ha nästa sak? Mer än hälften av det ska ha tryckt, så att en ivrig mobil inte avgör för alla.
+function eager(room, team) {
+  const devs = room.slutstation.hurry[team];
+  return Array.isArray(devs) ? devs.includes('host') || most(room, team, devs) : Boolean(devs); // en äldre version sparade bara ja
+}
 const answerMs = (g) => (g.trip.kind === 'barn' || sixAt(g.trip, g.station) ? ANSWER_MS : SPELL_MS);
 // Hur länge tåget har rullat vid stationen. Stoppen räknas inte. En kväll från en äldre version saknar run.
 const elapsed = (g, now) => (g.resumed?.station === g.station ? g.resumed.early + now - g.resumed.at : now - g.since);
@@ -480,7 +486,7 @@ export function apply(room, ctx, msg, now = Date.now(), rng = Math.random) {
         }
         ticket.votes[from] = { id: msg.id, at: now };
       }
-      ticket.id = elected(ticket.votes);
+      ticket.id = elected(ticket.votes, voices(room));
       return null;
     }
     // Laget är klart: med resmålet under resan, eller med svaret på plats.
@@ -499,7 +505,7 @@ export function apply(room, ctx, msg, now = Date.now(), rng = Math.random) {
       if (!g.answers[team]) return 'svara först';
       g.done[team] = true;
       if (Object.keys(g.scores).every((id) => g.done[id])) g.endsAt = Math.min(g.endsAt, now + RUSH_MS);
-      hurryLast(room, g, (id) => g.done[id], now);
+      hurryLast(room, g, (id) => g.done[id], now, { least: ['musik', 'melodi'].includes(g.q.kind) ? g.since + MUSIC_LEAST_MS : 0 });
       return null;
     }
     // Kontrollanterna: är biljetten giltig? Stämpeln går att ändra så länge tåget står.
@@ -519,8 +525,8 @@ export function apply(room, ctx, msg, now = Date.now(), rng = Math.random) {
       if (g.step !== 'ride' || g.stop || g.rush) return 'det går inte nu';
       if (!team) return 'bara ett lag kan be om nästa ledtråd';
       if (ticket) return 'ni har redan en biljett';
-      g.hurry[team] = true;
-      if (open(g).every((id) => g.hurry[id] || !phones(room, id).length)) {
+      g.hurry[team] = [...new Set([...[].concat(g.hurry[team] || []).filter((x) => x !== true), from])];
+      if (open(g).every((id) => eager(room, id) || !phones(room, id).length)) {
         speedUp(g, now, Math.max(HURRY_MS, READ_MS - elapsed(g, now)));
       }
       return null;
@@ -675,7 +681,7 @@ export function view(room, ctx) {
       stopped: g.stopped,
       departed: g.departedAt,
       rush: g.rush,
-      hurry: Object.keys(g.hurry),
+      hurry: ids.filter((id) => eager(room, id)),
       tooted: { ...g.tooted }, // lagen som har tutat vid den här stationen, och när
       run: g.run ?? null, // var på sträckan tåget var när farten ändrades senast
       // Tåget rullar igen efter ett stopp vid den här stationen: konduktören läser inte om hela ledtråden i onödan.
@@ -688,7 +694,7 @@ export function view(room, ctx) {
         clues: t.clues.slice(0, g.station + 1).map((c) => ({ kind: c.kind, text: c.text })),
         circle: t.kind === 'vuxen' && g.station >= 3 ? t.circle : null,
         ring: t.kind === 'vuxen' && g.station >= 4 ? t.ring : null,
-        six: sixAt(t, g.station)?.map(ticketTo) ?? null, // de sex biljetterna i allas resa, från den fjärde stationen
+        six: sixAt(t, g.station)?.map(ticketTo) ?? null, // de sex biljetterna i allas resa, från den tredje stationen
         tickets: t.kind === 'barn' ? t.tickets.map((id) => { const b = BARNMAL.find((x) => x.id === id); return { id, name: b.name, pic: b.pic, bg: b.bg, crossed: crossed.has(id) }; }) : null,
       },
     });
@@ -699,7 +705,14 @@ export function view(room, ctx) {
       for (const [dev, v] of Object.entries(k.votes)) (votes[v.id] ??= []).push(who(dev));
       return { ...seen(id), id: k.id, name: k.id ? nameOf(t.kind, k.id) : null, votes: Object.entries(votes).map(([to, by]) => ({ id: to, name: nameOf(t.kind, to), by })) };
     };
-    if (out.mine) Object.assign(out.mine, { ticket: secret(own), stamp: g.stamps[own] ?? null, stampable: stampable(g, own), hurry: Boolean(g.hurry[own]), tooted: Boolean(g.tooted?.[own]) });
+    // Vill den här mobilen ha nästa sak, hur många i laget vill det, och räcker det?
+    const voice = voices(room);
+    const wanted = (id) => {
+      const [devs, here] = [[].concat(g.hurry[id] || []), phones(room, id).map((d) => d.id)];
+      const sum = (list) => list.reduce((n, dev) => n + voice(dev), 0);
+      return { me: devs.includes(ctx.device.id), n: sum(here.filter((dev) => devs.includes(dev))), of: sum(here), all: eager(room, id) };
+    };
+    if (out.mine) Object.assign(out.mine, { ticket: secret(own), stamp: g.stamps[own] ?? null, stampable: stampable(g, own), hurry: wanted(own), tooted: Boolean(g.tooted?.[own]) });
     if (ctx.isAdmin) out.host = { tickets: each(secret), stamps: g.stamps };
   }
   if (g.step === 'arrive') {

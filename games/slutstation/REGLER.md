@@ -29,12 +29,12 @@ Det här är allt som visas och läses upp före avgång. Resten lär man sig n�
 2. Stationerna är värda 10, 8, 6, 4 och 2 poäng. Sakerna och ledtrådarna går från svåra till lätta.
 3. En station är 25 sekunder i allas resa och 20 sekunder i barnens. I kvällens program, där ledtrådarna är längre, är den 30 sekunder.
 4. Ett telegram med flera meningar kommer en mening i taget, i den takt rösten läser. Den som läser fort får inget försprång.
-5. Vill laget hellre ha nästa sak trycker det på ⏩. När alla lag utan biljett som har en mobil ansluten har gjort det gasar tåget, men varje telegram syns i minst 8 sekunder.
+5. Vill laget hellre ha nästa sak trycker det på ⏩. Har laget flera mobiler ska mer än hälften av laget vilja det, och mobilen visar hur många som har tryckt. När alla lag utan biljett som har en mobil ansluten vill vidare gasar tåget, men varje telegram syns i minst 8 sekunder.
 
 ### Nödbromsen
 
 1. När laget tror att det vet, eller vill att de andra ska tro det, håller det in nödbromsen i mobilen i knappt en sekund. Tåget stannar för alla, och laget får en biljett med stationens poäng.
-2. Laget väljer vart biljetten ska gälla. Det har 30 sekunder på sig när orten ska letas fram bokstav för bokstav, och 20 när biljetterna ligger framme. Varje mobil i laget röstar, och namnet på den som håller i mobilen står vid förslaget. Det flest tror på gäller, och vid lika det som valdes senast. Den som ångrar sig kan byta tills laget trycker på Klara.
+2. Laget väljer vart biljetten ska gälla. Det har 30 sekunder på sig när orten ska letas fram bokstav för bokstav, och 20 när biljetterna ligger framme. Alla i laget röstar, och namnen står vid förslagen. Det flest tror på gäller, och vid lika det som valdes senast. Delar flera på en mobil räknas den som så många röster. Den som ångrar sig kan byta tills laget trycker på Klara.
 3. Hinner laget inte trycka gäller det som är valt. Är inget valt blir biljetten blank, och en blank biljett är falsk.
 4. Vilka som har biljett och för hur många poäng ser alla. Vart biljetten gäller ser bara laget.
 5. Fler lag får dra i bromsen medan tåget står, för samma poäng.
@@ -78,8 +78,8 @@ Lag som aldrig har dragit i bromsen gissar när den femte stationen är slut, f�
 
 ## Allas resa
 
-- Vid 10, 8 och 6 poäng väljer laget en ort ur en lista: först bokstaven, sedan orten.
-- Från 4 poäng ligger det sex biljetter framme på surfplattan och i mobilen, med ort och flagga: resmålet, de två orter som ligger närmast och tre andra. Då räcker det att trycka på en av dem. Ligger det en flagga i väskan kan den yngsta para ihop den med biljetten. Orter som har besökts samma kväll är inte med.
+- Vid 10 och 8 poäng väljer laget en ort ur en lista: först bokstaven, sedan orten.
+- Från 6 poäng ligger det sex biljetter framme på surfplattan och i mobilen, med ort och flagga: resmålet, de två orter som ligger närmast och tre andra. Då räcker det att trycka på en av dem. Ligger det en flagga i väskan kan den yngsta para ihop den med biljetten. Orter som har besökts samma kväll är inte med.
 - Ett lag som redan har en biljett ser i sin mobil om orten saknas bland de sex. Då är biljetten fel, och laget får hålla masken eller byta.
 - Alla bestämmer. Är sällskapet blandat är det barnen som stämplar.
 - Ledtrådarna för 10, 8 och 4 poäng är ett eller två fakta om platsen, högst 24 ord tillsammans. Vid 6 poäng räknas en uppgift ut för dagen man spelar: hur länge solen är uppe där, vad klockan är där eller hur många Säffle det ryms i folkmängden. Vid 2 poäng kommer avståndet och riktningen från Säffle.
@@ -88,7 +88,7 @@ Lag som aldrig har dragit i bromsen gissar när den femte stationen är slut, f�
 
 ## Mellan resorna
 
-När alla lag utom ett är klara har det sista laget högst 15 sekunder kvar, och 10 när saken ska gömmas. I tullen går det ändå minst 9 sekunder innan väskorna öppnas.
+När alla lag utom ett är klara har det sista laget högst 15 sekunder kvar, och 10 när saken ska gömmas. I tullen går det ändå minst 9 sekunder innan väskorna öppnas, och den som ska känna igen en låt eller en melodi får alltid höra den i minst 30 sekunder.
 
 ### Tullen
 
@@ -216,8 +216,9 @@ Hänvisningarna är till principerna i forskningsunderlaget (`FORSKNING-sallskap
 - Att avslöja en bluff ger mer än att godkänna en ärlig biljett. Med lika mycket för båda lönade det sig aldrig att säga Tjuvåkare i simuleringen (`tools/storm/slutstation.js`), eftersom de flesta biljetter är giltiga.
 - Ett litet bus ger lite, och ingen förlorar något den har (P7, P15).
 - Kontrollanterna, tullen och ⏩ är till för att inget lag ska vänta medan ett annat tänker (P8). Av samma skäl går klockan fortare för det sista laget.
-- Laget som har bromsat hade tidigare inget att göra förrän tåget var framme. Med ångvisslan kan det pressa de andra, och resan går fortare (P8). Tutan tar bara tid, aldrig poäng, och de andra hinner alltid läsa och bromsa (P7, P15). I simuleringen (`tools/storm/slutstation.js`) blir en kväll med fyra resor 10 minuter i stället för 10,2 med två lag och 12 i stället för 12,9 med fyra, och med fyra lag sitter ett lag och väntar i 2,5 minuter i stället för 3,2. Inget sätt att spela blir bättre än de andra av den. Lagens beteende där är antaganden, inte mätningar.
-- De sex biljetterna med flaggor är till för den som inte kan stava. I barnens resa har de alltid funnits, men i allas resa kunde en sexåring bara titta på (P3).
+- Laget som har bromsat hade tidigare inget att göra förrän tåget var framme. Med ångvisslan kan det pressa de andra, och resan går fortare (P8). Tutan tar bara tid, aldrig poäng, och de andra hinner alltid läsa och bromsa (P7, P15). I simuleringen (`tools/storm/slutstation.js`) blir en kväll med fyra resor 9,8 minuter i stället för 10,1 med två lag och 11,8 i stället för 12,4 med fyra, och med fyra lag sitter ett lag och väntar i 2,6 minuter i stället för 2,9. Inget sätt att spela blir bättre än de andra av den. Lagens beteende där är antaganden, inte mätningar.
+- De sex biljetterna med flaggor är till för den som inte kan stava. I barnens resa har de alltid funnits, men i allas resa kunde en sexåring bara titta på (P3). De ligger framme från 6 poäng och inte först från 4, så att den yngsta är med mer än halva resan. I simuleringen blir en kväll med fyra resor lika lång (9,8 minuter i stället för 9,9 med två lag) och lika öppen före sista resan.
+- En person är en röst, i det här spelet och i de andra. Annars vägde den som har egen mobil mer än två som delar (P3). Därför räcker det inte heller att en ivrig person trycker på ⏩: mer än hälften av laget ska vilja vidare.
 - Sista resan ger dubbelt, och perrongen säger det i förväg, så att den som ligger efter vet att det går att hinna ikapp (P4).
 - Reglerna visas som tre bilder, och resten förklaras på skärmen i det ögonblick det gäller (P11).
 - Uppgifterna går till namngivna personer, i tur och ordning (P10, P13).

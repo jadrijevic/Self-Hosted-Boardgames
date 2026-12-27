@@ -529,6 +529,8 @@ body[data-spel=latlinjen]{--neon:"Latlinjen Neon","Latlinjen Text",sans-serif;--
 @keyframes lm-borta{0%,85%{opacity:1}100%{opacity:0}}
 .lm-stor.hetsa{animation:lm-vaken .4s var(--in,0ms) both}
 @keyframes lm-vaken{from{opacity:.35}to{opacity:1}}
+.lm-redo{animation:lm-redo .3s var(--in,0ms) both}
+@keyframes lm-redo{from{visibility:hidden;opacity:0;transform:translateY(calc(4*var(--u)))}to{visibility:visible;opacity:1;transform:none}}
 .lm-liten{display:flex;align-items:center;justify-content:center;gap:calc(1.6*var(--u));min-height:calc(12*var(--u));padding:calc(1.4*var(--u)) calc(3*var(--u));border:calc(.6*var(--u)) solid var(--gul);border-radius:calc(3*var(--u));background:rgba(43,17,88,.92);color:#fff;font-family:inherit;font-size:calc(4.6*var(--u));font-weight:700;line-height:1.1;cursor:pointer}
 .lm-liten.pa{background:var(--gul);color:#2B0B3A}
 

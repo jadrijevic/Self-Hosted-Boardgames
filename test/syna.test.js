@@ -48,6 +48,18 @@ test('laget på tur väljer ett av tre kort, ett av varje sort', () => {
   assert.equal(g.s.step, 'lot');
 });
 
+test('på kortet står det vad man gör, på alla skärmar', () => {
+  for (const x of TASKS) {
+    assert.ok(x.short?.length <= 26, `${x.id}: ${x.short}`);
+    assert.match(x.short, /^[A-ZÅÄÖ][^.!?]*$/, x.id);
+  }
+  assert.equal(new Set(TASKS.map((x) => x.short)).size, TASKS.length, 'inga två kort säger samma sak');
+  const g = game(2);
+  g.admin({ t: 'next' });
+  const [mine, other] = [g.s.chooser, g.ids.find((id) => id !== g.s.chooser)];
+  for (const html of [V.stage(viewFor(g.room, null, 'stage'), g.now), V.player(viewFor(g.room, `tok-${mine}`, 'player'), g.now), V.player(viewFor(g.room, `tok-${other}`, 'player'), g.now)]) for (const id of g.s.cards) assert.ok(html.includes(taskById(id).short), id);
+});
+
 test('lagen turas om att välja, och bara det sista numret väljer laget som ligger under', () => {
   for (const [teams, seed] of [[2, 1], [2, 2], [3, 3], [4, 4], [6, 5]]) {
     const g = game(teams, { seed });
@@ -67,10 +79,20 @@ test('lagen turas om att välja, och bara det sista numret väljer laget som lig
   }
 });
 
-test('vem som helst får trycka på kortet på surfplattan, men inget annat än det som ligger framme', () => {
+test('ett lag med mobil väljer bara i den. Ett lag utan väljer på surfplattan, och bara det som ligger framme', () => {
   const g = game(2);
+  const stage = () => V.stage(viewFor(g.room, null, 'stage', new Set(g.room.online ? Object.keys(g.room.devices).filter((k) => g.room.online.includes(g.room.devices[k].id)) : Object.keys(g.room.devices))), g.now);
   assert.equal(g.admin({ t: 'lok' }), null); // introt
   assert.equal(g.admin({ t: 'lok' }), 'det går inte nu');
+  // Någon annan runt bordet kan inte välja åt laget, och korten ser inte ut som knappar.
+  assert.equal(g.admin({ t: 'lok', id: g.s.cards[2] }), 'laget väljer i sin mobil');
+  assert.equal(g.s.step, 'choose');
+  assert.doesNotMatch(stage(), /data-stage="card:/);
+  // Mobilen har somnat: då går korten att trycka på.
+  g.room.online = Object.values(g.room.devices).filter((d) => d.team !== g.s.chooser).map((d) => d.id);
+  assert.match(stage(), /väljer\u00A0här/);
+  assert.equal(stage().match(/data-stage="card:/g).length, 3);
+  assert.equal(g.admin({ t: 'lok', id: 'finns inte' }), 'det går inte nu');
   assert.equal(g.admin({ t: 'lok', id: g.s.cards[2] }), null);
   assert.equal(g.s.task, g.s.cards[2]);
   assert.equal(g.admin({ t: 'lok' }), 'det går inte nu');
@@ -658,12 +680,25 @@ test('är laget oense när tiden är ute vinner det flest vill ha, och vid lika 
   // Rösten från en mobil som har gått ur laget räknas inte.
   const [left, one] = split((g) => g.as(`${g.s.chooser}2`, { t: 'leave' }));
   assert.equal(left, one);
-  // Surfplattan ligger på bordet, och ett tryck där gäller direkt.
+  // Värden får välja åt laget från sin egen sida.
   const g = game(2);
   g.admin({ t: 'next' });
   second(g, g.s.chooser, 'Viggo');
-  assert.equal(g.admin({ t: 'lok', id: g.s.cards[2] }), null);
+  assert.equal(g.admin({ t: 'card', id: g.s.cards[2] }), null);
   assert.equal(g.s.step, 'lot');
+});
+
+test('spelet kastar bara rosor: tomaterna kommer från någon i rummet', () => {
+  const flying = (g, what) => (V.stage(viewFor(g.room, null, 'stage'), g.now).match(new RegExp(`<i class="${what}"`, 'g')) ?? []).length;
+  const g = game(2);
+  g.open('grodhopp');
+  sell(g, 6);
+  g.admin({ t: 'next' }); g.wait(syna.COUNTDOWN_MS); g.admin({ t: 'verdict', made: false });
+  assert.deepEqual([flying(g, 'rose'), flying(g, 'tomato')], [0, 0], 'ingen har kastat, och då är det tomt');
+  g.as('rod', { t: 'throw', what: 'tomato' });
+  assert.deepEqual([flying(g, 'rose'), flying(g, 'tomato')], [0, 1]);
+  g.admin({ t: 'lok', id: 'flip' }); // de klarade det visst
+  assert.deepEqual([flying(g, 'rose'), flying(g, 'tomato')], [4, 1]);
 });
 
 test('efter domen kastar alla rosor och tomater: sex var, utan poäng, och ridån väntar in dem', () => {

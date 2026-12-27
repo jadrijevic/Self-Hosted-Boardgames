@@ -10,7 +10,7 @@ import { slutstation } from './slutstation.js';
 import { grottan } from './grottan.js';
 import { latlinjen } from './latlinjen.js';
 import { CATS, SAKER } from '../../public/kludd-bilder.js';
-import { QUIPS } from '../../public/kludd-repliker.js';
+import { QUIPS, TEASES } from '../../public/kludd-repliker.js';
 import { STEG } from '../../public/foto.js';
 
 const LONG = ['Mormors gänget', 'Kusinerna Berg', 'Farfars pojkar', 'Tomtenissarna', 'Glöggmästarna', 'Pepparkakorna'];
@@ -152,6 +152,16 @@ function ballot(g, look) {
   g.as(more[1], { t: 'card', id: s.cards[1] });
   g.as(more[2], { t: 'card', id: s.cards[2] });
   if (s.step === 'choose') look('choose-röst');
+  // Korten med längst namn och längst förklaring. Har laget ingen mobil väljer det på plattan.
+  const was = [...s.cards];
+  s.picks = {};
+  const long = (key) => ['body', 'voice', 'mind'].map((kind) => TASKS.filter((t) => t.kind === kind).sort((a, b) => b[key].length - a[key].length)[0].id);
+  s.cards = long('name'); look('choose-namn');
+  s.cards = long('short'); look('choose-text');
+  room.online = Object.values(room.devices).filter((d) => d.team !== s.chooser).map((d) => d.id);
+  look('choose-utan');
+  delete room.online;
+  s.cards = was;
   own.forEach((p) => { p.dev = null; });
   for (const who of more) delete room.devices[`tok-${who}`];
   s.picks = {};
@@ -367,7 +377,11 @@ grottan({ setup, snap, longNames });
         g.clock.add(3500);
         tick(g.room, g.clock.now, g.rng);
         for (const [i, id] of all.entries()) for (const x of sketch(i + k)) g.as(id, { t: 'stroke', ...x });
+        // De som väntar får det längsta uppdraget. Har alla var sin mobil står det något annat där.
+        s.tease = [...TEASES].sort((a, b) => b.text.length - a.text.length)[0].id;
         if (k < 2) show(`ritar${k + 1}`);
+        s.tease = null;
+        if (k < 2) show(`ritar${k + 1}-var-sin`);
         for (const id of all.slice(1)) g.as(id, { t: 'done' });
         if (k === 1) show('en-kvar');
         g.as(all[0], { t: 'done' });

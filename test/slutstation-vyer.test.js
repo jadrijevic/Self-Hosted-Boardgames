@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { addDevice, apply, tick } from '../server/room.js';
 import { barnen, game, vuxna } from './slutstation-spel.js';
+import { SIX_STATION } from '../games/slutstation/ledtradar.js';
 import { RESMAL } from '../games/slutstation/resmal.js';
 import * as V from '../public/slutstation.js';
 import * as D from '../public/slutstation-delar.js';
@@ -201,10 +202,10 @@ test('ångvisslan: knappen finns hos laget med biljett medan tåget rullar, och 
 test('de sex biljetterna i allas resa: på plattan och i mobilen, med flagga, ort och röster', () => {
   const g = game({ folk: [folk[0], folk[1]], set: vuxna });
   const [a, b] = g.ids;
-  g.until((s) => s.step === 'ride' && s.station === 2);
+  g.until((s) => s.step === 'ride' && s.station === SIX_STATION - 1);
   for (const html of [stage(g), phone(g, a)]) assert.doesNotMatch(html, /tg-sex /);
   g.ticket(b, false);
-  g.until((s) => !s.stop && s.station === 3);
+  g.until((s) => !s.stop && s.station === SIX_STATION);
   const { six } = g.see(null).trip;
   for (const html of [stage(g), phone(g, a), phone(g, b), phone(g, 'aud')]) {
     assert.match(html, /class="tg-sex flaggor"/);

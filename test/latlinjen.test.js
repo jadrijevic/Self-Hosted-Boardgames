@@ -61,6 +61,11 @@ test('kortleken: en egen startlåt per lag, barnläget har bara barnlåtar och b
     assert.deepEqual(deck.slice(0, 12).map((i) => Boolean(LATAR[i].barn)), [false, false, true, false, false, true, false, false, true, false, false, true]);
     const barn = buildDeck('barn', rng, 6);
     assert.ok([...barn.starts, ...barn.deck].every((i) => LATAR[i].barn));
+    // Med högtalare är frågan en bild, och då är bara låtarna som har en med.
+    const bilder = buildDeck('barn', rng, 6, [], true);
+    assert.equal(bilder.starts.length, 6);
+    assert.ok([...bilder.starts, ...bilder.deck].every((i) => LATAR[i].bild));
+    assert.equal(bilder.deck.length, MAX_SONGS);
   }
   const g = latlinjen(4);
   const lines = Object.values(g.room.latlinjen.lines);
@@ -1227,14 +1232,16 @@ test('stölden: laget säger sno eller stå över, och står det lika vinner den
   assert.match(V.player(viewFor(e.g.room, 'tok-bla', 'player'), e.g.clock.now), /Ni gissade likadant som de/);
   assert.equal(e.g.as('bla', { t: 'place', slot: 0 }), null);
   assert.equal(e.s.picks.bla.guess, 0);
-  // Tar tiden slut gäller det flest hade hunnit säga. Har ingen sagt något står laget över och behåller polletten.
-  for (const [say, stole] of [['steal', true], [null, false]]) {
+  // Tar tiden slut gäller det flest hade hunnit säga, också när en är tyst. Har två sagt olika vinner den som vågar.
+  // Har ingen sagt något står laget över och behåller polletten.
+  for (const [say, stole] of [[['steal'], true], [['pass'], false], [['steal', 'pass'], true], [['pass', 'steal'], true], [[], false]]) {
     const c = kvall();
     c.g.as('bla', { t: 'place', slot: 1 });
     c.g.as('rod', { t: 'place', slot: 2 });
     c.g.as('rod', { t: 'lock' });
     c.tack(HOLD_MS);
-    if (say) c.g.as('bla', { t: say });
+    say.forEach((m, i) => c.g.as(['bla', 'bla2'][i], { t: m }));
+    assert.equal(c.s.step, 'steal', 'den tredje har inte sagt något');
     assert.equal(c.tack(STEAL_MS), true);
     assert.deepEqual([c.s.step, c.s.result.bla.stole, c.s.tokens.bla], ['reveal', stole, START_TOKENS - (stole ? 1 : 0)]);
   }
@@ -1488,6 +1495,60 @@ test('en till eller lås: somnar en mobil så att laget står lika börjar de å
   assert.equal(tack(500), true, 'sidorna måste få den nya klockan');
   assert.deepEqual([see('rod').wish.split, see('rod').wish.waits, s.endsAt - g.clock.now], [true, [], SPLIT_MS]);
   assert.equal(tack(500), false);
+});
+
+test('en person är en röst: de som delar mobil väger lika mycket som de som har var sin', () => {
+  const { g, s } = kvall();
+  // Signe och Tuva håller i samma mobil. Viggo och farmor har var sin.
+  g.room.people.push({ id: 'p-Tuva', name: 'Tuva', fig: 9, team: 'rod', dev: 'dev-rod' });
+  g.as('rod', { t: 'place', slot: 1 });
+  g.clock.add(500);
+  g.as('rod2', { t: 'place', slot: 2 });
+  assert.equal(s.picks.rod.slot, 1, 'två mot en');
+  g.clock.add(500);
+  g.as('rod3', { t: 'place', slot: 2 });
+  assert.equal(s.picks.rod.slot, 2, 'två mot två: den senaste gäller');
+  g.as('rod', { t: 'place', slot: 2 });
+  g.as('rod', { t: 'lock' });
+  // Det andra laget är fem på tre mobiler: de tre vid samma mobil är mer än hälften och avgör direkt.
+  for (const name of ['Maja', 'Sven']) g.room.people.push({ id: `p-${name}`, name, fig: 10, team: 'bla', dev: 'dev-bla' });
+  for (const who of ['bla', 'bla2', 'bla3']) g.as(who, { t: 'place', slot: 1 });
+  assert.equal(g.as('bla2', { t: 'pass' }), null);
+  assert.equal(s.step, 'steal');
+  assert.equal(g.as('bla', { t: 'steal' }), null);
+  assert.deepEqual([s.step, s.result.bla.stole], ['reveal', true]);
+});
+
+test('vi är redo: laget som spelar nästa låt startar den i sin mobil, tidigast när svaret har visats', () => {
+  const { g, s, see } = kvall();
+  const page = (who) => V.player(viewFor(g.room, who && `tok-${who}`, 'player'), g.clock.now);
+  assert.equal(g.as('bla', { t: 'ready' }), 'det går inte nu', 'låten spelas');
+  g.admin({ t: 'place', team: 'rod', slot: 0 });
+  g.admin({ t: 'lock', team: 'rod' });
+  g.admin({ t: 'next' });
+  assert.deepEqual([s.step, s.result.rod.right], ['reveal', false]);
+  assert.equal(see('bla').nextSpot, 'bla');
+  assert.match(page('bla'), /data-do="ready"><b>Vi är redo!/);
+  assert.doesNotMatch(page('rod'), /data-do="ready"/);
+  assert.match(page('rod'), /Lag Blå spelar nästa låt/);
+  assert.equal(g.as('bla', { t: 'ready' }), 'inte än');
+  g.clock.add(NEXT_AFTER_MS);
+  assert.equal(g.as('rod', { t: 'ready' }), 'bara laget som spelar härnäst säger till');
+  assert.equal(g.as('aud', { t: 'ready' }), 'bara laget som spelar härnäst säger till');
+  assert.equal(g.as('bla2', { t: 'ready' }), null, 'vem som helst i laget');
+  assert.deepEqual([s.step, s.spot, s.round], ['listen', 'bla', 1]);
+  // Har laget rätt väljer det mellan en till och lås. Då är det ingen annans tur än.
+  fix(g, { bla: ['Waterloo'] });
+  s.song = idx('Fernando');
+  g.admin({ t: 'place', team: 'bla', slot: 1 });
+  g.admin({ t: 'lock', team: 'bla' });
+  g.admin({ t: 'next' });
+  assert.equal(s.choice, 'pick');
+  g.clock.add(NEXT_AFTER_MS);
+  for (const who of ['rod', 'bla']) {
+    assert.equal(g.as(who, { t: 'ready' }), 'det går inte nu');
+    assert.doesNotMatch(page(who), /data-do="ready"/);
+  }
 });
 
 test('en tyst mobil håller inte kvar de andra lagen: sno eller stå över, och ett lag utan mobil', () => {

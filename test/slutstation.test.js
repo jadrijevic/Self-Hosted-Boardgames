@@ -271,6 +271,38 @@ test('alla lag utan biljett kan be om nästa ledtråd, och då gasar tåget', ()
   assert.equal(g.s.endsAt - g.clock.now, S.HURRY_MS);
 });
 
+test('nästa sak: mer än hälften av laget ska vilja vidare, och mobilen visar hur många som vill', () => {
+  const g = game({ set: vuxna });
+  const [a, b] = g.ids;
+  for (const who of ['a2', 'a3']) { addDevice(g.room, `tok-${who}`, `dev-${who}`); g.as(who, { t: 'choose', role: 'team', team: a }); }
+  g.admin({ t: 'next' });
+  g.clock.add(S.READ_MS);
+  g.as(b, { t: 'hurry' });
+  for (let k = 0; k < 2; k++) g.as(a, { t: 'hurry' }); // samma mobil räknas en gång
+  assert.deepEqual(g.see(a).mine.hurry, { me: true, n: 1, of: 3, all: false });
+  assert.deepEqual(g.see('a2').mine.hurry, { me: false, n: 1, of: 3, all: false });
+  assert.deepEqual(g.see(null).hurry, [b]);
+  assert.equal(g.s.endsAt, g.s.since + STATION_MS.vuxen, 'en ivrig mobil avgör inte för laget');
+  g.as('a2', { t: 'hurry' });
+  assert.deepEqual(g.see('a3').mine.hurry, { me: false, n: 2, of: 3, all: true });
+  assert.equal(g.s.endsAt - g.clock.now, S.HURRY_MS);
+  // Två som delar mobil är två röster, och en mobil utan namn är en.
+  g.wait();
+  g.as(a, { t: 'person', name: 'Signe' });
+  g.as(a, { t: 'person', name: 'Viggo' });
+  g.as(a, { t: 'hurry' });
+  assert.deepEqual(g.see(a).mine.hurry, { me: true, n: 2, of: 4, all: false });
+  g.as('a3', { t: 'hurry' });
+  assert.deepEqual(g.see(a).mine.hurry, { me: true, n: 3, of: 4, all: true });
+  // Värden svarar åt hela laget, och en kväll från en äldre version sparade bara ett ja.
+  g.wait();
+  g.admin({ t: 'hurry', team: a });
+  assert.deepEqual(g.see(null).hurry, [a]);
+  g.s.hurry = { [b]: true };
+  assert.deepEqual(g.see(null).hurry, [b]);
+  assert.deepEqual(g.see(b).mine.hurry, { me: false, n: 0, of: 1, all: true });
+});
+
 test('ångvisslan: laget med biljett tutar, och då får de andra halva tiden som är kvar men hinner alltid läsa', () => {
   const g = game({ teams: 3, set: vuxna });
   const [a, b, c] = g.ids;
@@ -343,7 +375,7 @@ test('loket på tavlan hoppar inte när någon tutar, bromsar eller vill ha näs
   assert.ok(Math.abs(at() - next) < 0.01, 'loket är framme vid stationen när ledtråden kommer');
 });
 
-test('de sex biljetterna i allas resa: från den fjärde stationen räcker det att känna igen flaggan', () => {
+test('de sex biljetterna i allas resa: från den tredje stationen räcker det att känna igen flaggan', () => {
   for (let seed = 1; seed <= 12; seed++) {
     const g = game({ seed, set: vuxna });
     const [a, b] = g.ids;
@@ -367,7 +399,7 @@ test('de sex biljetterna i allas resa: från den fjärde stationen räcker det a
     g.until((s) => s.step === 'arrive');
     assert.deepEqual([g.s.results[0].guesses[a].right, g.s.results[0].guesses[b].right], [true, false]);
   }
-  // Före den fjärde stationen letar laget fram orten själv.
+  // Före den tredje stationen letar laget fram orten själv.
   const early = game({ set: vuxna });
   early.admin({ t: 'next' });
   early.as(early.ids[0], { t: 'brake' });
@@ -566,15 +598,16 @@ test('flera mobiler i samma lag röstar, namnen står vid förslagen och det fle
   g.as(a, { t: 'pick', id: 'rom' });
   g.clock.add(100);
   g.as('extra', { t: 'pick', id: 'oslo' });
-  let mine = g.see(a).mine.ticket;
-  assert.equal(mine.id, 'oslo', 'lika många röster: den senaste gäller');
+  const mine = g.see(a).mine.ticket;
+  assert.equal(mine.id, 'rom', 'de två som delar mobil är två röster');
   const name = (id) => g.room.people.find((p) => p.id === id).name;
   assert.deepEqual(Object.fromEntries(mine.votes.map((v) => [v.name, v.by.flatMap((w) => w.ids.map(name))])), { Rom: ['Signe', 'Viggo'], Oslo: ['Farmor Inger'] });
   g.clock.add(100);
-  g.as('tre', { t: 'pick', id: 'rom' });
-  assert.equal(g.see(a).mine.ticket.id, 'rom');
+  g.as('tre', { t: 'pick', id: 'oslo' });
+  assert.equal(g.see(a).mine.ticket.id, 'oslo', 'lika många röster: den senaste gäller');
   g.as('tre', { t: 'pick', id: '' });
-  assert.equal(g.see(a).mine.ticket.id, 'oslo', 'en röst går att ta tillbaka');
+  assert.equal(g.see(a).mine.ticket.id, 'rom', 'en röst går att ta tillbaka');
+  g.as('tre', { t: 'pick', id: 'oslo' });
   // Det andra laget och plattan ser bara att laget väljer.
   for (const who of [b, null, 'aud']) assert.ok(!JSON.stringify(g.see(who)).match(/oslo|Oslo|votes/), String(who));
   assert.equal(viewFor(g.room, null, 'admin').slutstation.host.tickets[a].name, 'Oslo');
@@ -754,6 +787,12 @@ test('låten spelas bara medan frågan pågår, titeln syns först i svaret, och
   assert.equal(g.admin({ t: 'ljud', ok: false }), null);
   assert.deepEqual([s.q.kind, s.answers], ['melodi', {}]);
   assert.equal(s.endsAt - g.clock.now, QUIZ_MS.melodi);
+  // Det sista laget skyndas på, men får alltid höra melodin i en halv minut.
+  const from = g.clock.now;
+  g.as('rod', { t: 'answer', lat: 1, lon: 1 });
+  g.as('rod', { t: 'done' });
+  assert.equal(s.endsAt - from, S.MUSIC_LEAST_MS);
+  assert.ok(S.MUSIC_LEAST_MS > LAST_MS && S.MUSIC_LEAST_MS < QUIZ_MS.melodi);
   assert.ok(viewFor(g.room, null, 'stage').slutstation.q.notes);
   assert.equal(S.effect(g.room)?.play, undefined);
 });

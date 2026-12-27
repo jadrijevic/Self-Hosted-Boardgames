@@ -62,6 +62,7 @@ export default {
       return dev && chance(0.85) ? as(room.devices[dev.token].team, m) : admin(m);
     }
     if (g.step === 'reveal' && chance(0.2)) return admin({ t: pick(['lok', 'replay']) });
+    if (g.step === 'reveal' && g.steal && chance(0.5)) return as(pick(Object.keys(g.picks)), { t: 'ready' }); // rätt lag och fel lag, också för tidigt
     if (g.step === 'intro' && chance(0.3)) return admin({ t: 'lok' });
     return admin({ t: 'next' });
   },
@@ -91,8 +92,9 @@ export default {
       if (g.endsAt != null && !(g.total > 0)) out.push('klockan går utan att ha en hel tid');
       // Lagets plats är den flest har röstat på, om laget inte köper låten.
       const sp = g.picks[g.spot];
-      const votes = Object.values(sp?.votes ?? {});
-      if (g.step === 'listen' && !sp.buy && votes.length && votes.filter((v) => v.id === sp.slot).length < Math.max(...votes.map((v) => votes.filter((x) => x.id === v.id).length))) out.push('platsen är inte den som flest har röstat på');
+      const votes = Object.entries(sp?.votes ?? {});
+      const want = (id) => votes.filter(([, v]) => v.id === id).reduce((n, [dev]) => n + Math.max(1, room.people.filter((p) => p.team && p.dev === dev).length), 0);
+      if (g.step === 'listen' && !sp.buy && votes.length && want(sp.slot) < Math.max(...votes.map(([, v]) => want(v.id)))) out.push('platsen är inte den som flest har röstat på');
       if (sp?.locking && sp.locked) out.push('en låst plats är på väg att låsas');
       if (g.step === 'steal' && new Set(slots).size !== slots.length) out.push('två lag ligger på samma plats');
       for (const id of ids) {

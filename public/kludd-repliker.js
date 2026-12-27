@@ -26,6 +26,28 @@ export const BLOTS = [
 ];
 export const blotById = (id) => BLOTS.find((b) => b.id === id) ?? null;
 
+// Så stör de som väntar motståndarnas tecknare, när de inte har någon mobil att smygtitta i. Uppdragen säger inget om
+// teckningen eller om hur bra någon ritar, för det kan vara en sexåring.
+export const TEASES = [
+  { id: 'match', text: 'Kommentera ritandet som en fotbollsmatch!' },
+  { id: 'oh', text: 'Säg ”oj!” varje gång handen rör sig.' },
+  { id: 'suspense', text: 'Nynna spänningsmusik. Högre och högre.' },
+  { id: 'nod', text: 'Nicka långsamt och säg ”jaså …”.' },
+  { id: 'countdown', text: 'Räkna ner från tjugo. Börja om vid tre.' },
+  { id: 'applause', text: 'Applådera. Alldeles för tidigt.' },
+  { id: 'face', text: 'Härma tecknarens min, allihop.' },
+  { id: 'autograph', text: 'Be tecknaren om en autograf. Nu!' },
+  { id: 'museum', text: 'Ni är guider på ett museum. Visa upp tecknaren.' },
+  { id: 'wave', text: 'Gör vågen. Om och om igen.' },
+  { id: 'song', text: 'Sjung Blinka lilla stjärna.' },
+  { id: 'snore', text: 'Somna, allihop. Snarka högt.' },
+  { id: 'weather', text: 'Läs upp väderprognosen.' },
+  { id: 'breakfast', text: 'Berätta vad ni åt till frukost.' },
+  { id: 'animal', text: 'Låt som ett djur tills tecknaren ler.' },
+];
+export const TEASE = 'Ni som väntar, stör motståndarnas tecknare!';
+export const teaseText = (id) => TEASES.find((x) => x.id === id)?.text ?? '';
+
 // Skylten under en tavla: vad den föreställer, och hur den är gjord.
 const titled = (text) => text.replace(/^(En|Ett) (.)/, (_, art, first) => first.toUpperCase());
 export const plaque = (picture, blot, year = '') => ({ title: titled(describe({ who: picture.who, ride: picture.ride })), tech: [blotById(blot)?.tech ?? 'Finger på glas', year].filter(Boolean).join(', ') });
@@ -80,7 +102,10 @@ export function line(g, teams) {
   switch (g.step) {
     case 'intro': return { key: 'intro', text: 'Kludd! Det är viskleken, fast med bilder. Titta i fem sekunder, rita ur minnet och skicka vidare.' };
     case 'card': return { key: `card:${r}`, text: `Runda ${TAL[r + 1]}. ${cap(TAL[g.cats.length])} saker att minnas. ${g.each > 1 ? 'Två i varje lag ritar först, på varsin mobil.' : 'Bestäm vem som ritar först.'}` };
-    case 'draw': return { key: `draw:${r}:${g.link}`, text: g.link === 0 ? '' : g.link === g.links - 1 ? 'Sista tecknaren! Ge mobilen till någon som inte har sett bilden.' : 'Skicka vidare! Ge mobilen till någon som inte har sett bilden.' };
+    case 'draw': {
+      const pass = g.link === 0 ? '' : g.link === g.links - 1 ? 'Sista tecknaren! Ge mobilen till någon som inte har sett bilden.' : 'Skicka vidare! Ge mobilen till någon som inte har sett bilden.';
+      return { key: `draw:${r}:${g.link}`, text: [pass, g.tease ? `${TEASE} ${teaseText(g.tease)}` : ''].filter(Boolean).join(' ') };
+    }
     case 'blot': return { key: `blot:${r}`, text: teams.length > 2 ? 'Dags för en plump! Välj hur nästa lag ska få rita.' : 'Dags för en plump! Välj hur det andra laget ska få rita.' };
     case 'splat': return { key: `splat:${r}`, text: Object.entries(g.splat).map(([id, x]) => `${cap(lag(id))}: ${blotById(x.blot)?.name.toLowerCase()}!`).join(' ') };
     case 'guess': return { key: `guess:${r}`, text: 'Vad är det här? Var och en får en fråga i mobilen. Den som såg den riktiga bilden håller tyst!' };

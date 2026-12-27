@@ -204,6 +204,39 @@ test('när bara någon enstaka är kvar blir klockan kort, och alla ser vem det 
   assert.equal(g.s.endsAt - g.clock.now, LAST_MS);
 });
 
+test('klockan kortas när det står vem som är kvar, och aldrig annars', () => {
+  const set = (teams, each) => { const g = rummet(teams); const who = g.room.teams.flatMap((t) => Array.from({ length: each }, (_, k) => `${t.id}${k ? k + 1 : ''}`)); for (const w of who) if (/\d$/.test(w)) { addDevice(g.room, `tok-${w}`, `dev-${w}`); g.as(w, { t: 'choose', role: 'team', team: w.replace(/\d+$/, '') }); } toGuess(g, 'hands'); return { g, who }; };
+  for (const [teams, each] of [[2, 1], [2, 2], [2, 7], [3, 1], [4, 1], [4, 3], [6, 2]]) {
+    const { g, who } = set(teams, each);
+    // Lagen låser varvat: en i varje lag åt gången.
+    const order = Array.from({ length: each }, (_, k) => g.room.teams.map((t) => `${t.id}${k ? k + 1 : ''}`)).flat();
+    assert.equal(order.length, who.length);
+    order.forEach((w, i) => {
+      guess(g, w, 4);
+      const left = order.length - i - 1;
+      if (!left) return;
+      const before = g.s.endsAt;
+      g.wait(0);
+      const named = Boolean(g.stage().waits);
+      const short = left < 3 && left * 2 <= order.length;
+      assert.equal(named, short, `${teams} lag med ${each} mobiler, ${left} kvar`);
+      assert.equal(g.s.endsAt < before || before - g.s.at <= Math.max(LEAST_MS, g.clock.now - g.s.at + LAST_MS), named, `klockan, ${teams} lag med ${each} mobiler, ${left} kvar`);
+      assert.equal(/kvar!/.test(V.stage(viewFor(g.room, null, 'stage'), g.clock.now)), named);
+    });
+  }
+  // Ett lag utan mobil som värden brukar gissa åt: står det bara på det laget säger plattan det.
+  const g = rummet(2);
+  g.room.devices['tok-bla'].role = 'audience';
+  toGuess(g, 'hands');
+  g.admin({ t: 'guess', team: 'bla', value: 3 }); g.admin({ t: 'lock', team: 'bla' });
+  guess(g, 'rod', 4);
+  toGuess(g, 'hands');
+  guess(g, 'rod', 4);
+  assert.equal(g.wait(0), true);
+  assert.match(V.stage(viewFor(g.room, null, 'stage'), g.clock.now), /Bara Lag\sBlå kvar!/);
+  assert.equal(g.s.endsAt - g.clock.now, GONE_MS, 'värden får åtta sekunder på sig');
+});
+
 test('en mobil som hela laget delar på heter som laget när de andra väntar på den', () => {
   const g = rummet(2);
   g.room.people = ['Signe', 'Viggo', 'Tage'].map((name, k) => ({ id: name.toLowerCase(), name, fig: k, pic: 0, team: 'bla', dev: 'dev-bla', seen: 0 }));
@@ -335,7 +368,8 @@ test('ett lag vars mobiler har somnat får åtta sekunder när de andra är klar
   toGuess(g, 'hands');
   g.room.online = ['dev-rod', 'dev-gron'];
   guess(g, 'rod', 4);
-  assert.equal(g.wait(1_000), false, 'Grön är vaket och har inte låst');
+  assert.equal(g.wait(1_000), true, 'Grön är vaket och har inte låst, och är det enda som de andra väntar på');
+  assert.equal(g.s.endsAt - g.s.at, LEAST_MS);
   guess(g, 'gron', 5);
   assert.equal(g.s.step, 'guess');
   assert.equal(g.wait(0), true);

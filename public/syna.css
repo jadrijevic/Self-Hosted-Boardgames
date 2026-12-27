@@ -65,17 +65,17 @@ body[data-spel=syna]{--guld:#F2C14E;--gradde:#FFF3DC;--natt:#1D0309;--vin:#3A061
 
 /* laget väljer ett av tre kort */
 .sy-kort{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:calc(2*var(--u));width:100%;padding:0 calc(1*var(--u))}
-.sy-kort button{display:grid;grid-template-rows:auto minmax(0,1fr) auto;justify-items:center;align-items:center;gap:calc(.6*var(--u));min-width:0;height:calc(42*var(--u));padding:calc(1.8*var(--u)) calc(1*var(--u));border:calc(.9*var(--u)) solid var(--guld);border-radius:calc(2.6*var(--u));background:radial-gradient(120% 90% at 50% 20%,#FFFDF6,#F7E3B8);color:var(--vin);box-shadow:0 calc(1.6*var(--u)) calc(4*var(--u)) rgba(0,0,0,.55);transform:rotate(-2deg);animation:sy-kortin .55s calc(var(--i)*.14s) cubic-bezier(.2,1.2,.4,1) both}
-.sy-kort button:nth-child(2){transform:translateY(calc(-1.6*var(--u)))}
-.sy-kort button:nth-child(3){transform:rotate(2deg)}
-.sy-kort button:active{filter:brightness(.92)}
-.sy-kort i{font-style:normal;font-size:calc(16*var(--u));line-height:1.15}
+.sy-kort .kort{position:relative;display:grid;grid-template-rows:auto auto minmax(0,1fr);justify-items:center;align-items:center;gap:calc(1*var(--u));min-width:0;height:calc(45*var(--u));padding:calc(1.4*var(--u)) calc(1.4*var(--u));border:calc(.9*var(--u)) solid var(--guld);border-radius:calc(2.6*var(--u));background:radial-gradient(120% 90% at 50% 20%,#FFFDF6,#F7E3B8);color:var(--vin);box-shadow:0 calc(1.6*var(--u)) calc(4*var(--u)) rgba(0,0,0,.55);transform:rotate(-2deg);animation:sy-kortin .55s calc(var(--i)*.14s) cubic-bezier(.2,1.2,.4,1) both}
+.sy-kort .kort:nth-child(2){transform:translateY(calc(-1.6*var(--u)))}
+.sy-kort .kort:nth-child(3){transform:rotate(2deg)}
+.sy-kort button.kort:active{filter:brightness(.92)}
+.sy-kort i{font-style:normal;font-size:calc(14.5*var(--u));line-height:1.15}
 .sy-kort b{font:400 calc(4.9*var(--u))/1.05 var(--titel);max-width:100%;hyphens:manual}
 .sy-roster,.sp-roster{position:absolute;z-index:2;display:flex}
 .sy-roster{--a:calc(8*var(--u));top:calc(-2.2*var(--u));right:0}
-.sy-kort button .sy-roster i,.sp-kort .sp-roster i{display:block;height:var(--a);margin-left:calc(var(--a)*-.24);font-size:0;line-height:0;animation:sy-pop .35s cubic-bezier(.2,1.7,.4,1) both}
+.sy-kort .kort .sy-roster i,.sp-kort .sp-roster i{display:block;height:var(--a);margin-left:calc(var(--a)*-.24);font-size:0;line-height:0;animation:sy-pop .35s cubic-bezier(.2,1.7,.4,1) both}
 .sy-roster .nn,.sp-roster .nn{width:var(--a);border:calc(var(--a)*.08) solid #fff;border-radius:50%;background:var(--rost)}
-.sy-kort small{padding:0 calc(1.6*var(--u));border-radius:calc(2*var(--u));background:#8E1430;color:#fff;font-size:calc(3.8*var(--u));font-weight:800;line-height:1.35}
+.sy-kort small{align-self:start;max-width:100%;color:#6B1024;font-size:calc(4.6*var(--u));font-weight:700;line-height:1.15;text-wrap:balance}
 @keyframes sy-kortin{from{opacity:0;transform:translate(0,calc(50*var(--u))) rotate(24deg)}}
 
 /* numret presenteras */
@@ -289,9 +289,10 @@ body[data-spel=syna]{--guld:#F2C14E;--gradde:#FFF3DC;--natt:#1D0309;--vin:#3A061
   .sy.n3 .sy-upprop.rad h2,.sy.n4 .sy-upprop.rad h2,.sy.n5 .sy-upprop.rad h2,.sy.n6 .sy-upprop.rad h2{font-size:calc(6.4*var(--u))}
   .sy-pratar::after{left:calc(-2.4*var(--u));top:50%;margin:calc(-2*var(--u)) 0 0;border:calc(2*var(--u)) solid transparent;border-right:calc(2.6*var(--u)) solid var(--gradde);border-left:0}
   .sy-kort{grid-template-columns:minmax(0,1fr);gap:calc(1.6*var(--u))}
-  .sy-kort button,.sy-kort button:nth-child(n){grid-template:none;grid-template-columns:auto minmax(0,1fr) auto;gap:calc(3*var(--u));height:calc(16*var(--u));padding:0 calc(3*var(--u));text-align:left;justify-items:start;transform:none}
-  .sy-kort i{font-size:calc(11*var(--u))}
-  .sy-kort b{font-size:calc(6.2*var(--u))}
+  .sy-kort .kort,.sy-kort .kort:nth-child(n){grid-template:auto auto/auto minmax(0,1fr);align-content:center;gap:calc(.4*var(--u)) calc(2.4*var(--u));height:calc(17*var(--u));padding:0 calc(2.4*var(--u));text-align:left;justify-items:start;transform:none}
+  .sy-kort i{grid-row:1/3;font-size:calc(11*var(--u))}
+  .sy-kort b{align-self:end;font-size:calc(5.4*var(--u))}
+  .sy-kort small{font-size:calc(4.4*var(--u))}
   .sy-saker{grid-template-columns:repeat(4,minmax(0,1fr));width:calc(80*var(--u))}
   .s-verdict .sy-saker{grid-template-columns:repeat(6,minmax(0,1fr))}
   /* Fem och sex lag: spadarna i två rader, och Klubban lite mindre. */
@@ -311,7 +312,7 @@ body[data-spel=syna]{--guld:#F2C14E;--gradde:#FFF3DC;--natt:#1D0309;--vin:#3A061
   .sy.n5 .sy-uppdrag,.sy.n6 .sy-uppdrag{font-size:calc(4.2*var(--u))}
   .sy.n5 .sy-mitt,.sy.n6 .sy-mitt{gap:calc(1.4*var(--u))}
   .sy.n5 .sy-kort,.sy.n6 .sy-kort{gap:calc(1.2*var(--u))}
-  .sy.n5 .sy-kort button,.sy.n6 .sy-kort button{height:calc(14*var(--u))}
+  .sy.n5 .sy-kort .kort,.sy.n6 .sy-kort .kort{height:calc(15*var(--u))}
   .sy.n5 .sy-pratar,.sy.n6 .sy-pratar{padding:calc(1.4*var(--u)) calc(2.2*var(--u));font-size:calc(4.4*var(--u))}
   .sy-prickar{flex-wrap:wrap}
   .sy-prickar i{flex:none;width:calc(6*var(--u))}
@@ -339,7 +340,6 @@ body[data-spel=syna]{--guld:#F2C14E;--gradde:#FFF3DC;--natt:#1D0309;--vin:#3A061
   .sy .pall.n5 small,.sy .pall.n6 small{grid-column:1;font-size:calc(3.7*var(--u))}
   .sy .sy-kast{--rida:36;--hojd:84}
   .sy.n5 .sy-kast,.sy.n6 .sy-kast{--golv:27.6;--rida:46;--hojd:74}
-  .sy-kort small{align-self:end;line-height:1.2}
   .sy-roster{--a:calc(7.2*var(--u));top:calc(-1.8*var(--u))}
   .sy-nytt{display:block}
   .sy .prick{display:none}
@@ -370,9 +370,10 @@ body[data-spel=syna]{--guld:#F2C14E;--gradde:#FFF3DC;--natt:#1D0309;--vin:#3A061
 .sp-hur p{display:flex;align-items:center;gap:16px;margin:0;padding:14px 18px;border-radius:18px;background:rgba(29,3,9,.5);font-size:20px;text-align:left}
 .sp-hur i{font-style:normal;font-size:44px;line-height:1}
 .sp-kort{display:grid;gap:12px;width:100%}
-.sp-kort>*{display:flex;align-items:center;gap:18px;width:100%;margin:0;padding:12px 20px;border:4px solid var(--guld);border-radius:20px;background:linear-gradient(180deg,#FFFDF6,#F7E3B8);color:var(--vin);text-align:left}
-.sp-kort i{font-style:normal;font-size:60px;line-height:1.15}
-.sp-kort b{font:400 25px/1.1 var(--titel);min-width:0;hyphens:manual}
+.sp-kort>*{display:grid;grid-template:auto auto/auto minmax(0,1fr);align-items:center;gap:2px 18px;width:100%;margin:0;padding:12px 20px;border:4px solid var(--guld);border-radius:20px;background:linear-gradient(180deg,#FFFDF6,#F7E3B8);color:var(--vin);text-align:left}
+.sp-kort i{grid-row:1/3;font-style:normal;font-size:60px;line-height:1.15}
+.sp-kort b{align-self:end;font:400 25px/1.1 var(--titel);min-width:0;hyphens:manual}
+.sp-kort small{align-self:start;color:#6B1024;font-size:17px;font-weight:700;line-height:1.2}
 .sp-kort>*{position:relative}
 .sp-kort button:active{transform:scale(.97)}
 .sp-kort .pa{border-color:#fff;box-shadow:0 0 0 5px #B21F40}
@@ -387,9 +388,10 @@ body[data-spel=syna]{--guld:#F2C14E;--gradde:#FFF3DC;--natt:#1D0309;--vin:#3A061
 .sp-kasta b{font-size:17px;font-weight:900;line-height:1.15}
 .sp-flyg{position:fixed;z-index:50;margin:-40px 0 0 -30px;font-size:60px;line-height:1;pointer-events:none;animation:sp-flyg .55s cubic-bezier(.3,0,.8,.6) both}
 @keyframes sp-flyg{to{transform:translateY(-110vh) rotate(420deg) scale(.45)}}
-.sp-kort.bara>*{opacity:.75;padding:4px 18px;border-width:2px}
+.sp-kort.bara>*{opacity:.8;padding:5px 18px;border-width:2px}
 .sp-kort.bara i{font-size:40px}
-.sp-kort.bara b{font-size:21px}
+.sp-kort.bara b{font-size:20px}
+.sp-kort.bara small{font-size:16px}
 .sp-vad{display:flex;align-items:center;gap:14px;width:100%;padding:12px 16px;border-radius:18px;background:rgba(29,3,9,.5);font-size:17px;font-weight:700;line-height:1.3;text-align:left}
 .sp-vad i{font-style:normal;font-size:40px;line-height:1}
 .sp-bud{display:grid;grid-template-columns:auto minmax(0,1fr);justify-items:center;align-items:center;gap:0 16px;width:100%}

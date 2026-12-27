@@ -3,6 +3,7 @@ import { GAMES } from '../../../server/games.js';
 import { PLACE } from '../../../public/slutstation-platser.js';
 import { PROGRAM } from '../../../games/slutstation/program.js';
 import { BARNMAL } from '../../../games/slutstation/barn.js';
+import { SIX_STATION } from '../../../games/slutstation/ledtradar.js';
 
 const GAME = GAMES.slutstation;
 const BAGS = ['portfolj', 'ryggsack', 'rullvaska'];
@@ -128,7 +129,7 @@ export default {
         if (JSON.stringify(s.tickets).includes('"id"')) out.push('en biljett visar vart den gäller');
         if (team && JSON.stringify(s.mine.stamp) !== JSON.stringify(g.stamps[team] ?? null)) out.push(`fel stämpel visas för ${team}`);
         if (team && (s.mine.ticket?.id ?? null) !== (g.tickets[team]?.id ?? null)) out.push(`fel biljett visas för ${team}`);
-        const six = g.trip.kind === 'vuxen' && g.station > 2;
+        const six = g.trip.kind === 'vuxen' && g.station >= SIX_STATION;
         if ((s.trip.six != null) !== six || (six && (new Set(s.trip.six.map((t) => t.id)).size !== 6 || !s.trip.six.some((t) => t.id === g.trip.id)))) out.push('de sex biljetterna stämmer inte');
         if (Object.keys(s.tooted).some((id) => !g.tickets[id])) out.push('ett lag utan biljett har tutat');
         if (s.trip.clues.length !== g.station + 1 || s.trip.things.length !== g.station + 1) out.push('saker eller ledtrådar som inte har kommit syns');

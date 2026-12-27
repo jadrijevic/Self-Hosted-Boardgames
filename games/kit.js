@@ -77,20 +77,29 @@ export function hurryLast(room, g, ready, now, { ms = LAST_MS, least = 0 } = {})
   return true;
 }
 
+// En person är en röst. Delar flera på en mobil räknas den som så många, och en mobil utan namn räknas som en.
+export const voices = (room) => (dev) => Math.max(1, (room.people ?? []).filter((p) => p.team && p.dev === dev).length);
+// Är de här mobilerna fler än hälften av laget?
+export function most(room, team, devs) {
+  const voice = voices(room);
+  const sum = (list) => list.reduce((n, id) => n + voice(id), 0);
+  const here = phones(room, team).map((d) => d.id);
+  return sum(here.filter((id) => devs.includes(id))) * 2 > sum(here);
+}
+
 // Rösterna i ett lag, { mobil: { id, at } }: det som flest har valt, och vid lika det som valdes senast.
-export function elected(votes) {
+export function elected(votes, voice = () => 1) {
   const sum = new Map();
-  for (const v of Object.values(votes)) { const r = sum.get(v.id) ?? { n: 0, at: 0 }; sum.set(v.id, { n: r.n + 1, at: Math.max(r.at, v.at) }); }
+  for (const [dev, v] of Object.entries(votes)) { const r = sum.get(v.id) ?? { n: 0, at: 0 }; sum.set(v.id, { n: r.n + voice(dev), at: Math.max(r.at, v.at) }); }
   return [...sum].sort((a, b) => b[1].n - a[1].n || b[1].at - a[1].at)[0]?.[0] ?? null;
 }
 
-// Laget röstar, en röst per mobil, och den går att ändra. Vill mer än hälften av lagets mobiler samma sak är det valt, och
-// då är svaret dess id. Annars är det null, och laget får enas. En ensam mobil bestämmer direkt.
+// Laget röstar, och en röst går att ändra. Vill mer än hälften av laget samma sak är det valt, och då är svaret dess id.
+// Annars är det null, och laget får enas. En ensam mobil bestämmer direkt.
 export function vote(room, team, votes, dev, id, now) {
-  const here = phones(room, team).map((d) => d.id);
-  if (here.length < 2) return id;
+  if (phones(room, team).length < 2) return id;
   votes[dev] = { id, at: now };
-  return here.filter((x) => votes[x]?.id === id).length * 2 > here.length ? id : null;
+  return most(room, team, Object.keys(votes).filter((x) => votes[x].id === id)) ? id : null;
 }
 // Rösterna som laget får se dem: vad, vilka i sällskapet som sitter vid mobilen, och om det är den egna.
 export const ballots = (room, team, votes, own) => Object.entries(votes ?? {}).flatMap(([dev, v]) => {

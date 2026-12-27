@@ -8,13 +8,13 @@
 //   - Vinner det bästa laget oftare, men inte alltid, och är kvällen öppen när den sista resan börjar?
 //
 // Lagens kunnande och fart är antaganden, inte mätningar:
-//   - Vid varje station kommer ett lag på svaret med en viss sannolikhet (10, 20, 35, 75 och 95 % i allas resa, 15, 30,
-//     50, 70 och 95 % i barnens), gånger lagets nivå. Ett lag som tror att det vet har fel en gång av sju. De två sista
-//     talen i allas resa är med de sex biljetterna framme. Utan dem är de 55 och 85 %.
+//   - Vid varje station kommer ett lag på svaret med en viss sannolikhet (10, 20, 35, 55 och 85 % i allas resa, 15, 30,
+//     50, 70 och 95 % i barnens), gånger lagets nivå. Ett lag som tror att det vet har fel en gång av sju. Det är talen
+//     utan de sex biljetterna. Ligger de framme i allas resa är de tre sista 55, 75 och 95 %.
 //   - Ledtråden läses upp (1,5 s och 0,42 s per ord) och laget pratar ihop sig i 6 s i snitt. Att välja på mobilen tar
 //     4 till 10 s, att stämpla 3 till 9 s, att gömma 4 till 14 s och att välja väska 10 till 22 s.
 //   - En chansning är rätt i ett fall av sex vid första saken i barnens resa och i hälften av fallen vid den sista. I
-//     allas resa är den rätt i 5, 10 och 20 % av fallen, och bland de sex biljetterna i 45 och 60 %.
+//     allas resa är den rätt i 5, 10, 20, 30 och 40 % av fallen, och bland de sex biljetterna i 30, 45 och 60 %.
 //   - Ett lag som har biljett tutar sju gånger av tio, 1 till 8 s efter att tåget har börjat rulla. Ett lag vars ort
 //     inte finns bland de sex biljetterna bokar om om det får.
 //   - Kontrollanternas känsla för en biljett stämmer 65 gånger av 100. De räknar med att sju biljetter av tio är giltiga
@@ -27,14 +27,15 @@
 import { newRoom, apply, tick } from '../../server/room.js';
 import { rng32 } from './scenarios.js';
 import { POINTS, STATIONS, TRICK_POINTS, VALID_POINTS, lokAt } from '../../games/slutstation/game.js';
-import { crossedAt, sixAt } from '../../games/slutstation/ledtradar.js';
+import { SIX_STATION, crossedAt, sixAt } from '../../games/slutstation/ledtradar.js';
 import { readMs } from '../../public/slutstation-repliker.js';
 
 const N = Number(process.argv[2]) || 300;
 const SIX = process.env.SEX !== '0';
 const TOOT = process.env.TUTA === '0' ? 0 : 0.7;
-const KNOW = { vuxen: [0.10, 0.20, 0.35, ...(SIX ? [0.75, 0.95] : [0.55, 0.85])], barn: [0.15, 0.30, 0.50, 0.70, 0.95] };
-const HUNCH = { vuxen: [0.05, 0.10, 0.20, ...(SIX ? [0.45, 0.6] : [0.30, 0.40])], barn: [1 / 6, 1 / 5, 1 / 4, 1 / 3, 1 / 2] };
+const six = (without, along) => without.map((p, k) => (SIX && k >= SIX_STATION ? along[k] : p));
+const KNOW = { vuxen: six([0.10, 0.20, 0.35, 0.55, 0.85], [0.10, 0.20, 0.55, 0.75, 0.95]), barn: [0.15, 0.30, 0.50, 0.70, 0.95] };
+const HUNCH = { vuxen: six([0.05, 0.10, 0.20, 0.30, 0.40], [0.05, 0.10, 0.30, 0.45, 0.6]), barn: [1 / 6, 1 / 5, 1 / 4, 1 / 3, 1 / 2] };
 const WRONG = 1 / 7;
 const CHECK = 0.65;
 const VALID = 0.7;

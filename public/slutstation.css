@@ -1047,7 +1047,10 @@ body[data-spel=slutstation]{--natt:#0E1B2E;--vin:#6B1D2A;--massing:#E0B25A;--lju
 .tm-nasta{flex:none;display:grid;place-items:center;align-content:center;gap:calc(.6*var(--u));width:calc(19*var(--u));height:calc(21*var(--u));padding:0;border:calc(.8*var(--u)) solid var(--massing);border-radius:calc(3*var(--u));background:linear-gradient(180deg,#24508A,#12294A);color:#fff}
 .tm-nasta b{font-size:calc(7*var(--u));line-height:1}
 .tm-nasta small{padding:0 calc(2*var(--u));font-size:calc(3.6*var(--u));font-weight:800;line-height:1.05}
-.tm-nasta.vald{opacity:.6}
+.tm-nasta small i{display:block;color:#FFE9AE;font-style:normal;white-space:nowrap}
+.tm-nasta.fler b{font-size:calc(5*var(--u))}
+.tm-nasta.vald{border-color:#7F8FA8;background:#1A2A44}
+.tm-nasta.vald b{opacity:.5}
 .tm-foto .tg-foto,.tm-foto{border-radius:calc(1.2*var(--u))}
 .tm-foto{overflow:hidden;border:calc(1.2*var(--u)) solid #fff;background:#0E1B2E;box-shadow:0 calc(1*var(--u)) calc(2.6*var(--u)) rgba(0,0,0,.5)}
 .tm-foto:empty{display:none} /* bilden gick inte att hämta */

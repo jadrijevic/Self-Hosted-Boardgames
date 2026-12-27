@@ -13,8 +13,9 @@ Syna är en auktion på vad lagen klarar. Ett nummer ropas ut, lagen höjer vara
 ## Ett nummer
 
 1. **Välja.** Tre kort ligger på scenen: ett med kroppen, ett med rösten och ett med huvudet. Lagen turas om att välja, och det sista numret väljer laget som ligger under.
-   - Har laget flera mobiler röstar det. Rösterna syns på korten med ansikten, på alla skärmar. När mer än hälften av mobilerna vill samma sak är kortet valt.
-   - Ett tryck på kortet på surfplattan gäller direkt.
+   - På kortet står numrets namn och vad man gör, med några få ord. Ingen behöver känna till numren för att välja.
+   - Har laget flera mobiler röstar det. Rösterna syns på korten med ansikten, på alla skärmar. När mer än hälften av laget vill samma sak är kortet valt. En person är en röst: delar flera på en mobil räknas den som så många.
+   - Har laget en ansluten mobil väljer det bara i den. Då kan ingen annan runt bordet välja åt laget. Har det ingen väljer det med ett tryck på kortet på surfplattan.
    - Tiden är 15 sekunder. Sedan gäller det kort som har flest röster, vid lika den senaste rösten. Har ingen röstat väljer slumpen.
 2. **Ropa ut.** Ridån går upp och numret läses.
 3. **Auktionen.** Alla lag bjuder öppet, när de vill, på hur mycket de klarar. Mobilen har två knappar: ett steg upp, eller ett hopp förbi. Efter varje bud räknar klubban första, andra, tredje på 8 sekunder.
@@ -24,7 +25,7 @@ Syna är en auktion på vad lagen klarar. Ett nummer ropas ut, lagen höjer vara
 5. **Rösta.** Med tre lag eller fler säger de som varken bjöd eller synade om det går vägen, ja eller nej, på 9 sekunder. Svaren är hemliga till domen.
 6. **Visa.** Laget väljer själv vem eller vilka som går upp på scenen, och startar i sin mobil eller på surfplattan. Laget som synade räknar: en av mobilerna i laget tar jobbet, och en annan kan ta över. Synade ingen räknar nästa lag i ordningen. Har ingen gått upp på 35 sekunder börjar publiken klappa i takt. Det kostar ingenting.
 7. **Dom.** Klarade de det eller inte. Det syns och hörs direkt. Är rummet oense med mobilen ändras domen med ett tryck på surfplattan, tills nästa nummer börjar.
-8. **Kasta.** Medan domen står kvar kastar alla rosor och tomater på scenen från sina mobiler, publiken också. Var och en har sex saker. Den som inte har någon mobil trycker på surfplattan i stället. Det ger inga poäng. Nästa nummer börjar efter 12 sekunder, men ridån väntar i högst 8 sekunder till på den som fortfarande kastar.
+8. **Kasta.** Medan domen står kvar kastar alla rosor och tomater på scenen från sina mobiler, publiken också. Var och en har sex saker. Den som inte har någon mobil trycker på surfplattan i stället. Några rosor kommer av sig själva när det gick vägen. Tomater kommer bara från någon i rummet, aldrig från spelet. Det ger inga poäng. Nästa nummer börjar efter 12 sekunder, men ridån väntar i högst 8 sekunder till på den som fortfarande kastar.
 
 En kväll är fem nummer med två lag, sex med tre eller fyra, sju med fem och åtta med sex.
 
@@ -82,7 +83,8 @@ Principerna (P1–P17) står i `FORSKNING-sallskapsspel.md` i drift-repot.
 - **Fungerar med två lag (P8).** I den gamla versionen fanns ingen som kunde syna när bara två lag spelade, och det var så familjen spelade.
 - **Lagen turas om att välja kort (P8), och laget som ligger under väljer det sista (P5).** Förut valde alltid laget med minst poäng. Då fick ett lag som ledde från början kanske aldrig välja.
 - **Laget röstar med ansikten (P13).** Då syns det vem som vill vad, och ingen behöver vara den som håller i mobilen.
-- **Alla kastar efter numret (P1, P8).** Den som inte stod på scenen har något att göra när det roligaste har hänt, och den som gapade får veta vad salongen tyckte. Det är en gliring utan poäng (P15).
+- **Alla kastar efter numret (P1, P8).** Den som inte stod på scenen har något att göra när det roligaste har hänt, och den som gapade får veta vad salongen tyckte. Det är en gliring utan poäng (P15), och den är rolig för att den kommer från någon man känner. Därför kastar spelet självt bara rosor.
+- **Korten säger vad man gör (P11).** Namn som Kronan och Kims lek säger inget till den som inte har spelat förut, och då är valet en gissning.
 - **Tre poäng står på spel i varje nummer (P1).** De går till laget på scenen eller till laget som synade. Det är den enda siffran att komma ihåg.
 - **Sista numret ger mer (P4).** Det går att vinna från sista plats, men inte utan att våga. Med två lag blir det fem nummer och nio poäng i det sista: då är det nästan alltid öppet inför sista numret, och kvällen slutar aldrig lika när alla bud synas.
 - **Inga avdrag (P7).** En miss kostar bara möjligheten.

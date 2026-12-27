@@ -17,7 +17,7 @@ export function action(d) {
     case 'artist': return { t: 'artist', name: d.name, team: d.team };
     case 'buy': return { t: 'buy', on: d.on === '1', team: d.team };
     case 'steal': return { t: 'steal', ...(d.slot === undefined ? {} : { slot: Number(d.slot) }), team: d.team };
-    case 'lock': case 'hold': case 'pass': case 'more': case 'bank': case 'rush': return { t: d.do, team: d.team };
+    case 'lock': case 'hold': case 'pass': case 'more': case 'bank': case 'rush': case 'ready': return { t: d.do, team: d.team };
     case 'setSteal': return { t: 'setSteal', on: d.on === '1' };
     case 'setTempo': return { t: 'setTempo', tempo: d.tempo };
     case 'next': case 'replay': case 'skip': case 'endGame': return { t: d.do };
@@ -607,9 +607,17 @@ function preveal(s, g, now, mine) {
     <div class="lm-sen" data-k="sen:${g.round}"><section class="lm-ruta lm-dom${good ? ' ratt' : ''}"><h2>${head}</h2>${text ? `<p>${text}</p>` : ''}${ear}${crowd}${art}${over}</section>
     ${mine ? `<section class="lm-ruta" data-k="linje"><h3>Er linje</h3>${shelfRow(line.filter((c) => !lost.includes(c.i)), { lost: isSpot ? g.loose : [], extra: r.right ? { at: r.at, c: g.song } : null })}</section>` : boards(s, g)}</div>${pchoice(s, g, now, mine, isSpot)}`;
 }
+// Vem som spelar nästa låt. Det laget startar den i sin mobil. Raden kommer efter domen, så att den inte avslöjar den.
+function upnext(s, g, now, mine) {
+  if (!g.nextSpot) return '';
+  const soon = `style="--in:${Math.max(0, NEXT_AFTER_MS + 200 - (now - g.revealAt))}ms"`;
+  return mine === g.nextSpot
+    ? `<div class="lm-fot lm-redo" data-fix="redo:${g.round}" ${soon}><button class="lm-stor" data-do="ready"><b>Vi är redo!</b><small>${g.final?.chans === mine ? 'Er sista chans' : `Nästa ${o(g).en} är er`}</small></button></div>`
+    : `<div class="lm-fot lm-redo tunn" data-fix="redo:${g.round}" ${soon}><p>${lag(s, g.nextSpot)} spelar nästa ${o(g).en}.</p></div>`;
+}
 // Valet efter ett rätt svar. Det ligger längst ner, så att knapparna syns utan att bläddra.
 function pchoice(s, g, now, mine, isSpot) {
-  if (g.choice !== 'pick') return '';
+  if (g.choice !== 'pick') return upnext(s, g, now, mine);
   const n = loose(g);
   const tick = g.endsAt ? ring(g.endsAt, g.total ?? 10_000, now, 'll-liten') : '';
   if (!isSpot) return `<section class="lm-ruta lm-vantar lm-val" data-k="vantar">${tick}<p>${lag(s, g.spot)} väljer: ta en till, eller låsa ${many(g, n)}?</p></section>${rushBar(g, now, mine)}`;

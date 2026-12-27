@@ -6,7 +6,7 @@
 // och efter sista numret kommer end. vote finns bara med tre lag eller fler, och look bara i Kims lek.
 
 import { TASKS, KIMS, taskById, phrase } from './tasks.js';
-import { ballots, draw, elected, holder, phones, pick, ranking, remember, seatedIn, shuffle, vote } from '../kit.js';
+import { ballots, draw, elected, holder, phones, pick, ranking, remember, seatedIn, shuffle, voices, vote } from '../kit.js';
 import { ljus } from '../ljus.js';
 import { line } from '../../public/syna-repliker.js';
 
@@ -201,7 +201,7 @@ function advance(room, now, rng) {
   const s = room.syna;
   switch (s.step) {
     case 'intro': deal(room, now, rng); return null;
-    case 'choose': choose(room, elected(picks(room)) ?? pick(s.cards, rng), now, rng); return null;
+    case 'choose': choose(room, elected(picks(room), voices(room)) ?? pick(s.cards, rng), now, rng); return null;
     case 'lot': enter(s, 'auction', now, FIRST_MS); return null;
     case 'auction':
       if (s.bid) sell(room, now);
@@ -239,7 +239,8 @@ export function apply(room, ctx, msg, now = Date.now(), rng = Math.random) {
     // Ett tryck på surfplattan. Det får bara det som vem som helst i rummet får göra.
     case 'lok':
       if (!ctx.isAdmin) return 'bara storbilden har den knappen';
-      if (s.step === 'choose' && s.cards.includes(msg.id)) { choose(room, msg.id, now, rng); return null; }
+      // Har laget en mobil väljer det där. Annars kan vem som helst runt bordet välja åt det.
+      if (s.step === 'choose' && s.cards.includes(msg.id)) { if (phones(room, s.chooser).length) return 'laget väljer i sin mobil'; choose(room, msg.id, now, rng); return null; }
       if (s.step === 'verdict' && msg.id === 'flip') { decide(room, now, !s.made); return null; }
       if (msg.id != null) return 'det går inte nu';
       if (s.step === 'ready' && task.mode === 'words' && seated(room, s.bid.team)) return 'den som ska upp på scenen startar i sin mobil';
@@ -389,7 +390,7 @@ export function view(room, ctx) {
     chooser: s.chooser, bid: s.bid, bids: s.bids, caller: s.caller, judge: s.judge, count: s.count, made: s.made, points: s.points, record: s.record, stars: s.stars,
   });
   if (s.step === 'choose') {
-    out.cards = s.cards.map((id) => { const t = taskById(id); return { id, icon: t.icon, name: t.name, kind: t.kind }; });
+    out.cards = s.cards.map((id) => { const t = taskById(id); return { id, icon: t.icon, name: t.name, short: t.short }; });
     out.picks = ballots(room, s.chooser, s.picks, ctx.device?.id);
     if (own === s.chooser) out.many = phones(room, own).length > 1; // laget har flera mobiler och röstar
     return out;

@@ -17,7 +17,7 @@ Frågor om dem som är i rummet. Alla svarar med kroppen på samma gång, och la
 - Laget gissar **talet i mitten**. Gissar de 4, 7 och 12 blir det 7. Är de jämnt antal och de två i mitten olika blir det mitt emellan, avrundat uppåt.
 - I Peka gäller det lag som flest i laget har tryckt på. Är det lika gäller det som valdes senast.
 - Den som har låst kan ändra sig så länge någon i laget inte är klar.
-- När ett lag är kvar, eller bara enstaka mobiler, står det på surfplattan vem det är ("Bara Tyra kvar!" eller "Bara Lag Blå kvar!"), och klockan kortas till femton sekunder. Alla får ändå minst tjugo sekunder på sig.
+- När ett lag är kvar, eller en eller två mobiler och minst hälften har låst, står det på surfplattan vem det är ("Bara Tyra kvar!" eller "Bara Lag Blå kvar!"). Samtidigt kortas klockan till femton sekunder, och den kortas aldrig utan att det står varför. Alla får ändå minst tjugo sekunder på sig.
 - Den som gissade närmast av alla i rummet visas med sitt ansikte efter svaret. Det ger inga poäng. Den som har gjort det flest gånger får kvällens medalj: Känner rummet bäst.
 
 ## Fyra sätt att svara
@@ -91,9 +91,9 @@ Principerna (P1–P17) står i `FORSKNING-sallskapsspel.md` i drift-repot.
 | Uppställning | Egen gissning räknas | Gissningen tar | Öppet inför sista frågan | Hela kvällen |
 |---|---|---|---|---|
 | 2 lag, en mobil i laget, 14 i rummet | 91 → 90 % | 20,8 → 19,6 s | 84 → 84 % | 9,2 → 9,1 min |
-| 2 lag, tre mobiler i laget, 14 i rummet | 33 → 90 % | 13,6 → 24,2 s | 83 → 82 % | 8,4 → 9,6 min |
-| 2 lag, sex mobiler i laget, 14 i rummet | 17 → 90 % | 11,8 → 27,2 s | 85 → 81 % | 8,2 → 10,0 min |
-| 4 lag, två mobiler i laget, 16 i rummet | 50 → 91 % | 17,3 → 28,6 s | 96 → 95 % | 8,8 → 10,2 min |
-| 6 lag, två mobiler i laget, 24 i rummet | 50 → 91 % | 18,5 → 31,1 s | 98 → 98 % | 9,0 → 10,4 min |
+| 2 lag, tre mobiler i laget, 14 i rummet | 33 → 91 % | 13,6 → 25,5 s | 83 → 82 % | 8,4 → 9,8 min |
+| 2 lag, sex mobiler i laget, 14 i rummet | 17 → 91 % | 11,8 → 30,3 s | 85 → 80 % | 8,2 → 10,3 min |
+| 4 lag, två mobiler i laget, 16 i rummet | 50 → 91 % | 17,3 → 27,7 s | 96 → 95 % | 8,8 → 10,0 min |
+| 6 lag, två mobiler i laget, 24 i rummet | 50 → 91 % | 18,5 → 30,5 s | 98 → 98 % | 9,0 → 10,4 min |
 
-Priset är att en fråga tar tio till femton sekunder längre när många gissar. Det som återstår upp till hundra procent är mobiler som har blivit liggande.
+Priset är att en fråga tar tio till tjugo sekunder längre när många gissar. Det som återstår upp till hundra procent är mobiler som har blivit liggande.

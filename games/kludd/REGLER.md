@@ -6,7 +6,7 @@ Viskleken, fast med bilder. En tokig bild går genom laget, ritad ur minnet av e
 
 1. **Bilden.** Varje lag får en egen bild: någon som åker på något, med något på huvudet. I andra rundan håller figuren något i handen, och i tredje är den på en plats. Tre, fyra och fem saker att minnas.
 2. **Första tecknaren** bestämmer laget själv. Den tar lagets mobil och tittar på bilden i fem sekunder. Sedan är den borta, och tecknaren har 35 sekunder på sig att rita av den ur minnet.
-3. **Plumpen.** Varje lag ger motståndarna en plump, en av tre på mobilen. Den gäller deras nästa tecknare. Har laget flera mobiler röstar de, och ansiktena visar vem som vill ha vad. Tycker mer än hälften lika är det klart. Annars har laget 15 sekunder på sig att enas, och står det lika när tiden är ute gäller det som någon valde sist.
+3. **Plumpen.** Varje lag ger motståndarna en plump, en av tre på mobilen. Den gäller deras nästa tecknare. Har laget flera mobiler röstar de, och ansiktena visar vem som vill ha vad. En person är en röst, också när flera delar på en mobil. Tycker mer än hälften av laget lika är det klart. Annars har laget 15 sekunder på sig att enas, och står det lika när tiden är ute gäller det som någon valde sist.
 4. **Nästa tecknare** får mobilen, tittar på teckningen i fem sekunder och ritar av den. Mobilen visar vilka som redan har sett bilden, och är det bara en kvar säger den vems tur det är. Så fortsätter det tills alla i kedjan har ritat. Två, tre eller fyra ritar varje bild. Det ställs in på surfplattan.
 5. **Vad är det här?** Den sista teckningen visas för alla, och var och en får en egen fråga: vem är det, vad åker den på, vad har den på huvudet? Man svarar i mobilen, bland sex bilder för varje fråga. Laget får prata högt, men den som såg den riktiga bilden håller tyst. Tiden är 54 sekunder i första rundan, 66 i andra och 78 i tredje.
 6. **Kedjan visas** på surfplattan: bilden, varje teckning som ritas upp på nytt, konstkritikerns utlåtande och till sist vad laget såg. Den som svarade rätt får sitt ansikte vid svaret. Rummet får leta efter var i kedjan en sak försvann, inte efter vem som ritade fel.
@@ -17,13 +17,22 @@ Med två lag är två bilder i gång samtidigt i varje lag, om båda lagen har m
 
 Den som inte ritar ser motståndarnas teckningar växa fram i sin mobil, streck för streck. Publiken ser alla lags. Det egna lagets bilder syns aldrig, för dem ska laget gissa på sedan, och den riktiga bilden syns inte för någon annan än den som håller i den. Regeln är enkel: skratta gärna, men visa inte det andra laget.
 
+### Medan de andra ritar
+
+Har ett lag bara en mobil, eller delar flera på en, finns det folk som inte har något att smygtitta i. Då ger konstkritikern på surfplattan dem ett uppdrag för varje tecknare: kommentera motståndarens tecknare som en fotbollsmatch, gör vågen, sjung Blinka lilla stjärna.
+
+- Man får störa med rösten och kroppen, men inte röra den som ritar eller mobilen.
+- Uppdragen säger aldrig något om hur bra någon ritar.
+- De ger inga poäng. Samma uppdrag kommer inte två gånger på en kväll.
+
 ### Vem som svarar på vad
 
 - Frågorna delas ut så att alla får svara. Den som har fått minst frågor under kvällen står på tur, och före den som ritade i rundan kommer den som inte gjorde det.
 - Den som såg den riktiga bilden får ingen fråga, och dess mobil säger åt den att hålla tyst.
 - Sitter alla i laget vid en mobil går den runt. Ovanför varje fråga står det vem som svarar.
 - En mobil där ingen har skrivit sitt namn får frågor som en person.
-- När 15 sekunder är kvar får alla i laget hjälpa till med det som ingen har svarat på.
+- När 15 sekunder är kvar får alla i laget hjälpa till med det som ingen har svarat på. Det går inte att ändra någon annans svar.
+- Medan bilderna är hemliga går det inte att byta lag, inte heller för publiken, som har sett allas teckningar växa fram.
 - Är bara ett lag kvar har det högst 15 sekunder till, men alltid minst 25 från början. På surfplattan står det vem det väntas på.
 
 ## Plumparna
@@ -43,7 +52,7 @@ Laget gör själv de fyra första, och motståndarna vaktar. Mobilen sköter res
 | Ett enda streck | När fingret lyfts är teckningen klar. |
 | Frimärke | Allt ska få plats på ett frimärke. |
 
-Minst en av de tre att välja bland görs med kroppen och minst en sköts av mobilen. Samma lag får inte samma plump två gånger på en kväll. Med fler än två lag byts det för varje runda vem som ger till vem. Den som inte hinner välja får en lottad.
+Minst en av de tre att välja bland görs med kroppen och minst en sköts av mobilen. Samma lag får inte samma plump två gånger på en kväll. *Bara prata* kräver två för varje bild som är i gång, en som berättar och en som ritar, och kan därför bara ges till ett lag som är tillräckligt många. Med fler än två lag byts det för varje runda vem som ger till vem. Den som inte hinner välja får en lottad.
 
 ## Poäng
 
@@ -94,6 +103,7 @@ Principerna (P1–P17) står i `FORSKNING-sallskapsspel.md` i drift-repot. Kludd
 - **Ett elakt val i varje runda (P15).** Plumpen är ett litet rygghugg. Alla lag får en, och vem som ger till vem byts, så att ingen kan pekas ut. Laget röstar om den och måste komma överens (P2).
 - **Plumpen är också ett alibi (P10).** Den som har ritat med näsan behöver inte skämmas för hur det blev.
 - **Alla har något att göra (P8).** Alla lag ritar samtidigt, den som väntar smygtittar på motståndarna, och publiken delar ut hjärtan. Rummet väntar aldrig länge på det sista laget.
+- **Den som inte har någon mobil stör i stället (P8, P9, P15).** Med en mobil per lag håller tecknaren i den, och förut satt resten av laget och väntade i 40 sekunder i taget. Uppdraget händer i rummet, det är tillåtet bus, och ingen behöver komma på det själv (P10).
 - **Mobilen går mellan händer (P12).** Den är ett papper som skickas runt. När det roliga visas tittar alla på samma skärm.
 - **Ett lag som ligger under kan ha rundans tavla (P4).**
 - **Inga avdrag (P7).**

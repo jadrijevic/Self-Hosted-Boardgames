@@ -95,9 +95,9 @@ function onMap(place, km, rng) {
   };
 }
 
-// Från den fjärde stationen ligger det sex biljetter framme också i allas resa, så att den som inte kan stava är med:
+// Från den tredje stationen ligger det sex biljetter framme också i allas resa, så att den som inte kan stava är med:
 // resmålet, de två orterna som ligger närmast det, och tre andra. Det som redan har besökts i kväll är inte med.
-export const SIX_STATION = 3;
+export const SIX_STATION = 2;
 export function sixTickets(id, visited, rng) {
   const pool = drawable(RESMAL).map((d) => d.id).filter((x) => x !== id && !visited.includes(x));
   const km = (x) => R.distanceKm(PLACE[x], PLACE[id]);

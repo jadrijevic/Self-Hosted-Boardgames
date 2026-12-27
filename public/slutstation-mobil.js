@@ -82,15 +82,16 @@ function steam(s, g) {
   return `<div class="tm-fot" data-k="fot"><button class="tm-tuta${tooted ? ' vald' : ''}" data-do="toot" data-k="tuta"${tooted ? ' disabled' : ''}><i data-bred>${saker('lok')}</i><span><b>${tooted ? 'Tuuut!' : 'Tuta!'}</b><small>${text}</small></span></button></div>`;
 }
 
-// Nödbromsen, och knappen för laget som hellre vill ha nästa sak. När alla lag vill det gasar tåget. På plattan står
-// det vem i laget som har uppdraget att bromsa. Det står på spaken också, men den går att dra i alla lagets mobiler:
-// någon kan ha somnat med uppdraget i knät.
+// Nödbromsen, och knappen för laget som hellre vill ha nästa sak. När mer än hälften i varje lag vill det gasar tåget.
+// På plattan står det vem i laget som har uppdraget att bromsa. Det står på spaken också, men den går att dra i alla
+// lagets mobiler: någon kan ha somnat med uppdraget i knät.
 function lever(s, g, mine) {
-  const asked = g.mine.hurry;
+  const { me: asked, n, of, all } = g.mine.hurry;
+  const want = all ? 'Ni vill vidare' : asked ? `${n} av ${of} vill` : `Nästa sak${n ? `<i>${n} av ${of}</i>` : ''}`;
   const p = person(s, g.crew?.brake?.[mine]);
   const alone = (s.people ?? []).filter((x) => x.mine).length === 1;
   const whose = p ? `<u class="${p.name.length > 8 ? 'lang' : ''}">${p.mine && alone ? 'Du' : esc(p.name)} bromsar</u>` : '';
-  return `<div class="tm-fot" data-k="fot">${g.stop ? '' : `<button class="tm-nasta${asked ? ' vald' : ''}" data-do="hurry" data-k="nasta"${asked ? ' disabled' : ''}><b>⏩</b><small>${asked ? 'Ni vill vidare' : 'Nästa sak'}</small></button>`}
+  return `<div class="tm-fot" data-k="fot">${g.stop ? '' : `<button class="tm-nasta${asked || all ? ' vald' : n ? ' fler' : ''}" data-do="hurry" data-k="nasta"${asked || all ? ' disabled' : ''}><b>⏩</b><small>${want}</small></button>`}
     <button class="tm-broms${p ? ' vems' : ''}" data-hold="brake" data-k="broms"><i></i><span><b>${g.stop ? 'Vi också!' : 'Nödbroms'}</b><small>${whose}håll in, ${g.points[g.station]} poäng</small><em>Håll kvar längre!</em></span></button></div>`;
 }
 

@@ -35,6 +35,17 @@ body[data-spel=kludd]{--hand:"Kludd Hand","Comic Sans MS",cursive;--black:#221E2
 .kl-tips.stor{font-size:calc(6.6*var(--u))}
 /* Texten byts medan lagen svarar. Rutan är lika hög hela tiden, så att teckningarna ligger stilla. */
 .s-guess .kl-tips.fot{display:grid;place-items:center;min-height:calc(14*var(--u))}
+/* Konstkritikern ger dem som väntar något att göra. */
+.kl-bus{justify-self:center;align-self:center;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:end;gap:calc(1.6*var(--u))}
+.kl-bus .kb{width:calc(18*var(--u))}
+.kl-bus>div{padding:calc(1.4*var(--u)) calc(3*var(--u)) calc(1.8*var(--u));border:var(--kant);border-radius:calc(4*var(--u)) calc(5*var(--u)) calc(4.4*var(--u)) calc(1*var(--u));background:#fff;text-align:left;text-wrap:balance;transform-origin:0 100%;animation:kl-poff .35s .3s ease-out both}
+.kl-bus small{display:block;font-size:calc(4.6*var(--u));line-height:1.15}
+.kl-bus p{font-size:calc(6.6*var(--u));line-height:1.1}
+.n5 .kl-bus,.n6 .kl-bus{align-items:center}
+.n5 .kl-bus .kb,.n6 .kl-bus .kb{width:calc(12*var(--u))}
+.n5 .kl-bus>div,.n6 .kl-bus>div{padding:calc(.8*var(--u)) calc(2.4*var(--u)) calc(1*var(--u))}
+.n5 .kl-bus small,.n6 .kl-bus small{font-size:calc(4*var(--u))}
+.n5 .kl-bus p,.n6 .kl-bus p{font-size:calc(5*var(--u))}
 .kl-tips.fot{justify-self:center;align-self:center;padding:calc(1*var(--u)) calc(3*var(--u));border-radius:var(--sned);background:#fff;box-shadow:0 0 0 calc(.4*var(--u)) rgba(34,30,43,.16)}
 .kl-knapp,.kl-val button,.kl-lank{flex:none;border:calc(.8*var(--u)) solid var(--black);border-radius:var(--sned);background:#fff;color:var(--black);font-family:var(--hand);line-height:1.05;white-space:nowrap}
 .kl-knapp{padding:calc(1.5*var(--u)) calc(4.6*var(--u)) calc(1.7*var(--u));background:var(--rosa);color:#fff;font-size:calc(7.4*var(--u))}
@@ -306,6 +317,9 @@ body[data-spel=kludd]{--hand:"Kludd Hand","Comic Sans MS",cursive;--black:#221E2
   .kl-topp h2.lang{font-size:calc(5*var(--u))}
   .kl-rop{font-size:calc(12*var(--u))}
   .kl-tips{font-size:calc(4.6*var(--u))}
+  .kl-bus .kb{width:calc(15*var(--u))}
+  .kl-bus p{font-size:calc(5.6*var(--u))}
+  .n5 .kl-bus p,.n6 .kl-bus p{font-size:calc(4.8*var(--u))}
   .kl-tips.stor{font-size:calc(5.8*var(--u))}
   .kl-steg{flex-wrap:wrap;gap:calc(2*var(--u)) calc(1*var(--u))}
   .kl-steg li{width:calc(35*var(--u));gap:calc(1*var(--u))}
@@ -318,6 +332,7 @@ body[data-spel=kludd]{--hand:"Kludd Hand","Comic Sans MS",cursive;--black:#221E2
   .kl-lappar.n5 b{width:calc(24.6*var(--u));height:calc(23*var(--u));font-size:calc(5.6*var(--u))}
   .kl-atelje,.kl-atelje.n3,.kl-atelje.n4{--p:.72;--w:37.4;gap:calc(3*var(--u)) calc(3*var(--u))}
   .kl-atelje.n5,.kl-atelje.n6{--p:.45;--w:37.4;gap:calc(1*var(--u)) calc(3*var(--u))}
+  .kl-atelje.liten.n3,.kl-atelje.liten.n4{--p:.56}
   .kl-plumpar.n2>div,.kl-plumpar.n3>div,.kl-plumpar.n4>div,.kl-plumpar.n5>div,.kl-plumpar.n6>div{width:calc(78*var(--u))}
   .kl-plumpar.n2>div{min-height:calc(54*var(--u))}
   .kl-plumpar.n3>div{min-height:calc(36*var(--u))}

@@ -7,7 +7,7 @@
 // händer räknas, och who för Peka, där rummet pekar ut någon.
 
 import { LAST, QUESTIONS, questionById } from './questions.js';
-import { LAST_MS, draw, elected, holder, phones, ranking, remember, skipGone } from '../kit.js';
+import { LAST_MS, draw, elected, holder, phones, ranking, remember, skipGone, voices } from '../kit.js';
 import { ljus } from '../ljus.js';
 import { line } from '../../public/rummet-repliker.js';
 
@@ -40,8 +40,17 @@ const hostOf = (team) => `host:${team}`;
 const marksOf = (room, team) => Object.entries(room.rummet.marks).filter(([dev, m]) => m.team === team && (dev === hostOf(team) || Object.values(room.devices).some((d) => d.id === dev && d.role === 'team' && d.team === team)));
 // Talet i mitten. Är de två i mitten olika blir det mitt emellan dem, avrundat uppåt.
 export const middle = (list) => { const v = [...list].sort((a, b) => a - b); const k = v.length >> 1; return v.length % 2 ? v[k] : Math.round((v[k - 1] + v[k]) / 2); };
-// Mer än hälften av lagets mobiler har låst. Då är det bara enstaka som de andra väntar på.
-const most = (room, team) => { const all = phones(room, team); return all.filter((d) => room.rummet.marks[d.id]?.locked).length * 2 > all.length; };
+// De som resten av rummet väntar på: ett helt lag när det är det enda som är kvar, eller en eller två mobiler när minst
+// hälften har låst. Det är då de nämns vid namn, och det är då klockan kortas. Ett lag utan mobil som värden gissar åt
+// räknas som en mobil.
+function waiting(room) {
+  const { guesses, marks, proxied } = room.rummet;
+  const seats = teamIds(room).flatMap((team) => { const devs = phones(room, team); return devs.length ? devs.map((dev) => ({ team, dev })) : proxied.includes(team) ? [{ team, dev: null }] : []; });
+  const left = seats.filter(({ team, dev }) => !guesses[team]?.locked && !marks[dev?.id]?.locked);
+  const few = left.length < 3 && left.length * 2 <= seats.length;
+  const alone = new Set(left.map((x) => x.team)).size === 1 && seats.some((x) => x.team !== left[0].team);
+  return few || alone ? left : [];
+}
 const isLast = (s) => s.round === s.questions.length - 1;
 const weight = (s) => (isLast(s) ? 2 : 1);
 
@@ -105,7 +114,7 @@ function settle(room, team) {
   if (!list.length) { delete s.guesses[team]; return; }
   const all = phones(room, team);
   s.guesses[team] = {
-    value: question(s).kind === 'point' ? elected(Object.fromEntries(list.map(([dev, m]) => [dev, { id: m.value, at: m.at }]))) : middle(list.map(([, m]) => m.value)),
+    value: question(s).kind === 'point' ? elected(Object.fromEntries(list.map(([dev, m]) => [dev, { id: m.value, at: m.at }])), voices(room)) : middle(list.map(([, m]) => m.value)),
     locked: all.length ? all.every((d) => s.marks[d.id]?.locked) || Boolean(s.marks[hostOf(team)]?.locked) : list.every(([, m]) => m.locked),
   };
 }
@@ -118,10 +127,8 @@ function allIn(room, now) {
 // När det bara är ett lag kvar, eller bara enstaka mobiler, ska inte hela rummet vänta ut klockan.
 function hurry(room, now) {
   const s = room.rummet;
-  const late = missing(room);
-  const ready = (id) => s.guesses[id]?.locked || most(room, id);
   const ends = Math.max(now + LAST_MS, s.at + LEAST_MS);
-  if (!late.length || late.filter((id) => !ready(id)).length > 1 || !teamIds(room).some(ready) || s.endsAt <= ends) return false;
+  if (!waiting(room).length || s.endsAt <= ends) return false;
   s.endsAt = ends;
   return true;
 }
@@ -355,12 +362,10 @@ export function view(room, ctx) {
   // Vad var och en i det egna laget har gissat.
   if (own && ['guess', 'result'].includes(s.step)) out.marks = marksOf(room, own).map(([dev, m]) => ({ value: m.value, locked: m.locked, by: holder(room, { id: dev, team: own }).ids, mine: dev === ctx.device.id }));
   if (s.step === 'guess') {
-    // Hur många av lagets mobiler som har låst, och vilka alla väntar på när det bara är en eller två kvar, eller ett helt lag.
+    // Hur många av lagets mobiler som har låst, och vilka alla väntar på när klockan är kort.
     for (const id of teamIds(room)) { const all = phones(room, id); if (all.length > 1) (out.phones ??= {})[id] = [all.filter((d) => s.marks[d.id]?.locked).length, all.length]; }
-    const left = missing(room).flatMap((id) => phones(room, id)).filter((d) => !s.marks[d.id]?.locked);
-    const slow = new Set(left.map((d) => d.team));
-    const others = Object.values(s.marks).some((m) => m.locked && (left.length < 3 || !slow.has(m.team)));
-    if (left.length && others && (left.length < 3 || slow.size === 1)) out.waits = left.map((d) => ({ team: d.team, by: holder(room, d).ids, mine: d.id === ctx.device?.id }));
+    const waits = waiting(room);
+    if (waits.length) out.waits = waits.map(({ team, dev }) => ({ team, by: dev ? holder(room, dev).ids : [], mine: Boolean(dev) && dev.id === ctx.device?.id }));
   }
   if (s.step === 'count') out.count = q.kind === 'secret' && !(ctx.isAdmin || ctx.stage) ? null : s.count;
   if (s.step === 'result') Object.assign(out, COUNTED.includes(q.kind) ? { count: s.count } : { who: s.who }, { points: s.points, tell: q.tell, near: s.near && { off: s.near.off, value: s.near.value, by: s.near.by, mine: s.near.devs.includes(ctx.device?.id) } });
