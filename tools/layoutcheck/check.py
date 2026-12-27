@@ -481,6 +481,14 @@ def part(kind, w, h, statefile):
     print(json.dumps({"failures": failures, "lobby": [lobby.get(True), lobby.get(False)], "codes": codes, "tightest": tightest, "tall": [[size, label, name, height] for label, (name, height) in tall.items()]}))
 
 
+def swipe(page, points):
+    """Ett riktigt finger som dras genom punkterna och lyfts i farten."""
+    finger = page.context.new_cdp_session(page)
+    for k, (x, y) in enumerate(points):
+        finger.send("Input.dispatchTouchEvent", {"type": "touchMove" if k else "touchStart", "touchPoints": [{"x": x, "y": y}]})
+    finger.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+
+
 def fingers(browser, open_page, errors, tmp, data):
     """Sidorna som de är, med riktiga tryck: foajén, startsidan, värdens knappar och spelen med fingret. Ger felen."""
     failures = []
@@ -804,17 +812,16 @@ def fingers(browser, open_page, errors, tmp, data):
     for stroke in range(2):
         y = box["y"] + box["height"] * (0.3 + 0.3 * stroke)
         phone.tap(f"[data-ink='{stroke + 1}']")
-        phone.mouse.move(box["x"] + 20, y)
-        phone.mouse.down()
-        for k in range(1, 20):
-            phone.mouse.move(box["x"] + 20 + k * (box["width"] - 40) / 19, y + (k % 4) * 6)
-        phone.mouse.up()
+        swipe(phone, [(box["x"] + 20 + k * (box["width"] - 40) / 19, y + (k % 4) * 6) for k in range(20)])
         phone.wait_for_function(f"{drawn} === {stroke + 1}")
     inks = phone.evaluate("[...document.querySelectorAll('[data-pad] .ink path')].map((p) => p.getAttribute('stroke'))")
     if len(set(inks)) != 2:
-        failures.append(f"mobilen: de två strecken i Kludd har färgerna {inks}")
+        failures.append(f"mobilen: trycket på en färg direkt efter ett streck i Kludd försvann, och strecken har färgerna {inks}")
+    # Ett tryck direkt efter ett streck som avslutas i farten får inte försvinna.
     phone.tap("[data-undo]")
-    phone.wait_for_function(f"{drawn} === 1")
+    phone.wait_for_timeout(400)
+    if phone.evaluate(drawn) != 1:
+        failures.append("mobilen: trycket på Ångra direkt efter ett streck i Kludd försvann")
     failures += [f"mobilen när Kludd ritas: {b}" for b in phone.evaluate(PAGE)["bad"]]
     if SHOTS:
         phone.screenshot(path=str(SHOTS / "mobil-kludd-ritar.png"), full_page=True)
@@ -841,6 +848,24 @@ def fingers(browser, open_page, errors, tmp, data):
         failures.append(f"mobilen: ett tryck i samma ögonblick som frågan i Kludd byttes blev ett svar på nästa fråga ({asked})")
     phone.touchscreen.tap(*spot)
     phone.wait_for_function(f"{question} !== {json.dumps(asked)}", timeout=3000)
+
+    # Rummet svarar: fingret dras över figurerna och lyfts i farten, och sedan trycker man på Lås med en gång.
+    host.click("button[data-do=endGame]")
+    host.click("button[data-do=endGame]")
+    host.click("button[data-do=setGame][data-game=rummet]")
+    host.wait_for_selector("button.game.on[data-game=rummet]")
+    host.click("button[data-do=start]")
+    for _ in range(2):  # början och kortet
+        host.wait_for_selector("button[data-do=next]")
+        host.click("button[data-do=next]")
+        host.wait_for_timeout(200)
+    phone.wait_for_selector("[data-dra] [data-i='4']")
+    people = [phone.locator(f"[data-dra] [data-i='{i}']").bounding_box() for i in range(1, 5)]
+    swipe(phone, [(p["x"] + p["width"] / 2, p["y"] + p["height"] / 2) for p in people])
+    phone.tap(".rp-las-fast")
+    phone.wait_for_timeout(400)
+    if phone.query_selector(".rp-las-fast"):
+        failures.append("mobilen: trycket på Lås direkt efter att fingret har dragits i Rummet svarar försvann")
     phone.context.close()
     host.context.close()
     return failures
