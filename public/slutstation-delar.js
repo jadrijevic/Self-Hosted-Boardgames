@@ -32,7 +32,9 @@ export function standing(key, cls, draw) {
 // ---- lagen ----
 
 export const teamName = (s, id) => esc(team(s, id)?.name ?? '');
-export const chip = (s, id, cls = '') => `<b class="tg-lag ${cls}" style="--c:${col(s, id)}">${teamName(s, id)}</b>`;
+// Ett lagnamn får vara 14 tecken. Med två lag är namnen stora, och då behöver ett långt namn egna mått och färre ansikten.
+export const longName = (s, id) => (team(s, id)?.name ?? '').length > 10;
+export const chip = (s, id, cls = '') => `<b class="tg-lag ${cls}${longName(s, id) ? ' lang' : ''}" style="--c:${col(s, id)}">${teamName(s, id)}</b>`;
 export const chips = (s, ids, cls = '') => ids.map((id) => chip(s, id, cls)).join(' ');
 export const saker = (id, cls = '') => `<img class="tg-sak ${cls}" src="/saker/${esc(id)}.webp" alt="" draggable="false">`;
 // Texten på flaggan när den bara rymmer en bokstav.
@@ -176,11 +178,12 @@ export function rows(text, per) {
 
 // Vem som håller i mobilen som röstade: ansiktena, och namnen. Servern säger { ids, name } om varje mobil.
 export const voters = (s, by) => by.flatMap((b) => b.ids).map((id) => person(s, id)).filter(Boolean).map((p) => face(p)).join('');
-export const voterNames = (s, by) => by.map((b) => names(s, b.ids) || b.name).filter(Boolean).join(', ');
-// Rösterna på varje förslag. Har ingen sagt vilka de är räcker det med hur många, om de är fler än en.
+export const voterNames = (s, by) => [names(s, by.flatMap((b) => b.ids)), ...by.filter((b) => !b.ids.length).map((b) => b.name)].filter(Boolean).join(', ');
+// Rösterna på varje förslag: ansiktena och namnen. Har ingen sagt vilka de är räcker det med hur många (count), om de
+// är fler än en.
 export function votesOn(s, votes = []) {
   const all = votes.reduce((n, v) => n + v.by.length, 0);
-  return Object.fromEntries(votes.map((v) => [v.id, { faces: voters(s, v.by), text: voterNames(s, v.by) || (all > 1 ? (v.by.length > 1 ? `${v.by.length} röster` : 'En röst') : '') }]));
+  return Object.fromEntries(votes.map((v) => [v.id, { faces: voters(s, v.by), names: voterNames(s, v.by), count: all > 1 ? v.by.length : 0 }]));
 }
 
 // ---- barnens biljetter ----
@@ -189,7 +192,7 @@ export function votesOn(s, votes = []) {
 export function tickets(list, { pick = null, chosen = null, votes = {} } = {}) {
   return `<ul class="tg-sex">${list.map((t) => {
     const who = votes[t.id];
-    const inner = `<i class="pic">${t.pic}</i><b${t.name.length > 7 ? ' class="lang"' : ''}>${esc(t.name)}</b>${who?.faces ? `<span class="tm-rost">${who.faces}</span>` : ''}${who?.text ? `<small>${esc(who.text)}</small>` : ''}`;
+    const inner = `<i class="pic">${t.pic}</i><b${t.name.length > 7 ? ' class="lang"' : ''}>${esc(t.name)}</b>${who?.faces || who?.count ? `<span class="tm-rost">${who.faces || `<i>${who.count}</i>`}</span>` : ''}`;
     const cls = `${t.crossed ? 'struken' : ''}${chosen === t.id ? ' vald' : ''}`;
     return `<li data-k="b:${esc(t.id)}" class="${cls}" style="--bg:${esc(t.bg)}">${pick && !t.crossed ? `<button ${pick(t.id)}>${inner}</button>` : `<div>${inner}</div>`}</li>`;
   }).join('')}</ul>`;

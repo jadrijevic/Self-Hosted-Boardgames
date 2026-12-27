@@ -85,14 +85,17 @@ const by = (team) => (team ? ` data-team="${esc(team)}"` : '');
 export function choose(s, g, k, team = '') {
   const kids = g.trip.kind === 'barn';
   const st = g.stop;
+  const votes = D.votesOn(s, k.votes);
+  // Barnens biljetter har bara plats för ansiktena. Vem som säger vad står under dem.
+  const said = kids ? Object.entries(votes).filter(([, v]) => v.names).map(([id, v]) => `<span><b>${esc(v.names)}</b> säger ${esc(g.trip.tickets.find((t) => t.id === id)?.name ?? '')}.</span>`).join(' ') : '';
   return `<section class="tm-kort tm-valj" data-k="valj"><header><p><b>Vart ska väskan?</b><small>${k.auto ? 'Sista chansen' : k.re ? 'Ny biljett' : 'Er biljett'}, ${g.points[k.station]} poäng</small></p>${st ? ring(st.until, Math.max(1000, st.until - Math.max(st.at, k.at ?? 0)), g.now) : ''}</header>
-    ${kids ? D.tickets(g.trip.tickets, { pick: (id) => `data-do="pick" data-id="${esc(id)}"${by(team)}`, chosen: k.id, votes: D.votesOn(s, k.votes) }) : picker(s, k, team)}
+    ${kids ? D.tickets(g.trip.tickets, { pick: (id) => `data-do="pick" data-id="${esc(id)}"${by(team)}`, chosen: k.id, votes }) : picker(k, votes, team)}${said ? `<p class="tm-sager" data-k="sager">${said}</p>` : ''}
     <button class="tm-klar" data-do="done" data-k="klar"${by(team)}${k.id ? '' : ' disabled'}>${k.id ? `Klara! ${esc(k.name)}` : kids ? 'Välj en biljett' : 'Välj en ort'}</button></section>`;
 }
 // Orterna: första bokstaven, sedan orten. Det någon i laget redan har föreslagit ligger överst, ett tryck bort.
 let letter = '';
-function picker(s, k, team) {
-  const said = Object.entries(D.votesOn(s, k.votes)).map(([id, who]) => `<button data-do="pick" data-id="${esc(id)}"${by(team)} data-k="r:${esc(id)}" class="${id === k.id ? 'vald' : ''}"><b>${esc(PLACE[id]?.name ?? '')}</b><small>${esc(who.text)}</small>${who.faces ? `<span class="tm-rost">${who.faces}</span>` : ''}</button>`).join('');
+function picker(k, votes, team) {
+  const said = Object.entries(votes).map(([id, who]) => `<button data-do="pick" data-id="${esc(id)}"${by(team)} data-k="r:${esc(id)}" class="${id === k.id ? 'vald' : ''}"><b>${esc(PLACE[id]?.name ?? '')}</b><small>${esc(who.names || (who.count > 1 ? `${who.count} röster` : who.count ? 'En röst' : ''))}</small>${who.faces ? `<span class="tm-rost">${who.faces}</span>` : ''}</button>`).join('');
   return `${said ? `<div class="tm-roster" data-k="roster">${said}</div>` : ''}<div class="tm-orter" data-k="orter" data-team="${esc(team)}">${places(team)}</div>`;
 }
 function places(team) {

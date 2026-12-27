@@ -107,28 +107,46 @@ test('rösterna i laget: ansikten och namn vid förslagen, i orterna och på bar
   g.as(a, { t: 'brake' });
   g.as(a, { t: 'pick', id: 'paris' });
   // Ingen har sagt vem den är: en ensam röst behöver ingen text, och är de fler står det hur många.
-  assert.deepEqual(D.votesOn(g.state(a), g.see(a).mine.ticket.votes), { paris: { faces: '', text: '' } });
+  assert.deepEqual(D.votesOn(g.state(a), g.see(a).mine.ticket.votes), { paris: { faces: '', names: '', count: 0 } });
   g.as('a2', { t: 'pick', id: 'rom' });
-  assert.deepEqual(Object.values(D.votesOn(g.state(a), g.see(a).mine.ticket.votes)).map((v) => v.text), ['En röst', 'En röst']);
+  assert.match(plain(phone(g, a)), /Paris En röst/);
+  assert.match(plain(phone(g, a)), /Rom En röst/);
   g.as('a2', { t: 'pick', id: 'paris' });
-  assert.equal(D.votesOn(g.state(a), g.see(a).mine.ticket.votes).paris.text, '2 röster');
+  assert.match(plain(phone(g, a)), /Paris 2 röster/);
   // Med namn står det vem som tror vad. Två kan dela på en mobil.
   for (const name of ['Signe', 'Tyra']) assert.equal(g.as(a, { t: 'person', name }), null);
   assert.equal(g.as('a2', { t: 'person', name: 'Farmor Inger' }), null);
   g.as('a2', { t: 'pick', id: 'rom' });
   const votes = D.votesOn(g.state(a), g.see(a).mine.ticket.votes);
-  assert.equal(votes.paris.text, 'Signe och Tyra');
-  assert.equal(votes.rom.text, 'Farmor Inger');
+  assert.equal(votes.paris.names, 'Signe och Tyra');
+  assert.equal(votes.rom.names, 'Farmor Inger');
   assert.equal(votes.paris.faces.match(/class="ans /g).length, 2);
   for (const who of [a, 'a2']) {
     assert.match(plain(phone(g, who)), /Paris Signe och Tyra/);
     assert.match(plain(phone(g, who)), /Rom Farmor Inger/);
   }
   assert.doesNotMatch(plain(phone(g, g.ids[1])), /Paris/, 'det andra laget ser inte förslagen');
-  // Samma sak på barnens biljetter.
-  const html = D.tickets([{ id: 'kina', name: 'Kina', pic: '🐼', bg: '#fff', crossed: false }, { id: 'japan', name: 'Japan', pic: '🍣', bg: '#fff', crossed: false }], { pick: (id) => `data-id="${id}"`, chosen: 'kina', votes: { kina: votes.paris } });
-  assert.match(plain(html), /Kina Signe och Tyra .*Japan$/);
-  assert.equal(html.match(/tm-rost/g).length, 1);
+});
+
+test('rösterna på barnens biljetter: ansiktena på biljetten, och under dem vem som säger vad', () => {
+  const g = game({ set: barnen, folk: [['Signe', 'Tyra'], ['Oskar']] });
+  const [a] = g.ids;
+  addDevice(g.room, 'tok-a2', 'dev-a2');
+  apply(g.room, 'tok-a2', { t: 'choose', role: 'team', team: a });
+  g.until((s) => s.step === 'ride');
+  g.as(a, { t: 'brake' });
+  const [x, y] = g.see(null).trip.tickets;
+  g.as(a, { t: 'pick', id: x.id });
+  g.as('a2', { t: 'pick', id: y.id });
+  // Den ena mobilen har namn, den andra inte: där står antalet på biljetten.
+  const html = phone(g, 'a2');
+  assert.match(plain(html), new RegExp(`Signe och Tyra säger ${x.name}\\.`));
+  assert.equal(html.match(/class="tm-rost"/g).length, 2);
+  assert.match(html, /class="tm-rost"><i>1<\/i>/);
+  assert.equal(g.as('a2', { t: 'person', name: 'Farmor Inger' }), null);
+  assert.match(plain(phone(g, 'a2')), new RegExp(`Farmor Inger säger ${y.name}\\.`));
+  g.as('a2', { t: 'pick', id: x.id });
+  assert.match(plain(phone(g, a)), new RegExp(`Signe, Tyra och Farmor Inger säger ${x.name}\\.`));
 });
 
 test('mobilen läser bara upp de meningar som har visats', () => {

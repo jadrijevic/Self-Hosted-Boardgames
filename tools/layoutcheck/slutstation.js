@@ -24,10 +24,11 @@ const longWhy = Object.values(VASKA).flat().map((x) => x.why).sort((a, b) => row
 const LONG_THINGS = ['forstoringsglas', 'frihetsgudinnan', 'solglasogon', 'bergodalbana', 'spelkontroll'];
 
 export function slutstation({ setup, snap, longNames }) {
-  // Två lag är det vanliga: en barnresa och en resa för alla, med tullen och musiken emellan.
+  // Två lag är det vanliga: en barnresa och en resa för alla, med tullen och musiken emellan. Lagen har långa namn, för
+  // det är då det blir trångt. De korta namnen provas på sista resan och i kvällens program.
   for (const n of [2, 3, 6]) {
     const g = setup(n, 4);
-    if (n > 2) longNames(g);
+    longNames(g);
     const name = `${n}lag`;
     g.admin({ t: 'setGame', game: 'slutstation' });
     if (n === 3) { g.room.speakers = [SPEAKER]; g.admin({ t: 'setHogtalare', id: SPEAKER.id }); }

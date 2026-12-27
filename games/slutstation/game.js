@@ -548,7 +548,7 @@ export function awards(room) {
   const times = (x) => `${x} ${x === 1 ? 'gång' : 'gånger'}`;
   const LIST = [
     { pic: 'raket', title: 'Snabbast av alla', score: best, text: (id) => `Rätt redan vid ${gave(id)} poäng` },
-    { pic: 'tjuvakare', title: 'Bästa tjuvåkarna', score: (id) => n(id, 'dodged'), text: (id) => `Falsk biljett ${times(n(id, 'dodged'))}, och ingen märkte det` },
+    { pic: 'tjuvakare', title: 'Bästa tjuvåkarna', score: (id) => n(id, 'dodged'), text: (id) => `${n(id, 'dodged')} ${n(id, 'dodged') === 1 ? 'falsk biljett' : 'falska biljetter'} slank förbi` },
     { pic: 'kontrollant', title: 'Skarpaste kontrollanterna', score: (id) => n(id, 'checked'), text: (id) => `Rätt stämpel ${times(n(id, 'checked'))}` },
     { pic: 'portfolj', title: 'Mästarsmugglarna', score: (id) => n(id, 'smuggled'), text: (id) => `Genom tullen ${times(n(id, 'smuggled'))}` },
     { pic: 'tullhund', title: 'Tullens bästa nosar', score: (id) => n(id, 'seized'), text: (id) => `${n(id, 'seized')} beslag` },
