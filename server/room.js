@@ -157,6 +157,13 @@ function opened(room) {
 }
 export const funCount = (fun) => Object.fromEntries(FUN.map((k) => [k, (fun?.told?.[k] ?? 0) + Object.values(fun?.votes ?? {}).filter((v) => v === k).length]));
 
+// En figur som ingen annan i sällskapet har, så länge de räcker.
+function freeFigure(people, rng) {
+  const used = Array.from({ length: FIGURES }, (_, i) => people.filter((p) => p.fig === i).length);
+  const free = used.flatMap((n, i) => (n === Math.min(...used) ? [i] : []));
+  return free[Math.floor(rng() * free.length)];
+}
+
 // Den i sällskapet som ett meddelande gäller, om mobilen får ändra på den: värden får alla, ett lag får sina egna
 // och dem som inte sitter i något lag ikväll.
 function person(room, dev, isAdmin, id) {
@@ -298,7 +305,7 @@ function handle(room, token, msg, isAdmin, now, rng) {
         if (!away) return 'sällskapet är fullt';
         room.people.splice(room.people.indexOf(away), 1);
       }
-      room.people.push({ id: `p${Math.floor(rng() * 36 ** 4).toString(36)}${now.toString(36)}`.slice(0, 14), name, fig: fig ?? Math.floor(rng() * FIGURES), pic: 0, team: dev.team, dev: dev.id, seen: now });
+      room.people.push({ id: `p${Math.floor(rng() * 36 ** 4).toString(36)}${now.toString(36)}`.slice(0, 14), name, fig: fig ?? freeFigure(room.people, rng), pic: 0, team: dev.team, dev: dev.id, seen: now });
       return null;
     }
     case 'seat': {

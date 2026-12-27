@@ -4,7 +4,7 @@
 import { esc } from './common.js';
 import { aloud, buzz, canSpeak, onceAt, ring } from './kit.js';
 import { face, person } from './ansikten.js';
-import { col, fmt } from './vy.js';
+import { col } from './vy.js';
 import { LETTERS, PLACE, PLACES, letterOf } from './slutstation-platser.js';
 import { unproject } from './slutstation-projektion.js';
 import { playMelody } from './slutstation-ljud.js';
@@ -25,7 +25,7 @@ export function player(s, now) {
   const view = { ride, arrive, hide, search, bags, quiz, quizend: quiz, platform, end }[g.step] ?? intro;
   const sub = g.step === 'intro' ? 'snart går tåget' : g.step === 'end' ? 'slut för i kväll' : `Resa ${g.journey + 1} av ${g.journeys}${g.double ? ', dubbla poäng' : ''}`;
   return `<div class="tg tm p-${g.step}" style="--c:${mine ? col(s, mine) : '#34507A'}"><i class="tm-vagg" data-k="vagg"></i>
-    <header class="tm-topp" data-k="topp"><b>${mine ? D.teamName(s, mine) : 'Publik'}</b><span>${sub}</span>${mine ? `<em>${fmt(g.scores[mine])} p</em>` : ''}</header>${view(s, g, mine)}</div>`;
+    <header class="tm-topp" data-k="topp"><b>${mine ? D.teamName(s, mine) : 'Publik'}</b><span>${sub}</span>${mine ? `<em>${S.counted(s, g, mine, ' p')}</em>` : ''}</header>${view(s, g, mine)}</div>`;
 }
 let last = null; // läget som sidan senast ritades av
 
@@ -56,7 +56,7 @@ function ride(s, g, mine) {
   const latest = brakes.sort((a, b) => b[1].at - a[1].at)[0];
   const flash = latest && g.now - latest[1].at < 1200 ? `<i class="tg-blixt" data-fix="blixt:${latest[1].at}" style="--c:${col(s, latest[0])}"></i>` : '';
   const choosing = Boolean(k && !k.done);
-  const act = `${choosing ? choose(g, k) : ''}${mine ? stampCards(s, g, g.mine) : ''}${k?.done ? ticket(g, k) : ''}`;
+  const act = `${choosing ? choose(s, g, k) : ''}${mine ? stampCards(s, g, g.mine) : ''}${k?.done ? ticket(g, k) : ''}`;
   const say = canSpeak() ? '<button class="tm-las" data-do="say" aria-label="Läs högt">🔊</button>' : '';
   const map = t.circle ? D.map({ points: [D.HOME], circle: t.circle, ring: t.ring, labels: [{ ...D.HOME, text: 'Säffle' }], aspect: 1.35, minKm: 900, thick: 1.2, text: 5.4 }) : '';
   const photo = g.photo || g.foto ? `<div class="tm-foto" data-k="foto" data-clip>${D.photo(g)}</div>` : '';
@@ -82,19 +82,17 @@ function lever(g) {
 const by = (team) => (team ? ` data-team="${esc(team)}"` : '');
 
 // Laget har dragit i bromsen och väljer vart väskan ska. Alla i laget röstar, och namnen står vid förslagen.
-export function choose(g, k, team = '') {
+export function choose(s, g, k, team = '') {
   const kids = g.trip.kind === 'barn';
   const st = g.stop;
   return `<section class="tm-kort tm-valj" data-k="valj"><header><p><b>Vart ska väskan?</b><small>${k.auto ? 'Sista chansen' : k.re ? 'Ny biljett' : 'Er biljett'}, ${g.points[k.station]} poäng</small></p>${st ? ring(st.until, Math.max(1000, st.until - Math.max(st.at, k.at ?? 0)), g.now) : ''}</header>
-    ${kids ? D.tickets(g.trip.tickets, { pick: (id) => `data-do="pick" data-id="${esc(id)}"${by(team)}`, chosen: k.id, votes: votesOf(k) }) : picker(k, team)}
+    ${kids ? D.tickets(g.trip.tickets, { pick: (id) => `data-do="pick" data-id="${esc(id)}"${by(team)}`, chosen: k.id, votes: D.votesOn(s, k.votes) }) : picker(s, k, team)}
     <button class="tm-klar" data-do="done" data-k="klar"${by(team)}${k.id ? '' : ' disabled'}>${k.id ? `Klara! ${esc(k.name)}` : kids ? 'Välj en biljett' : 'Välj en ort'}</button></section>`;
 }
-const votesOf = (k) => Object.fromEntries((k.votes ?? []).map((v) => [v.id, v.by.map((b) => esc(b.name)).filter(Boolean).join(', ')]));
-
 // Orterna: första bokstaven, sedan orten. Det någon i laget redan har föreslagit ligger överst, ett tryck bort.
 let letter = '';
-function picker(k, team) {
-  const said = Object.entries(votesOf(k)).map(([id, who]) => `<button data-do="pick" data-id="${esc(id)}"${by(team)} data-k="r:${esc(id)}" class="${id === k.id ? 'vald' : ''}"><b>${esc(PLACE[id]?.name ?? '')}</b><small>${who}</small></button>`).join('');
+function picker(s, k, team) {
+  const said = Object.entries(D.votesOn(s, k.votes)).map(([id, who]) => `<button data-do="pick" data-id="${esc(id)}"${by(team)} data-k="r:${esc(id)}" class="${id === k.id ? 'vald' : ''}"><b>${esc(PLACE[id]?.name ?? '')}</b><small>${esc(who.text)}</small>${who.faces ? `<span class="tm-rost">${who.faces}</span>` : ''}</button>`).join('');
   return `${said ? `<div class="tm-roster" data-k="roster">${said}</div>` : ''}<div class="tm-orter" data-k="orter" data-team="${esc(team)}">${places(team)}</div>`;
 }
 function places(team) {
@@ -186,7 +184,8 @@ const tiles = (q, chosen, attrs, shown = false) => `<ol class="tg-fyra" data-k="
 // Det laget svarar med: kartan, bilderna eller ett tal. Värden får samma ruta för ett lag utan mobil (team).
 export function answerBox(s, g, id, own, done, team = '') {
   const { q } = g;
-  const who = own?.by?.name && !team ? `${esc(own.by.name)} ${q.input === 'map' ? 'satte nålen' : 'svarade'}. ` : '';
+  const name = own?.by && !team ? D.voterNames(s, [own.by]) : '';
+  const who = name ? `${esc(name)} ${q.input === 'map' ? 'satte nålen' : 'svarade'}. ` : '';
   const foot = done ? '<p class="tm-text" data-k="klart">Klart. Svaren visas när tiden är slut.</p>'
     : `<p class="tm-liten" data-k="hjalp">${own ? `${who}Ni kan ändra er.` : { map: 'Tryck på kartan där ni tror.', pick: 'Tryck på bilden ni tror på.', number: 'Ändra talet med knapparna.' }[q.input]}</p>
       <div class="tm-fot" data-k="fot">${ring(g.endsAt, 25_000, g.now)}<button class="tm-klar" data-do="done"${by(team)}${own ? '' : ' disabled'}>Klara!</button></div>`;
@@ -256,6 +255,8 @@ export function tapped(svg, e) {
   return unproject(u.x, u.y);
 }
 
+const refill = (app) => { const box = app.querySelector('.tm-orter'); if (box) box.innerHTML = places(box.dataset.team); };
+
 // Ett tryck i listan över orter, på kartan, på en bild eller på ett tal. send skickar svaret, från laget eller värden.
 export function pressed(app, e, send) {
   const svg = e.target.closest('svg[data-tap]');
@@ -264,8 +265,7 @@ export function pressed(app, e, send) {
   if (!b) return;
   if (b.dataset.ui === 'letter') {
     letter = b.dataset.l;
-    const box = app.querySelector('.tm-orter');
-    if (box) box.innerHTML = places(box.dataset.team);
+    refill(app);
   } else if (b.dataset.ui === 'number') send({ n: Number(b.dataset.n) });
   else if (b.dataset.ui === 'pick') send({ pick: Number(b.dataset.i) });
   else if (b.dataset.ui === 'play' && last?.slutstation?.q?.notes) playMelody(last.slutstation.q.notes, last.slutstation.q.tempo);
@@ -273,24 +273,29 @@ export function pressed(app, e, send) {
 export const resetLetter = () => { letter = ''; };
 
 let hold = null; // { what, at, timer } medan någon håller in spaken
+let pulled = false; // spaken har löst ut, men fingret ligger kvar
+let lifted = 0; // när fingret släppte efter det, tills det sätts ner igen
 const once = onceAt();
-let trip = '';
+let choice = '';
 export function after(app, state, link) {
   if (!app.dataset.tm) {
     app.dataset.tm = '1';
+    // När spaken har löst ut ligger något annat under fingret. Att det lyfts är inget tryck på det.
+    app.addEventListener('click', (e) => { if (Date.now() - lifted < 400) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
     app.addEventListener('click', (e) => pressed(app, e, (a) => link.send({ t: 'answer', ...a })));
     const stop = () => { if (hold) { clearTimeout(hold.timer); hold = null; app.querySelector('.haller')?.classList.remove('haller'); } };
     app.addEventListener('pointerdown', (e) => {
+      lifted = 0;
       const b = e.target.closest('[data-hold]');
       if (!b) return;
       e.preventDefault();
       stop();
       const what = b.dataset.hold;
-      hold = { what, at: Date.now(), timer: setTimeout(() => { stop(); buzz(120); link.send({ t: 'brake', ...(what === 're' ? { re: true } : {}) }); }, HOLD_MS) };
+      hold = { what, at: Date.now(), timer: setTimeout(() => { stop(); pulled = true; buzz(120); link.send({ t: 'brake', ...(what === 're' ? { re: true } : {}) }); }, HOLD_MS) };
       b.classList.add('haller');
       buzz(25);
     });
-    for (const ev of ['pointerup', 'pointercancel', 'blur']) window.addEventListener(ev, stop);
+    for (const ev of ['pointerup', 'pointercancel', 'blur']) window.addEventListener(ev, () => { stop(); if (pulled) { pulled = false; lifted = Date.now(); } });
     app.addEventListener('contextmenu', (e) => { if (e.target.closest('[data-hold]')) e.preventDefault(); });
   }
   // Ritades sidan om medan spaken hålls in fortsätter den där den var.
@@ -298,7 +303,8 @@ export function after(app, state, link) {
   if (b) { b.classList.add('haller'); b.style.setProperty('--held', `${hold.at - Date.now()}ms`); }
   const g = state.slutstation;
   if (!g) return;
-  if (trip !== `${g.journey}:${g.step}`) { trip = `${g.journey}:${g.step}`; letter = ''; } // listan börjar om vid varje resa
+  const turn = `${g.journey}:${g.step}:${g.mine?.ticket?.at ?? ''}`;
+  if (choice !== turn) { choice = turn; if (letter) { letter = ''; refill(app); } } // listan börjar om vid varje ny biljett
   // Mobilen skakar till när någon drar i bromsen, när biljetten vänds och när det är dags att göra något.
   const now = link.now();
   const mine = g.mine?.team;

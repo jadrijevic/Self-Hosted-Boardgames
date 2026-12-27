@@ -75,7 +75,7 @@ amsterdam: diamant Diamantsliperierna; palett Rembrandt och van Gogh; tulpan Tul
 aten: uggla Gudinnan Athenas uggla; sko Maratonloppet; oliv Olivträden; tempel Akropolis; flagga-gr Greklands flagga
 wien: hast Spanska ridskolan; pariserhjul Hjulet i Prater; fiol Mozart och Strauss; tarta Sachertårtan; flagga-at Österrikes flagga
 new-york: bagel Frukosten; mask Teatrarna på Broadway; apple The Big Apple; taxi De gula taxibilarna; frihetsgudinnan Frihetsgudinnan
-tokyo: hund Den trogna hunden Hachiko; spelkontroll Spelhallarna; snabbtag Snabbtågen; sushi Sushin; flagga-jp Japans flagga
+tokyo: hund Hunden Hachiko; spelkontroll Spelhallarna; snabbtag Snabbtågen; sushi Sushin; flagga-jp Japans flagga
 kairo: katt Katten var helig; papper Papyrusrullarna; krokodil Nilen; kamel Kamelerna; flagga-eg Egyptens flagga
 sydney: fyrverkeri Nyårsfyrverkeriet; surf Bondi Beach; noter Operahuset; koala Koalorna; flagga-au Australiens flagga
 rio: bikini Copacabana; fotboll Maracanã; trumma Samban; fjader Karnevalen; flagga-br Brasiliens flagga
@@ -90,7 +90,7 @@ dublin: gitarr U2 kommer härifrån; bok Joyce och Wilde; ol Guinness; klover Sa
 prag: robot Ordet robot är tjeckiskt; skalbagge Kafkas saga; ol Ölet; klocka Det gamla uret på torget; flagga-cz Tjeckiens flagga
 budapest: pussel Rubiks kub; badkar De varma baden; bro Broarna över Donau; chili Paprikan i maten; flagga-hu Ungerns flagga
 munchen: bil BMW; fotboll Bayern München; kringla Kringlorna; ol Oktoberfest; flagga-de Tysklands flagga
-hamburg: gitarr Beatles första tid; lok Jättelik modelljärnväg; fisk Fiskmarknaden; ankare Den stora hamnen; hamburgare Namnet säger allt
+hamburg: gitarr Beatles första tid; lok Modelljärnvägen; fisk Fiskmarknaden; ankare Den stora hamnen; hamburgare Namnet säger allt
 florens: handvaska Gucci startade här; biff Den stora biffen; palett Leonardo da Vinci; kyrka Domen; flagga-it Italiens flagga
 neapel: fotboll Maradona; kaffe Espresson; vulkan Vesuvius; pizza Pizzans hemstad; flagga-it Italiens flagga
 madrid: bjorn Björnen i vapnet; tavla Pradomuseet; krona Kungens slott; fotboll Real Madrid; flagga-es Spaniens flagga

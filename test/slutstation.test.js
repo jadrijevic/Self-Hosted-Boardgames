@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { MOODS, CUES } from '../server/hemma.js';
 import { setup } from './helpers.js';
+import { barnen, game, vuxna } from './slutstation-spel.js';
 import { addDevice, apply as applyRoom, viewFor, tick, normalize } from '../server/room.js';
 import { RESMAL } from '../games/slutstation/resmal.js';
 import { BARNMAL } from '../games/slutstation/barn.js';
@@ -15,33 +16,6 @@ import { QUIZ_MS } from '../games/slutstation/plats.js';
 import { revealEnd, revealOrder } from '../public/slutstation-tider.js';
 
 const { POINTS, STATION_MS, TRICK_POINTS, VALID_POINTS } = S;
-
-// Ett spel som har börjat. set är inställningarna i lobbyn, och folk är namnen i varje lag.
-function game({ teams = 2, seed = 2, set = [], folk = null } = {}) {
-  const g = setup(teams, seed);
-  g.admin({ t: 'setGame', game: 'slutstation' });
-  for (const msg of set) assert.equal(g.admin(msg), null);
-  const ids = g.room.teams.map((t) => t.id);
-  if (folk) ids.forEach((id, i) => folk[i].forEach((name) => assert.equal(g.as(id, { t: 'person', name }), null)));
-  assert.equal(g.admin({ t: 'start' }), null);
-  const out = { ...g, ids, get s() { return g.room.slutstation; } };
-  // Klockan går till nästa gång något händer av sig självt.
-  out.wait = () => { g.clock.add(Math.max(0, out.s.endsAt - g.clock.now)); tick(g.room, g.clock.now, g.rng); };
-  // Värden trycker tills villkoret är uppfyllt.
-  out.until = (ok) => { for (let i = 0; !ok(out.s); i++) { assert.ok(i < 300, 'kom aldrig dit'); g.admin({ t: 'next' }); } };
-  out.see = (who) => viewFor(g.room, who == null ? null : `tok-${who}`, who == null ? 'stage' : 'player').slutstation;
-  out.right = () => out.s.trip.id;
-  out.wrong = () => (out.s.trip.kind === 'barn' ? out.s.trip.tickets.find((id) => id !== out.s.trip.id && !out.s.trip.clues.slice(0, out.s.station).some((c) => c.rules.includes(id))) : ['rom', 'oslo'].find((id) => id !== out.s.trip.id));
-  // Laget bromsar, väljer och trycker klart.
-  out.ticket = (team, ok = true) => {
-    assert.equal(g.as(team, { t: 'brake' }), null);
-    assert.equal(g.as(team, { t: 'pick', id: ok ? out.right() : out.wrong() }), null);
-    assert.equal(g.as(team, { t: 'done' }), null);
-  };
-  return out;
-}
-const vuxna = [{ t: 'setLage', lage: 'vuxen' }];
-const barnen = [{ t: 'setLage', lage: 'barn' }];
 
 // ---- spelets gång ----
 
@@ -625,7 +599,9 @@ test('passet: varje lag får en stämpel, olika när det går, och bara för nå
     assert.equal(awards[g.ids[0]].title, 'Snabbast av alla');
     assert.equal(awards[g.ids[1]].title, 'Skarpaste kontrollanterna');
     assert.equal(standings.length, teams);
-    assert.deepEqual([best.team, best.points], [g.ids[0], 8]);
+    // Samma station på varje resa: den sista gav dubbelt, och det är de poängen som står på myntet när biljetten vänds.
+    assert.deepEqual([best.team, best.points], [g.ids[0], 2 * POINTS[1]]);
+    assert.equal(awards[g.ids[0]].text, `Rätt redan vid ${2 * POINTS[1]} poäng`);
   }
 });
 

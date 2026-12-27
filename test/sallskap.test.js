@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { addDevice, apply, viewFor, tick, normalize, newRoom, atEnd, MAX_PEOPLE, NIGHT_MS, OVER_MS } from '../server/room.js';
+import { addDevice, apply, viewFor, tick, normalize, newRoom, atEnd, FIGURES, MAX_PEOPLE, NIGHT_MS, OVER_MS } from '../server/room.js';
 import { GAMES } from '../server/games.js';
 import { createLog, evenings, liked, parse, summary } from '../server/log.js';
 import { startServer } from '../server/server.js';
@@ -19,6 +19,18 @@ function finish(g, game = g.room.game) {
   Object.assign(g.room[g.room.game], { step: 'end', endsAt: null });
   assert.equal(tick(g.room, g.clock.now, g.rng), true, 'frågan öppnas');
 }
+
+test('den som inte väljer figur får en som ingen annan har, så länge de räcker', () => {
+  const g = setup(2, 9);
+  const add = (n) => assert.equal(g.as(n % 2 ? 'rod' : 'bla', { t: 'person', name: `Gäst ${n}` }), null);
+  assert.equal(g.as('rod', { t: 'person', name: 'Bo', fig: 3 }), null);
+  for (let n = 1; n < FIGURES; n++) add(n);
+  assert.equal(new Set(g.room.people.map((p) => p.fig)).size, FIGURES, 'alla är olika');
+  // Är de fler än figurerna börjar det om, och ingen figur används tre gånger före en annan är använd två.
+  for (let n = FIGURES; n < FIGURES + 6; n++) add(n);
+  const used = Array.from({ length: FIGURES }, (_, i) => g.room.people.filter((p) => p.fig === i).length);
+  assert.deepEqual([Math.min(...used), Math.max(...used)], [1, 2]);
+});
 
 test('laget skriver in vilka det är, och samma namn är samma person', () => {
   const g = setup(2);

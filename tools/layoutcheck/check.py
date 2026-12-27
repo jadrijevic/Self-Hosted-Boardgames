@@ -130,7 +130,8 @@ MEASURE = """
     if (!big && fast(top)) continue; // på en sida som rullar går det att rulla fram knappen
     if (top && !b.contains(top)) bad.add(`${label(b)} (${b.textContent.trim().slice(0, 20)}): ${label(top)} ligger framför knappen`);
   }
-  // Text på storbilden ska gå att läsa hela. Varje rad provas på fem ställen, och inget annat får ligga framför två av dem.
+  // Text på storbilden ska gå att läsa hela. Varje rad provas på fem ställen, upptill, i mitten och nedtill på bokstäverna,
+  // och inget annat får ligga framför två av dem på samma höjd.
   const seen = (el) => { let o = 1; for (let e = el; e && o > 0.2; e = e.parentElement) o *= getComputedStyle(e).opacity; return o > 0.2; };
   for (const el of big ? root.querySelectorAll('*') : []) {
     if (el.ownerSVGElement || el.closest('[aria-hidden=true], [data-clip]') || getComputedStyle(el).pointerEvents === 'none' || !seen(el)) continue;
@@ -140,15 +141,15 @@ MEASURE = """
       range.selectNodeContents(n);
       for (const r of range.getClientRects()) {
         if (r.width < 4 || r.height < 4 || r.top < 0 || r.bottom > vh || r.left < 0 || r.right > vw) continue;
-        const over = [0.1, 0.3, 0.5, 0.7, 0.9].map((k) => {
-          const [x, y] = [r.left + r.width * k, r.top + r.height / 2];
+        const over = [0.3, 0.5, 0.7].map((h) => [0.1, 0.3, 0.5, 0.7, 0.9].map((k) => {
+          const [x, y] = [r.left + r.width * k, r.top + r.height * h];
           const top = document.elementFromPoint(x, y);
           // data-over är en ruta som med flit läggs över resten när det andra har lästs, som tågracet i Slutstation.
           if (!top || el.contains(top) || top.contains(el) || !seen(top) || !paints(top) || top.closest('[data-over]')) return null;
           // Stora siffror tar emot tryck en bit utanför sin egen ruta. Där finns inget att se.
           const t = top.getBoundingClientRect();
           return x < t.left || x > t.right || y < t.top || y > t.bottom ? null : top;
-        }).filter(Boolean);
+        }).filter(Boolean)).sort((a, b) => b.length - a.length)[0];
         if (over.length > 1) bad.add(`${label(el)} (${n.textContent.trim().slice(0, 20)}): ${label(over[0])} ligger framför texten`);
       }
     }
@@ -343,6 +344,31 @@ def opener(browser, errors):
 
 
 # En del av kontrollen: alla lägen i en skärmstorlek, på storbilden eller på mobilen och värdsidan.
+# Omritningen (paint i kit.js): det som står kvar får inte flyttas, för det som flyttas börjar om sin rörelse.
+# Varje rad är sidan före, sidan efter och vad som får flyttas. Stora bokstäver har nyckel, i saknar.
+REDRAW = """async (cases) => {
+  const { paint } = await import('/kit.js');
+  const draw = (s) => [...s].map((c) => (c === ' ' ? '\\n    ' : c === 'i' ? '<i></i>' : `<p data-k="${c}">${c}</p>`)).join('');
+  const root = document.body.appendChild(document.createElement('div'));
+  const wrong = [];
+  for (const [before, after, moves] of cases) {
+    root.innerHTML = '';
+    paint(root, draw(before));
+    const seen = new MutationObserver(() => {});
+    seen.observe(root, { childList: true });
+    paint(root, draw(after));
+    const moved = seen.takeRecords().flatMap((r) => [...r.removedNodes]).filter((n) => n.isConnected && n.dataset?.k).map((n) => n.dataset.k).join('');
+    seen.disconnect();
+    if (root.innerHTML !== draw(after)) wrong.push(`${before} till ${after}: blev ${root.textContent.trim()}`);
+    if (moved !== moves) wrong.push(`${before} till ${after}: ${moved || 'inget'} flyttades`);
+  }
+  root.remove();
+  return wrong;
+}"""
+REDRAWS = [["ABC", "BC", ""], ["ABC", "AC", ""], ["ABC", "XABC", ""], ["ABC", "AXC", ""], ["A B C", " B C", ""], ["A B C D", "A  C D", ""],
+           ["A BiC", "A C", ""], ["iAB", "AB", ""], ["AB", "iAB", ""], ["ABC", "BAC", "B"], ["ABCD", "XBYD", ""], ["A B", "C D", ""]]
+
+
 def told(case, bad):
     """Felen i ett läge. Texter ur kvällens program skrivs inte ut: värden ska kunna läsa en logg utan att få veta resmålen."""
     return [re.sub(r"\(.*?\)(?=:| ligger|$)", "(dold text)", b) for b in bad] if "program" in case["name"] else bad
@@ -523,6 +549,10 @@ def main():
                         page.screenshot(path=str(SHOTS / f"{label.replace(' ', '-')}-{w}x{h}.png"), full_page=True)
                     page.context.close()
 
+            page = open_page("/start", 1280, 720, "h1", False)
+            failures += [f"omritningen, {b}" for b in page.evaluate(REDRAW, REDRAWS)]
+            page.context.close()
+
             # Sist, eftersom det startar spel.
             host = open_page("/admin", 390, 844, "#pinform")
             host.fill("#pinform input", "1234")
@@ -607,6 +637,10 @@ def main():
             table.wait_for_timeout(2600)  # knappen tar emot tryck när alla har hunnit läsa de tre bilderna
             table.tap("[data-stage=lok]")
             table.wait_for_selector(".s-ride")
+            # Det som står kvar när sidan ritas om får inte flyttas: en flyttad sak börjar om sin rörelse, och då hoppade
+            # saken ur väskan en gång till varje gång någon bromsade.
+            for page in (table, phone):
+                page.evaluate("""() => { window.moved = new Set(); new MutationObserver((list) => list.forEach((r) => r.removedNodes.forEach((n) => { if (n.isConnected) moved.add(n.dataset?.k ?? n.className ?? n.nodeName); }))).observe(document.querySelector('.tg').parentElement, { childList: true, subtree: true }); }""")
             lever = phone.locator("[data-hold=brake]")
             box = lever.bounding_box()
             for hold in (300, 1300):  # ett kort tryck räknas inte
@@ -618,6 +652,9 @@ def main():
                 if bool(table.query_selector(".tg-larm")) != (hold > 1000):
                     failures.append(f"nödbromsen: {hold} ms ger {'inget stopp' if hold > 1000 else 'ett stopp'}")
             phone.wait_for_selector(".tm-valj button[data-do=pick]")
+            for page, where in ((table, "surfplattan"), (phone, "mobilen")):
+                if moved := page.evaluate("[...moved]"):
+                    failures.append(f"{where} när någon bromsar: {', '.join(map(str, moved))} flyttades och började om")
             failures += [f"mobilen när laget väljer biljett: {b}" for b in phone.evaluate(PAGE)["bad"]]
             if SHOTS:
                 phone.screenshot(path=str(SHOTS / "mobil-slutstation-valjer.png"), full_page=True)

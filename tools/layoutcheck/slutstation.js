@@ -1,8 +1,10 @@
 // Spellägen ur Slutstation att prova layouten med: varje steg i kvällen med två, tre och sex lag, de längsta
 // ledtrådarna, namnen och resmålen, och kvällens program med värdens foton.
 import { RESMAL } from '../../games/slutstation/resmal.js';
+import { VASKA } from '../../games/slutstation/vaska.js';
 import { adultLadder, drawable } from '../../games/slutstation/ledtradar.js';
 import { drawnQuestion } from '../../games/slutstation/plats.js';
+import { rows } from '../../public/slutstation-delar.js';
 import { seeded } from '../../test/helpers.js';
 
 const SPEAKER = { id: 'media_player.vardagsrummet', name: 'Vardagsrummets stora högtalare' };
@@ -16,6 +18,8 @@ const longest = [0, 1, 2].map((i) => {
   }
   return best;
 });
+// De skäl till att en sak låg i väskan som tar flest rader.
+const longWhy = Object.values(VASKA).flat().map((x) => x.why).sort((a, b) => rows(b, 11) - rows(a, 11) || b.length - a.length).slice(0, 5);
 // Sakerna med de längsta namnen.
 const LONG_THINGS = ['forstoringsglas', 'frihetsgudinnan', 'solglasogon', 'bergodalbana', 'spelkontroll'];
 
@@ -74,6 +78,17 @@ export function slutstation({ setup, snap, longNames }) {
       look(`${kind}-framme`, 3000);
       look(`${kind}-framme-biljett`, 5200);
       look(`${kind}-framme-klar`, 30_000);
+      // Det trängsta biljetterna kan få: en falsk biljett som alla gick på, över de längsta skälen.
+      if (kind === 'vuxen') {
+        const last = s.results.at(-1);
+        const kept = structuredClone({ last, things: s.trip.things });
+        s.trip.things.forEach((x, i) => { x.why = longWhy[i]; });
+        Object.assign(last.guesses[ids[0]], { id: 'paris', name: 'Paris', right: false, auto: false, dodged: true, points: 3, km: 700 });
+        for (const by of ids.slice(1)) last.stamps[by] = { on: ids[0], ok: true, right: false, points: 0 };
+        look('vuxen-framme-skal');
+        s.results.splice(-1, 1, kept.last);
+        s.trip.things = kept.things;
+      }
       if (n === 6) { const last = s.results.at(-1); last.name = kind === 'barn' ? 'Wallabyland' : 'Köpenhamn Mw'; look(`${kind}-framme-langst`); }
       g.admin({ t: 'next' });
       if (s.step === 'hide') {

@@ -2,9 +2,10 @@
 import { esc, store } from './common.js';
 import { paint } from './kit.js';
 import { fetchAll } from './foto.js';
-import { col, endButton, fmt, lag, winners } from './vy.js';
+import { col, endButton, lag, winners } from './vy.js';
 import { answerText, kindName } from './slutstation-repliker.js';
 import { answerBox, bagKeys, choose, pressed, resetLetter, stampCards } from './slutstation-mobil.js';
+import { counted } from './slutstation-scen.js';
 
 const PROGRAMS = { jul2026: 'Julafton 2026' }; // bestämda resor med skrivna ledtrådar, games/slutstation/program.js
 
@@ -47,7 +48,7 @@ export function admin(s, now, armed) {
   const next = { ...NEXT, ride: g.stop ? 'Låt tåget rulla nu' : 'Nästa station', quizend: g.q && g.q.n + 1 < g.q.of ? 'Nästa fråga' : 'Till perrongen' }[g.step];
   const silent = g.step === 'quiz' && g.q.kind === 'musik' ? '<button class="btn ghost" data-do="ljud">Hörs ingen musik? Ta en melodi i stället</button>' : '';
   // Värden ser att ett lag har svarat men inte vad, så att värden själv kan spela med.
-  const rows = s.teams.map((t) => `<div class="rrow" style="--c:${col(s, t.id)}"><div class="rn">${lag(s, t.id)}</div><div class="rd">${doing(g, t.id)}</div><b>${fmt(g.scores[t.id])}</b></div>`).join('');
+  const rows = s.teams.map((t) => `<div class="rrow" style="--c:${col(s, t.id)}"><div class="rn">${lag(s, t.id)}</div><div class="rd">${doing(g, t.id)}</div><b>${counted(s, g, t.id)}</b></div>`).join('');
   return `<section class="card"><h2>${TITLE[g.step] ?? `Resa ${g.journey + 1} av ${g.journeys}`}</h2><p class="muted">${what(s, g)}</p>${next ? `<button class="btn big2" data-do="next">${next}</button>` : ''}${silent}</section>
     <section class="card"><h2>Lagen</h2><div class="rrows">${rows}</div></section>${help(s, g)}${endButton(armed)}`;
 }
@@ -109,7 +110,7 @@ function move(s, g) {
   if (g.step === 'ride') {
     const k = g.host.tickets[team];
     const m = { team, stamp: g.host.stamps[team] ?? null, stampable: others(g, team) };
-    return `${k && !k.done ? choose(g, k, team) : ''}${stampCards(s, g, m, team)}${k ? '' : `<button class="tm-broms" data-do="brake" data-team="${esc(team)}"><i></i><span><b>Nödbroms</b><small>tryck, ${g.points[g.station]} poäng</small></span></button>`}`;
+    return `${k && !k.done ? choose(s, g, k, team) : ''}${stampCards(s, g, m, team)}${k ? '' : `<button class="tm-broms" data-do="brake" data-team="${esc(team)}"><i></i><span><b>Nödbroms</b><small>tryck, ${g.points[g.station]} poäng</small></span></button>`}`;
   }
   if (g.step === 'hide') return `<p class="tm-text">Göm ${esc(g.bags[team].thing.name)} i en väska.</p>${bagKeys('hide', g.host.bags[team].hid, team)}`;
   if (g.step === 'search') {

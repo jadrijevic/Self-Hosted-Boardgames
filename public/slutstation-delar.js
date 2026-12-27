@@ -1,7 +1,7 @@
 // Byggklossarna i Slutstation: landskapet utanför fönstret, linjen, resväskan, biljetterna, kartan och skyltarna.
 // Plattan (slutstation-scen.js) och mobilen (slutstation-mobil.js) bygger sina vyer av dem.
 import { esc } from './common.js';
-import { faces } from './ansikten.js';
+import { face, faces, names, person } from './ansikten.js';
 import { col, team } from './vy.js';
 import { LAND, LAKES } from './slutstation-karta.js';
 import { project, kmToUnits } from './slutstation-projektion.js';
@@ -160,13 +160,36 @@ export function suitcase(things, { fresh = null, at = 0, key = '', stickers = []
   return `<div class="tg-lock"></div><ol class="tg-saker" data-bred>${slots}</ol><div class="tg-fram"><i class="tg-spanne v"></i><i class="tg-handtag"></i><i class="tg-spanne h"></i>${stickers.slice(-3).map((name, i) => `<b class="tg-klister k${i}">${esc(name)}</b>`).join('')}</div>`;
 }
 
+// Ungefär hur många rader en text tar när det ryms per tecken på en rad. Ett ord som är längre än raden delas, men
+// sällan så att raderna blir fulla. Därför räknas det hellre för många rader än för få.
+export function rows(text, per) {
+  let n = 1, used = 0;
+  for (const w of text.split(' ')) {
+    if (used && used + 1 + w.length > per) { n++; used = 0; }
+    n += Math.floor((w.length - 1) / per);
+    used += (used ? 1 : 0) + w.length;
+  }
+  return n;
+}
+
+// ---- rösterna i laget ----
+
+// Vem som håller i mobilen som röstade: ansiktena, och namnen. Servern säger { ids, name } om varje mobil.
+export const voters = (s, by) => by.flatMap((b) => b.ids).map((id) => person(s, id)).filter(Boolean).map((p) => face(p)).join('');
+export const voterNames = (s, by) => by.map((b) => names(s, b.ids) || b.name).filter(Boolean).join(', ');
+// Rösterna på varje förslag. Har ingen sagt vilka de är räcker det med hur många, om de är fler än en.
+export function votesOn(s, votes = []) {
+  const all = votes.reduce((n, v) => n + v.by.length, 0);
+  return Object.fromEntries(votes.map((v) => [v.id, { faces: voters(s, v.by), text: voterNames(s, v.by) || (all > 1 ? (v.by.length > 1 ? `${v.by.length} röster` : 'En röst') : '') }]));
+}
+
 // ---- barnens biljetter ----
 
 // pick: attributen på en biljett som går att trycka på, eller null när de bara visas. chosen: den som laget har valt.
 export function tickets(list, { pick = null, chosen = null, votes = {} } = {}) {
   return `<ul class="tg-sex">${list.map((t) => {
-    const who = votes[t.id] ?? '';
-    const inner = `<i class="pic">${t.pic}</i><b${t.name.length > 7 ? ' class="lang"' : ''}>${esc(t.name)}</b>${who ? `<small>${who}</small>` : ''}`;
+    const who = votes[t.id];
+    const inner = `<i class="pic">${t.pic}</i><b${t.name.length > 7 ? ' class="lang"' : ''}>${esc(t.name)}</b>${who?.faces ? `<span class="tm-rost">${who.faces}</span>` : ''}${who?.text ? `<small>${esc(who.text)}</small>` : ''}`;
     const cls = `${t.crossed ? 'struken' : ''}${chosen === t.id ? ' vald' : ''}`;
     return `<li data-k="b:${esc(t.id)}" class="${cls}" style="--bg:${esc(t.bg)}">${pick && !t.crossed ? `<button ${pick(t.id)}>${inner}</button>` : `<div>${inner}</div>`}</li>`;
   }).join('')}</ul>`;

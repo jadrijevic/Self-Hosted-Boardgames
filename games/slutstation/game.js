@@ -541,11 +541,13 @@ export function awards(room) {
   const g = room.slutstation;
   const ids = room.teams.map((t) => t.id);
   const right = (id) => g.results.filter((r) => r.guesses[id]?.right);
-  const best = (id) => Math.max(0, ...right(id).filter((r) => !r.guesses[id].auto).map((r) => POINTS[r.guesses[id].station]));
+  const own = (id) => right(id).map((r) => r.guesses[id]).filter((x) => !x.auto); // sista chansen är ingen egen bromsning
+  const best = (id) => Math.max(0, ...own(id).map((x) => POINTS[x.station]));
+  const gave = (id) => Math.max(...own(id).filter((x) => POINTS[x.station] === best(id)).map((x) => x.points));
   const n = (id, k) => g.tally[id]?.[k] ?? 0;
   const times = (x) => `${x} ${x === 1 ? 'gång' : 'gånger'}`;
   const LIST = [
-    { pic: 'raket', title: 'Snabbast av alla', score: best, text: (id) => `Rätt redan vid ${best(id)} poäng` },
+    { pic: 'raket', title: 'Snabbast av alla', score: best, text: (id) => `Rätt redan vid ${gave(id)} poäng` },
     { pic: 'tjuvakare', title: 'Bästa tjuvåkarna', score: (id) => n(id, 'dodged'), text: (id) => `Falsk biljett ${times(n(id, 'dodged'))}, och ingen märkte det` },
     { pic: 'kontrollant', title: 'Skarpaste kontrollanterna', score: (id) => n(id, 'checked'), text: (id) => `Rätt stämpel ${times(n(id, 'checked'))}` },
     { pic: 'portfolj', title: 'Mästarsmugglarna', score: (id) => n(id, 'smuggled'), text: (id) => `Genom tullen ${times(n(id, 'smuggled'))}` },
@@ -691,11 +693,11 @@ export function view(room, ctx) {
   return out;
 }
 
-// Kvällens djärvaste biljett: rätt vid den tidigaste stationen, för slutbilden.
+// Kvällens djärvaste biljett: rätt vid den tidigaste stationen, för slutbilden. Poängen är de som den gav.
 function bestTicket(room) {
-  const all = room.slutstation.results.flatMap((r) => Object.entries(r.guesses).filter(([, x]) => x?.right && !x.auto).map(([team, x]) => ({ team, name: r.name, station: x.station })));
-  const [top] = all.sort((a, b) => a.station - b.station);
-  return top ? { team: top.team, name: top.name, points: POINTS[top.station] } : null;
+  const all = room.slutstation.results.flatMap((r) => Object.entries(r.guesses).filter(([, x]) => x?.right && !x.auto).map(([team, x]) => ({ team, name: r.name, station: x.station, points: x.points })));
+  const [top] = all.sort((a, b) => a.station - b.station || b.points - a.points);
+  return top ? { team: top.team, name: top.name, points: top.points } : null;
 }
 
 // ---- huset ----

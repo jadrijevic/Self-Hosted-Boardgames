@@ -301,15 +301,15 @@ body[data-spel=slutstation]{--natt:#0E1B2E;--vin:#6B1D2A;--massing:#E0B25A;--lju
 .s-arrive>.tg-vykort .tg-foto{height:calc(19*var(--u))}
 .tg-vand{grid-area:vand;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:calc(1.8*var(--u)) calc(2.4*var(--u))}
 .n3 .tg-vand,.n5 .tg-vand,.n6 .tg-vand{grid-template-columns:repeat(3,minmax(0,1fr))}
-.tg-vand li{--a:calc(6.4*var(--u));position:relative;display:flex;flex-direction:column;min-width:0;overflow:hidden;border-radius:calc(1.4*var(--u));background:linear-gradient(170deg,#FBF1D6,#EFDCAC);color:var(--svart);box-shadow:0 calc(1.2*var(--u)) calc(3*var(--u)) rgba(0,0,0,.5)}
-.tg-vand header{display:flex;align-items:center;gap:calc(1.2*var(--u));padding:calc(.5*var(--u)) calc(1.4*var(--u));background:var(--c);color:#fff}
+.tg-vand li{--a:calc(5.6*var(--u));position:relative;display:flex;flex-direction:column;min-width:0;overflow:hidden;border-radius:calc(1.4*var(--u));background:linear-gradient(170deg,#FBF1D6,#EFDCAC);color:var(--svart);box-shadow:0 calc(1.2*var(--u)) calc(3*var(--u)) rgba(0,0,0,.5)}
+.tg-vand header{position:relative;z-index:2;display:flex;align-items:center;gap:calc(1.2*var(--u));padding:calc(.5*var(--u)) calc(1.4*var(--u));background:var(--c);color:#fff}
 .tg-vand header .tg-lag{padding:0;background:none;font-size:calc(5*var(--u))}
 .tg-vand header em{margin-left:auto;padding:calc(.3*var(--u)) calc(1.2*var(--u)) calc(.1*var(--u));border-radius:calc(.8*var(--u));background:var(--papper);color:var(--rod);font:900 calc(5.6*var(--u))/1 var(--skylt);white-space:nowrap}
-.tg-inne{position:relative;flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:calc(.6*var(--u));padding:calc(.6*var(--u)) calc(1.4*var(--u));text-align:center}
-.tg-inne h3{font:900 calc(8.4*var(--u))/.95 var(--skylt);text-transform:uppercase;overflow-wrap:anywhere}
+.tg-inne{position:relative;flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:calc(.5*var(--u));padding:calc(.6*var(--u)) calc(1.4*var(--u));text-align:center}
+.tg-inne h3{font:900 calc(7.8*var(--u))/.95 var(--skylt);text-transform:uppercase;overflow-wrap:anywhere}
 .tg-inne h3.lang{font-size:calc(5.8*var(--u))}
 .tg-inne small{color:#6B4A2A;font-size:calc(3.6*var(--u));line-height:1.1}
-.tg-dom{padding:0 calc(1.2*var(--u));display:flex;align-items:center;justify-content:center;gap:calc(2*var(--u));font-size:calc(6.6*var(--u));animation:tg-dunk .42s var(--dd) cubic-bezier(.3,1.3,.5,1) both}
+.tg-dom{padding:0 calc(1.2*var(--u));display:flex;align-items:center;justify-content:center;gap:calc(2*var(--u));font-size:calc(6.2*var(--u));animation:tg-dunk .42s var(--dd) cubic-bezier(.3,1.3,.5,1) both}
 .tg-dom .tg-stampel{transform:rotate(-3.5deg)}
 .tg-dom strong{padding:.1em .3em .04em;border-radius:.2em;background:var(--gron);color:#fff;font:900 1em/1 var(--skylt)}
 .tg-vand footer{display:flex;flex-wrap:wrap;justify-content:center;gap:calc(.4*var(--u)) calc(1.6*var(--u));padding:calc(.7*var(--u)) calc(1.2*var(--u)) calc(.9*var(--u));border-top:calc(.4*var(--u)) dashed #B98F4F;font-size:calc(4*var(--u));line-height:1.2;animation:tg-upp .4s var(--dk) both}
@@ -317,8 +317,8 @@ body[data-spel=slutstation]{--natt:#0E1B2E;--vin:#6B1D2A;--massing:#E0B25A;--lju
 .tg-vand footer b{margin-left:calc(.8*var(--u));padding:calc(.1*var(--u)) calc(.9*var(--u));border-radius:calc(.7*var(--u));background:var(--gron);color:#fff;font-family:var(--skylt)}
 .tg-vand footer u{color:#8A6A44;text-decoration:none}
 /* Biljetten är stängd tills det är dess tur. */
-.tg-luck{position:absolute;left:0;right:0;top:calc(9.4*var(--u));bottom:0;background:repeating-linear-gradient(135deg,rgba(107,29,42,.1) 0 calc(1.4*var(--u)),rgba(107,29,42,0) calc(1.4*var(--u)) calc(2.8*var(--u))),linear-gradient(170deg,#FBF1D6,#EFDCAC);transform-origin:50% 0;animation:tg-luck .5s var(--d) ease-in both}
-.tg-luck::after{content:"?";position:absolute;left:0;right:0;top:50%;color:rgba(107,29,42,.45);font:900 calc(15*var(--u))/1 var(--skylt);text-align:center;transform:translateY(-50%)}
+.tg-luck{position:absolute;z-index:1;left:0;right:0;top:0;bottom:0;background:repeating-linear-gradient(135deg,rgba(107,29,42,.1) 0 calc(1.4*var(--u)),rgba(107,29,42,0) calc(1.4*var(--u)) calc(2.8*var(--u))),linear-gradient(170deg,#FBF1D6,#EFDCAC);transform-origin:50% 0;animation:tg-luck .5s var(--d) ease-in both}
+.tg-luck::after{content:"?";position:absolute;left:0;right:0;top:calc(50% + calc(3.6*var(--u)));color:rgba(107,29,42,.45);font:900 calc(15*var(--u))/1 var(--skylt);text-align:center;transform:translateY(-50%)}
 @keyframes tg-luck{99%{visibility:visible}to{transform:scaleY(0);visibility:hidden}}
 .tg-vand .utan{opacity:.72}
 .tg-vand .utan h3{font-size:calc(6*var(--u));color:#6B4A2A}
@@ -332,25 +332,24 @@ body[data-spel=slutstation]{--natt:#0E1B2E;--vin:#6B1D2A;--massing:#E0B25A;--lju
 .n4 .tg-inne h3,.n5 .tg-inne h3,.n6 .tg-inne h3{font-size:calc(5.4*var(--u))}
 .n4 .tg-inne h3.lang,.n5 .tg-inne h3.lang,.n6 .tg-inne h3.lang{font-size:calc(4.6*var(--u))}
 .n4 .tg-dom,.n5 .tg-dom,.n6 .tg-dom{font-size:calc(4.4*var(--u))}
-.n4 .tg-luck,.n5 .tg-luck,.n6 .tg-luck{top:calc(5.6*var(--u))}
 .n3 .tg-inne h3{font-size:calc(7*var(--u))}
 .n3 .tg-inne h3.lang{font-size:calc(5*var(--u))}
 .n3 .tg-dom{font-size:calc(4.9*var(--u))}
 .n3 .tg-vand header .tg-lag{font-size:calc(3.6*var(--u))}
 /* Väskans innehåll, med skälen till att sakerna låg där. */
-.tg-innehall{grid-area:innehall;margin-right:calc(45*var(--u));padding:calc(1*var(--u)) calc(1*var(--u)) calc(.8*var(--u));border:calc(.9*var(--u)) solid #6B3A1C;border-radius:calc(2.4*var(--u));background:linear-gradient(180deg,rgba(0,0,0,.1),rgba(0,0,0,.35)),#8A2F3E;box-shadow:inset 0 0 0 calc(.4*var(--u)) #C48A4B,0 calc(1.2*var(--u)) calc(3*var(--u)) rgba(0,0,0,.5)}
-.tg-innehall ol{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:calc(.8*var(--u))}
+.tg-innehall{grid-area:innehall;margin-right:calc(30*var(--u));padding:calc(1*var(--u)) calc(1*var(--u)) calc(.8*var(--u));border:calc(.9*var(--u)) solid #6B3A1C;border-radius:calc(2.4*var(--u));background:linear-gradient(180deg,rgba(0,0,0,.1),rgba(0,0,0,.35)),#8A2F3E;box-shadow:inset 0 0 0 calc(.4*var(--u)) #C48A4B,0 calc(1.2*var(--u)) calc(3*var(--u)) rgba(0,0,0,.5)}
+.tg-innehall ol{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:calc(1*var(--u))}
 .tg-innehall li{position:relative;display:grid;grid-template-rows:auto minmax(calc(9.6*var(--u)),auto);justify-items:center;gap:calc(.4*var(--u));text-align:center}
 .tg-innehall .tg-sak{width:calc(12*var(--u));height:calc(12*var(--u))}
-.tg-innehall li b,.tg-innehall li span{grid-area:2/1;max-width:100%;font:900 calc(4.4*var(--u))/1.04 var(--skylt);letter-spacing:.01em;text-transform:uppercase;overflow-wrap:anywhere;-webkit-hyphens:auto;hyphens:auto}
-.tg-innehall li .lang{font-size:calc(3.8*var(--u))}
+.tg-innehall li b,.tg-innehall li span{grid-area:2/1;max-width:100%;font:900 calc(4.2*var(--u))/1.04 var(--skylt);letter-spacing:.01em;text-transform:uppercase;overflow-wrap:anywhere;-webkit-hyphens:auto;hyphens:auto}
+.tg-innehall li .lang{font-size:calc(3.7*var(--u))}
 .tg-innehall li b{animation:tg-ut .3s var(--d) both}
 .tg-innehall li span{animation:tg-upp .4s var(--d) both;color:#FFE9AE}
 @keyframes tg-ut{to{opacity:0}}
 .tg-varfor{position:absolute;z-index:3;top:0;right:0;bottom:0;left:0;display:flex;align-items:center;gap:calc(2.4*var(--u));padding:calc(1.4*var(--u)) calc(3*var(--u))!important;border-radius:calc(1.4*var(--u));background:linear-gradient(100deg,#FBF1D6,#F3E1B6);color:var(--svart);font:400 calc(5*var(--u))/1.14 var(--tele);animation:tg-varfor var(--ms) var(--d) linear both}
 .tg-varfor b{flex:none;display:grid;place-items:center;width:calc(12*var(--u));height:calc(12*var(--u));border:calc(.6*var(--u)) solid var(--rod);border-radius:50%;color:var(--rod);font:900 calc(7.4*var(--u))/1 var(--skylt)}
 @keyframes tg-varfor{0%{opacity:0;visibility:visible;transform:translateY(calc(3*var(--u)))}5%,96%{opacity:1;visibility:visible;transform:none}100%{opacity:0;visibility:hidden}}
-.s-arrive .tg-lok{right:calc(4*var(--u));bottom:calc(8*var(--u));font-size:calc(8*var(--u));padding-left:calc(3*var(--u));padding-right:calc(3*var(--u))}
+@media (orientation:landscape){.s-arrive .tg-lok{position:relative;grid-area:innehall;justify-self:end;width:calc(28*var(--u));padding:calc(.6*var(--u)) calc(1*var(--u)) 0;font-size:calc(8.6*var(--u));line-height:.98}}
 .tg-fotograf{position:absolute;z-index:1;right:calc(3*var(--u));top:calc(3.4*var(--u));max-width:calc(32*var(--u));font-size:calc(3.5*var(--u));font-weight:600;line-height:1.14;text-align:right;overflow-wrap:anywhere}
 
 /* ---- tullen ---- */
@@ -677,14 +676,13 @@ body[data-spel=slutstation]{--natt:#0E1B2E;--vin:#6B1D2A;--massing:#E0B25A;--lju
 .tg-inne small{font-size:calc(3.5*var(--u))}
 .tg-dom{gap:calc(1*var(--u));font-size:calc(5.4*var(--u))}
 .tg-vand footer{padding:calc(.6*var(--u)) calc(.4*var(--u)) calc(.7*var(--u));font-size:calc(3.6*var(--u))}
-.tg-luck{top:calc(7*var(--u))}
 .tg-innehall{margin-right:0;padding:calc(.8*var(--u)) calc(.4*var(--u)) calc(.6*var(--u))}
-.tg-innehall .tg-sak{width:calc(10*var(--u));height:calc(10*var(--u))}
+.tg-innehall .tg-sak{width:calc(9*var(--u));height:calc(9*var(--u))}
 .tg-innehall li b,.tg-innehall li span{font-size:calc(3.9*var(--u))}
 .tg-innehall li .lang{font-size:calc(3.5*var(--u))}
 .tg-varfor{gap:calc(1.6*var(--u));padding:calc(1*var(--u)) calc(2*var(--u))!important;font-size:calc(4*var(--u))}
 .tg-varfor b{width:calc(9*var(--u));height:calc(9*var(--u));font-size:calc(5.6*var(--u))}
-.s-arrive .tg-lok{right:calc(3*var(--u));bottom:calc(2.4*var(--u));font-size:calc(7.6*var(--u))}
+.s-arrive .tg-lok{right:calc(3*var(--u));bottom:calc(2.4*var(--u));padding-left:calc(3*var(--u));padding-right:calc(3*var(--u));font-size:calc(7.6*var(--u))}
 .tg-fotograf{top:calc(29*var(--u));right:calc(3.4*var(--u));max-width:calc(40*var(--u))}
 .n5>.tg-fotograf,.n6>.tg-fotograf{top:auto;right:auto;left:calc(3*var(--u));bottom:calc(2.4*var(--u));overflow:hidden;max-width:calc(43*var(--u));max-height:calc(12*var(--u));text-align:left}
 /* tullen */
@@ -760,17 +758,22 @@ body[data-spel=slutstation]{--natt:#0E1B2E;--vin:#6B1D2A;--massing:#E0B25A;--lju
 .tg-spar.stort.n3 b{padding:calc(.3*var(--u)) calc(.9*var(--u));font-size:calc(4.2*var(--u))}
 .tg-spar.stort.n3 em{font-size:calc(6.4*var(--u))}
 .tg-spar.stort.n3 div{--l:calc(17*var(--u));height:calc(6.6*var(--u))}
-.n3 .tg-framkarta,.n4 .tg-framkarta{width:calc(31*var(--u))}
-.n3>.tg-vykort,.n4>.tg-vykort{width:calc(30*var(--u));height:calc(20*var(--u))}
-.n3>.tg-vykort .tg-foto,.n4>.tg-vykort .tg-foto{height:calc(20*var(--u))}
+/* Tre lag: kartan och de tre biljetterna får var sin ruta. Vykortet syns i mobilerna. */
+.s-arrive.n3{grid-template:"namn namn" auto "karta ett" minmax(0,1fr) "tva tre" minmax(0,1fr) "innehall innehall" auto/minmax(0,1fr) minmax(0,1fr)}
+.s-arrive.n3>.tg-vand{display:contents}
+.s-arrive.n3>.tg-framkarta{justify-self:center;width:calc(41*var(--u))}
+.s-arrive.n3>.tg-vykort{display:none}
+.n4 .tg-framkarta{width:calc(31*var(--u))}
+.n4>.tg-vykort{width:calc(30*var(--u));height:calc(20*var(--u))}
+.n4>.tg-vykort .tg-foto{height:calc(20*var(--u))}
 .n5 .tg-framkarta,.n6 .tg-framkarta,.n5>.tg-vykort,.n6>.tg-vykort,.n3 .tg-inne small{display:none}
 .n3 .tg-vand header,.n4 .tg-vand header{padding:calc(.5*var(--u)) calc(1*var(--u))}
 .n3 .tg-vand header .tg-lag,.n4 .tg-vand header .tg-lag,.n5 .tg-vand header .tg-lag,.n6 .tg-vand header .tg-lag{overflow:hidden;font-size:calc(3.6*var(--u));text-overflow:ellipsis;white-space:nowrap}
 .n3 .tg-vand header em,.n4 .tg-vand header em{font-size:calc(4.2*var(--u))}
-.n3 .tg-inne h3,.n4 .tg-inne h3,.n3 .tg-inne h3.lang,.n4 .tg-inne h3.lang{font-size:calc(4.8*var(--u))}
-.n3 .tg-dom,.n4 .tg-dom{font-size:calc(4.4*var(--u))}
-.n3 .tg-vand footer,.n4 .tg-vand footer{padding:calc(.1*var(--u)) calc(.4*var(--u));font-size:calc(3.5*var(--u))}
-.n3 .tg-luck{top:calc(5.6*var(--u))}
+.n3 .tg-inne h3{font-size:calc(6.6*var(--u))}
+.n3 .tg-dom{font-size:calc(5.2*var(--u))}
+.n4 .tg-inne h3,.n4 .tg-inne h3.lang{font-size:calc(4.8*var(--u))}
+.n4 .tg-dom{font-size:calc(4.4*var(--u))}
 .n3 .tg-disk header .tg-lag{font-size:calc(4.2*var(--u))}
 .n3 .tg-vara{flex-direction:row}
 .n3 .tg-vara .tg-sak{width:calc(12*var(--u))}
@@ -800,7 +803,7 @@ body[data-spel=slutstation]{--natt:#0E1B2E;--vin:#6B1D2A;--massing:#E0B25A;--lju
 .tm .tg-foto{width:100%}
 .tm-topp{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:calc(.2*var(--u)) calc(2*var(--u));padding:calc(1.4*var(--u)) calc(3*var(--u)) calc(1.2*var(--u));border:calc(.7*var(--u)) solid var(--massing);border-radius:calc(2.4*var(--u));background:linear-gradient(180deg,rgba(255,255,255,.22),rgba(255,255,255,0) 46%),var(--c);color:#fff;box-shadow:0 calc(.8*var(--u)) calc(2*var(--u)) rgba(0,0,0,.45);text-shadow:0 calc(.3*var(--u)) calc(.8*var(--u)) rgba(0,0,0,.4)}
 .tm-topp b{overflow:hidden;font:900 calc(8*var(--u))/1.04 var(--skylt);text-transform:uppercase;text-overflow:ellipsis;white-space:nowrap}
-.tm-topp span{grid-row:2;font-size:calc(3.7*var(--u));font-weight:800}
+.tm-topp>span{grid-row:2;font-size:calc(3.7*var(--u));font-weight:800}
 .tm-topp em{grid-column:2;grid-row:1/3;font:900 calc(11*var(--u))/1 var(--skylt)}
 .tm-text{text-align:center;font-size:calc(4.5*var(--u));font-weight:800;line-height:1.25;text-wrap:balance}
 .tm-liten{text-align:center;text-wrap:balance;font-size:calc(3.8*var(--u));font-weight:700;line-height:1.25}
@@ -853,6 +856,14 @@ body[data-spel=slutstation]{--natt:#0E1B2E;--vin:#6B1D2A;--massing:#E0B25A;--lju
 .tm-valj .tg-sex small{position:absolute;left:calc(.6*var(--u));right:calc(.6*var(--u));bottom:calc(.6*var(--u));overflow:hidden;border-radius:calc(.8*var(--u));background:rgba(28,19,13,.82);color:#fff;font-size:calc(3.5*var(--u));font-weight:800;line-height:1.35;text-overflow:ellipsis;white-space:nowrap}
 .tm-valj .tg-sex .vald button{box-shadow:0 0 0 calc(1.3*var(--u)) var(--gron),0 calc(.7*var(--u)) calc(1.6*var(--u)) rgba(0,0,0,.4)}
 .tm-valj .tm-klar{position:sticky;z-index:4;bottom:calc(calc(2*var(--u)) + env(safe-area-inset-bottom))}
+.tm-rost{display:flex;--a:calc(7.4*var(--u))}
+.tm-rost .ans{margin-left:calc(-2.2*var(--u))}
+.tm-valj .tg-sex .tm-rost{position:absolute;top:calc(.6*var(--u));right:calc(.6*var(--u));--a:calc(6.8*var(--u))}
+.tg-byts{display:inline-grid;justify-items:end}
+.tg-byts i{grid-area:1/1;font-style:normal;animation:tg-bort 1ms var(--e,99999s) both}
+.tg-byts .ny{animation:tg-raknas .5s var(--d) cubic-bezier(.3,1.6,.5,1) both,tg-bort 1ms var(--e,99999s) forwards}
+@keyframes tg-bort{to{visibility:hidden}}
+@keyframes tg-raknas{0%{opacity:0;transform:scale(1.7)}30%{opacity:1}100%{transform:none}}
 .tm-roster{display:grid;gap:calc(1.2*var(--u));margin-top:calc(2*var(--u))}
 .tm-roster button{display:flex;align-items:center;justify-content:space-between;gap:calc(2*var(--u));padding:calc(1.6*var(--u)) calc(2.6*var(--u));border:calc(.7*var(--u)) solid #B98F4F;border-radius:calc(1.6*var(--u));background:#fff}
 .tm-roster b{font:900 calc(6.4*var(--u))/1 var(--skylt);text-align:left;text-transform:uppercase}
@@ -905,6 +916,7 @@ body[data-spel=slutstation]{--natt:#0E1B2E;--vin:#6B1D2A;--massing:#E0B25A;--lju
 .tm-nasta.vald{opacity:.6}
 .tm-foto .tg-foto,.tm-foto{border-radius:calc(1.2*var(--u))}
 .tm-foto{overflow:hidden;border:calc(1.2*var(--u)) solid #fff;background:#0E1B2E;box-shadow:0 calc(1*var(--u)) calc(2.6*var(--u)) rgba(0,0,0,.5)}
+.tm-foto:empty{display:none} /* bilden gick inte att hämta */
 .tm-foto{position:relative;aspect-ratio:16/10}
 .tm-foto .tg-foto{position:absolute;left:0;top:0;height:100%;border-radius:0;object-fit:cover}
 .tm-aldre{display:grid;gap:calc(1.4*var(--u))}
@@ -925,7 +937,6 @@ body[data-spel=slutstation]{--natt:#0E1B2E;--vin:#6B1D2A;--massing:#E0B25A;--lju
 .tm .tg-inne small{font-size:calc(3.8*var(--u))}
 .tm .tg-dom{font-size:calc(7.4*var(--u))}
 .tm .tg-vand footer{font-size:calc(4.2*var(--u))}
-.tm .tg-luck{top:calc(10.4*var(--u))}
 .tm .tg-innehall{padding:calc(1.4*var(--u)) calc(.8*var(--u)) calc(1*var(--u))}
 
 /* tullen */

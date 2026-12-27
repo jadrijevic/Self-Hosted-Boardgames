@@ -100,4 +100,20 @@ export const lokAfter = (guesses, teams, stamps, why) => shownEnd(guesses, teams
 // Väskorna öppnas ett lag i taget: först den som tullen valde, sedan den där saken låg.
 export const BAG = { first: 1200, each: 4600, open: 900, truth: 2400, after: 1200 };
 export const bagPlan = (ids) => { const fast = ids.length > 3 ? 0.7 : 1; return ids.map((team, i) => ({ team, at: Math.round(BAG.first + i * BAG.each * fast), ms: Math.round(BAG.each * fast), fast })); };
+export const bagShown = (b, p) => p.at + (b.found ? BAG.open + 500 : BAG.truth + 300) * p.fast;
 export const bagsEnd = (ids) => { const last = bagPlan(ids).at(-1); return last ? last.at + last.ms : BAG.first; };
+
+// Vad ett lag får på den här skärmen, och när det visas. Servern räknar poängen direkt när tåget är framme, men lagets
+// mobil och värden ska inte se dem i förväg.
+export function gains(g, teams, id) {
+  if (g.step === 'arrive') {
+    const { guesses, stamps } = g.arrived;
+    const stamp = stamps[id];
+    return revealOrder(guesses, teams, stamps).flatMap((row) => [
+      ...(row.team === id && guesses[id]?.points ? [{ at: row.at + REVEAL.verdict * row.fast, points: guesses[id].points }] : []),
+      ...(stamp?.on === row.team && stamp.points ? [{ at: row.at + REVEAL.control * row.fast, points: stamp.points }] : []),
+    ]);
+  }
+  if (g.step === 'bags') return bagPlan(Object.keys(g.bags)).map((p) => ({ b: g.bags[p.team], p })).filter(({ b, p }) => (b.found ? b.by : p.team) === id).map(({ b, p }) => ({ at: bagShown(b, p), points: b.points }));
+  return [];
+}

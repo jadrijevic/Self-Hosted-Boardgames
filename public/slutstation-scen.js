@@ -5,7 +5,7 @@ import { face, person } from './ansikten.js';
 import { konfetti, ring } from './kit.js';
 import { col, fmt, wide } from './vy.js';
 import * as D from './slutstation-delar.js';
-import { BAG, CLUE_AT, REVEAL, THING_AT, bagPlan, revealEnd, revealOrder, whyPlan } from './slutstation-tider.js';
+import { BAG, CLUE_AT, REVEAL, THING_AT, bagPlan, bagShown, gains, revealEnd, revealOrder, whyPlan } from './slutstation-tider.js';
 import { CALLS, answerText, bagText, brakeText, kindName, kindRule, milText, names, wrongText } from './slutstation-repliker.js';
 
 const { chip, chips, crowd, saker, steady } = D;
@@ -151,7 +151,7 @@ export function arrivalBoard(g, T) {
 export function unpacked(g, end, T) {
   const a = g.arrived;
   const whys = whyPlan(a.why, end).map((w, i) => `<p class="tg-varfor" data-k="varfor:${i}" style="--d:${T(`varfor${i}`, w.at)};--ms:${w.ms}ms">${w.p ? `<b>${w.p}</b>` : ''}<span>${esc(w.text)}</span></p>`).join('');
-  return `<section class="tg-innehall" data-solo>${whys}<ol>${a.things.map((x, i) => `<li data-k="i:${i}" style="--d:${T(`skal${i}`, end + 300 + i * 350)}">${saker(x.id)}<b>${esc(x.label)}</b><span${/\S{10}/.test(x.why) ? ' class="lang"' : ''}>${esc(x.why)}</span></li>`).join('')}</ol></section>`;
+  return `<section class="tg-innehall" data-solo>${whys}<ol>${a.things.map((x, i) => `<li data-k="i:${i}" style="--d:${T(`skal${i}`, end + 300 + i * 350)}">${saker(x.id)}<b>${esc(x.label)}</b><span${D.rows(x.why, 11) > 2 ? ' class="lang"' : ''}>${esc(x.why)}</span></li>`).join('')}</ol></section>`;
 }
 
 // Ett lags biljett vid framkomsten: först stängd, sedan vart laget trodde, domen och vad kontrollanterna sa.
@@ -166,14 +166,26 @@ export function turned(s, g, id, row, T, full = false) {
   const say = x.right ? '' : `<small>${wrongText(x.km)}</small>`;
   // Med fler än två lag räcker det med vilka som stämplade rätt. Resten står i mobilerna.
   const jury = !few ? on.filter(([, k]) => k.right).map(([by, k]) => `<span style="--c:${col(s, by)}"><i>${D.initial(s, by)}</i><b>+${k.points}</b></span>`).join('') : on.map(([by, k]) => `<span style="--c:${col(s, by)}"><i>${D.teamName(s, by)}</i> ${k.right ? `sa ${k.ok ? 'giltig' : 'tjuvåkare'}<b>+${k.points}</b>` : k.ok ? 'gick på det!' : 'ber om ursäkt'}</span>`).join('');
-  return `<li data-k="v:${esc(id)}" class="${x.right ? 'ratt' : ''}" style="--c:${col(s, id)};--d:${t('v', 0)};--dd:${t('dom', REVEAL.verdict)};--dk:${t('kontroll', REVEAL.control)}"><header>${few ? crowd(s, id, 4) : ''}${chip(s, id)}${few ? `<em>${g.points[x.station]} p</em>` : ''}</header>
-    <div class="tg-inne"><h3 class="${x.name.length > 11 ? 'lang' : ''}">${esc(x.name)}</h3>${few ? say : ''}<div class="tg-dom">${verdict}${x.points ? `<strong>+${x.points}</strong>` : ''}</div></div>${jury ? `<footer>${jury}</footer>` : ''}<i class="tg-luck"></i></li>`;
+  return `<li data-k="v:${esc(id)}" class="${x.right ? 'ratt' : ''}" style="--c:${col(s, id)};--d:${t('v', 0)};--dd:${t('dom', REVEAL.verdict)};--dk:${t('kontroll', REVEAL.control)}"><header data-solo>${few ? crowd(s, id, 4) : ''}${chip(s, id)}${few ? `<em>${g.points[x.station]} p</em>` : ''}</header>
+    <div class="tg-inne" data-solo><h3 class="${x.name.length > 11 ? 'lang' : ''}">${esc(x.name)}</h3>${few ? say : ''}<div class="tg-dom">${verdict}${x.points ? `<strong>+${x.points}</strong>` : ''}</div></div>${jury ? `<footer data-solo>${jury}</footer>` : ''}<i class="tg-luck"></i></li>`;
 }
 
 // ---- tullen ----
 
 // En tid i steget blir en fördröjning från nu, och samma fördröjning varje gång sidan ritas om.
 export const timer = (g) => { const since = g.now - g.since; return (name, ms) => steady(`${name}:${g.since}`, ms - since); };
+
+// Lagets poäng där de står medan resultatet visas: det laget får räknas upp i samma stund som det syns.
+export function counted(s, g, id, unit = '') {
+  const since = g.now - g.since;
+  const later = gains(g, s.teams, id).filter((x) => x.at > since).sort((a, b) => a.at - b.at);
+  const text = (n) => `${fmt(n)}${unit}`;
+  if (!later.length) return text(g.scores[id]);
+  const T = timer(g);
+  let sum = g.scores[id] - later.reduce((n, x) => n + x.points, 0);
+  const until = (i) => (later[i] ? `;--e:${T(`poang:${id}:${later[i].at}`, later[i].at)}` : '');
+  return `<span class="tg-byts"><i data-k="p:nu" style="--d:0ms${until(0)}">${text(sum)}</i>${later.map((x, i) => `<i data-k="p:${Math.round(x.at)}" class="ny" style="--d:${T(`poang:${id}:${x.at}`, x.at)}${until(i + 1)}">${text(sum += x.points)}</i>`).join('')}</span>`;
+}
 
 // Ett kort per lag: vad det smugglar och de tre väskorna. När väskorna öppnas syns det vad som låg i dem.
 export function bagCards(s, g, full = false) {
@@ -191,7 +203,7 @@ export function bagCards(s, g, full = false) {
       const inside = opened ? `<span class="tg-ut" style="--d:${T(`ut:${id}`, p.at + BAG.open * p.fast)}">${saker(b.in)}</span>` : here ? `<span class="tg-ut sann" style="--d:${T(`sann:${id}`, p.at + BAG.truth * p.fast)}">${saker(b.thing.id)}</span>` : '';
       return `<li class="${opened ? 'oppnas' : ''}" style="--d:${T(`vaska:${id}`, p.at)}">${saker(bag)}${inside}</li>`;
     }).join('');
-    const verdict = g.step === 'bags' ? `<div class="tg-tulldom" style="--d:${T(`dom:${id}`, p.at + (b.found ? BAG.open + 500 : BAG.truth + 300) * p.fast)}">${b.found ? '<b class="tg-stampel falsk">Beslag!</b>' : '<b class="tg-stampel giltig">Undan!</b>'}<strong style="--c:${col(s, b.found ? b.by : id)}">+${b.points} ${s.teams.length > 3 ? D.initial(s, b.found ? b.by : id) : D.teamName(s, b.found ? b.by : id)}</strong></div><p class="tg-tulltext" style="--d:${T(`text:${id}`, p.at + BAG.open * p.fast)}">${esc(bagText(b, s.teams, id))}</p>` : '';
+    const verdict = g.step === 'bags' ? `<div class="tg-tulldom" style="--d:${T(`dom:${id}`, bagShown(b, p))}">${b.found ? '<b class="tg-stampel falsk">Beslag!</b>' : '<b class="tg-stampel giltig">Undan!</b>'}<strong style="--c:${col(s, b.found ? b.by : id)}">+${b.points} ${s.teams.length > 3 ? D.initial(s, b.found ? b.by : id) : D.teamName(s, b.found ? b.by : id)}</strong></div><p class="tg-tulltext" style="--d:${T(`text:${id}`, p.at + BAG.open * p.fast)}">${esc(bagText(b, s.teams, id))}</p>` : '';
     return `<section data-k="tull:${esc(id)}" style="--c:${col(s, id)};--da:${g.step === 'bags' ? T(`tur:${id}`, p.at - 300) : '0ms'}"><header>${few ? crowd(s, id, 4) : ''}${chip(s, id)}</header><div class="tg-vara">${saker(b.thing.id)}<span>smugglar ${esc(b.thing.name)}</span></div><ul class="tg-vaskor">${list}</ul>${state}${verdict}</section>`;
   }).join('');
 }
@@ -282,6 +294,6 @@ export function winner(s, g) {
 
 function end(s, g) {
   const top = g.standings.filter((r) => r.place === 1).map((r) => r.team);
-  return `<div class="tg s-end n${s.teams.length}">${wood}<section class="tg-vinnare" data-solo><small>Slutstation</small><div>${top.map((id) => crowd(s, id, 6)).join('')}</div><h1>${winner(s, g)}</h1>${g.best ? `<p>Kvällens djärvaste biljett: ${esc(g.best.name)} för ${g.best.points} poäng, ${chip(s, g.best.team)}</p>` : ''}</section>
+  return `<div class="tg s-end n${s.teams.length}">${wood}<section class="tg-vinnare" data-solo><small>Slutstation</small><div>${top.map((id) => crowd(s, id, 6)).join('')}</div><h1>${winner(s, g)}</h1>${g.best ? `<p>Kvällens djärvaste biljett: ${esc(g.best.name)} för&nbsp;${g.best.points}&nbsp;poäng, ${chip(s, g.best.team)}</p>` : ''}</section>
     <section class="tg-resor" data-solo>${travels(g)}</section>${passports(s, g)}${konfetti(`tag:${g.since}`, top.map((id) => col(s, id)).concat('#F3CE7A', '#F8EBCB'))}</div>`;
 }
