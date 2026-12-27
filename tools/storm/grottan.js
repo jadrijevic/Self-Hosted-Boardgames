@@ -1,113 +1,119 @@
-// Spelteori och längd för Grottan: tusentals kvällar genom den riktiga spellogiken.
+// Balans och tid för Grottan: tusentals kvällar genom den riktiga spellogiken, med personer som väljer var för sig.
 //
-// Frågorna: lönar det sig att alltid gå hem tidigt, eller att alltid stanna? Vinner ett klokt lag
-// oftare än slumpen, men inte alltid? Hur ofta slutar det lika i topp, och hur lång blir kvällen?
+// Frågorna: hur ofta rasar det, hur många val får var och en, hur länge väntar den som har gått hem, är det avgjort
+// före den sista grottan, och lönar det sig att alltid vara försiktig eller alltid modig?
 //
-// Lagens sätt att välja är antaganden. Tiderna är gissade: 15 s per kort när lagen väljer,
-// 5 s när storbilden visar vilka som gick hem, 7 s vid ras, 30 s mellan expeditionerna och
-// 60 s för uppläsningen i början.
+// Hur en person väljer är ett antagande: var och en jämför risken att tappa det den bär med det nästa fynd kan ge, och
+// har ett eget mod för kvällen. Den som har en lagkamrat hemma lyssnar på henne. De andra lagens prat räknas inte med.
+// Tiderna är spelets egna, och betänketiden är gissad till 2–9 sekunder.
 //
-//   node tools/storm/grottan.js [kvällar per uppställning]      (standard 2000)
+//   node tools/storm/grottan.js [kvällar per uppställning]      (standard 1000)
 
-import { newRoom, apply, tick } from '../../server/room.js';
+import { newRoom, addDevice, apply, tick } from '../../server/room.js';
 import { rng32 } from './scenarios.js';
-import { TREASURES } from '../../games/grottan/game.js';
+import { CAVES, LAST, LOOT, TREASURES } from '../../games/grottan/game.js';
 
-const N = Number(process.argv[2]) || 2000;
-const AVG = TREASURES.reduce((a, b) => a + b, 0) / TREASURES.length;
+const N = Number(process.argv[2]) || 1000;
 
-// Hur ett lag väljer. g är spelets läge, id laget och k lagets egen nivå för kvällen (0,6–1,4).
-// Utan k skulle lika lag välja exakt lika och alltid sluta lika, vilket inga riktiga lag gör.
-const seenHazards = (g) => new Set(g.path.filter((c) => c.kind === 'fara').map((c) => c.hazard)).size;
-const STYLES = {
-  trygg: (g, id, rnd, k) => g.pack[id] >= 6 * k,
-  lagom: (g, id, rnd, k) => g.pack[id] >= 12 * k || (g.pack[id] > 0 && seenHazards(g) >= 3 && rnd() < 0.6),
-  djarv: (g, id, rnd, k) => g.pack[id] >= 22 * k,
-  slump: (g, id, rnd) => g.pack[id] > 0 && rnd() < 0.3,
-  // Räknar: sannolikheten för ras på nästa kort gånger det laget bär, mot vad nästa kort ger i snitt.
-  kalkyl: (g, id) => {
-    const seen = new Set(g.path.filter((c) => c.kind === 'fara').map((c) => c.hazard));
-    const risky = g.deck.filter((c) => c.kind === 'fara' && seen.has(c.hazard)).length;
-    const p = g.deck.length ? risky / g.deck.length : 1;
-    const gain = (1 - p) * (AVG / Math.max(1, g.inside.length)) * (g.deck.filter((c) => c.kind === 'skatt').length / Math.max(1, g.deck.length));
-    return p * g.pack[id] > gain;
-  },
-};
+// Vill personen gå hem nu? nerve är modet: 1 räknar rätt, mer än 1 vågar mer.
+export function wantsHome(g, e, nerve, rnd) {
+  const mates = g.inside.filter((id) => g.crew.find((x) => x.id === id).team === e.team).length;
+  const carry = g.pack[e.team] / mates;
+  let danger = g.deck.filter((c) => c.kind === 'hazard' && g.path.some((p) => p.hazard === c.hazard)).length / Math.max(1, g.deck.length);
+  // En lagkamrat som gick hem såg en vaken fara snart: då är det bråttom.
+  const told = g.crew.some((x) => x.team === e.team && g.saw[x.id]?.card.kind === 'hazard' && g.saw[x.id].n >= g.path.length && g.path.some((p) => p.hazard === g.saw[x.id].card.hazard));
+  if (told) danger = Math.max(danger, 0.4);
+  const next = LOOT[Math.min(g.path.length, LOOT.length - 1)] * (g.cave === CAVES - 1 ? LAST : 1) * (g.deck.filter((c) => c.kind === 'gems').length / Math.max(1, g.deck.length));
+  // Personens del av nästa skatt: ett litet lag har lika stor del som ett stort, delat på färre.
+  const size = (team) => g.crew.filter((x) => x.team === team).length;
+  const gain = next / size(e.team) / g.inside.reduce((sum, id) => sum + 1 / size(g.crew.find((x) => x.id === id).team), 0);
+  const statue = g.path.some((c) => c.kind === 'statue' && !c.taken) && carry > 0 && rnd() < 0.12; // någon försöker smita med statyn
+  return statue || (carry > 0 && danger * carry > (1 - danger) * gain * nerve);
+}
 
-function evening(styles, rnd) {
-  const room = newRoom(styles.length);
-  apply(room, null, { t: 'setGame', game: 'grottan' }, true);
-  let now = 0;
+// En kväll. sizes är lagens storlek och nerves en funktion som ger var och en sitt mod.
+function evening(sizes, nerveOf, rnd) {
+  const room = newRoom(sizes.length);
+  let now = 1e12;
   const admin = (m) => apply(room, null, m, true, now, rnd);
+  admin({ t: 'setGame', game: 'grottan' });
+  room.teams.forEach((t, k) => Array.from({ length: sizes[k] }, (_, i) => {
+    addDevice(room, `tok-${t.id}-${i}`, `d-${t.id}-${i}`);
+    apply(room, `tok-${t.id}-${i}`, { t: 'choose', role: 'team', team: t.id }, false, now, rnd);
+  }));
   admin({ t: 'start' });
   const g = room.grottan;
+  const from = now;
   const ids = room.teams.map((t) => t.id);
-  const level = ids.map(() => 0.6 + 0.8 * rnd());
-  let seconds = 60;
-  let busts = 0;
-  let cards = 0;
-  for (let guard = 0; guard < 2000 && g.step !== 'end'; guard++) {
-    if (g.step === 'intro' || g.step === 'camp') { if (g.step === 'camp') seconds += 30; admin({ t: 'next' }); continue; }
+  const nerve = {};
+  const out = { busts: 0, cards: 0, picks: {}, idle: {}, before: null, statues: 0, crowds: 0, solo: 0, scores: null };
+  now += 45_000; // uppläsningen, och alla hittar sina mobiler
+  admin({ t: 'lok' });
+  for (const e of g.crew) { nerve[e.id] = nerveOf(ids.indexOf(e.team), rnd); out.picks[e.id] = 0; out.idle[e.id] = 0; }
+  const wait = (ms) => { for (const e of g.crew) if (!g.inside.includes(e.id)) out.idle[e.id] += ms; now += ms; };
+  for (let guard = 0; guard < 3000 && g.step !== 'end'; guard++) {
     if (g.step === 'choose') {
-      cards += 1;
-      seconds += 15;
-      for (const id of [...g.inside]) {
-        if (g.step !== 'choose') break;
-        const k = ids.indexOf(id);
-        const home = STYLES[styles[k]](g, id, rnd, level[k]);
-        admin({ t: home ? 'home' : 'stay', team: id });
-      }
-      continue;
+      const inside = [...g.inside];
+      const homes = inside.map((id) => wantsHome(g, g.crew.find((e) => e.id === id), nerve[id], rnd));
+      const think = Math.min(g.endsAt - g.opens, ...[Math.max(...inside.map(() => 2_000 + 7_000 * rnd() ** 1.6))]);
+      wait(g.opens - now + think);
+      if (inside.length === 1) out.solo += 1;
+      inside.forEach((id, k) => { if (g.step === 'choose') { out.picks[id] += 1; admin({ t: homes[k] ? 'home' : 'deep', who: id }); } });
+      wait(Math.max(0, g.endsAt - now));
+    } else {
+      if (g.step === 'bust') out.busts += 1;
+      if (g.step === 'turn' && g.left.gold) out.statues += 1;
+      if (g.step === 'turn' && g.left.crowd) out.crowds += 1;
+      if (g.step === 'camp' && g.cave === CAVES - 2) out.before = { ...g.tent };
+      if (['turn', 'bust', 'walk', 'enter'].includes(g.step)) wait(g.endsAt - now); else { now += 14_000; admin({ t: 'lok' }); continue; }
     }
-    if (g.step === 'bust') { busts += 1; seconds += 7; }
-    if (g.step === 'turn') seconds += 5;
-    now += 60_000;
-    tick(room, now);
+    if (g.step !== 'choose') out.cards += ['enter', 'walk'].includes(g.step) || (g.step === 'turn' && g.inside.length) ? 1 : 0;
+    tick(room, now, rnd);
+    if (g.step === 'choose' && g.endsAt <= now) tick(room, now, rnd);
   }
-  // Lika poäng avgörs av största fyndet som burits hem på en gång, som i spelet.
-  return { tent: Object.fromEntries(ids.map((id) => [id, g.tent[id] + g.best[id] / 1000])), ids, seconds, busts, cards };
+  out.scores = ids.map((id) => g.tent[id] + g.best[id] / 1e4);
+  out.minutes = (now - from) / 60_000;
+  out.ids = ids;
+  return out;
 }
 
-function study(styles, label) {
-  const rnd = rng32(label.length * 7919 + styles.length);
-  const wins = styles.map(() => 0);
-  let ties = 0, minutes = [], busts = 0, cards = 0, spread = 0;
+const avg = (a) => a.reduce((x, y) => x + y, 0) / Math.max(1, a.length);
+export function study(sizes, nerveOf, label) {
+  const rnd = rng32(label.length * 7919 + sizes.length);
+  const wins = sizes.map(() => 0);
+  const r = { minutes: [], busts: [], cards: [], picks: [], idle: [], statues: [], crowds: [], solo: [], lead: 0, ties: 0, margin: [], top: [] };
   for (let i = 0; i < N; i++) {
-    // Lagen byter plats varje kväll, så att sättet att välja inte blandas ihop med platsen.
-    const order = styles.map((_, k) => k).sort(() => rnd() - 0.5);
-    const e = evening(order.map((k) => styles[k]), rnd);
-    const scores = e.ids.map((id) => e.tent[id]);
-    const top = Math.max(...scores);
-    const winners = scores.map((s, k) => (s === top ? k : -1)).filter((k) => k >= 0);
-    if (winners.length > 1) ties += 1;
-    for (const k of winners) wins[order[k]] += 1 / winners.length;
-    minutes.push(e.seconds / 60);
-    busts += e.busts;
-    cards += e.cards;
-    spread += top - Math.min(...scores);
+    const e = evening(sizes, nerveOf, rnd);
+    const top = Math.max(...e.scores);
+    const won = e.scores.map((x, k) => (x === top ? k : -1)).filter((k) => k >= 0);
+    for (const k of won) wins[k] += 1 / won.length;
+    if (won.length > 1) r.ties += 1;
+    const before = e.ids.map((id) => e.before[id]);
+    const led = before.map((x, k) => (x === Math.max(...before) ? k : -1)).filter((k) => k >= 0);
+    r.lead += led.length === 1 && won.includes(led[0]) ? 1 : led.length > 1 ? 0.5 : 0;
+    for (const k of ['minutes', 'busts', 'cards', 'statues', 'crowds', 'solo']) r[k].push(e[k]);
+    r.picks.push(avg(Object.values(e.picks)));
+    r.idle.push(avg(Object.values(e.idle)) / 60_000);
+    r.top.push(top);
+    r.margin.push((top - Math.min(...e.scores)) / Math.max(1, top));
   }
-  minutes.sort((a, b) => a - b);
-  return { wins, ties, minutes, busts, cards, spread };
+  return { ...r, wins };
 }
 
+const f1 = (x) => x.toFixed(1).replace('.', ',');
 const pct = (x) => `${Math.round(100 * x)} %`;
-console.log(`${N} kvällar per uppställning, fyra expeditioner, genom den riktiga spellogiken.\n`);
-
-console.log('1. Kvällen i stort när alla lag väljer lagom');
-console.log('   lag  minuter (snitt, 90 % under)  kort per expedition  ras per kväll  lika i topp  skillnad etta–sist');
-for (const n of [2, 3, 4, 5, 6]) {
-  const r = study(Array(n).fill('lagom'), `lika${n}`);
-  console.log(`   ${n}    ${(r.minutes.reduce((a, b) => a + b, 0) / N).toFixed(1)}, ${r.minutes[Math.floor(N * 0.9)].toFixed(1)}`.padEnd(37)
-    + `${(r.cards / N / 4).toFixed(1)}`.padEnd(21) + `${(r.busts / N).toFixed(1)}`.padEnd(15) + `${pct(r.ties / N)}`.padEnd(13) + (r.spread / N).toFixed(1));
+export const mixed = (team, rnd) => 0.6 + 1.1 * rnd();
+if (process.argv[1]?.endsWith('storm/grottan.js')) {
+  console.log(`${N} kvällar per uppställning. ${TREASURES} skatter, ${CAVES} grottor, den sista värd ${LAST} gånger mer.\n`);
+  console.log('1. Kvällen i stort, när var och en har sitt eget mod');
+  console.log('   lag och personer   minuter  fynd per grotta  ras per kväll  egna val  hemma, min  ensam kvar  statyn tagen  trängsel  ledaren före sista vinner  lika');
+  for (const [name, sizes] of [['2 och 2', [2, 2]], ['4 och 4', [4, 4]], ['6 och 6', [6, 6]], ['8 och 8', [8, 8]], ['3 x 4', [4, 4, 4]], ['4 x 4', [4, 4, 4, 4]], ['6 x 2', [2, 2, 2, 2, 2, 2]], ['4 och 6', [4, 6]], ['1 och 1', [1, 1]], ['1 och 2', [1, 2]]]) {
+    const r = study(sizes, mixed, `stor-${name}`);
+    console.log(`   ${name.padEnd(17)}  ${f1(avg(r.minutes)).padEnd(7)}  ${f1(avg(r.cards) / CAVES).padEnd(15)}  ${f1(avg(r.busts)).padEnd(13)}  ${f1(avg(r.picks)).padEnd(8)}  ${f1(avg(r.idle)).padEnd(10)}  ${f1(avg(r.solo)).padEnd(10)}  ${f1(avg(r.statues)).padEnd(12)}  ${f1(avg(r.crowds)).padEnd(8)}  ${pct(r.lead / N).padEnd(26)}  ${pct(r.ties / N)}   ${sizes.length === 2 ? `första laget vinner ${pct(r.wins[0] / N)}, vinnaren har ${Math.round(avg(r.top))}` : ''}`);
+  }
+  console.log('\n2. Ett lag med ett annat mod mot ett lag med blandat mod, 6 och 6. Andel vinster, 50 % är jämnt');
+  for (const [name, a] of [['alla försiktiga (0,5)', 0.5], ['räknar rätt (1,0)', 1], ['modiga (1,6)', 1.6], ['alltid djupare (4)', 4]]) {
+    const r = study([6, 6], (team, rnd) => (team === 0 ? a : mixed(team, rnd)), `mod-${name}`);
+    console.log(`   ${name.padEnd(22)} vinner ${pct(r.wins[0] / N)}, ras per kväll ${f1(avg(r.busts))}`);
+  }
 }
-
-console.log('\n2. Ett lag väljer annorlunda än tre som väljer lagom. Andel vinster, 25 % är jämnt');
-for (const s of ['trygg', 'djarv', 'slump', 'kalkyl']) {
-  const r = study([s, 'lagom', 'lagom', 'lagom'], `en-${s}`);
-  console.log(`   ${s.padEnd(8)} vinner ${pct(r.wins[0] / N)}`);
-}
-
-console.log('\n3. Fyra lag som väljer på fyra olika sätt. Andel vinster');
-const mix = ['trygg', 'lagom', 'djarv', 'kalkyl'];
-const r = study(mix, 'blandat');
-console.log(`   ${mix.map((s, k) => `${s} ${pct(r.wins[k] / N)}`).join('  ')}   lika i topp ${pct(r.ties / N)}`);

@@ -1,248 +1,323 @@
-// Vyerna för Grottan: storbild, mobil och värd. Varje funktion tar hela läget och ger tillbaka HTML.
-// Storbilden är en grotta i fackelsken. Korten ligger längs stigen, Hasse berättar vad som händer,
-// hjärtat slår fortare ju större faran är, och lagens val vänds samtidigt efter en trumvirvel.
+// Vyerna för Grottan: gången ner i mörkret på surfplattan, och valet djupare eller hem på mobilen. Varje funktion tar
+// hela läget och ger tillbaka HTML. Det som sägs står i grottan-repliker.js, bilderna i grottan-bild.js och ljuden i
+// grottan-ljud.js.
 import { esc } from './common.js';
-import { lag, col, fmt, clock, winners, endButton } from './vy.js';
-import { HAZ, haz, tell, speechLine } from './grottan-repliker.js';
-import * as L from './ljud.js';
+import { buzz, konfetti, onceAt, ring } from './kit.js';
+import { face, faces, medal, person } from './ansikten.js';
+import { anyLong, col, endButton, longName } from './vy.js';
+import { CAVE_LIST, HAZ, HOW, SCARE, list, nameOf, odds, speechLine, stones, sum, tell, winners } from './grottan-repliker.js';
+import { creature, gems, idol, layer, outside } from './grottan-bild.js';
+import * as L from './grottan-ljud.js';
 
-
-const FLIP_MS = 450; // kortet vänds
-const DRUM_MS = 900; // trumvirvel innan valen vänds
-const STAGGER_MS = 220; // lag för lag
-const ms = (at, now, plus = 0) => `${(at ?? now) + plus - now}ms`;
-const head = (g) => `Expedition ${g.expedition + 1} av ${g.expeditions}`;
-
-const GEM = '<svg class="gem" viewBox="0 0 60 60" aria-hidden="true"><path d="M14 8H46L56 24L30 54L4 24Z" fill="#2BD3BF"/><path d="M14 8H46L38 24H22Z" fill="#fff" opacity=".5"/></svg>';
-const IDOL = '<svg class="gr-idol" viewBox="0 0 60 70" aria-hidden="true"><circle cx="30" cy="16" r="11" fill="#F7C948"/><path d="M14 64L20 31H40L46 64Z" fill="#F7C948"/><rect x="9" y="61" width="42" height="8" rx="2" fill="#C99A1E"/><circle cx="26" cy="15" r="2" fill="#7A5A0A"/><circle cx="34" cy="15" r="2" fill="#7A5A0A"/></svg>';
-const HOW = [
-  ['💎', 'Hitta ädelstenar. De delas lika.'],
-  ['🔦', 'Efter varje kort: gå djupare …'],
-  ['🏃', '… eller spring hem med det ni bär.'],
-  ['🐍🐍', 'Samma fara två gånger: alla som är kvar tappar det de bär.'],
-];
+export const css = true; // stilmallen ligger i grottan.css
+const DOWN = ['enter', 'walk', 'choose', 'turn', 'bust']; // stegen då någon är nere i grottan
+const CHOOSE_MS = [18_000, 15_000, 12_000, 12_000];
 
 export function action(d) {
   switch (d.do) {
-    case 'stay': case 'home': return { t: d.do, team: d.team };
+    case 'deep': case 'home': return { t: d.do, who: d.who };
+    case 'scare': return { t: 'scare', kind: d.kind, ...(d.who ? { who: d.who } : {}) };
     case 'next': case 'endGame': return { t: d.do };
     default: return null;
   }
 }
+export const stageKey = (k) => (k === 'go' ? { t: 'lok' } : null);
+// Den som är nere i grottan kan inte byta lag.
+export const locked = (s) => { const g = s.grottan; return Boolean(g && ['enter', 'walk', 'choose', 'turn'].includes(g.step) && g.crew.some((e) => e.mine && e.in)); };
+export const lobby = () => '<p class="muted">Alla som har satt sig i ett lag kryper ner i grottan, var och en för sig. Är lagen olika stora får det mindre laget hundar med sig.</p>';
+export const speech = (g, s) => (g.hasse ? null : speechLine(g, s));
 
-// Medan laget väljer går det inte att byta lag på mobilen.
-export function locked(s) {
-  const g = s.grottan;
-  return s.me?.role === 'team' && g?.step === 'choose' && g.inside.includes(s.me.team);
+// ---------------- det som skärmarna delar ----------------
+const upright = () => typeof innerWidth !== 'undefined' && innerHeight > innerWidth;
+const by = (g, id) => g.crew.find((e) => e.id === id);
+const HELMET = '<svg class="gr-hjalm" viewBox="0 0 100 62" aria-hidden="true"><path class="f" d="M9 50C7 20 26 3 50 3s43 17 41 47z"/><path class="g" d="M20 40C20 22 32 12 44 10"/><path class="f" d="M3 48q47-12 94 0v8q-47-10-94 0z"/><circle class="r" cx="50" cy="27" r="15"/><circle class="l" cx="50" cy="27" r="11"/></svg>';
+const TENT = '<svg class="gr-ikon" viewBox="0 0 60 48" aria-hidden="true"><path class="f" d="M30 4L57 44H3z"/><path class="m" d="M30 14L41 44H19z"/><path class="s" d="M30 4L57 44H3zM30 4V0"/></svg>';
+const CAMP = '<svg class="gr-talt" viewBox="0 0 120 80" aria-hidden="true"><ellipse cx="60" cy="74" rx="58" ry="6" fill="#0A0310" opacity=".6"/><path d="M60 6L113 73H7z" fill="var(--c)" stroke="#12060F" stroke-width="3" stroke-linejoin="round"/><path d="M60 6L113 73H86L60 20z" fill="#000" opacity=".22"/><path d="M60 19L87 73H33z" fill="#1B0A12"/><path d="M60 32L82 73H38z" fill="#FFB03B" opacity=".5"/><path d="M60 19L33 73H22L60 12z" fill="#fff" opacity=".3"/><path d="M60 8V1l13 4-13 4" fill="#FFF3D0" stroke="#12060F" stroke-width="2" stroke-linejoin="round"/></svg>';
+const BAG = '<svg class="gr-ikon" viewBox="0 0 60 48" aria-hidden="true"><path class="s" d="M22 10V6q8-6 16 0v4"/><path class="f" d="M14 18q0-10 16-10t16 10v24q0 4-4 4H18q-4 0-4-4z"/><path class="m" d="M20 28h20v12H20z"/><path class="s" d="M14 18q0-10 16-10t16 10v24q0 4-4 4H18q-4 0-4-4zM20 28h20v12H20z"/></svg>';
+const DEEP = '<svg class="gm-ikon" viewBox="0 0 100 80" aria-hidden="true"><ellipse cx="50" cy="62" rx="44" ry="15" fill="#12060F" stroke="#FFB25A" stroke-width="4"/><path d="M39 6h22v28h15L50 62 24 34h15z" fill="#FFC14D" stroke="#12060F" stroke-width="4" stroke-linejoin="round"/></svg>';
+const HOME = '<svg class="gm-ikon" viewBox="0 0 100 80" aria-hidden="true"><path d="M50 8L92 74H8z" fill="#FFF3D0" stroke="#12060F" stroke-width="4" stroke-linejoin="round"/><path d="M50 26L67 74H33z" fill="#12060F"/><path d="M50 44q14 14 8 24-8 8-16 0-6-10 8-24z" fill="#FFB03B"/></svg>';
+
+// Ett ansikte i hjälm. Hunden har också hjälm.
+const visage = (s, e) => (e.dog ? '<span class="ans hund" data-clip><img src="/saker/hund.webp" alt="" draggable="false"></span>' : face(person(s, e.who) ?? { id: e.id, fig: e.fig ?? 0, pic: 0 }));
+const figure = (s, e) => `<span class="gr-fig" style="--c:${col(s, e.team)}">${visage(s, e)}${HELMET}</span>`;
+const small = (s, g, ids, max) => { const shown = ids.length > max ? ids.slice(0, max - 1) : ids; return `${shown.map((id) => `<i data-k="s:${esc(id)}">${visage(s, by(g, id))}</i>`).join('')}${ids.length > shown.length ? `<i class="fler" data-k="s:fler">+${ids.length - shown.length}</i>` : ''}`; };
+
+const picture = (c) => (c.kind === 'gems' ? gems(c.size) : c.kind === 'statue' ? idol() : creature(c.hazard));
+const cardName = (c) => (c.kind === 'gems' ? c.value : c.kind === 'statue' ? 'statyn' : HAZ[c.hazard].name.toLowerCase());
+// Ett tal som byts när något visas: det gamla står kvar tills dess. at är händelsen, så att talet byts en gång.
+const amount = (key, was, is) => (was === is ? `<b data-k="${key}">${is}</b>` : `<b class="gr-byt" data-k="${key}"><i class="bort">${was}</i><i class="ny">${is}</i></b>`);
+// Det laget hade innan det som just visas: före skatten, eller före valet.
+function before(g, id) {
+  if (g.step === 'walk' || g.step === 'choose') return { tent: g.tent[id], pack: g.pack[id] - (g.path.at(-1).got?.[id] ?? 0) };
+  if (g.step === 'turn') { const x = g.left.teams[id]; const gold = x && g.left.gold && by(g, g.left.gold.id).team === id ? g.left.gold.value : 0; return x ? { tent: g.tent[id] - x.got, pack: g.pack[id] + x.got - gold } : { tent: g.tent[id], pack: g.pack[id] }; }
+  if (g.step === 'bust') return { tent: g.tent[id], pack: g.bust.lost[id] ?? 0 };
+  return { tent: g.tent[id], pack: g.pack[id] };
 }
 
-// Webbläsarens röst på storbilden, när Hasse inte talar i högtalaren.
-export function speech(g, s) {
-  if (g.hasse || !s) return null;
-  return speechLine(g, s.teams);
-}
-
-// ---- storbild ----
-
-const statueOnPath = (g) => g.path.find((c) => c.kind === 'staty' && !c.taken);
-
-function card(c, isNew, g, now) {
-  const anim = isNew ? ` new" style="--d:${ms(g.cardAt, now)}` : '';
-  if (c.kind === 'skatt') return `<div class="gr-card skatt${anim}">${GEM}<b>${c.value}</b>${c.left ? `<small>${c.left} kvar</small>` : ''}</div>`;
-  if (c.kind === 'staty') return `<div class="gr-card staty${c.taken ? ' taken' : ''}${anim}">${IDOL}<small>${c.taken ? 'tagen' : `+${c.value}`}</small></div>`;
-  const h = haz(c.hazard);
-  const hot = isNew && g.step === 'bust' ? ' hot' : '';
-  return `<div class="gr-card fara${hot}${isNew ? ' new' : ''}" style="--hc:${h.color}${isNew ? `;--d:${ms(g.cardAt, now)}` : ''}"><span class="hz">${h.pic}</span><small>${esc(c.name)}</small></div>`;
-}
-
-function topbar(g, now) {
-  const seen = new Set(g.seen);
-  const badges = Object.entries(HAZ).map(([id, h]) => `<i class="${seen.has(id) ? 'on' : ''}" style="--hc:${h.color}">${h.pic}</i>`).join('');
-  const pct = Math.round((g.risk ?? 0) * 100);
-  const risk = g.step === 'choose' || g.step === 'turn' ? `<div class="gr-risk"><span>Fara</span><i><b style="width:${pct}%"></b></i><em>${pct} %</em></div>` : '';
-  const left = g.step === 'choose' ? `<div class="gr-clock"><b data-ends="${g.endsAt}">${Math.max(0, Math.ceil((g.endsAt - now) / 1000))}</b><small>sek</small></div>` : '';
-  return `<div class="gr-top"><div class="gr-exp">${head(g)}</div><div class="gr-hz">${badges}</div>${risk}${left}</div>`;
-}
-
-const SHOWN = 5;
-function cave(s, g, now) {
-  const hidden = Math.max(0, g.path.length - SHOWN);
-  const lastI = g.path.length - 1;
-  const cards = g.path.slice(hidden).map((c, i) => card(c, hidden + i === lastI && g.step !== 'camp', g, now)).join('');
-  // Raden under korten säger vad som just hände. Vid valen kommer den när trumvirveln är över.
-  const d = g.step === 'turn' ? ms(g.turnAt, now, DRUM_MS) : g.step === 'camp' ? '0ms' : ms(g.cardAt, now, FLIP_MS);
-  return `<div class="gr-cave"><div class="gr-torch" aria-hidden="true"></div>
-    <div class="gr-path"><div class="gr-home" aria-hidden="true">⛺</div>${hidden ? `<div class="gr-card more"><b>+${hidden}</b></div>` : ''}${cards}${g.step === 'choose' || g.step === 'turn' ? '<div class="gr-card back" aria-hidden="true"><b>?</b></div>' : ''}</div>
-    <p class="gr-say" style="--d:${d}">${esc(tell(g, s.teams, true))}</p></div>`;
-}
-
-function teams(s, g, now) {
-  return `<div class="gr-teams${s.teams.length > 4 ? ' many' : ''}">${s.teams.map((t, k) => {
-    const inside = g.inside.includes(t.id);
-    const left = g.step === 'turn' ? g.left.find((l) => l.team === t.id) : null;
-    const lost = g.step === 'bust' ? g.bust?.lost?.[t.id] : undefined;
-    let cls = inside ? 't-in' : 't-home';
-    let chip = '';
-    if (g.step === 'choose' && inside) chip = g.choices[t.id] ? '<span class="gr-chip c-ok">klar</span>' : '<span class="gr-chip c-wait">väljer …</span>';
-    if (left) { cls = 't-go'; chip = `<span class="gr-chip c-go">hem +${fmt(left.got)}</span>`; }
-    else if (g.step === 'turn' && inside) { cls = 't-in t-stay'; chip = '<span class="gr-chip c-stay">djupare</span>'; }
-    if (lost !== undefined) { cls = 't-lost'; chip = `<span class="gr-chip c-lost">${lost > 0 ? `tappade ${fmt(lost)}` : 'tomhänt'}</span>`; }
-    const dd = g.step === 'turn' ? ms(g.turnAt, now, DRUM_MS + k * STAGGER_MS) : g.step === 'bust' ? ms(g.cardAt, now, FLIP_MS + 600) : '0ms';
-    return `<div class="gr-team ${cls}" style="--c:${col(s, t.id)};--dd:${dd}">
-      <div class="gr-name">${lag(s, t.id)}</div>
-      <div class="gr-nums"><span class="gr-safe">⛺ <b>${fmt(g.tent[t.id])}</b> hemma</span>${inside ? `<span class="gr-pack">🎒 <b>${fmt(g.pack[t.id])}</b> bär</span>` : ''}</div>
-      ${chip}</div>`;
-  }).join('')}</div>`;
-}
-
-const lok = (text) => `<button class="stage-next gr-lok" data-stage="lok" style="--p:0ms">${text}</button>`;
-const confetti = () => `<span class="ll-conf" aria-hidden="true">${Array.from({ length: 36 }, (_, k) => `<i style="--k:${k};--x:${(k * 37) % 95}vw;--h:${20 + ((k * 47) % 40)}"></i>`).join('')}</span>`;
-
+// ---------------- surfplattan ----------------
 export function stage(s, now) {
   const g = s.grottan;
-  if (g.step === 'intro') {
-    const mute = typeof window !== 'undefined' && !L.running() ? '<p class="gr-mute" data-ljud-av>Ljudet är av. Tryck på skärmen.</p>' : '';
-    return `<div class="gr gr-intro"><div class="gr-torch" aria-hidden="true"></div><div class="gr-title">Grottan</div>
-      <div class="gr-how">${HOW.map(([pic, text]) => `<div><span>${pic}</span><p>${esc(text)}</p></div>`).join('')}</div>${mute}${lok('Gå in i grottan')}</div>`;
-  }
-  if (g.step === 'end') {
-    return `<div class="gr gr-end"><div class="gr-winner">${winners(s, g.standings)}</div>
-      <div class="gr-teams${s.teams.length > 4 ? ' many' : ''}">${s.teams.map((t) => `<div class="gr-team" style="--c:${col(s, t.id)}"><div class="gr-name">${lag(s, t.id)}</div>
-        <div class="gr-nums"><span class="gr-safe">⛺ <b>${fmt(g.tent[t.id])}</b> ädelstenar</span></div><div class="gr-award">${esc(g.awards?.[t.id]?.text ?? '')}</div></div>`).join('')}</div>${confetti()}</div>`;
-  }
-  const deep = Math.min(1, g.path.length / 10).toFixed(2);
-  return `<div class="gr${g.step === 'bust' ? ' gr-bust' : ''}${g.step === 'camp' ? ' gr-camp' : ''}" style="--deep:${deep};--d:${ms(g.cardAt, now)}">
-    ${topbar(g, now)}${cave(s, g, now)}${teams(s, g, now)}${g.step === 'camp' ? lok('Nästa expedition') : ''}</div>`;
+  const up = upright();
+  const down = DOWN.includes(g.step);
+  const id = CAVE_LIST[g.cave].id;
+  const mid = { intro, enter, walk: find, choose: find, turn, bust, camp, end }[g.step](s, g, now);
+  const crowd = down && !up && g.inside.length + (g.left?.ids.length ?? 0) > 14; // två rader ansikten
+  return `<div class="gr s-${g.step} c-${down ? id : 'natt'} n${s.teams.length}${anyLong(s) ? ' langa' : ''}${crowd ? ' manga' : ''}">
+    ${down ? `${tunnel(g, id, up)}${g.step === 'enter' ? '' : `${hazards(g)}${camps(s, g)}`}` : `<div class="gr-natt" data-k="natt" data-clip aria-hidden="true"><img src="${outside(up)}" alt=""></div>`}
+    ${mid}${down ? crew(s, g, up) : ''}${scare(s, g)}</div>`;
 }
 
-export function stageKey(key, s) {
-  const g = s.grottan;
-  if (!g || ![' ', 'Enter', 'lok'].includes(key) || !['intro', 'camp'].includes(g.step)) return null;
-  return { t: 'lok' };
+// Gången: tre lager som glider förbi när man kommer djupare. Det blir mörkare för var och en som går hem.
+function tunnel(g, id, up) {
+  const n = g.path.length;
+  const gang = (k, cls) => `<div class="gr-gang ${cls}" data-k="gang:${g.cave}:${k}">${[0, 1, 2].map((i) => `<img class="l${i}" src="${layer(id, k, i, up)}" alt="">`).join('')}</div>`;
+  const light = g.inside.length / Math.max(1, g.crew.length);
+  return `<div class="gr-tunnel" data-k="tunnel" data-clip aria-hidden="true"><i class="gr-sken" data-k="sken"></i>${n ? gang(n - 1, 'bort') : ''}${gang(n, '')}
+    <i class="gr-morker" data-k="morker" style="opacity:${g.step === 'bust' ? 0 : (0.85 * (1 - light)).toFixed(2)}"></i><img class="gr-kant" data-k="kant" src="${layer(id, 0, 3, up)}" alt=""></div>`;
 }
 
-// Storbildens ljud. Varje händelse hörs en gång, och det som hände för länge sedan spelas inte i efterhand.
-const heard = new Set();
-function once(key, at, now, play, within = 4000) {
-  if (heard.has(key)) return;
-  heard.add(key);
-  if (at != null && now - at > within) return;
-  play((plus = 0) => Math.max(0, ((at ?? now) + plus - now) / 1000));
-}
-// Hjärtslagen och klockans sista sekunder går av sig själva medan lagen väljer.
-let cur = null;
-let skew = 0;
-let timer = null;
-let nextBeat = 0;
-let lastTick = '';
-function pulse() {
-  const g = cur;
-  const now = Date.now() + skew;
-  if (!g || g.step !== 'choose' || !g.inside.length || now > g.endsAt + 1500) return;
-  const left = Math.ceil((g.endsAt - now) / 1000);
-  const key = `${g.expedition}:${g.path.length}:${left}`;
-  if (left >= 1 && left <= 5 && key !== lastTick) { lastTick = key; L.tick(0, left === 1); }
-  if (now >= nextBeat && now - (g.cardAt ?? 0) > 1600) {
-    L.thump(0, 0.3 + (g.risk ?? 0) * 0.6);
-    nextBeat = now + Math.max(430, 1250 - g.path.length * 55 - (g.risk ?? 0) * 1400);
-  }
-}
-export function onStage(s, now = Date.now()) {
-  const g = s.grottan;
-  if (!g || typeof window === 'undefined') return;
-  cur = g;
-  skew = now - Date.now();
-  timer ??= setInterval(pulse, 120);
-  if (g.step === 'intro') heard.clear();
-  const k = `${g.expedition}:${g.path.length}`;
-  const last = g.path.at(-1);
-  if (g.step === 'choose' && last) {
-    once(`card:${k}`, g.cardAt, now, (t) => {
-      L.stone(t());
-      if (last.kind === 'skatt') L.gems(t(FLIP_MS), last.value);
-      else if (last.kind === 'staty') L.gold(t(FLIP_MS));
-      else L.growl(t(FLIP_MS));
-    });
-    for (const [id, at] of Object.entries(g.chosenAt ?? {})) once(`pick:${k}:${id}`, at, now, (t) => L.clack(t()));
-  }
-  if (g.step === 'turn') {
-    once(`turn:${k}`, g.turnAt, now, (t) => {
-      L.drumroll(t(), DRUM_MS / 1000 - 0.05);
-      if (!g.left.length) L.whoosh(t(DRUM_MS));
-      s.teams.forEach((tm, i) => {
-        const left = g.left.find((l) => l.team === tm.id);
-        if (!left) return;
-        L.steps(t(DRUM_MS + i * STAGGER_MS));
-        if (left.gold) L.gold(t(DRUM_MS + i * STAGGER_MS + 400));
-        else if (left.got) L.coins(t(DRUM_MS + i * STAGGER_MS + 600), left.got);
-      });
-    }, 5000);
-  }
-  if (g.step === 'bust') once(`bust:${k}`, g.cardAt, now, (t) => { L.stone(t()); L.rumble(t(FLIP_MS)); }, 6000);
-  if (g.step === 'camp') once(`camp:${g.expedition}`, null, now, (t) => L.chime(t()));
-  if (g.step === 'end') once('end', null, now, (t) => L.fanfare(t()));
+// De fem farorna. De som har vaknat lyser.
+const hazards = (g) => `<ol class="gr-faror" data-k="faror" data-solo>${Object.keys(HAZ).map((h) => `<li data-k="${h}" class="${g.awake.includes(h) ? 'vaken' : ''}"><i><img src="${creature(h)}" alt=""></i><b>${HAZ[h].name}</b></li>`).join('')}</ol>`;
+
+// Lagens läger vid sidan: det som är hemma står på tältet, det som bärs där nere under det, och de som har gått hem syns.
+function camps(s, g) {
+  return `<ol class="gr-lager" data-k="lager">${s.teams.map((t) => {
+    const was = before(g, t.id);
+    const home = g.crew.filter((e) => e.team === t.id && !e.in && !g.bust?.ids.includes(e.id) && !(g.step === 'turn' && g.left.ids.includes(e.id))).map((e) => e.id);
+    return `<li data-k="l:${esc(t.id)}" style="--c:${esc(t.color)}" data-solo><p class="gr-hemma">${CAMP}${amount(`t:${g.at}`, was.tent, g.tent[t.id])}</p><h3>${esc(t.name)}</h3>
+      <div class="gr-under"><p class="gr-bar">${BAG}${amount(`p:${g.at}`, was.pack, g.step === 'bust' ? 0 : g.pack[t.id])}</p><div class="gr-uppe" data-k="uppe">${small(s, g, home, s.teams.length > 2 ? 3 : 4)}</div></div></li>`;
+  }).join('')}</ol>`;
 }
 
-// ---- mobil ----
+// De som är kvar där nere. Var och en lyser med sin lampa.
+function crew(s, g, up) {
+  const ids = g.step === 'bust' ? g.bust.ids : g.crew.filter((e) => e.in || (g.step === 'turn' && g.left.ids.includes(e.id))).map((e) => e.id);
+  const per = up ? 7 : 14;
+  const rows = Math.max(1, Math.ceil(ids.length / per));
+  const cols = Math.max(1, Math.ceil(ids.length / rows));
+  const width = (up ? 86 : 152) / cols;
+  const size = Math.min(rows > 1 ? (up ? 11 : 9.4) : 14.4, width - 2.4);
+  const names = rows === 1 && width >= (up ? 17 : 19);
+  return `<ol class="gr-folk${names ? ' namn' : ''}" data-k="folk" style="--s:${size.toFixed(1)};--b:${Math.min(width, up ? 30 : 32).toFixed(1)};--kol:${cols}">${ids.map((id) => {
+    const e = by(g, id);
+    const going = g.step === 'turn' && g.left.ids.includes(id);
+    return `<li data-k="k:${esc(id)}" class="${going ? 'hem' : ''}${e.done && g.step === 'choose' ? ' klar' : ''} ${e.asleep ? 'sover' : ''}" style="--at:${s.teams.findIndex((t) => t.id === e.team) % 2 ? 1 : -1}"><i class="gr-stral" aria-hidden="true"></i>${figure(s, e)}${names ? `<b>${esc(nameOf(s, e))}</b>` : ''}</li>`;
+  }).join('')}</ol>`;
+}
 
-const chips = (g) => (g.path.length ? `<div class="gr-pchips">${g.path.map((c) => (c.kind === 'skatt' ? `<i>💎 ${c.value}${c.left ? ` <small>(${c.left} kvar)</small>` : ''}</i>` : c.kind === 'staty' ? `<i class="st${c.taken ? ' taken' : ''}">Guldstaty${c.taken ? ', tagen' : ` +${c.value}`}</i>` : `<i style="background:${haz(c.hazard).color};color:#fff">${haz(c.hazard).pic} ${esc(c.name)}</i>`)).join('')}</div>` : '');
-const board = (s, g) => `<div class="board">${s.teams.map((t) => `<div class="brow" style="--c:${col(s, t.id)}">${lag(s, t.id)} <b>⛺ ${fmt(g.tent[t.id])}</b>${g.inside.includes(t.id) ? ` · 🎒 ${fmt(g.pack[t.id])}` : ''}</div>`).join('')}</div>`;
-const nums = (g, id, inside) => `<div class="gr-pnums">${inside ? `<div class="risk"><span>🎒</span><b>${fmt(g.pack[id])}</b><small>bär ni. Kan försvinna</small></div>` : ''}<div><span>⛺</span><b>${fmt(g.tent[id])}</b><small>hemma. Säkert</small></div></div>`;
+const go = (text, cls = '') => `<button class="gr-knapp ${cls}" data-stage="go">${text}</button>`;
+const PIC = { down: () => `<img src="${gems(1)}" alt="">`, choice: () => `${DEEP}${HOME}`, twice: () => `<img src="${creature('snake')}" alt=""><img src="${creature('snake')}" alt="">`, lie: () => '<img src="/saker/spoke.webp" alt="">' };
+const how = () => HOW.map(([k, text]) => `<li><span class="${k}">${PIC[k]()}</span><p>${esc(text)}</p></li>`).join('');
+const intro = (s, g) => `<section class="gr-start" data-k="intro"><h1>Grottan</h1><ol class="gr-sa" data-solo>${how()}</ol>
+  <div class="gr-uppst" data-solo>${s.teams.map((t) => `<span style="--c:${esc(t.color)}">${s.teams.length > 3 ? '' : `<b>${esc(t.name)}</b>`}<i>${small(s, g, g.crew.filter((e) => e.team === t.id).map((e) => e.id), s.teams.length > 3 ? 5 : 6)}</i></span>`).join('')}</div>${go('Gå in i grottan')}</section>`;
+
+const enter = (s, g) => `<section class="gr-skylt" data-k="skylt:${g.cave}" data-solo><small>Grotta ${g.cave + 1} av ${g.caves}</small><h2>${CAVE_LIST[g.cave].name}</h2><p>${esc(CAVE_LIST[g.cave].rule)}</p></section>`;
+
+const riskText = (g) => (g.risk > 0 ? `<b>${odds(g.risk)}</b><small>att det rasar</small>` : '<b>Lugnt</b><small>inget vaket än</small>');
+const total = (g) => (CHOOSE_MS[g.cave] ?? 12_000) + (g.first ? 8_000 : 0);
+function find(s, g, now) {
+  const c = g.path.at(-1);
+  const t = tell(g, s);
+  const left = g.statue && c.kind !== 'statue';
+  return `<section class="gr-mitt" data-k="fynd:${g.cave}:${g.path.length}"><div class="gr-fynd ${c.kind}" data-solo><img src="${picture(c)}" alt=""><h2>${esc(t.big)}</h2><p>${esc(t.small)}</p></div>
+    ${left ? `<p class="gr-kvar" data-solo><img src="${idol()}" alt=""><span>Går du hem<br>ensam är den din</span></p>` : ''}
+    ${g.step === 'choose' ? `<div class="gr-fraga" data-solo>${ring(g.endsAt, total(g), now)}<p>Djupare<br>eller hem?</p><span class="gr-risk">${riskText(g)}</span></div>` : ''}</section>`;
+}
+
+function turn(s, g) {
+  const t = tell(g, s);
+  const kind = g.left.gold ? 'guld' : g.left.ids.length ? 'nagra' : 'ingen';
+  return `<section class="gr-mitt ${kind}" data-k="val:${g.at}"><p class="gr-spand" data-k="spand">Vem går hem?</p><div class="gr-svar" data-solo>${g.left.gold ? `<img src="${idol()}" alt="">` : ''}<h2>${esc(t.big)}</h2>${t.small ? `<p>${esc(t.small)}</p>` : ''}</div></section>`;
+}
+
+const bust = (s, g) => { const t = tell(g, s); return `<div class="gr-odjur" data-k="odjur:${g.at}" data-clip aria-hidden="true"><img src="${creature(g.bust.hazard)}" alt="">${Array.from({ length: 9 }, (_, i) => `<i style="--x:${(i * 37 + 9) % 96}%;--d:${(i * 0.13).toFixed(2)}s;--z:${5 + (i * 5) % 7}"></i>`).join('')}</div><section class="gr-mitt ras" data-k="ras:${g.at}" data-solo><h2>${esc(t.big)}</h2><p>${esc(t.small)}</p></section>`; };
+
+// Ett tält med det laget har burit hem, och under det lagets folk.
+const tent = (s, g, id, cls, under, extra = '') => `<li class="${cls}" data-k="talt:${esc(id)}" style="--c:${col(s, id)}"><p class="gr-hemma">${CAMP}<b>${g.tent[id]}</b>${extra}</p><h3>${esc(s.teams.find((t) => t.id === id)?.name)}</h3>${under}</li>`;
+// Uppe vid tälten: vad var och en bar hem ur grottan, och det som de hemma såg. Nu syns det vem som ljög.
+const carried = (s, g, id, max) => { const all = g.crew.filter((e) => e.team === id).sort((a, b) => (b.haul ?? 0) - (a.haul ?? 0)); return `<div class="gr-bar-hem">${all.slice(0, max).map((e) => `<span class="${e.haul ? '' : 'noll'}" data-k="b:${esc(e.id)}">${visage(s, e)}<b>${e.haul ? `+${e.haul}` : 0}</b></span>`).join('')}</div>`; };
+const seen = (s, g, max) => g.crew.filter((e) => e.saw).slice(0, max).map((e) => `<li data-k="sag:${esc(e.id)}">${figure(s, e)}<p><b>${esc(nameOf(s, e))}</b><span>såg ${esc(cardName(e.saw))}</span></p><img src="${picture(e.saw)}" alt=""></li>`).join('');
+function camp(s, g, now) {
+  const next = CAVE_LIST[g.cave + 1];
+  const told = seen(s, g, 6);
+  return `<section class="gr-camp" data-k="camp:${g.cave}"><ol class="gr-by" data-solo>${s.teams.map((t) => tent(s, g, t.id, '', carried(s, g, t.id, { 2: 8, 3: 6, 4: 5 }[s.teams.length] ?? 4))).join('')}</ol>
+    ${told ? `<div class="gr-ljog" data-solo><header><h2>Vem ljög?</h2><p>Det här såg de som gick hem</p></header><ol>${told}</ol></div>` : ''}
+    <div class="gr-nasta" data-solo>${go(next ? `In i ${next.name.toLowerCase()}` : 'Till slutet')}${ring(g.endsAt, 20_000, now)}</div></section>`;
+}
+
+const prizes = (s, g, max) => g.awards.slice(0, max).map((a) => { const e = by(g, a.id); return e ? `<li data-k="u:${esc(a.id)}">${figure(s, e)}<p><b>${esc(a.title)}</b><span>${esc(nameOf(s, e))} ${esc(a.line)}</span></p></li>` : ''; }).join('');
+const star = (s, g) => { const e = g.star && by(g, g.star.id); return e?.who && !e.dog ? medal(s, e.who, 'Kvällens grottkrypare', `bar hem ${stones(g.star.home)}`) : ''; };
+// Slutet: vinnarens tält är störst och har den största högen. Alla får en utmärkelse, och på mobilen står allas.
+function end(s, g) {
+  const top = Math.max(1, g.standings[0]?.score ?? 1);
+  const n = s.teams.length;
+  return `${konfetti('slut', s.teams.map((t) => t.color).concat('#FFC52E', '#fff'), 60)}<section class="gr-slut" data-k="slut"><h1 data-solo>${esc(winners(g, s).text)}!</h1>
+    <ol class="gr-by" data-solo>${g.standings.map((r, i) => tent(s, g, r.team, `p${Math.min(3, r.place)}`, `<div class="gr-folket">${faces(s, r.team, { max: n > 3 ? 4 : 6 })}</div>`, `<img class="hog" src="${gems(Math.round((4 * r.score) / top))}" alt="" style="--d:${(0.4 + (n - 1 - i) * 0.35).toFixed(2)}s">`)).join('')}</ol>
+    <div class="gr-pris" data-solo>${star(s, g)}<ol>${prizes(s, g, upright() ? [3, 1, 1, 0, 0][n - 2] : n > 3 ? 3 : 4)}</ol></div></section>`;
+}
+
+// Någon där hemma skräms: bilden far förbi, med ansiktet på den som gjorde det.
+function scare(s, g) {
+  if (!g.scare) return '';
+  const e = by(g, g.scare.by);
+  const n = g.scare.kind === 'ghost' ? 1 : 7;
+  const src = { ghost: 'spoke', bats: 'fladdermus', stones: 'sten' }[g.scare.kind];
+  return `<div class="gr-skram ${g.scare.kind}" data-k="skram:${g.cave}:${g.scare.n}" data-over data-clip aria-hidden="true">${Array.from({ length: n }, (_, i) => `<img src="/saker/${src}.webp" alt="" style="--i:${i};--x:${(i * 41 + 12) % 88}%;--y:${(i * 29 + 8) % 60}%">`).join('')}<p><b>${SCARE[g.scare.kind].shout}</b><span>${e ? visage(s, e) : ''}${esc(e ? nameOf(s, e) : g.scare.name || 'Publiken')}</span></p></div>`;
+}
+
+// ---------------- mobilen ----------------
+// Det en grottkrypare bär: sin del av lagets ryggsäck.
+const share = (g, e, n) => Math.round(n / Math.max(1, g.crew.filter((x) => x.team === e.team && x.in).length));
+const several = (own) => own.length > 1;
+const strip = (g) => `<div class="gm-risk" data-k="risk">${g.awake.map((h) => `<i data-k="${h}"><img src="${creature(h)}" alt="${HAZ[h].name}"></i>`).join('')}<p>${g.risk > 0 ? `<b>${odds(g.risk)}</b> att det rasar` : 'Ingen fara är vaken än'}</p></div>`;
+const fynd = (s, g, cls = '') => { const c = g.path.at(-1); const t = tell(g, s); return `<section class="gm-fynd ${c.kind} ${cls}" data-k="fynd:${g.cave}:${g.path.length}"><img src="${picture(c)}" alt=""><p><b>${esc(t.big)}</b><span>${esc(t.small)}</span></p></section>`; };
 
 export function player(s, now) {
   const g = s.grottan;
   const mine = s.me.role === 'team' ? s.me.team : null;
-  const sub = g.step === 'intro' ? 'snart går ni in' : g.step === 'end' ? 'slut' : head(g);
-  const top = `<div class="phead" style="--c:${mine ? col(s, mine) : '#1B2430'}"><b>${mine ? lag(s, mine) : 'Publik'}</b><span>Grottan · ${sub}</span></div>`;
-  const said = esc(tell(g, s.teams, true));
-  if (g.step === 'intro') {
-    return `${top}<section class="card2"><p class="lbl">Gå djupare, eller spring hem?</p><div class="gr-phow">${HOW.map(([pic, text]) => `<p><span>${pic}</span>${esc(text)}</p>`).join('')}</div></section>`;
-  }
-  if (g.step === 'end') {
-    const aw = mine ? g.awards?.[mine]?.text : '';
-    return `${top}<section class="card2"><p class="lbl">${winners(s, g.standings)}</p>${aw ? `<p class="gr-pbig good">${esc(aw)}</p>` : ''}</section>${board(s, g)}`;
-  }
-  const inside = mine ? g.inside.includes(mine) : false;
-  const rest = `${chips(g) ? `<section class="card2">${chips(g)}</section>` : ''}${board(s, g)}`;
-  if (g.step === 'choose' && inside) {
-    const c = g.choices[mine];
-    const statue = statueOnPath(g);
-    const hint = [statue ? `Guldstatyn (+${statue.value}) går till ett lag som går hem ensamt.` : '', g.onPath ? `På stigen ligger ${fmt(g.onPath)}. De delas av dem som går hem.` : ''].filter(Boolean);
-    return `${top}<section class="card2">${nums(g, mine, true)}</section>
-      <section class="card2"><p class="lbl">${said}</p>${clock(g.endsAt, now)}
-        <div class="gr-btns"><button class="gr-btn${c === 'stanna' ? ' on' : ''}" data-do="stay"><span>🔦</span><b>Gå djupare</b></button>
-          <button class="gr-btn${c === 'hem' ? ' on' : ''}" data-do="home"><span>🏃</span><b>Spring hem</b><small>med ${fmt(g.pack[mine])}</small></button></div>
-        ${hint.map((h) => `<p class="txt">${esc(h)}</p>`).join('')}
-        <p class="txt">${c ? 'Ni kan ändra er tills alla har valt.' : 'Väljer ni inte går ni djupare.'}</p></section>${rest}`;
-  }
-  // Det som hände laget självt står stort. Resten står som på storbilden.
-  let big = '';
-  const left = mine && g.step === 'turn' ? g.left.find((l) => l.team === mine) : null;
-  const lost = mine && g.step === 'bust' ? g.bust?.lost?.[mine] : undefined;
-  if (left) big = `<p class="gr-pbig good">${left.gold ? 'Ni tog guldstatyn! ' : ''}Hem med ${fmt(left.got)}.</p>`;
-  else if (g.step === 'turn' && inside) big = '<p class="gr-pbig">Ni går djupare.</p>';
-  else if (lost !== undefined) big = `<p class="gr-pbig bad">${lost > 0 ? `Ni tappade ${fmt(lost)}.` : 'Ni bar inget, så inget gick förlorat.'}</p>`;
-  else if (mine && g.step !== 'camp') big = '<p class="gr-pbig">Ni är hemma. Det ni har i tältet är säkert.</p>';
-  const wait = g.step === 'choose' ? `${clock(g.endsAt, now)}<p class="txt">De som är kvar väljer.</p>` : g.step === 'camp' ? '<p class="txt">Snart går ni in igen.</p>' : '';
-  return `${top}${mine ? `<section class="card2">${nums(g, mine, inside)}</section>` : ''}<section class="card2">${big}<p class="lbl">${said}</p>${wait}</section>${rest}`;
+  const own = g.crew.filter((e) => e.mine);
+  const down = DOWN.includes(g.step);
+  const id = CAVE_LIST[g.cave].id;
+  const mid = { intro: pintro, enter: penter, walk: pfind, choose: pfind, turn: pturn, bust: pbust, camp: pcamp, end: pend }[g.step](s, g, now, own, mine);
+  const was = mine && before(g, mine);
+  return `<div class="gm s-${g.step} c-${down ? id : 'natt'}" style="--c:${mine ? col(s, mine) : '#8A7AA8'}">
+    <div class="gm-bak" data-k="bak" data-clip aria-hidden="true">${down ? `<i></i>${[0, 1, 2, 3].map((i) => `<img src="${layer(id, 0, i, true)}" alt="">`).join('')}` : `<img src="${outside(true)}" alt="">`}</div>
+    <header class="gm-topp" data-k="topp"><b class="${mine && longName(s, mine) ? 'langt' : ''}">${mine ? esc(s.teams.find((t) => t.id === mine)?.name) : 'Publik'}</b>${mine && g.step !== 'intro' ? `<span>${TENT}${amount(`t:${g.at}`, was.tent, g.tent[mine])}</span>${down ? `<span>${BAG}${amount(`p:${g.at}`, was.pack, g.step === 'bust' ? 0 : g.pack[mine])}</span>` : ''}` : ''}</header>
+    ${mid}${scare(s, g)}</div>`;
 }
 
-// ---- värd ----
+const troop = (s, own) => `<ul class="gm-vi">${own.map((e) => `<li data-k="vi:${esc(e.id)}">${figure(s, e)}<b>${esc(nameOf(s, e))}</b></li>`).join('')}</ul>`;
+const pintro = (s, g, now, own) => `<h1 class="gm-titel">Grottan</h1>${own.length ? `<p class="gm-text">${several(own) ? 'De här styr du från den här mobilen:' : 'Du kryper ner själv, och väljer själv.'}</p>${troop(s, own)}` : '<p class="gm-text">Du tittar på, och får skrämma dem som är kvar där nere.</p>'}<ol class="gm-sa">${how()}</ol>`;
+const penter = (s, g, now, own) => `<section class="gm-skylt" data-k="skylt:${g.cave}"><small>Grotta ${g.cave + 1} av ${g.caves}</small><h2>${CAVE_LIST[g.cave].name}</h2><p>${esc(CAVE_LIST[g.cave].rule)}</p></section>${own.length ? troop(s, own) : ''}`;
 
-const NEXT = { intro: 'Gå in i grottan', choose: 'Visa valen nu', turn: 'Nästa kort', bust: 'Vidare', camp: 'Nästa expedition' };
+// Efter ett fynd: den som är nere väljer, och den som är hemma vet något och får skrämmas.
+function pfind(s, g, now, own, mine) {
+  const inside = own.filter((e) => e.in);
+  const home = own.filter((e) => !e.in);
+  const wait = g.crew.filter((e) => e.in && !e.done && !e.asleep).length;
+  const rows = inside.map((e) => choice(s, g, e, own)).join('');
+  const clock = g.step === 'choose' ? `<div class="gm-klocka" data-k="klocka">${ring(g.endsAt, total(g), now)}<p>${inside.length ? (inside.every((e) => e.done) ? `Valt. ${wait ? `Väntar på ${wait} till. ` : ''}Du kan ändra dig.` : 'Djupare, eller hem?') : `${g.inside.length} kvar där nere${wait ? `, ${wait} har inte valt` : ''}`}</p></div>` : '';
+  return `${fynd(s, g, inside.length > 2 ? 'liten' : '')}${strip(g)}${clock}<div class="gm-rader n${Math.min(4, inside.length)}${g.step === 'walk' ? ' snart' : ''}" data-k="rader:${g.cave}:${g.path.length}">${rows}</div>${home.length ? athome(s, g, home, own) : ''}${mine ? '' : watch(s, g)}`;
+}
+const withMe = (s, g, e, what) => { const ids = g.crew.filter((x) => x.team === e.team && x.id !== e.id && x.in && x.choice === what).map((x) => x.id); return `<span class="gm-med" data-k="med">${small(s, g, ids, 5)}</span>`; };
+function choice(s, g, e, own) {
+  if (g.step === 'walk') return own.filter((x) => x.in).length > 1 ? '' : `<p class="gm-bar">Du bär ${share(g, e, g.pack[e.team])}</p>`;
+  const carry = share(g, e, g.pack[e.team]);
+  const cls = (what) => `${what === 'deep' ? 'djupt' : 'hem'}${e.choice === what ? ' vald' : e.choice ? ' inte' : ''}`;
+  return `<section class="gm-val" data-k="val:${esc(e.id)}">${several(own) ? `<header>${figure(s, e)}<b>${esc(nameOf(s, e))}</b></header>` : ''}<div>
+    <button class="${cls('deep')}" data-do="deep" data-who="${esc(e.id)}">${DEEP}<b>Djupare</b><em>efter mer</em>${withMe(s, g, e, 'deep')}</button>
+    <button class="${cls('home')}" data-do="home" data-who="${esc(e.id)}">${HOME}<b>Hem</b><em>med ${carry}</em>${withMe(s, g, e, 'home')}</button></div></section>`;
+}
+// Det den som gick hem såg på vägen upp.
+function secret(g, e) {
+  const x = e.saw;
+  if (!x) return ['Du är hemma', 'Skräm dem som är kvar!'];
+  const what = x.kind === 'gems' ? stones(x.value) : x.kind === 'statue' ? 'guldstatyn' : { rocks: 'ett troll', snake: 'en orm', spider: 'en spindel', fire: 'eld', water: 'vatten' }[x.hazard];
+  if (x.gone) return [`Du såg ${what}`, 'Det har redan kommit.'];
+  const more = x.kind !== 'hazard' ? 'Det ligger snart framför dem.' : g.awake.includes(x.hazard) ? 'Den faran är vaken. Snart rasar allt!' : 'Den faran sover än.';
+  return [`Du såg ${what}`, more];
+}
+// Är flera hemma på samma mobil får de en rad var, och delar på knapparna som skrämmer.
+function athome(s, g, home, own) {
+  const fresh = g.inside.length > 0 && home.some((e) => e.saw && !e.saw.gone);
+  const tip = fresh ? `<em>Bara ${home.length > 1 ? 'ni' : 'du'} vet. Berätta för dina, eller ljug för de andra!</em>` : '';
+  const rows = home.map((e) => { const [head, line] = secret(g, e); return `<li data-k="hemma:${esc(e.id)}">${several(own) ? figure(s, e) : ''}${e.saw ? `<img src="${picture(e.saw)}" alt="">` : ''}<p>${several(own) ? `<small>${esc(nameOf(s, e))}</small>` : ''}<b>${esc(head)}</b><span>${esc(line)}</span>${home.length > 1 ? '' : tip}</p></li>`; }).join('');
+  return `<section class="gm-hemma" data-k="hemma"><ul class="gm-sag${several(own) ? ' flera' : ''}">${rows}</ul>${home.length > 1 && tip ? `<p class="gm-tips">${tip}</p>` : ''}${spook(g, home.filter((e) => !e.scared).length)}</section>`;
+}
+const spook = (g, left) => `<div class="gm-skram" data-k="skram">${!left ? '<p>Du har skrämts färdigt i den här grottan.</p>' : `<p>${g.step === 'choose' ? `Skräm dem! De får kortare tid.${left > 1 ? ` ${left} gånger kvar.` : ''}` : 'Strax får du skrämma dem.'}</p>${Object.keys(SCARE).map((k) => `<button data-do="scare" data-kind="${k}"${g.step === 'choose' ? '' : ' disabled'}><img src="/saker/${{ ghost: 'spoke', bats: 'fladdermus', stones: 'sten' }[k]}.webp" alt=""><b>${SCARE[k].name}</b></button>`).join('')}`}</div>`;
+const watch = (s, g) => `<section class="gm-hemma" data-k="publik"><p class="gm-kvar">Kvar där nere:</p><div class="gm-ansikten">${small(s, g, g.inside, 14)}</div>${spook(g, g.scared ? 0 : 1)}</section>`;
 
+// Vad det blev för dem som spelar på den här mobilen.
+function pturn(s, g, now, own) {
+  const left = own.filter((e) => g.left.ids.includes(e.id));
+  const stay = own.filter((e) => e.in);
+  const mine = [...left.map((e) => `<li class="hem" data-k="r:${esc(e.id)}">${figure(s, e)}<b>${several(own) ? `${esc(nameOf(s, e))} är hemma` : 'Du är hemma'}</b><strong>+${e.haul}</strong></li>`), ...stay.map((e) => `<li data-k="r:${esc(e.id)}">${figure(s, e)}<b>${several(own) ? `${esc(nameOf(s, e))} går djupare` : g.inside.length === 1 ? 'Du är ensam kvar' : 'Du går djupare'}</b></li>`)];
+  return `${turn(s, g)}${mine.length ? `<ul class="gm-blev">${mine.join('')}</ul>` : ''}`;
+}
+function pbust(s, g, now, own) {
+  const lost = own.filter((e) => g.bust.ids.includes(e.id));
+  const n = (e) => Math.round((g.bust.lost[e.team] ?? 0) / Math.max(1, g.bust.ids.filter((id) => by(g, id).team === e.team).length));
+  return `${bust(s, g)}${own.length ? `<ul class="gm-blev">${own.map((e) => `<li class="${lost.includes(e) ? 'tappat' : 'hem'}" data-k="r:${esc(e.id)}">${figure(s, e)}<b>${lost.includes(e) ? (several(own) ? `${esc(nameOf(s, e))} tappade` : 'Du tappade') : several(own) ? `${esc(nameOf(s, e))} hann hem` : 'Du hann hem i tid!'}</b><strong>${lost.includes(e) ? n(e) : `+${e.haul ?? 0}`}</strong></li>`).join('')}</ul>` : ''}`;
+}
+const gain = (g, team) => g.crew.filter((e) => e.team === team).reduce((n, e) => n + (e.haul ?? 0), 0);
+const board = (s, g) => [...s.teams].sort((a, b) => g.tent[b.id] - g.tent[a.id]).map((t) => `<li data-k="st:${esc(t.id)}" style="--c:${esc(t.color)}"><b>${esc(t.name)}</b><em>+${gain(g, t.id)}</em><strong>${g.tent[t.id]}</strong></li>`).join('');
+function pcamp(s, g, now, own) {
+  const told = seen(s, g, 16);
+  return `<section class="gm-kort" data-k="camp:${g.cave}"><h2>Uppe igen</h2><ol class="gm-stall">${board(s, g)}</ol></section>${told ? `<section class="gm-kort gm-ljog" data-k="ljog"><h2>Vem ljög?</h2><p>Det här såg de som gick hem.</p><ol>${told}</ol></section>` : ''}<div class="gm-klocka" data-k="nasta">${ring(g.endsAt, 20_000, now)}<p>${CAVE_LIST[g.cave + 1] ? `Snart: ${CAVE_LIST[g.cave + 1].name}` : 'Snart: slutet'}</p></div>`;
+}
+function pend(s, g, now, own, mine) {
+  const w = winners(g, s);
+  const won = mine && g.standings.some((r) => r.team === mine && r.place === 1);
+  const ours = own.map((e) => [e, g.awards.find((a) => a.id === e.id)]).filter(([, a]) => a);
+  return `${won ? konfetti('slut', [col(s, mine), '#FFC52E', '#fff'], 36) : ''}<h1 class="gm-titel slut">${esc(w.text)}!</h1>${ours.length ? `<ul class="gm-pris">${ours.map(([e, a]) => `<li data-k="min:${esc(e.id)}">${figure(s, e)}<p><b>${esc(a.title)}</b><span>${several(own) ? `${esc(nameOf(s, e))} ` : 'Du '}${esc(a.line)}</span></p></li>`).join('')}</ul>` : ''}
+    <section class="gm-kort" data-k="stallning"><ol class="gm-stall">${g.standings.map((r) => `<li data-k="st:${esc(r.team)}" style="--c:${col(s, r.team)}"><b>${esc(s.teams.find((t) => t.id === r.team)?.name)}</b><strong>${r.score}</strong></li>`).join('')}</ol></section>
+    <section class="gm-kort" data-k="alla">${star(s, g)}<ol class="gm-alla">${prizes(s, g, 24)}</ol></section>`;
+}
+
+// Mobilen skakar till när en fara vaknar, när det rasar och när någon skräms.
+const felt = onceAt();
+export function after(app, s, link) {
+  const g = s.grottan;
+  if (!g || s.phase !== 'game') return;
+  const now = link.now();
+  const down = g.crew.some((e) => e.mine && e.in);
+  if (g.step === 'choose' && down) felt(`val:${g.cave}:${g.path.length}`, g.at, now, () => buzz(g.path.at(-1).kind === 'hazard' ? [60, 60, 160] : 40), 4000);
+  if (g.scare && down) felt(`skram:${g.cave}:${g.scare.n}`, g.scare.at, now, () => buzz([200, 40, 200]));
+  if (g.step === 'bust' && g.crew.some((e) => e.mine && g.bust.ids.includes(e.id))) felt(`ras:${g.at}`, g.at, now, () => buzz([120, 50, 120, 50, 400]));
+}
+
+// ---------------- värden ----------------
+const NEXT = { intro: 'Gå in i grottan', enter: 'Första fyndet', walk: 'Vidare', choose: 'Visa valen nu', turn: 'Vidare', bust: 'Vidare', camp: 'Nästa grotta' };
 export function admin(s, now, armed) {
   const g = s.grottan;
-  const main = NEXT[g.step] ? `<button class="btn big2" data-do="next">${NEXT[g.step]}</button>` : '';
-  const waiting = g.step === 'choose' ? g.inside.filter((id) => !g.choices[id]) : [];
-  const proxy = waiting.length ? `<section class="card"><h2>Välj åt ett lag</h2>${waiting.map((id) => `<div class="gproxy"><div class="rowx" style="--c:${col(s, id)}"><div class="dot"></div><div class="grow">${lag(s, id)} · bär ${fmt(g.pack[id])}</div></div>
-      <div class="gtwo"><button class="btn ghost" data-do="stay" data-team="${esc(id)}">Djupare</button><button class="btn ghost" data-do="home" data-team="${esc(id)}">Hem</button></div></div>`).join('')}<p class="muted">För lag utan mobil. Den som inte väljer går djupare.</p></section>` : '';
-  const note = g.step === 'intro' || g.step === 'camp' ? 'Surfplattan har samma knapp.' : 'Korten vänds av sig själva.';
-  return `<section class="card"><h2>${g.step === 'intro' || g.step === 'end' ? 'Grottan' : head(g)}</h2><p class="muted">${esc(tell(g, s.teams, true) || 'Lagen står vid ingången.')}</p>${main}<p class="muted">${note}</p></section>
-    ${proxy}<section class="card"><h2>Ställning</h2>${board(s, g)}</section>${endButton(armed)}`;
+  const last = g.cave === g.caves - 1;
+  const help = g.step === 'choose' ? g.crew.filter((e) => e.in && ((!e.who && e.id.startsWith('lag:')) || e.asleep)) : [];
+  const head = g.step === 'intro' ? 'Grottan' : g.step === 'end' ? 'Slut' : `${CAVE_LIST[g.cave].name}, grotta ${g.cave + 1} av ${g.caves}`;
+  return `<section class="card"><h2>${head}</h2>${DOWN.includes(g.step) ? `<p class="txt">Kvar där nere: ${esc(list(s, g, g.inside, 20)) || 'ingen'}.</p>` : ''}
+      ${NEXT[g.step] ? `<button class="btn big2" data-do="next">${g.step === 'camp' && last ? 'Till slutet' : NEXT[g.step]}</button>` : ''}</section>
+    ${help.length ? `<section class="card"><h2>Utan mobil</h2><p class="muted">Välj åt dem, om de ber om det. Den vars mobil sover gör annars som laget.</p>${help.map((e) => `<div class="rowx"><span class="grow">${esc(nameOf(s, e))}</span><button class="btn${e.choice === 'deep' ? '' : ' ghost'}" data-do="deep" data-who="${esc(e.id)}">Djupare</button><button class="btn${e.choice === 'home' ? '' : ' ghost'}" data-do="home" data-who="${esc(e.id)}">Hem</button></div>`).join('')}</section>` : ''}
+    <section class="card"><h2>Ställningen</h2>${s.teams.map((t) => `<p><b>Lag ${esc(t.name)}</b> ${stones(g.tent[t.id])} hemma${sum(g.pack) ? `, bär ${g.pack[t.id]}` : ''}</p>`).join('')}</section>${endButton(armed)}`;
 }
 
-// Lobbyn: högtalaren och lamporna väljs i den gemensamma rutan Ljud och lampor.
-export function lobby(s) {
-  return `<p class="muted">Hasse berättar allt som händer, ${s.settings.hogtalare && s.settings.konduktor !== false ? 'i högtalaren' : 'från surfplattan'}. Med lampor på blir rummet mörkare för varje kort.</p>`;
+// ---------------- ljudet på surfplattan ----------------
+const once = onceAt();
+let cur = null;
+let skew = 0;
+let timer = null;
+let drop = 0;
+// Det som hörs hela tiden: droppar och ett djupt sus, hjärtslag som går fortare när risken är större, och klockan mot slutet.
+function pulse() {
+  const g = cur;
+  if (!g || !DOWN.includes(g.step) || g.step === 'bust') return;
+  const now = Date.now() + skew;
+  if (now > drop) { L.drip(CAVE_LIST[g.cave].id); drop = now + 1400 + Math.random() * 3200; }
+  if (g.step !== 'choose' || now < g.opens) return;
+  const beat = Math.floor(now / (1500 - 1000 * Math.min(1, g.risk * 2.4)));
+  if (g.risk > 0) once(`slag:${beat}`, null, 0, () => L.thump(0, 0.25 + g.risk));
+  const sec = Math.ceil((g.endsAt - now) / 1000);
+  if (sec >= 1 && sec <= 5) once(`tick:${g.at}:${g.endsAt}:${sec}`, null, 0, () => L.tick(0, sec === 1));
+}
+export function onStage(s, now = Date.now()) {
+  const g = s.grottan;
+  if (!g || typeof window === 'undefined') return;
+  cur = s.paus ? null : g;
+  skew = now - Date.now();
+  timer ??= setInterval(pulse, 90);
+  const c = g.path.at(-1);
+  if (g.step === 'enter') once(`ner:${g.cave}`, g.at, now, (t) => L.descend(t(), CAVE_LIST[g.cave].id));
+  if (g.step === 'walk' || g.step === 'choose') once(`fynd:${g.cave}:${g.path.length}`, g.at, now, (t) => {
+    L.stone(t());
+    if (c.kind === 'gems') L.gems(t(850), Math.min(18, c.value / 5)); else if (c.kind === 'statue') L.gold(t(850)); else L.beast(t(800), c.hazard);
+  });
+  if (g.step === 'choose') for (const e of g.crew) if (e.done) once(`klar:${g.cave}:${g.path.length}:${e.id}`, null, now, (t) => L.clack(t()));
+  if (g.scare) once(`skram:${g.cave}:${g.scare.n}`, g.scare.at, now, (t) => L.spook(t(), g.scare.kind));
+  if (g.step === 'turn') once(`val:${g.at}`, g.at, now, (t) => {
+    L.drumroll(t(), 1.25);
+    if (g.left.gold) { L.gold(t(1400)); L.fanfare(t(1700)); } else if (g.left.ids.length) L.steps(t(1350), 5 + 2 * g.left.ids.length); else L.whoosh(t(1300));
+    if (g.left.crowd) L.trombone(t(1600));
+    if (g.left.ids.length && !g.left.gold) L.coins(t(2300), 6);
+  });
+  if (g.step === 'bust') once(`ras:${g.at}`, g.at, now, (t) => { L.beast(t(), g.bust.hazard); L.rumble(t(500)); L.gasp(t(700), true); L.gems(t(2300), 3); });
+  if (g.step === 'camp') once(`uppe:${g.cave}`, g.at, now, (t) => L.camp(t()));
+  if (g.step === 'end') once('slut', g.at, now, (t) => { L.fanfare(t(200)); L.applause(t(700), 5); });
 }

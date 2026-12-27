@@ -9,6 +9,7 @@ import { insertAt } from '../../games/latlinjen/game.js';
 import { LATAR } from '../../games/latlinjen/latar.js';
 import { PROGRAM } from '../../games/slutstation/program.js';
 import { slutstation } from './slutstation.js';
+import { grottan } from './grottan.js';
 import { CATS, SAKER } from '../../public/kludd-bilder.js';
 import { STEG } from '../../public/foto.js';
 
@@ -30,7 +31,7 @@ function setup(...args) {
 }
 
 // Storbild, värd, ett lag och publiken. Spelen har dessutom egna roller som ser något annat.
-function snap(g, name) {
+function snap(g, name, more = {}) {
   const { room, clock } = g;
   if (atEnd(room) && !room.fun) { tick(room, clock.now, g.rng); g.as(room.teams[0].id, { t: 'fun', a: 'yes' }); } // frågan om en gång till
   const online = new Set(Object.keys(room.devices));
@@ -42,6 +43,8 @@ function snap(g, name) {
   if (room.kludd) { phones.rival = as(room.teams[1].id); if (room.devices[`tok-${room.teams[0].id}2`]) phones.andra = as(`${room.teams[0].id}2`); }
   // Slutstation: också laget som inte bromsade eller som öppnar väskan, och en mobil till i laget.
   if (room.slutstation) phones.rival = as(room.teams[1].id);
+  // Grottan: också en mobil med en enda grottkrypare.
+  for (const [label, id] of Object.entries(more)) phones[label] = as(id);
   // Syna: laget som har budet och går upp på scenen, laget som synade och dömer, och ett som tittar på.
   if (room.syna?.bid) {
     const { bid, caller } = room.syna;
@@ -155,44 +158,8 @@ for (const teams of [2, 6]) {
   snap(g, `slut-${teams}`);
 }
 
-// 5. Grottan med sex lag, långa namn och den längsta stigen: alla skatter och fem faror, en av varje.
-{
-  const g = setup(6, 2);
-  longNames(g);
-  g.admin({ t: 'setGame', game: 'grottan' });
-  g.admin({ t: 'start' });
-  snap(g, 'intro');
-  g.admin({ t: 'next' });
-  const s = g.room.grottan;
-  const cards = [17, 15, 14, 13, 11, 11, 9, 7, 7, 5, 5, 4, 3, 2, 1].map((value) => ({ kind: 'skatt', value }));
-  ['ras', 'orm', 'spindel', 'eld', 'vatten'].forEach((hazard, i) => cards.splice(2 + i * 3, 0, { kind: 'fara', hazard }));
-  s.path = []; s.deck = [...cards, { kind: 'fara', hazard: 'vatten' }];
-  for (const id of s.inside) s.pack[id] = 0;
-  s.step = 'turn';
-  g.admin({ t: 'next' });
-  snap(g, 'choose-första');
-  // En guldstaty som ligger kvar på stigen, och ett lag som smiter ensamt med den: den längsta raden.
-  s.deck.splice(0, 0, { kind: 'staty', value: 10 });
-  for (const id of [...s.inside]) g.as(id, { t: 'stay' });
-  g.admin({ t: 'next' });
-  snap(g, 'choose-staty');
-  g.as(s.inside[1], { t: 'home' });
-  for (const id of [...s.inside]) if (s.step === 'choose' && !s.choices[id]) g.as(id, { t: 'stay' });
-  snap(g, 'turn-staty');
-  g.admin({ t: 'next' });
-  while (s.step === 'choose' || s.step === 'turn') {
-    if (s.step === 'turn') { if (s.path.length === 10) snap(g, 'turn'); g.admin({ t: 'next' }); continue; }
-    if (s.path.length === 19) snap(g, 'choose-lång');
-    for (const id of [...s.inside]) if (s.step === 'choose') g.as(id, { t: 'stay' });
-  }
-  snap(g, 'bust');
-  g.admin({ t: 'next' });
-  snap(g, 'camp');
-  s.expedition = 3; s.tent = Object.fromEntries(g.room.teams.map((t, i) => [t.id, [120, 120, 87, 45, 3, 0][i]]));
-  s.step = 'turn'; s.inside = [];
-  g.admin({ t: 'next' });
-  snap(g, 'end');
-}
+// 5. Grottan. Lägena byggs i grottan.js.
+grottan({ setup, snap, longNames });
 
 // 6. Rummet svarar: varje steg och varje sätt att svara, med två lag, och med sex lag med långa namn och fullt hus.
 // Frågorna är de längsta som finns av varje sort, och i sista omgången de med längst uppmaning efteråt.
