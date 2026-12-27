@@ -37,8 +37,8 @@ const BAG = '<svg class="gr-ikon" viewBox="0 0 60 48" aria-hidden="true"><path c
 const DEEP = '<svg class="gm-ikon" viewBox="0 0 100 80" aria-hidden="true"><ellipse cx="50" cy="62" rx="44" ry="15" fill="#12060F" stroke="#FFB25A" stroke-width="4"/><path d="M39 6h22v28h15L50 62 24 34h15z" fill="#FFC14D" stroke="#12060F" stroke-width="4" stroke-linejoin="round"/></svg>';
 const HOME = '<svg class="gm-ikon" viewBox="0 0 100 80" aria-hidden="true"><path d="M50 8L92 74H8z" fill="#FFF3D0" stroke="#12060F" stroke-width="4" stroke-linejoin="round"/><path d="M50 26L67 74H33z" fill="#12060F"/><path d="M50 44q14 14 8 24-8 8-16 0-6-10 8-24z" fill="#FFB03B"/></svg>';
 
-// Varje mening håller ihop på sin egen rad, om den ryms.
-const lines = (text) => (text.match(/[^.!?]+[.!?]*/g) ?? []).map((x) => `<span class="gr-rad">${esc(x.trim())}</span>`).join(' ');
+// Varje mening håller ihop på sin egen rad, om den ryms, och ett tal skiljs aldrig från ordet efter.
+const lines = (text) => (text.match(/[^.!?]+[.!?]*/g) ?? []).map((x) => `<span class="gr-rad">${esc(x.trim()).replace(/(\d) (?=[a-zåäö])/g, '$1\u00a0')}</span>`).join(' ');
 // Ett ansikte i hjälm. Hunden har också hjälm.
 const visage = (s, e) => (e.dog ? '<span class="ans hund" data-clip><img src="/saker/hund.webp" alt="" draggable="false"></span>' : face(person(s, e.who) ?? { id: e.id, fig: e.fig ?? 0, pic: 0 }));
 const figure = (s, e) => `<span class="gr-fig" style="--c:${col(s, e.team)}">${visage(s, e)}${HELMET}</span>`;
