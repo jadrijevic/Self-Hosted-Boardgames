@@ -23,12 +23,13 @@ const CAPTIONS = {
   count: ['En efter en …', 'Händerna reste sig.', 'Ingen kom undan.'],
   dark: ['Mörkret sänkte sig …'],
   who: ['Alla fingrar i luften.'],
-  result: ['Därmed var det avslöjat!', 'Sedan blev det liv i rummet.', 'Ingen gick hem som samma människa.', 'Nu visste alla.', 'Det gick inte att ta tillbaka.', 'Rummet drog efter andan.'],
+  result: ['Därmed var det avslöjat!', 'Sedan blev det liv i rummet.', 'Ingen gick hem som samma människa.', 'Nu visste alla.', 'Det gick inte att ta tillbaka.', 'Rummet drog efter andan.', 'Katten hade vetat det hela tiden.'],
   end: ['Och så levde de lyckliga. Till nästa gång.'],
 };
+// Kvällen börjar på olika ställen i listorna (tale) och går sedan framåt, så att ingen ruta kommer två gånger på en kväll.
 export function caption(g) {
   const key = g.step === 'count' && g.kind === 'secret' ? 'dark' : g.step;
-  return some(CAPTIONS[key] ?? [''], g.round * 3 + (g.question?.id.length ?? 0));
+  return some(CAPTIONS[key] ?? [''], g.round + (g.tale ?? 0));
 }
 
 // { key, text }: nyckeln ändras när det finns något nytt att säga. teams behövs för lagens namn.
@@ -50,7 +51,7 @@ export function line(g, teams) {
         return { key: `result:${g.round}`, text: `${who} ${won}${g.who && g.who !== 'lika' ? ` ${g.tell}` : ''}` };
       }
       const n = g.count === 0 ? 'Ingen!' : g.count === g.people ? `Alla ${g.count}!` : `${g.count} av ${g.people}!`;
-      return { key: `result:${g.round}`, text: `${g.kind === 'secret' ? 'Öppna ögonen! ' : ''}${n} ${won} ${g.tell}`.replace(/ +/g, ' ') };
+      return { key: `result:${g.round}`, text: `${g.kind === 'secret' ? 'Öppna ögonen! Och svaret är … ' : ''}${n} ${won} ${g.tell}`.replace(/ +/g, ' ') };
     }
     case 'end': {
       const top = (g.standings ?? []).filter((r) => r.place === 1).map((r) => lag(r.team));

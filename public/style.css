@@ -157,6 +157,7 @@ input{font:inherit;padding:10px 12px;border-radius:12px;border:2px solid var(--l
 
 .gproxy{display:grid;gap:6px;padding:6px 0}
 .gtwo{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.gtwo+.gtwo{margin-top:8px}
 .gtwo .btn{min-width:0;padding-left:8px;padding-right:8px;overflow-wrap:anywhere}
 @media (max-width:370px){.gtwo .btn{padding-left:4px;padding-right:4px;font-size:.94rem}}
 .gthree{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:8px}
@@ -222,7 +223,7 @@ body.paus #game *,body.paus #app *{animation-play-state:paused!important}
 .pall .ansikten{--a:calc(8*var(--u));position:absolute;left:0;right:0;bottom:100%;justify-content:center}
 .pall li b{max-width:100%;overflow-wrap:anywhere;font-size:calc(5.4*var(--u));line-height:1.1}
 .pall li span{font-size:calc(4.6*var(--u));font-weight:800}
-.pall li small{font-size:calc(3.8*var(--u));font-weight:700;line-height:1.15}
+.pall li small{font-size:calc(3.8*var(--u));font-weight:700;line-height:1.15;text-wrap:balance}
 .pall .p1{order:0;min-height:calc(36*var(--u))}
 .pall .p2{min-height:calc(28*var(--u))}
 .pall .p3{min-height:calc(23*var(--u))}

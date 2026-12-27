@@ -1,12 +1,12 @@
 // Vyerna för Kludd: ett kollegieblock på surfplattan, med staffli och tavelvägg, och en rityta i mobilen.
 // Varje funktion tar hela läget och ger tillbaka HTML. Bilderna är i kludd-bilder.js och texterna i kludd-repliker.js.
 import { esc } from './common.js';
-import { buzz, konfetti, onceAt, paint, pall, ring } from './kit.js';
+import { buzz, grip, konfetti, onceAt, paint, pall, ring } from './kit.js';
 import { anyLong, col, endButton, mute, wide } from './vy.js';
-import { face, faceUrl, inTeam, medal, person, tint } from './ansikten.js';
+import { face, faceUrl, inTeam, medal, names, person, tint, voters } from './ansikten.js';
 import { ASK, artist, artistFace, blotIcon, critic, describe, nameOf, piece, picture } from './kludd-bilder.js';
 import { EXAMPLE } from './kludd-exempel.js';
-import { answered, blotById, caption, line, plaque, quip } from './kludd-repliker.js';
+import { answered, blotById, caption, line, plaque, quip, TEASE, teaseText } from './kludd-repliker.js';
 import * as L from './ljud.js';
 
 export const css = true; // stilmallen ligger i kludd.css
@@ -14,7 +14,7 @@ const LOOK_MS = 5_000;
 const DRAW_MS = 35_000;
 const OPEN_MS = 30_000;
 const BLOT_MS = 15_000;
-const GUESS_MS = 45_000;
+const guessMs = (round) => 54_000 + round * 12_000;
 const SIZE = 1000;
 const REPLAY_MS = 2_600; // så lång tid tar det att se en teckning ritas om
 const INKS = ['#221E2B', '#E5342B', '#2F86D6', '#F7A800', '#2F9A4B', '#8B5A34'];
@@ -43,8 +43,8 @@ export function stageKey(k) {
   if (k === 'go') return { t: 'lok' };
   return k && /^drawers:\d$/.test(k) ? { t: 'lok', id: k } : null;
 }
-export const locked = (s) => ['draw', 'blot', 'guess'].includes(s.kludd?.step) && s.me?.role === 'team';
-export const lobby = () => '<p class="muted">Varje lag behöver minst en mobil att rita på. Har båda lagen två mobiler är två bilder i gång samtidigt. Hur många som ritar varje bild ställs in på surfplattan.</p>';
+export const locked = (s) => ['draw', 'blot', 'guess'].includes(s.kludd?.step) && Boolean(s.me?.role);
+export const lobby = () => '<p class="muted">Varje lag behöver minst en mobil att rita på. Har båda lagen två mobiler är två bilder i gång samtidigt. Den som inte ritar smygtittar på motståndarna i sin mobil. Hur många som ritar varje bild ställs in på surfplattan.</p>';
 
 // ---------------- teckningarna ----------------
 // Ett drag blir en mjuk linje genom punkternas mitt.
@@ -56,17 +56,18 @@ function curve(p) {
 }
 const longness = (p) => { let n = 20; for (let i = 2; i < p.length; i += 2) n += Math.hypot(p[i] - p[i - 2], p[i + 1] - p[i - 1]); return n; };
 const nib = (blot) => (blot === 'thick' ? 74 : 15);
-// Teckningen som bild. Med replay ritas den upp streck för streck, i samma ordning som den ritades.
-export function drawing(sheet, { replay = false, wait = 250 } = {}) {
+// Teckningen som bild. Med replay ritas den upp streck för streck, i samma ordning som den ritades. Med live ritas varje
+// streck upp när det kommer.
+export function drawing(sheet, { replay = false, live = false, wait = 250 } = {}) {
   const sum = sheet.strokes.reduce((n, x) => n + longness(x.p), 0) || 1;
   let at = wait;
   const ink = sheet.strokes.map(({ c, p }) => {
     const ms = (longness(p) / sum) * REPLAY_MS;
-    const run = replay ? ` pathLength="1" style="animation-delay:${Math.round(at)}ms;animation-duration:${Math.max(40, Math.round(ms))}ms"` : '';
+    const run = replay ? ` pathLength="1" style="animation-delay:${Math.round(at)}ms;animation-duration:${Math.max(40, Math.round(ms))}ms"` : live ? ' pathLength="1"' : '';
     at += ms;
     return `<path d="${curve(p)}" stroke="${INKS[c] ?? INKS[0]}"${run}/>`;
   }).join('');
-  return `<svg class="kl-bild${replay ? ' ritas' : ''}" viewBox="0 0 ${SIZE} ${SIZE}" fill="none" stroke-width="${nib(sheet.blot)}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ink}</svg>`;
+  return `<svg class="kl-bild${replay ? ' ritas' : live ? ' lever' : ''}" viewBox="0 0 ${SIZE} ${SIZE}" fill="none" stroke-width="${nib(sheet.blot)}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ink}</svg>`;
 }
 const paper = (html, cls = '', k = '', extra = '') => `<div class="kl-ark ${cls}"${k ? ` data-k="${k}"` : ''}${extra}>${html}</div>`;
 // Har laget två bilder i gång heter de Bild 1 och Bild 2, både på plattan och i mobilens flikar.
@@ -105,54 +106,76 @@ const card = (s, g) => ({
 });
 
 const STATE = { wait: 'Vem ritar?', look: 'Tittar!', draw: 'Ritar …', done: 'Klar!' };
-const doing = (s, p) => { const x = vem(s, p.by); return x && ['look', 'draw'].includes(p.state) ? `${esc(x.name)} ${p.state === 'look' ? 'tittar' : 'ritar'}` : STATE[p.state]; };
+// Med Bara prata är det den som tittade på bilden som står vid staffliet, och den ritar inte: den berättar.
+const doing = (s, p) => {
+  const x = vem(s, p.by);
+  const does = p.state === 'look' ? 'tittar' : p.blot === 'voice' ? 'berättar' : 'ritar';
+  return !['look', 'draw'].includes(p.state) ? STATE[p.state] : x ? `${esc(x.name)} ${does}` : p.state === 'draw' && p.blot === 'voice' ? 'Berättar' : STATE[p.state];
+};
 const TOTAL = { wait: OPEN_MS, look: LOOK_MS, draw: DRAW_MS };
 const ORDINAL = ['Första', 'Andra', 'Tredje', 'Fjärde'];
 function draw(s, g, now) {
   const n = g.papers.length;
   return {
     title: g.link === g.links - 1 && g.link ? 'Sista tecknaren' : `${ORDINAL[g.link]} tecknaren`,
-    main: `<div class="kl-atelje n${n}">${g.papers.map((p, i) => `<div class="kl-plats m-${p.state}" data-k="plats:${p.id}" style="--c:${col(s, p.team)}">
+    main: `<div class="kl-atelje n${n}${g.tease ? ' liten' : ''}">${g.papers.map((p, i) => `<div class="kl-plats m-${p.state}" data-k="plats:${p.id}" style="--c:${col(s, p.team)}">
       <div class="kl-vem" data-k="vem:${g.link}:${p.by ?? ''}">${malare(s, p.by, nr(s, p.team) + g.link * s.teams.length + g.round * 5 + (i % 2) * 3, p.state, col(s, p.team))}</div>
       ${p.state === 'draw' ? `<span class="kl-blyerts" data-fix="penna:${g.link}:${p.strokes}">${PENCIL}</span>` : ''}
       <div class="kl-staffli"><b>${lag(s, p.team)}${siffra(g.papers, p)}</b><span${(vem(s, p.by)?.name.length ?? 0) > 7 ? ' class="lang"' : ''}>${doing(s, p)}</span>${p.ends ? ring(p.ends, TOTAL[p.state], now) : '<i class="kl-bock">✓</i>'}${lapp(p.blot)}</div></div>`).join('')}</div>`,
-    foot: `<p class="kl-tips fot" data-k="fot" data-solo>${g.link === 0 ? 'Väntar du på din tur? Gå och smygtitta på de andra lagens mobiler. Men säg inget!' : 'Ge mobilen till någon som inte har sett bilden. Ni andra får gärna smygtitta hos motståndarna.'}</p>`,
+    // Sitter någon utan egen mobil finns det inget att smygtitta i. Då ger konstkritikern dem något att göra så fort någon ritar.
+    foot: g.tease && (!g.link || g.papers.some((p) => p.state !== 'wait'))
+      ? `<div class="kl-bus" data-k="bus:${g.round}:${g.link}" data-solo>${critic()}<div><small>${TEASE}</small><p>${esc(teaseText(g.tease))}</p></div></div>`
+      : `<p class="kl-tips fot" data-k="fot" data-solo>${g.link === 0 ? 'Väntar du på din tur? Smygtitta på de andra i din mobil. Men säg inget!' : `Ge mobilen till någon som inte har sett bilden.${g.tease ? '' : ' Ni andra smygtittar på motståndarna.'}`}</p>`,
   };
 }
 const PENCIL = '<svg viewBox="0 0 60 140" aria-hidden="true"><path d="M16 104L30 134L44 104V22H16Z" fill="#FFD83D" stroke="#221E2B" stroke-width="6" stroke-linejoin="round"/><path d="M16 104L30 134L44 104Z" fill="#FFE3C7" stroke="#221E2B" stroke-width="6" stroke-linejoin="round"/><path d="M25 124L30 134L35 124Z" fill="#221E2B"/><path d="M16 22V8Q30 0 44 8V22Z" fill="#FF7EB6" stroke="#221E2B" stroke-width="6" stroke-linejoin="round"/></svg>';
 
 // Plumpen: en fläck med stänk. Den ritas en gång och färgas i lagets färg.
 const FLACK = '<svg class="kl-flack" viewBox="0 0 400 300" preserveAspectRatio="none" aria-hidden="true"><path d="M70 60C96 14 150 40 184 26C230 6 262 26 296 34C352 40 372 84 356 122C392 146 392 206 346 214C338 262 286 268 252 254C222 290 166 286 146 256C100 276 46 262 48 212C8 196 8 142 44 126C24 98 42 66 70 60Z"/><ellipse cx="24" cy="72" rx="13" ry="12"/><ellipse cx="382" cy="244" rx="12" ry="11"/><ellipse cx="366" cy="42" rx="9" ry="8"/><ellipse cx="38" cy="266" rx="8" ry="8"/><ellipse cx="204" cy="294" rx="8" ry="5"/></svg>';
-const PIL = '<svg class="kl-pil" viewBox="0 0 150 60" fill="none" stroke="#221E2B" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 34C24 18 38 46 54 32"/><path d="M96 30C108 26 120 28 138 30M120 14L140 30L122 46"/><path d="M58 22C62 8 78 14 84 10C98 8 98 22 94 28C104 38 92 48 82 44C74 54 60 48 62 38C50 36 50 26 58 22Z" fill="#221E2B"/><circle cx="70" cy="56" r="2"/></svg>';
+// Bläckhornet i lagets färg. Det vickar över de andras papper medan laget väljer, och tippar när valet är gjort.
+const HORN = `<svg class="kl-horn" viewBox="0 0 240 208" stroke="#221E2B" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M96 148L226 140L236 200L102 204Z" fill="#fff"/><path class="droppe" d="M160 108Q176 134 176 145A16 16 0 0 1 144 145Q144 134 160 108Z"/><g class="flaska"><path d="M62 46V24H98V46" fill="#fff"/><path class="lock" d="M54 26H106V9H54Z" fill="#8A8396"/><path class="glas" d="M38 62Q38 44 56 44H104Q122 44 122 62V124Q122 140 106 140H54Q38 140 38 124Z"/><circle cx="65" cy="88" r="13" fill="#fff"/><circle cx="97" cy="88" r="13" fill="#fff"/><g fill="#221E2B" stroke="none"><circle cx="70" cy="91" r="6"/><circle cx="102" cy="91" r="6"/></g><path d="M48 66L74 75M114 66L88 75M62 114Q84 132 106 110" fill="none"/></g></svg>`;
 const blot = (s, g, now) => ({
   title: 'Dags för en plump!', clock: ring(g.endsAt, BLOT_MS, now),
   main: `<p class="kl-tips stor">Hur ska ${s.teams.length > 2 ? 'det andra laget' : 'motståndarna'} få rita nu? Välj i mobilen.</p>
-    <div class="kl-ger">${Object.entries(g.blots).map(([id, b]) => `<p data-k="ger:${esc(id)}" class="${b.done ? 'klar' : ''}"><b style="--c:${col(s, id)}">${lag(s, id)}</b><i><span>${b.done ? 'har valt en plump till' : 'väljer en plump till'}</span>${PIL}</i><b style="--c:${col(s, b.to)}">${lag(s, b.to)}</b></p>`).join('')}</div>`,
+    <div class="kl-ger">${Object.entries(g.blots).map(([id, b], i) => `<figure data-k="ger:${esc(id)}" data-bred class="${b.done ? 'klar' : ''}" style="--c:${col(s, id)};--i:${i}"><p data-bred><b>${lag(s, id)}</b><i>${b.done ? 'har valt!' : 'väljer …'}</i></p>${HORN}<b class="till" style="--c:${col(s, b.to)}">${lag(s, b.to)}</b></figure>`).join('')}</div>`,
 });
 const splat = (s, g) => ({
   main: `<div class="kl-plumpar n${s.teams.length}">${s.teams.filter((t) => g.splat[t.id]).map((t, i) => { const b = blotById(g.splat[t.id].blot); return `<div style="--c:${esc(t.color)};--i:${i}">${FLACK}<section>${blotIcon(b.id)}<em>Lag ${esc(t.name)}</em><b>${esc(b.name)}</b><span>${esc(b.how)}</span></section></div>`; }).join('')}</div>`,
 });
 
+// Under teckningarna står först vad som ska göras, och sedan vilka alla väntar på.
+function waits(s, g) {
+  const late = g.papers.filter((p) => p.done < g.cats.length);
+  const folk = names(s, [...new Set(late.flatMap((p) => p.left))]);
+  const teams = [...new Set(late.map((p) => p.team))];
+  if (g.open && teams.length === 1) return `Bara lag ${lag(s, teams[0])} kvar. Alla i laget får hjälpa till!`;
+  if (folk && late.flatMap((p) => p.left).length < 4 && g.papers.some((p) => p.done)) return `Nu väntar vi på ${esc(folk)}.`;
+  return 'Var och en får en fråga i mobilen. Den som såg bilden håller tyst!';
+}
 const guess = (s, g, now) => ({
-  title: 'Vad är det här?', clock: ring(g.endsAt, GUESS_MS, now),
+  title: 'Vad är det här?', clock: ring(g.endsAt, guessMs(g.round), now),
   main: `<div class="kl-vagg n${g.papers.length}">${g.papers.map((p, i) => `<figure data-k="g:${p.id}" style="--c:${col(s, p.team)};--i:${i}">${paper(drawing(p.sheet), 'tejp')}<figcaption><b>${lag(s, p.team)}${siffra(g.papers, p)}</b><span${p.done === g.cats.length ? '' : ' class="antal"'}>${p.done === g.cats.length ? '✓' : `${p.done} av ${g.cats.length}`}</span></figcaption></figure>`).join('')}</div>`,
-  foot: '<p class="kl-tips fot" data-k="fot" data-solo>Säg högt vad ni ser, och svara i mobilen. Den som ritade först håller tyst!</p>',
+  foot: `<p class="kl-tips fot" data-k="fot" data-solo>${waits(s, g)}</p>`,
 });
 
 // Kedjan: bilden, teckningarna en i taget, och sist det laget såg.
-const under = (s, x, i) => (i < 0 ? 'Bilden' : esc(vem(s, x.sheets[i].by)?.name ?? `Tecknare ${x.sheets[i].i + 1}`));
+// Med Bara prata var det en annan som höll i pennan: pratbubblan säger att den som står där berättade.
+const under = (s, x, i) => (i < 0 ? 'Bilden' : `${x.sheets[i].blot === 'voice' ? '💬 ' : ''}${esc(vem(s, x.sheets[i].by)?.name ?? `Tecknare ${x.sheets[i].i + 1}`)}`);
 const hornet = (s, sheet) => { const p = vem(s, sheet.by); return p ? `<span class="kl-hornet">${face(p)}</span>` : ''; }; // ansiktet i papperets hörn
-const signatur = (s, sheet) => { const p = vem(s, sheet.by); return p ? `<span class="kl-namn stor">${face(p)}${esc(p.name)}</span>` : ''; };
+const signatur = (s, sheet) => { const p = vem(s, sheet.by); return p ? `<span class="kl-namn stor">${face(p)}${esc(p.name)}${sheet.blot === 'voice' ? ' berättade' : ''}</span>` : ''; };
 const hearts = (n, k) => (n ? `<span class="kl-hjartan" data-k="h:${k}:${n}">❤️ ${n}</span>` : '');
 const one = (s, x, i, big) => (i < 0 ? paper(picture(x.picture), big ? 'stor' : '', `ark:${x.paper}:start`)
   : paper(`${drawing(x.sheets[i], { replay: big })}${big ? `${lapp(x.sheets[i].blot)}${signatur(s, x.sheets[i])}` : hornet(s, x.sheets[i])}${hearts(x.sheets[i].hearts, x.sheets[i].i)}`, big ? 'stor' : '', `ark:${x.paper}:${x.sheets[i].i}`));
-const fact = (x, c) => {
+const fact = (s, x, c) => {
   const [want, got] = [x.picture[c], x.answers[c]];
   const ok = want === got;
-  return `<div class="kl-svar ${ok ? 'ratt' : 'fel'}" style="--i:${x.cats.indexOf(c)}">${piece(c, want)}<b>${esc(nameOf(c, want))}</b><span>${ok ? '+1' : got ? `<i>Ni såg: </i>${esc(nameOf(c, got).toLowerCase())}` : 'Inget svar'}</span></div>`;
+  return `<div class="kl-svar ${ok ? 'ratt' : 'fel'}" style="--i:${x.cats.indexOf(c)}">${piece(c, want)}<b>${esc(nameOf(c, want))}</b><span>${ok ? `+1${vem(s, x.by[c]) ? face(vem(s, x.by[c])) : ''}` : got ? `<i>Ni såg: </i>${esc(nameOf(c, got).toLowerCase())}` : 'Inget svar'}</span></div>`;
 };
 // Konstkritikern och det den säger, när teckningen har ritats upp.
-const kritik = (sheet, k) => `<div class="kl-kritik" data-k="kritik">${critic()}<p data-k="ord:${k}">”${esc(quip(sheet.quip))}”</p></div>`;
+const kritik = (sheet, k) => {
+  const text = quip(sheet.quip);
+  return `<div class="kl-kritik" data-k="kritik">${critic()}<p data-k="ord:${k}"${text.length > 44 || /\p{L}{14}/u.test(text) ? ' class="lang"' : ''}>”${esc(text)}”</p></div>`;
+};
 // De tidigare arken, små. Ansiktet i hörnet säger vem som ritade. Saknas ett får alla ark nummer i stället.
 const remsa = (s, x, at) => {
   const tal = x.sheets.slice(0, at).some((o) => !vem(s, o.by));
@@ -174,8 +197,8 @@ function show(s, g) {
   return {
     title: `<b class="kl-lag" style="--c:${col(s, x.team)}">${lag(s, x.team)}</b> ${x.right === x.cats.length ? 'Allt rätt!' : x.right ? `${x.right} av ${x.cats.length} rätt` : 'Inget rätt alls!'}`,
     main: `<div class="kl-kedja n${x.sheets.length + 1}" data-k="kedja:${x.paper}">${[-1, ...x.sheets.keys()].map((i) => `<figure data-k="k:${i}">${one(s, x, i, false)}<figcaption>${under(s, x, i)}</figcaption></figure>`).join('')}</div>
-      <div class="kl-domen n${x.cats.length}" data-k="dom:${x.paper}">${x.cats.map((c) => fact(x, c)).join('')}</div>`,
-    foot: `<div class="kl-fot2" data-k="fot2" data-solo><p>${gone ? `I vilken bild försvann ${piece(gone, x.picture[gone])} ?` : 'Ni har fotografiskt minne!'}</p><button class="kl-knapp" data-stage="go">${x.paper < x.papers - 1 ? 'Nästa bild' : 'Rundans tavla'}</button></div>`,
+      <div class="kl-domen n${x.cats.length}" data-k="dom:${x.paper}">${x.cats.map((c) => fact(s, x, c)).join('')}</div>`,
+    foot: `<div class="kl-fot2" data-k="fot2" data-solo><p>${gone ? `<span>I vilken bild försvann</span>${piece(gone, x.picture[gone])}<span>?</span>` : 'Ni har fotografiskt minne!'}</p><button class="kl-knapp" data-stage="go">${x.paper < x.papers - 1 ? 'Nästa bild' : 'Rundans tavla'}</button></div>`,
   };
 }
 
@@ -279,9 +302,24 @@ function pdraw(s, g, now, mine) {
   const own = g.papers.filter((p) => p.team === mine);
   if (g.free) return `${g.free.blot ? `<h2 class="kp-rop">Ni fick en plump!</h2>${plumpen(g.free.blot, true)}` : `<h2 class="kp-rop">${g.link === 0 ? 'Vem ritar först?' : 'Vem ritar nu?'}</h2>`}
     ${tecknare(s, g, mine)}<div class="kp-rad">${ring(g.free.ends, OPEN_MS, now)}<p class="kp-text">Tryck innan tiden är ute.</p></div>`;
-  const busy = own.filter((p) => ['look', 'draw'].includes(p.state));
-  return `<h2 class="kp-rop">${!mine ? 'Lagen ritar' : busy.length ? 'Ert lag ritar' : 'Snyggt!'}</h2><div class="kp-ateljer">${g.papers.map((p) => `<div data-k="pl:${p.id}" style="--c:${col(s, p.team)}">${malare(s, p.by, nr(s, p.team) + g.link * s.teams.length + g.round * 5, p.state, col(s, p.team))}<b>${lag(s, p.team)}</b><span>${doing(s, p)}</span></div>`).join('')}</div>
-    <p class="kp-text">${!mine ? 'Snart visas alla teckningar här.' : busy.length ? 'Du får inte titta på bilden än. Gå och smygtitta hos de andra lagen i stället. Men säg inget!' : 'Väntar på de andra. Ge mobilen till någon som inte har sett bilden.'}</p>`;
+  return smyg(s, g, now, own, g.papers.filter((p) => p.team !== mine));
+}
+// Den som väntar smygtittar: de andra lagens teckningar växer fram, streck för streck. Medan nästa tecknare tittar syns
+// den förra teckningen. Det egna lagets bild visas aldrig, bara vem som ritar.
+function smyg(s, g, now, own, others) {
+  const tile = (p) => {
+    const x = vem(s, p.by);
+    const live = p.state === 'draw' || p.state === 'done';
+    const who = malare(s, p.by, nr(s, p.team) + g.link * s.teams.length + g.round * 5, p.state, col(s, p.team));
+    return `<figure data-k="sm:${p.id}" style="--c:${col(s, p.team)}">${paper(`${p.sheet ? drawing(p.sheet, { live }) : who}${p.ends && p.state !== 'wait' ? ring(p.ends, TOTAL[p.state], now) : ''}`, p.sheet ? '' : 'tom', `ark:${p.id}:${g.link}:${live ? 1 : 0}`)}
+      <figcaption>${x && p.sheet && others.length < 5 ? face(x) : ''}<b>${lag(s, p.team)}</b><span>${doing(s, p)}</span>${p.blot ? `<span class="hur">${blotIcon(p.blot)}${esc(blotById(p.blot)?.name ?? '')}</span>` : ''}</figcaption></figure>`;
+  };
+  const rivals = [...new Set(others.map((p) => p.team))];
+  const text = !own.length ? 'Visa ingen! Lagen får inte se sina egna bilder.' : rivals.length > 1 ? 'Visa inte de andra lagen! De får inte se sina egna bilder.' : `Visa inte lag ${lag(s, rivals[0])}! De får inte se sina egna bilder.`;
+  const busy = own.filter((p) => p.state !== 'done');
+  return `<h2 class="kp-rop">Smygtitta!</h2><p class="kp-text">${text}</p>
+    <div class="kp-smyg n${others.length}">${others.map(tile).join('')}</div>
+    ${own.length ? `<p class="kp-text kp-egna"><b>Ert lag:</b> ${busy.length ? busy.map((p) => doing(s, p)).join(', ') : 'klart!'}</p>${g.tease ? `<p class="kp-text"><b>${TEASE}</b> ${esc(teaseText(g.tease))}</p>` : ''}` : ''}`;
 }
 // Laget trycker på den som ska rita. De som har ritat minst står först, sedan de som redan har sett bilden och sist den
 // som ritar just nu på en annan av lagets mobiler.
@@ -319,8 +357,9 @@ function pblot(s, g, now, mine) {
   const b = mine ? g.blots[mine] : null;
   if (!b?.offer) return `<h2 class="kp-rop">Dags för en plump!</h2><p class="kp-text">Lagen väljer hur de andra ska få rita.</p>${ring(g.endsAt, BLOT_MS, now)}`;
   if (b.pick) return `<h2 class="kp-rop">Så elakt!</h2>${plumpen(b.pick, true)}<p class="kp-text">Det får lag ${lag(s, b.to)} av er. Säg inget än!</p>`;
-  return `<h2 class="kp-rop">Ge lag ${lag(s, b.to)} en plump!</h2><div class="kp-rad">${ring(g.endsAt, BLOT_MS, now)}<p class="kp-text">Så här får de rita nästa gång. Första trycket gäller.</p></div>
-    <div class="kp-plumpar">${b.offer.map((id) => { const x = blotById(id); return `<button data-do="blot" data-id="${id}">${blotIcon(id)}<div><b>${esc(x.name)}</b><span>${esc(x.how)}</span></div></button>`; }).join('')}</div>`;
+  const split = new Set(b.votes.map((v) => v.id)).size > 1;
+  return `<h2 class="kp-rop">Ge lag ${lag(s, b.to)} en plump!</h2><div class="kp-rad">${ring(g.endsAt, BLOT_MS, now)}<p class="kp-text">${!g.many ? 'Så här får de rita nästa gång. Första trycket gäller.' : split ? '<b>Ni är inte överens!</b> Enas innan tiden är ute.' : 'Så här får de rita nästa gång. Rösta, var och en på sin mobil.'}</p></div>
+    <div class="kp-plumpar">${b.offer.map((id) => { const x = blotById(id); const own = b.votes.filter((v) => v.id === id); return `<button data-do="blot" data-id="${id}" class="${own.some((v) => v.mine) ? 'pa' : ''}">${blotIcon(id)}<div><b>${esc(x.name)}</b><span>${esc(x.how)}</span></div>${voters(s, own, 'kp-roster')}</button>`; }).join('')}</div>`;
 }
 const psplat = (s, g, now, mine) => {
   const own = g.splat[mine];
@@ -328,27 +367,49 @@ const psplat = (s, g, now, mine) => {
   return `<h2 class="kp-rop">Lag ${lag(s, own.from)} gav er:</h2>${plumpen(own.blot, true)}<p class="kp-text">Ge mobilen till någon som inte har sett bilden.</p>`;
 };
 
-// Svaret: en fråga i taget med sex bilder att välja bland. Har laget två bilder går det att byta mellan dem.
-let look = null; // { key, paper, cat } det som mobilen visar just nu
-function guessing(g, team) {
-  const own = g.papers.filter((p) => p.team === team && p.options);
+// Svaret: var och en får en fråga i sin mobil, med sex bilder att välja bland. En ensam mobil går runt i laget.
+let look = null; // { key, paper, cat } rutan som någon har tryckt på för att ändra ett svar
+function asking(g, own) {
   const key = `${g.round}`;
-  if (look?.key !== key || !own.some((p) => p.id === look.paper)) look = { key, paper: (own.find((p) => !p.knows) ?? own[0])?.id, cat: null };
-  const p = own.find((x) => x.id === look.paper);
-  return { own, p, cat: look.cat ?? g.cats.find((c) => !p?.answers[c]) ?? null };
+  if (look?.key !== key) look = { key, paper: null, cat: null };
+  const all = own.flatMap((p) => g.cats.map((c) => ({ p, c }))).filter(({ p, c }) => p.asks[c].may);
+  const left = all.filter(({ p, c }) => !p.answers[c]).sort((a, b) => a.p.asks[a.c].help - b.p.asks[b.c].help);
+  return all.find(({ p, c }) => p.id === look.paper && c === look.cat) ?? left[0] ?? null;
 }
-function answers(g, own, p, cat, team = '') {
-  const t = team ? ` data-team="${esc(team)}"` : '';
-  const tabs = own.length > 1 ? `<div class="kp-flikar">${own.map((x, i) => `<button data-look="${x.id}" class="${x.id === p.id ? 'pa' : ''}">Bild ${i + 1}${x.done === g.cats.length ? ' ✓' : ''}</button>`).join('')}</div>` : '';
-  const row = `<div class="kp-valda n${g.cats.length}">${g.cats.map((c) => `<button data-cat="${c}" class="${c === cat ? 'pa' : ''}${p.answers[c] ? ' klar' : ''}" aria-label="${ASK[c]}">${p.answers[c] ? piece(c, p.answers[c]) : '?'}</button>`).join('')}</div>`;
-  const opts = cat ? `<h3 class="kp-fraga">${ASK[cat]}</h3><div class="kp-svar ny" data-k="svar:${p.id}:${cat}">${p.options[cat].map((id) => `<button data-do="answer" data-paper="${p.id}" data-cat="${cat}" data-id="${id}"${t} class="${p.answers[cat] === id ? 'pa' : ''}">${piece(cat, id)}<b>${esc(nameOf(cat, id))}</b></button>`).join('')}</div>` : '<p class="kp-text"><b>Klart!</b> Tryck på en ruta om ni vill ändra er.</p>';
-  return `${tabs}${row}${opts}`;
-}
+// En ruta per fråga: svaret, eller ansiktet på den som har frågan. De egna går att trycka på och ändra.
+const rutor = (s, g, p, at = null) => `<div class="kp-valda n${g.cats.length}">${g.cats.map((c) => {
+  const a = p.asks[c];
+  const x = vem(s, a.person);
+  const cls = `${c === at ? 'pa' : ''}${p.answers[c] ? ' klar' : ''}`;
+  const inner = p.answers[c] ? piece(c, p.answers[c]) : x ? face(x) : '?';
+  return a.may ? `<button data-k="ruta:${c}" data-paper="${p.id}" data-cat="${c}" class="${cls}" aria-label="${ASK[c]}">${inner}</button>` : `<span data-k="ruta:${c}" class="${cls}">${inner}</span>`;
+}).join('')}</div>`;
+const val = (p, cat, team = '') => `<div class="kp-svar ny" data-k="svar:${p.id}:${cat}">${p.options[cat].map((id) => `<button data-do="answer" data-paper="${p.id}" data-cat="${cat}" data-id="${id}"${team ? ` data-team="${esc(team)}"` : ''} class="${p.answers[cat] === id ? 'pa' : ''}">${piece(cat, id)}<b>${esc(nameOf(cat, id))}</b></button>`).join('')}</div>`;
 function pguess(s, g, now, mine) {
   if (!mine) return `<h2 class="kp-rop">Vad är det här?</h2><div class="kp-sma">${g.papers.map((p) => `<figure style="--c:${col(s, p.team)}">${paper(drawing(p.sheet))}<figcaption>${lag(s, p.team)}${siffra(g.papers, p)}</figcaption></figure>`).join('')}</div>`;
-  const { own, p, cat } = guessing(g, mine);
-  if (!p) return '<h2 class="kp-rop">Vad är det här?</h2><p class="kp-text">Ert lag hann inte rita något. Titta på surfplattan och gissa ändå.</p>';
-  return `<div class="kp-vad"><div class="kp-se">${paper(drawing(p.sheet))}</div><div class="kp-info">${ring(g.endsAt, GUESS_MS, now)}<p class="kp-text">${p.knows ? '<b>Ritade du först?</b> Ge mobilen till någon annan och håll tyst!' : 'Vad ser ni? Bestäm tillsammans.'}</p></div></div>${answers(g, own, p, cat)}`;
+  const own = g.papers.filter((p) => p.team === mine && p.asks);
+  if (!own.length) return '<h2 class="kp-rop">Vad är det här?</h2><p class="kp-text">Ert lag hann inte rita något. Titta på surfplattan och gissa ändå.</p>';
+  const clock = ring(g.endsAt, guessMs(g.round), now);
+  const q = asking(g, own);
+  if (q) {
+    const { p, c } = q;
+    const a = p.asks[c];
+    const x = vem(s, a.person);
+    const told = names(s, p.told);
+    const who = a.help ? `Hjälp ${x ? esc(x.name) : 'till'}!` : x ? `${esc(x.name)} svarar` : g.many ? 'Din fråga!' : 'Vad ser ni?';
+    return `<div class="kp-vad"><div class="kp-se">${paper(drawing(p.sheet), '', `se:${p.id}`)}</div><div class="kp-info"><div class="kp-rad">${clock}${x ? face(x) : ''}</div><p class="kp-tur" data-k="tur:${p.id}:${c}">${who}</p><p class="kp-text">${told ? `${esc(told)} såg bilden och håller tyst.` : 'Den som såg bilden håller tyst.'}</p></div></div>
+      ${rutor(s, g, p, c)}<h3 class="kp-fraga">${ASK[c]}</h3>${val(p, c)}`;
+  }
+  // Den här mobilen har inget kvar att svara på. Laget syns svara, och den som såg bilden får se vad de andra tror.
+  const late = own.filter((p) => p.done < g.cats.length).sort((a, b) => b.quiet - a.quiet);
+  const hush = late[0]?.quiet;
+  const folk = names(s, [...new Set(late.flatMap((p) => p.left))]);
+  const asked = own.some((p) => g.cats.some((c) => p.asks[c].may && !p.asks[c].help));
+  const title = hush ? 'Håll tyst!' : !late.length ? 'Klart!' : asked ? 'Bra svarat!' : 'Vad är det här?';
+  const text = hush ? `Du såg ${late.length > 1 ? 'den översta bilden' : 'bilden'}. Se vad de andra tror, men säg inget.` : late.length ? `${folk ? `${esc(folk)} svarar.` : 'De andra svarar.'} På slutet får alla hjälpa till.` : 'Tryck på en ruta om ni vill ändra er.';
+  const list = late.length ? late : own;
+  return `<div class="kp-rad"><h2 class="kp-rop">${title}</h2>${clock}</div><p class="kp-text">${text}</p>
+    <div class="kp-laget n${list.length}">${list.map((p) => `<figure data-k="se:${p.id}">${paper(drawing(p.sheet))}${rutor(s, g, p)}</figure>`).join('')}</div>`;
 }
 
 function pshow(s, g, now, mine) {
@@ -396,6 +457,7 @@ const trace = (app) => {
 function bind(app, link) {
   if (bound.has(app)) return;
   bound.add(app);
+  grip(app, '[data-pad]');
   let point = null; // fingrets senaste plats på skärmen
   const at = (x, y) => {
     const box = app.querySelector('[data-pad]');
@@ -443,13 +505,11 @@ function bind(app, link) {
     const color = e.target.closest?.('[data-ink]');
     if (color) { ink = Number(color.dataset.ink); app.querySelectorAll('[data-ink]').forEach((b) => b.classList.toggle('pa', b === color)); return; }
     if (e.target.closest?.('[data-undo]') && pad?.strokes.length) { pad.strokes.pop(); link.send({ t: 'undo' }); trace(app); return; }
-    const tab = e.target.closest?.('[data-look]');
-    const cat = e.target.closest?.('.kp-valda [data-cat]');
-    if (tab && look) look = { ...look, paper: tab.dataset.look, cat: null };
-    if (cat && look) look = { ...look, cat: cat.dataset.cat };
+    const box = e.target.closest?.('.kp-valda [data-cat]');
+    if (box && look) look = { ...look, paper: box.dataset.paper, cat: box.dataset.cat };
     // Efter ett svar visas nästa fråga som saknar svar.
     if (e.target.closest?.('[data-do=answer]') && look) look = { ...look, cat: null };
-    if ((tab || cat) && latest?.kludd?.step === 'guess') paint(app.querySelector('.kp-mitt'), pguess(latest, latest.kludd, link.now(), latest.me?.team));
+    if (box && latest?.kludd?.step === 'guess') paint(app.querySelector('.kp-mitt'), pguess(latest, latest.kludd, link.now(), latest.me?.team));
   });
 }
 export function after(app, s, link) {

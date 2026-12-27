@@ -3,6 +3,7 @@ import { GAMES } from '../../../server/games.js';
 import { PLACE } from '../../../public/slutstation-platser.js';
 import { PROGRAM } from '../../../games/slutstation/program.js';
 import { BARNMAL } from '../../../games/slutstation/barn.js';
+import { SIX_STATION } from '../../../games/slutstation/ledtradar.js';
 
 const GAME = GAMES.slutstation;
 const BAGS = ['portfolj', 'ryggsack', 'rullvaska'];
@@ -42,7 +43,7 @@ export default {
       const choosing = waiting(g);
       const open = teams.filter((id) => !g.tickets[id]);
       const holders = teams.filter((id) => g.tickets[id]?.done);
-      const options = g.trip.kind === 'barn' ? g.trip.tickets : [g.trip.id, g.trip.id, 'rom', 'kiruna', 'tokyo', 'saffle'];
+      const options = g.trip.kind === 'barn' ? g.trip.tickets : [g.trip.id, g.trip.id, 'rom', 'kiruna', 'tokyo', 'saffle', ...(g.station > 2 ? g.trip.six : [])];
       // Lag som har dragit i nödbromsen väljer, ångrar sig och trycker klart, eller låter tiden gå ut.
       if (choosing.length && chance(0.6)) {
         const id = pick(choosing);
@@ -54,6 +55,8 @@ export default {
       if (open.length && chance(0.2)) return by(pick(open), { t: 'brake' });
       if (open.length && chance(0.3)) return by(pick(open), { t: 'hurry' });
       if (holders.length && chance(0.15)) return by(pick(holders), { t: 'brake', re: true });
+      // Lagen med biljett tutar, och ibland försöker ett som inte har någon.
+      if (chance(0.25)) return by(pick(holders.length && chance(0.8) ? holders : teams), { t: 'toot' });
       // Ett lag som inte har bromsat försöker svara ändå.
       if (open.length && chance(0.1)) return by(pick(open), pick([{ t: 'pick', id: pick(options) }, { t: 'done' }, { t: 'brake', re: true }]));
     }
@@ -76,7 +79,7 @@ export default {
   mayPress: (room, token, msg) => msg.t === 'lok' && room.phase === 'game' && Boolean(room.devices[token]) && room.devices[token].id === driverDev(room),
   junk: (pick) => pick([{ t: 'lok' }, { t: 'setProgram', id: 'jul2026' }, { t: 'setProgram', id: 'x' }, { t: 'pick' }, { t: 'pick', id: 'rom' }, { t: 'pick', id: '' }, { t: 'pick', id: '__proto__' }, { t: 'pick', id: 'rom', team: 'bla' },
     { t: 'brake' }, { t: 'brake', team: 'rod' }, { t: 'brake', re: true }, { t: 'brake', re: 'ja' }, { t: 'next' }, { t: 'setResor', n: 6 }, { t: 'setLage', lage: 'barn' },
-    { t: 'stamp' }, { t: 'stamp', ok: true }, { t: 'stamp', ok: false, on: 'rod' }, { t: 'stamp', ok: true, on: '__proto__' }, { t: 'stamp', ok: 'ja', on: 'bla' }, { t: 'stamp', ok: false, on: 'bla', team: 'gron' }, { t: 'hurry' }, { t: 'hurry', team: 'rod' },
+    { t: 'stamp' }, { t: 'stamp', ok: true }, { t: 'stamp', ok: false, on: 'rod' }, { t: 'stamp', ok: true, on: '__proto__' }, { t: 'stamp', ok: 'ja', on: 'bla' }, { t: 'stamp', ok: false, on: 'bla', team: 'gron' }, { t: 'hurry' }, { t: 'hurry', team: 'rod' }, { t: 'toot' }, { t: 'toot', team: 'rod' },
     { t: 'hide', bag: 'ryggsack' }, { t: 'hide', bag: '__proto__' }, { t: 'hide', bag: 'portfolj', team: 'bla' }, { t: 'hide' }, { t: 'open', bag: 'rullvaska' }, { t: 'open', bag: 7 }, { t: 'open', bag: 'ryggsack', team: 'rod' },
     { t: 'answer', lat: 'x' }, { t: 'answer', n: 1.5 }, { t: 'answer', lat: 91, lon: 0 }, { t: 'answer', pick: -1 }, { t: 'done' }, { t: 'done', team: 'rod' }, { t: 'done', team: '__proto__' },
     { t: 'ljud', ok: false }, { t: 'ljud' }, { t: 'setHogtalare', id: 'media_player.koket' }, { t: 'setHogtalare', id: 'switch.lampa' }, { t: 'vote', game: 'syna' }]),
@@ -112,7 +115,8 @@ export default {
 
     // Vad som är hemligt, på plattan och i varje mobil.
     for (const { team, s } of all) {
-      const text = JSON.stringify({ ...s, history: null }); // kartan med resorna som är gjorda får visa vilka orter som helst
+      // Kartan med resorna som är gjorda får visa vilka orter som helst, och bland de sex biljetterna ska resmålet finnas.
+      const text = JSON.stringify({ ...s, history: null, trip: s.trip && { ...s.trip, six: null } });
       if (s.host) out.push('det värden ser syns för någon annan');
       if ((s.mine?.team ?? null) !== team) out.push(`fel lags sida visas för ${team}`);
       if (g.step === 'ride') {
@@ -125,6 +129,9 @@ export default {
         if (JSON.stringify(s.tickets).includes('"id"')) out.push('en biljett visar vart den gäller');
         if (team && JSON.stringify(s.mine.stamp) !== JSON.stringify(g.stamps[team] ?? null)) out.push(`fel stämpel visas för ${team}`);
         if (team && (s.mine.ticket?.id ?? null) !== (g.tickets[team]?.id ?? null)) out.push(`fel biljett visas för ${team}`);
+        const six = g.trip.kind === 'vuxen' && g.station >= SIX_STATION;
+        if ((s.trip.six != null) !== six || (six && (new Set(s.trip.six.map((t) => t.id)).size !== 6 || !s.trip.six.some((t) => t.id === g.trip.id)))) out.push('de sex biljetterna stämmer inte');
+        if (Object.keys(s.tooted).some((id) => !g.tickets[id])) out.push('ett lag utan biljett har tutat');
         if (s.trip.clues.length !== g.station + 1 || s.trip.things.length !== g.station + 1) out.push('saker eller ledtrådar som inte har kommit syns');
         if (s.arrived) out.push('ankomsten syns under resan');
         if (g.trip.why?.some((w) => text.includes(w.text))) out.push('en förklaring syns före ankomsten');
@@ -153,6 +160,8 @@ export default {
     if (waiting(g).length && !g.stop) out.push('ett lag väljer fast tåget rullar');
     if (g.stop && g.step !== 'ride') out.push('tåget står stilla utanför resan');
     if (g.stop && g.endsAt !== g.stop.until) out.push('klockan går fast tåget står stilla');
+    // Tutor och otåliga lag kortar en station. Bara ett stopp får göra den längre, och en paus flyttar båda klockorna lika.
+    if (before?.ride && g.step === 'ride' && before.ride.key === `${g.journey}|${g.station}|${g.stopped}` && !g.stop && g.endsAt - g.since > before.ride.ms) out.push('en station blev längre utan att tåget hade stannat');
     if (g.stop?.final && ids.some((id) => !g.tickets[id])) out.push('sista chansen utan att alla lag är med');
     if (g.step === 'ride') {
       if (JSON.stringify(st.stop?.teams ?? []) !== JSON.stringify(waiting(g))) out.push('plattan visar fel lag som väljer');
@@ -186,6 +195,7 @@ export default {
   },
   snap: ({ slutstation: g }) => ({
     step: g.step,
+    ride: g.step === 'ride' && !g.stop ? { key: `${g.journey}|${g.station}|${g.stopped}`, ms: g.endsAt - g.since } : null,
     scores: { ...g.scores },
     tickets: Object.fromEntries(Object.entries(g.tickets).map(([id, k]) => [id, { id: k.id, station: k.station, auto: k.auto }])),
     stamps: structuredClone(g.stamps),

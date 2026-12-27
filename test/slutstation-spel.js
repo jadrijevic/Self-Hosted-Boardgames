@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { setup } from './helpers.js';
 import { tick, viewFor } from '../server/room.js';
+import { sixAt } from '../games/slutstation/ledtradar.js';
 
 // Ett spel som har börjat. set är inställningarna i lobbyn, och folk är namnen i varje lag.
 export function game({ teams = 2, seed = 2, set = [], folk = null } = {}) {
@@ -22,7 +23,11 @@ export function game({ teams = 2, seed = 2, set = [], folk = null } = {}) {
   out.state = (who) => ({ ...viewFor(g.room, who == null || who === 'admin' ? null : `tok-${who}`, who == null ? 'stage' : who === 'admin' ? 'admin' : 'player', on()), now: g.clock.now });
   out.see = (who) => out.state(who).slutstation;
   out.right = () => out.s.trip.id;
-  out.wrong = () => (out.s.trip.kind === 'barn' ? out.s.trip.tickets.find((id) => id !== out.s.trip.id && !out.s.trip.clues.slice(0, out.s.station).some((c) => c.rules.includes(id))) : ['rom', 'oslo'].find((id) => id !== out.s.trip.id));
+  out.wrong = () => {
+    const { trip, station } = out.s;
+    if (trip.kind === 'barn') return trip.tickets.find((id) => id !== trip.id && !trip.clues.slice(0, station).some((c) => c.rules.includes(id)));
+    return (sixAt(trip, station) ?? ['rom', 'oslo']).find((id) => id !== trip.id); // från den tredje stationen går det bara att välja bland sex
+  };
   // Laget bromsar, väljer och trycker klart.
   out.ticket = (team, ok = true) => {
     assert.equal(g.as(team, { t: 'brake' }), null);

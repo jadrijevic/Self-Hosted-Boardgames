@@ -1,7 +1,7 @@
 // Grottan: alla i sällskapet kryper ner i samma grotta, var och en för sig, och bär hem ädelstenar till sitt lag.
 // Efter varje fynd väljer var och en i hemlighet: djupare, eller hem med det man bär. Samma fara två gånger, och då
-// rasar allt för dem som är kvar. Den som har gått hem vet något om vad som väntar längre ner. Det får man berätta,
-// eller ljuga om. Förebilden är brädspelet Diamant. Ren logik utan nätverk. Reglerna står i REGLER.md.
+// rasar allt för dem som är kvar. Den som har gått hem såg något längre ner, och får ropa ner vad det var. Det behöver
+// inte vara sant, och vid tälten syns det vem som ljög och vilka som gick på det. Förebilden är brädspelet Diamant. Ren logik utan nätverk. Reglerna står i REGLER.md.
 //
 // En grotta går genom stegen
 //   enter -> walk (de två första fynden, utan val) -> choose -> turn -> choose -> turn ... -> bust eller tom grotta -> camp
@@ -15,7 +15,7 @@ export const meta = {
   icon: '💎',
   name: 'Grottan',
   tagline: 'Gå djupare, eller spring hem?',
-  about: 'Alla kryper ner i samma grotta. Gå djupare efter ädelstenar, eller spring hem med det du bär. Den som är hemma vet vad som väntar, och får ljuga om det. Omkring 10 minuter.',
+  about: 'Alla kryper ner i samma grotta. Gå djupare efter ädelstenar, eller spring hem med det du bär. Den som är hemma såg vad som väntar, och får ropa ner det. Eller ljuga. Omkring 10 minuter.',
   facts: ['Chansa', 'Omkring 10 minuter', 'Från två personer'],
   teams: [2, 6],
 };
@@ -29,7 +29,8 @@ export const STATUES = [0, 35, 50, 60]; // guldstatyns värde i varje grotta. De
 export const LAST = 2; // i den sista grottan är allt värt så många gånger mer
 export const CREW = 6; // är fler än så med växer skatterna lika mycket, så att var och en får något att bära
 const PILE = [30, 48, 72, 105]; // hur stor högen på bilden är, 0 till 4
-export const WALK = 2; // så många fynd kommer innan det första valet
+export const WALK = [2, 3, 3, 3]; // så många fynd kommer innan det första valet: en skatt och en fara, och från andra grottan en fara till eller guldstatyn
+export const POCKET = 5; // så mycket har var och en i fickan när det rasar. Det tappar ingen
 export const PACK = 3; // så många går minst ner i varje lag
 export const LEASH = 2; // så många hundar kan en person ha med sig
 
@@ -41,7 +42,12 @@ export const FIRST_MS = 8_000; // och så mycket mer vid kvällens första val
 export const LOCK_MS = 900; // när alla har valt finns det tid att ångra sig
 export const TURN_MS = { none: 2_600, some: 5_200, gold: 7_000 };
 export const BUST_MS = 8_500;
-export const CAMP_MS = 20_000;
+export const CAMP_MS = 18_000;
+export const CALL_MS = 1_200; // och så mycket längre för var och en som har ropat, så att alla hinner se vem som ljög
+export const CALLS = ['gems', 'hazard', 'statue']; // det som går att ropa ner: jag såg en skatt, en fara eller statyn
+export const AHEAD = 3; // den som går hem ser ett av så många fynd efter nästa. När de har kommit är ropet gammalt
+export const HEAR_MS = 4_000; // så lång tid har de där nere minst på sig efter ett rop, också om alla redan har valt
+export const LAST_ONE_MS = 8_000; // och så lång tid har den sista mobilen när alla andra har valt
 export const SCARES = ['ghost', 'bats', 'stones'];
 export const SCARE_MS = 3_000; // så mycket tid tar en skrämsel från dem som väljer
 export const SCARE_FLOOR_MS = 5_000; // men aldrig så att det blir mindre än så här kvar
@@ -120,7 +126,10 @@ export function start(room, now = Date.now()) {
     hauls: {}, // vad var och en bar hem ur den här grottan
     left: null, // de som gick hem vid det senaste valet
     bust: null,
-    saw: {}, // det den som gick hem såg längre ner: { card, n } där n är platsen på stigen
+    saw: {}, // det den som gick hem såg längre ner: { card, n, from } där n är platsen på stigen, och from hur långt den själv kom
+    calls: {}, // det de hemma har ropat ner: { say, n, at, fooled } där n är hur många fynd som var gjorda då
+    call: null, // den som ropade senast, tills nästa fynd
+    heard: null, // så länge är det minst kvar, så att alla hinner höra det senaste ropet
     scared: [], // de som redan har skrämts i den här grottan
     scare: null,
     removed: {}, // farorna som har rasat, och lika många färre ligger i leken
@@ -141,8 +150,11 @@ export function start(room, now = Date.now()) {
 function deck(g, rng) {
   const hazards = shuffle(HAZARDS.flatMap((h) => Array.from({ length: COPIES - (g.removed[h] ?? 0) }, () => ({ kind: 'hazard', hazard: h }))), rng);
   const more = Math.max(1, g.crew.length / CREW);
-  const cards = [{ kind: 'gems' }, hazards.pop(), ...shuffle([...Array.from({ length: TREASURES - 1 }, () => ({ kind: 'gems' })), ...hazards], rng)];
-  if (STATUES[g.cave]) cards.splice(WALK + Math.floor(rng() * 4), 0, { kind: 'statue', value: Math.round((STATUES[g.cave] * more) / 5) * 5 * (last(g) ? LAST : 1) });
+  // Från andra grottan ligger två olika faror först, så att det första valet är ett riktigt val. Bara statyn kan komma emellan.
+  const awake = [hazards.pop()];
+  while (awake.length < WALK[g.cave] - 1) awake.push(...hazards.splice(hazards.findIndex((c) => !awake.some((x) => x.hazard === c.hazard)), 1));
+  const cards = [{ kind: 'gems' }, ...awake, ...shuffle([...Array.from({ length: TREASURES - 1 }, () => ({ kind: 'gems' })), ...hazards], rng)];
+  if (STATUES[g.cave]) cards.splice(WALK[g.cave] - 1 + Math.floor(rng() * 4), 0, { kind: 'statue', value: Math.round((STATUES[g.cave] * more) / 5) * 5 * (last(g) ? LAST : 1) });
   return cards.map((c, i) => {
     if (c.kind !== 'gems') return c;
     const base = LOOT[Math.min(i, LOOT.length - 1)] * (0.75 + rng() * 0.5);
@@ -154,8 +166,8 @@ function enter(room, now, rng) {
   const g = room.grottan;
   g.crew = gather(room, g.cave);
   dress(room);
-  for (const e of g.crew) g.stats[e.id] ??= { haul: 0, home: 0, deep: 0, statues: 0, close: 0, scares: 0, alone: 0, calm: 0, busts: 0 };
-  Object.assign(g, { inside: g.crew.map((e) => e.id), deck: deck(g, rng), path: [], choices: {}, hauls: {}, left: null, bust: null, saw: {}, scared: [], scare: null, opens: null });
+  for (const e of g.crew) g.stats[e.id] ??= { haul: 0, home: 0, deep: 0, statues: 0, close: 0, scares: 0, alone: 0, calm: 0, busts: 0, fooled: 0, honest: 0 };
+  Object.assign(g, { inside: g.crew.map((e) => e.id), deck: deck(g, rng), path: [], choices: {}, hauls: {}, left: null, bust: null, saw: {}, calls: {}, call: null, heard: null, scared: [], scare: null, opens: null });
   for (const id of teamIds(room)) g.pack[id] = 0;
   stepTo(g, 'enter', now, ENTER_MS);
 }
@@ -182,14 +194,22 @@ function draw(room, now) {
   const card = g.deck.shift();
   g.choices = {};
   g.scare = null;
+  g.call = null;
+  g.heard = null;
   if (!card) return camp(room, now); // leken är slut: alla går hem med det de bär
   const went = g.left?.ids ?? [];
   g.left = null;
   if (card.kind === 'hazard' && seen(g).includes(card.hazard)) {
     g.path.push({ ...card });
     g.removed[card.hazard] = (g.removed[card.hazard] ?? 0) + 1;
-    g.bust = { hazard: card.hazard, ids: g.inside, lost: { ...g.pack } };
-    for (const id of g.inside) g.stats[id].busts += 1;
+    const saved = POCKET * (last(g) ? LAST : 1);
+    g.bust = { hazard: card.hazard, ids: g.inside, lost: { ...g.pack }, saved };
+    for (const id of g.inside) {
+      g.stats[id].busts += 1;
+      g.stats[id].home += saved;
+      g.hauls[id] = saved;
+      g.tent[find(g, id).team] += saved;
+    }
     for (const id of went) g.stats[id].close += 1; // de gick precis i tid
     for (const id of teamIds(room)) g.pack[id] = 0;
     g.inside = [];
@@ -204,7 +224,7 @@ function draw(room, now) {
     st.calm = Math.max(st.calm, danger);
     if (g.inside.length === 1) st.alone += 1;
   }
-  if (g.path.length < WALK) return stepTo(g, 'walk', now, WALK_MS);
+  if (g.path.length < WALK[g.cave]) return stepTo(g, 'walk', now, WALK_MS);
   g.opens = now + SHOW_MS;
   stepTo(g, 'choose', now, SHOW_MS + (CHOOSE_MS[g.cave] ?? CHOOSE_MS.at(-1)) + (g.first ? FIRST_MS : 0));
 }
@@ -232,6 +252,8 @@ function resolve(room, now, rng) {
   const statue = g.path.find((c) => c.kind === 'statue' && !c.taken);
   g.first = false;
   g.scare = null;
+  g.call = null;
+  believed(g);
   g.left = { ids, teams: {}, gold: null, crowd: Boolean(statue && ids.length > 1), from: g.inside.length };
   for (const team of teamIds(room)) {
     const all = insideOf(g, team);
@@ -256,9 +278,19 @@ function resolve(room, now, rng) {
   g.inside = g.inside.filter((id) => !ids.includes(id));
   // På vägen upp lyser lampan på något längre ner: ett av de tre fynden efter nästa. Går flera samtidigt ser de olika.
   // Är ingen kvar finns det ingen att berätta för.
-  const ahead = g.inside.length ? shuffle([1, 2, 3].filter((i) => g.deck[i]), rng) : [];
-  if (ahead.length) ids.forEach((id, k) => { const i = ahead[k % ahead.length]; g.saw[id] = { card: { ...g.deck[i] }, n: g.path.length + i }; });
+  const ahead = g.inside.length ? shuffle(Array.from({ length: AHEAD }, (_, i) => i + 1).filter((i) => g.deck[i]), rng) : [];
+  if (ahead.length) ids.forEach((id, k) => { const i = ahead[k % ahead.length]; g.saw[id] = { card: { ...g.deck[i] }, n: g.path.length + i, from: g.path.length }; });
   stepTo(g, 'turn', now, g.left.gold ? TURN_MS.gold : ids.length ? TURN_MS.some : TURN_MS.none);
+}
+
+// Vilka i de andra lagen som valde det en lögn lockade till, i valet när den ropades. En fara får folk att gå hem, och en
+// skatt eller statyn får dem att gå djupare. Det syns vid tälten.
+const honest = (g, id) => g.calls[id].say === g.saw[id].card.kind;
+function believed(g) {
+  for (const [id, c] of Object.entries(g.calls ?? {})) if (c.n === g.path.length && !honest(g, id)) {
+    c.fooled = g.inside.filter((x) => find(g, x).team !== find(g, id).team && g.choices[x] === (c.say === 'hazard' ? 'home' : 'deep'));
+    g.stats[id].fooled = (g.stats[id].fooled ?? 0) + c.fooled.length;
+  }
 }
 
 function camp(room, now) {
@@ -272,7 +304,8 @@ function camp(room, now) {
   }
   g.inside = [];
   g.scare = null;
-  stepTo(g, 'camp', now, CAMP_MS);
+  g.call = null;
+  stepTo(g, 'camp', now, CAMP_MS + CALL_MS * Object.keys(g.calls ?? {}).length);
 }
 
 function advance(room, now, rng) {
@@ -316,11 +349,23 @@ function choose(room, ctx, msg, now) {
   settle(room, now);
   return null;
 }
-// Alla som går att vänta på har valt: valen visas strax.
+// Mobilerna som någon där nere fortfarande väntas välja på, och de som är klara.
+function waiting(room) {
+  const g = room.grottan;
+  const crew = g.inside.map((id) => find(g, id)).filter((e) => awake(room, e));
+  const phone = (e) => phoneOf(room, e) ?? e.id;
+  const late = new Set(crew.filter((e) => !g.choices[e.id]).map(phone));
+  return { late, done: new Set(crew.map(phone).filter((id) => !late.has(id))) };
+}
+// Alla som går att vänta på har valt: valen visas strax. Är bara en mobil kvar får den en stund till, men de andra ska
+// inte behöva vänta ut hela klockan.
 function settle(room, now) {
   const g = room.grottan;
-  if (!Object.keys(g.choices).length || !g.inside.every((id) => g.choices[id] || !awake(room, find(g, id)))) return false;
-  const soon = Math.max(now, g.opens ?? 0) + LOCK_MS;
+  if (!Object.keys(g.choices).length) return false;
+  const { late, done } = waiting(room);
+  // Ett lag utan mobil väljer genom värden, och får hela tiden på sig.
+  if (late.size > 1 || (late.size && (done.size < 2 || [...late][0].startsWith('lag:')))) return false;
+  const soon = Math.max(now, g.opens ?? 0, (late.size ? 0 : g.heard) ?? 0) + (late.size ? LAST_ONE_MS : LOCK_MS);
   if (g.endsAt <= soon) return false;
   g.endsAt = soon;
   return true;
@@ -344,12 +389,35 @@ function scare(room, ctx, msg, now) {
   return null;
 }
 
+// Den som är hemma såg något på vägen upp, och får ropa ner vad det var så länge det inte har kommit. Sant eller lögn, ett
+// rop i varje grotta. Alla hör ropet, men ingen får veta om det var sant förrän vid tälten.
+function call(room, ctx, msg, now) {
+  const g = room.grottan;
+  if (!CALLS.includes(msg.say)) return 'okänt rop';
+  if (g.step !== 'choose') return 'vänta tills de väljer';
+  if (msg.say === 'statue' && (!STATUES[g.cave] || g.path.some((c) => c.kind === 'statue'))) return 'statyn är inte längre ner';
+  const home = chosen(room, ctx, msg.who).filter((e) => !g.inside.includes(e.id));
+  if (!home.length) return 'bara den som är hemma kan ropa';
+  g.calls ??= {}; // en grotta från före ropen
+  const left = home.filter((e) => !g.calls[e.id]);
+  if (!left.length) return 'du har redan ropat i den här grottan';
+  const e = left.find((x) => g.saw[x.id]?.n >= g.path.length);
+  if (!e) return 'det du såg har redan kommit';
+  g.calls[e.id] = { say: msg.say, n: g.path.length, at: now, fooled: [] };
+  g.call = e.id;
+  g.heard = now + HEAR_MS;
+  g.endsAt = Math.max(g.endsAt, g.heard);
+  if (honest(g, e.id)) g.stats[e.id].honest = (g.stats[e.id].honest ?? 0) + 1;
+  return null;
+}
+
 export function apply(room, ctx, msg, now = Date.now(), rng = Math.random) {
   const g = room.grottan;
   if (!g) return 'inget spel pågår';
   switch (msg.t) {
     case 'deep': case 'home': return choose(room, ctx, msg, now);
     case 'scare': return scare(room, ctx, msg, now);
+    case 'call': return call(room, ctx, msg, now);
     // Knappen på surfplattan. Den får bara göra det som vem som helst i rummet får göra.
     case 'lok': return !ctx.isAdmin ? 'bara storbilden har den knappen' : ['intro', 'camp'].includes(g.step) ? advance(room, now, rng) : 'inte än';
     case 'next': return ctx.isAdmin ? advance(room, now, rng) : 'bara värden går vidare';
@@ -378,10 +446,12 @@ function standings(room) {
 const times = (n, one, many) => (n === 1 ? one : many.replace('#', n));
 const AWARDS = [
   ['statue', 'Statytjuven', (x) => x.statues, (n) => times(n, 'smet med guldstatyn', 'smet med # guldstatyer')],
+  ['liar', 'Lurigast i lägret', (x) => x.fooled ?? 0, (n) => times(n, 'lurade en med ett rop', 'lurade # med sina rop')],
   ['close', 'Näsa för fara', (x) => x.close, (n) => times(n, 'gick hem i grevens tid', 'gick hem i grevens tid # gånger')],
   ['haul', 'Största kapet', (x) => x.haul, (n) => `bar hem ${n} på en gång`],
   ['alone', 'Ensam i mörkret', (x) => x.alone, (n) => times(n, 'gjorde ett fynd helt ensam', 'gjorde # fynd helt ensam')],
   ['ghost', 'Bästa spöket', (x) => x.scares, (n) => times(n, 'skrämdes en gång', 'skrämdes # gånger')],
+  ['honest', 'Ärligast i lägret', (x) => x.honest ?? 0, (n) => times(n, 'ropade ner sanningen', 'ropade ner sanningen # gånger')],
   ['deep', 'Djupast ner', (x) => x.deep, (n) => `var ${n * 10} meter ner i berget`],
   ['calm', 'Is i magen', (x) => (x.calm > 0.12 ? x.calm : 0), (n) => `gick vidare när risken var 1 på ${Math.round(1 / n)}`],
   ['home', 'Tyngsta ryggsäcken', (x) => x.home, (n) => `bar hem ${n} under kvällen`],
@@ -422,11 +492,13 @@ export function view(room, ctx) {
     const mine = Boolean(own && phoneOf(room, e) === dev.id);
     const c = g.choices[e.id];
     const saw = g.saw[e.id];
+    const said = g.calls?.[e.id];
     return {
       id: e.id, team: e.team, who: e.who, dog: e.dog, name: e.dev ? names.get(e.dev) ?? '' : '', ...(e.fig != null ? { fig: e.fig } : {}),
       in: g.inside.includes(e.id), done: Boolean(c), ...(mine ? { mine: true } : {}), ...(awake(room, e) ? {} : { asleep: true }),
       ...(c && (own === e.team || (ctx.isAdmin && helped(room, e))) ? { choice: c } : {}),
       ...(saw && (mine || open) ? { saw: { ...publicCard(saw.card), gone: g.path.length > saw.n } } : {}),
+      ...(said ? { call: { say: said.say, at: said.at, ...(g.path.length <= (saw.from ?? said.n) + AHEAD ? { fresh: true } : {}), ...(open ? { honest: honest(g, e.id), fooled: [...said.fooled] } : {}) } } : {}),
       ...(g.scared.includes(e.id) ? { scared: true } : {}), ...(g.hauls[e.id] != null ? { haul: g.hauls[e.id] } : {}),
     };
   });
@@ -440,6 +512,7 @@ export function view(room, ctx) {
     left: g.step === 'turn' ? g.left : null,
     bust: g.bust, statue: g.path.some((c) => c.kind === 'statue' && !c.taken) && g.inside.length > 0,
     scare: g.scare ? { ...g.scare, name: scareName } : null,
+    call: g.call ?? null, // den som ropade nyss
     ...(dev?.role === 'audience' ? { scared: g.scared.includes(`publik:${dev.id}`) } : {}),
     hasse: Boolean(room.settings?.hogtalare && room.settings?.konduktor !== false), // rösten kommer ur högtalaren, så surfplattan tiger
   };
@@ -485,6 +558,7 @@ export function logEntry(v) {
     cave: v.cave + 1, step: v.step, card: v.path.at(-1) ?? null, inside: count(v.inside), tent: v.tent,
     ...(v.left ? { left: v.left.teams, gold: v.left.gold?.value ?? 0 } : {}),
     ...(v.step === 'bust' ? { bust: { hazard: v.bust.hazard, lost: v.bust.lost } } : {}),
+    ...(v.step === 'camp' ? { calls: v.crew.filter((e) => e.call).map((e) => ({ say: e.call.say, honest: e.call.honest, fooled: e.call.fooled.length })) } : {}),
     ...(v.standings ? { standings: v.standings } : {}),
   };
 }

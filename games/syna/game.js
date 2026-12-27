@@ -6,7 +6,7 @@
 // och efter sista numret kommer end. vote finns bara med tre lag eller fler, och look bara i Kims lek.
 
 import { TASKS, KIMS, taskById, phrase } from './tasks.js';
-import { draw, holder, pick, ranking, remember, seatedIn, shuffle } from '../kit.js';
+import { ballots, draw, elected, holder, phones, pick, ranking, remember, seatedIn, shuffle, voices, vote } from '../kit.js';
 import { ljus } from '../ljus.js';
 import { line } from '../../public/syna-repliker.js';
 
@@ -17,7 +17,7 @@ export const meta = {
 };
 
 export const INTRO_MS = 25_000; // går vidare av sig självt, eller med ett tryck
-export const CHOOSE_MS = 15_000; // laget med minst poäng väljer ett av tre kort
+export const CHOOSE_MS = 15_000; // laget som står på tur väljer ett av tre kort
 export const LOT_MS = 6_000; // ridån går upp och frågan läses
 export const FIRST_MS = 16_000; // så länge väntar klubban på det första budet
 export const BID_MS = 8_000; // och så länge på nästa: första, andra, tredje
@@ -29,6 +29,7 @@ export const VERDICT_MS = 12_000;
 export const LATE_MS = 700; // ett tryck i sista sekunden hinner fram över nätet
 export const STARS = 4; // så många ansikten får plats i strålkastaren
 export const SKIPS = 3; // så många ord får den på scenen hoppa över
+export const THROWS = 6; // så många rosor och tomater kastar varje mobil efter ett nummer
 export const POINTS = { made: 3, caller: 3, right: 1 }; // klarat bud, den som synade ett missat bud, rätt svar i salongen
 // Antal nummer, och hur många gånger mer det sista ger. Med två lag gör ett udda antal och tre gånger pengarna
 // att kvällen nästan alltid är öppen inför sista numret och aldrig slutar lika. Se tools/storm/balance.js.
@@ -60,7 +61,7 @@ export function start(room, now = Date.now()) {
   const [lots, finale] = PROGRAM[ids.length];
   const lage = room.settings?.lage ?? 'blandat';
   room.syna = {
-    v: 3, // ett nytt nummer när det sparade läget ändrar form. Se normalize i server/room.js
+    v: 4, // ett nytt nummer när det sparade läget ändrar form. Se normalize i server/room.js
     lot: -1,
     lots,
     finale,
@@ -78,26 +79,27 @@ export function start(room, now = Date.now()) {
   return null;
 }
 
-// Nästa nummer: tre kort, ett av varje sort. Laget med minst poäng väljer.
-function deal(room, now, rng) {
+// Nästa nummer: tre kort, ett av varje sort. Lagen turas om att välja: den som har fått välja minst står på tur, och vid
+// lika den med minst poäng. Det sista numret är undantaget, för det väljer laget som ligger under. again är laget som
+// redan har fått ordet, när värden byter nummer.
+function deal(room, now, rng, again = null) {
   const s = room.syna;
   s.lot += 1;
   if (s.lot >= s.lots) return finish(room, now);
   const young = s.youngLots.includes(s.lot);
   const fits = (t) => (young ? t.young : s.lage === 'barn' ? t.young || t.kids : true);
   const cards = KINDS.flatMap((kind) => draw(room, 'syna', TASKS.filter((t) => t.kind === kind && fits(t)), 1, rng)).map((t) => t.id);
-  const low = Math.min(...teamIds(room).map((id) => s.scores[id] ?? 0));
-  const last = teamIds(room).filter((id) => (s.scores[id] ?? 0) === low);
-  const least = Math.min(...last.map((id) => s.chosen[id] ?? 0));
-  const chooser = pick(last.filter((id) => (s.chosen[id] ?? 0) === least), rng);
-  s.chosen[chooser] = (s.chosen[chooser] ?? 0) + 1;
+  const least = (ids, of) => { const low = Math.min(...ids.map((id) => of[id] ?? 0)); return ids.filter((id) => (of[id] ?? 0) === low); };
+  const [first, then] = s.lot === s.lots - 1 ? [s.scores, s.chosen] : [s.chosen, s.scores];
+  const chooser = again ?? pick(least(least(teamIds(room), first), then), rng);
+  if (!again) s.chosen[chooser] = (s.chosen[chooser] ?? 0) + 1;
   Object.assign(s, {
-    cards: shuffle(cards, rng), chooser, task: null, topic: null,
+    cards: shuffle(cards, rng), chooser, picks: {}, task: null, topic: null, // picks: hur lagets mobiler har röstat om kortet
     bid: null, bids: [], caller: null, votes: {},
     judge: null, counter: null, actor: null, // laget som räknar, mobilen i det som gör det, och mobilen som är med på scenen
     stars: [], // de i sällskapet som går upp på scenen
     count: 0, words: null, w: 0, guessed: [], skips: SKIPS, items: null, found: [],
-    made: null, points: null, record: false,
+    made: null, points: null, record: false, thrown: [], // det som har kastats på scenen: { dev, team, what }
   });
   enter(s, 'choose', now, CHOOSE_MS);
 }
@@ -179,12 +181,27 @@ function finish(room, now) {
   enter(s, 'end', now);
 }
 
+// Rösterna om kortet, från de mobiler som är kvar i laget.
+const picks = (room) => Object.fromEntries(Object.entries(room.syna.picks).filter(([dev]) => phones(room, room.syna.chooser).some((d) => d.id === dev)));
+// En ros eller en tomat från en mobil. De ger inga poäng. I de yngstas nummer finns det bara rosor.
+function toss(room, dev, what, now) {
+  const s = room.syna;
+  if (s.step !== 'verdict') return 'det finns inget att kasta på nu';
+  if (!dev?.role) return 'bara den som är med kan kasta';
+  if (!['rose', 'tomato'].includes(what)) return 'det där går inte att kasta';
+  if (what === 'tomato' && s.youngLots.includes(s.lot)) return 'de yngsta får bara rosor';
+  if (s.thrown.filter((x) => x.dev === dev.id).length >= THROWS) return 'du har inget kvar att kasta';
+  s.thrown.push({ dev: dev.id, team: dev.role === 'team' ? dev.team : null, what });
+  s.endsAt = Math.max(s.endsAt, Math.min(now + 3_000, s.at + VERDICT_MS + 8_000)); // ridån väntar tills de har kastat klart
+  return null;
+}
+
 // Går vidare från steget som står, som om tiden var ute.
 function advance(room, now, rng) {
   const s = room.syna;
   switch (s.step) {
     case 'intro': deal(room, now, rng); return null;
-    case 'choose': choose(room, pick(s.cards, rng), now, rng); return null;
+    case 'choose': choose(room, elected(picks(room), voices(room)) ?? pick(s.cards, rng), now, rng); return null;
     case 'lot': enter(s, 'auction', now, FIRST_MS); return null;
     case 'auction':
       if (s.bid) sell(room, now);
@@ -222,17 +239,21 @@ export function apply(room, ctx, msg, now = Date.now(), rng = Math.random) {
     // Ett tryck på surfplattan. Det får bara det som vem som helst i rummet får göra.
     case 'lok':
       if (!ctx.isAdmin) return 'bara storbilden har den knappen';
-      if (s.step === 'choose' && s.cards.includes(msg.id)) { choose(room, msg.id, now, rng); return null; }
+      // Har laget en mobil väljer det där. Annars kan vem som helst runt bordet välja åt det.
+      if (s.step === 'choose' && s.cards.includes(msg.id)) { if (phones(room, s.chooser).length) return 'laget väljer i sin mobil'; choose(room, msg.id, now, rng); return null; }
       if (s.step === 'verdict' && msg.id === 'flip') { decide(room, now, !s.made); return null; }
       if (msg.id != null) return 'det går inte nu';
       if (s.step === 'ready' && task.mode === 'words' && seated(room, s.bid.team)) return 'den som ska upp på scenen startar i sin mobil';
       return ['intro', 'ready', 'verdict'].includes(s.step) ? advance(room, now, rng) : 'det går inte nu';
-    case 'card':
+    case 'card': {
       if (s.step !== 'choose') return 'det går inte att välja nu';
       if (team !== s.chooser && !ctx.isAdmin) return 'ett annat lag väljer';
       if (!s.cards.includes(msg.id)) return 'okänt kort';
-      choose(room, msg.id, now, rng);
+      const id = ctx.isAdmin ? msg.id : vote(room, team, s.picks, ctx.device.id, msg.id, now);
+      if (id) choose(room, id, now, rng);
       return null;
+    }
+    case 'throw': return toss(room, ctx.device, msg.what, now);
     case 'raise': {
       if (s.step !== 'auction') return 'auktionen är inte öppen';
       if (!team) return 'okänt lag';
@@ -335,7 +356,7 @@ export function apply(room, ctx, msg, now = Date.now(), rng = Math.random) {
       if (!ctx.isAdmin) return 'bara värden får byta nummer';
       if (!['lot', 'auction'].includes(s.step) || s.bid) return 'numret går bara att byta före första budet';
       s.lot -= 1;
-      deal(room, now, rng);
+      deal(room, now, rng, s.chooser);
       return null;
     default:
       return 'okänt meddelande';
@@ -369,7 +390,9 @@ export function view(room, ctx) {
     chooser: s.chooser, bid: s.bid, bids: s.bids, caller: s.caller, judge: s.judge, count: s.count, made: s.made, points: s.points, record: s.record, stars: s.stars,
   });
   if (s.step === 'choose') {
-    out.cards = s.cards.map((id) => { const t = taskById(id); return { id, icon: t.icon, name: t.name, kind: t.kind }; });
+    out.cards = s.cards.map((id) => { const t = taskById(id); return { id, icon: t.icon, name: t.name, short: t.short }; });
+    out.picks = ballots(room, s.chooser, s.picks, ctx.device?.id);
+    if (own === s.chooser) out.many = phones(room, own).length > 1; // laget har flera mobiler och röstar
     return out;
   }
   const task = taskById(s.task);
@@ -388,6 +411,10 @@ export function view(room, ctx) {
   const best = room.records[recordKey(s)];
   if (best) out.best = { value: best.value, team: best.team };
   if (s.step === 'auction') out.next = raises(s);
+  if (s.step === 'verdict') {
+    out.thrown = s.thrown.map((x) => [x.what, x.team]);
+    if (ctx.device?.role) out.throws = THROWS - s.thrown.filter((x) => x.dev === ctx.device.id).length;
+  }
   // Vad lagen tror är hemligt tills domen har fallit. Till dess syns bara vilka som har svarat.
   if (s.step === 'vote' || Object.keys(s.votes).length) {
     out.crowd = crowd(room);

@@ -9,26 +9,33 @@
 //
 // Lagens kunnande och fart är antaganden, inte mätningar:
 //   - Vid varje station kommer ett lag på svaret med en viss sannolikhet (10, 20, 35, 55 och 85 % i allas resa, 15, 30,
-//     50, 70 och 95 % i barnens), gånger lagets nivå. Ett lag som tror att det vet har fel en gång av sju.
+//     50, 70 och 95 % i barnens), gånger lagets nivå. Ett lag som tror att det vet har fel en gång av sju. Det är talen
+//     utan de sex biljetterna. Ligger de framme i allas resa är de tre sista 55, 75 och 95 %.
 //   - Ledtråden läses upp (1,5 s och 0,42 s per ord) och laget pratar ihop sig i 6 s i snitt. Att välja på mobilen tar
 //     4 till 10 s, att stämpla 3 till 9 s, att gömma 4 till 14 s och att välja väska 10 till 22 s.
-//   - En chansning är rätt i ett fall av sex vid första saken i barnens resa och i hälften av fallen vid den sista,
-//     och i 5 till 40 % av fallen i allas resa.
+//   - En chansning är rätt i ett fall av sex vid första saken i barnens resa och i hälften av fallen vid den sista. I
+//     allas resa är den rätt i 5, 10, 20, 30 och 40 % av fallen, och bland de sex biljetterna i 30, 45 och 60 %.
+//   - Ett lag som har biljett tutar sju gånger av tio, 1 till 8 s efter att tåget har börjat rulla. Ett lag vars ort
+//     inte finns bland de sex biljetterna bokar om om det får.
 //   - Kontrollanternas känsla för en biljett stämmer 65 gånger av 100. De räknar med att sju biljetter av tio är giltiga
 //     och stämplar det som då lönar sig bäst. De hittar den smugglade saken 40 gånger av 100, mot 33 för den som väljer
 //     på måfå. På kartan pekar ett lag i snitt 700 km fel, delat med nivån.
 //
 //   node tools/storm/slutstation.js [kvällar per uppställning]      (standard 300)
+//   TUTA=0 stänger av ångvisslan i provet, och SEX=0 de sex biljetterna, så att det går att se vad var och en gör.
 
 import { newRoom, apply, tick } from '../../server/room.js';
 import { rng32 } from './scenarios.js';
 import { POINTS, STATIONS, TRICK_POINTS, VALID_POINTS, lokAt } from '../../games/slutstation/game.js';
-import { crossedAt } from '../../games/slutstation/ledtradar.js';
+import { SIX_STATION, crossedAt, sixAt } from '../../games/slutstation/ledtradar.js';
 import { readMs } from '../../public/slutstation-repliker.js';
 
 const N = Number(process.argv[2]) || 300;
-const KNOW = { vuxen: [0.10, 0.20, 0.35, 0.55, 0.85], barn: [0.15, 0.30, 0.50, 0.70, 0.95] };
-const HUNCH = { vuxen: [0.05, 0.10, 0.20, 0.30, 0.40], barn: [1 / 6, 1 / 5, 1 / 4, 1 / 3, 1 / 2] };
+const SIX = process.env.SEX !== '0';
+const TOOT = process.env.TUTA === '0' ? 0 : 0.7;
+const six = (without, along) => without.map((p, k) => (SIX && k >= SIX_STATION ? along[k] : p));
+const KNOW = { vuxen: six([0.10, 0.20, 0.35, 0.55, 0.85], [0.10, 0.20, 0.55, 0.75, 0.95]), barn: [0.15, 0.30, 0.50, 0.70, 0.95] };
+const HUNCH = { vuxen: six([0.05, 0.10, 0.20, 0.30, 0.40], [0.05, 0.10, 0.30, 0.45, 0.6]), barn: [1 / 6, 1 / 5, 1 / 4, 1 / 3, 1 / 2] };
 const WRONG = 1 / 7;
 const CHECK = 0.65;
 const VALID = 0.7;
@@ -69,13 +76,14 @@ function evening({ styles, levels, lage = 'blandat', resor = 4 }, rnd) {
   admin({ t: 'start' });
   const g = room.slutstation;
   const ids = Object.keys(g.scores);
-  const out = { idle: 0, from: { biljett: 0, stämpel: 0, 'falsk biljett': 0, tull: 0, fråga: 0 }, tickets: [], stamps: [], lead: null, stops: 0 };
+  const out = { idle: 0, toots: 0, from: { biljett: 0, stämpel: 0, 'falsk biljett': 0, tull: 0, fråga: 0 }, tickets: [], stamps: [], lead: null, stops: 0 };
   let here = '';
   let mind = {}; // vad varje lag vet och när det gör något härnäst
   let act = {};
   let lok = null;
   let before = { ...g.scores };
   while (g.step !== 'end') {
+    if (!SIX && g.trip) g.trip.six = null;
     const key = `${g.journey}|${g.step}|${g.station}`;
     if (key !== here) {
       const [, was] = here.split('|');
@@ -95,6 +103,7 @@ function evening({ styles, levels, lage = 'blandat', resor = 4 }, rnd) {
       if (g.step === 'ride') {
         const { kind } = g.trip;
         if (g.station === 0) mind = Object.fromEntries(ids.map((id) => [id, { knows: false }]));
+        for (const id of ids) mind[id].toot = rnd() < TOOT ? 1000 + rnd() * 7000 : null; // så långt efter att tåget rullar
         const read = readMs(g.trip.clues[g.station].text);
         ids.forEach((id, i) => {
           const m = mind[id];
@@ -102,19 +111,24 @@ function evening({ styles, levels, lage = 'blandat', resor = 4 }, rnd) {
           if (learned) Object.assign(m, { knows: true, right: rnd() >= WRONG });
           m.go = m.knows || rnd() < STYLES[styles[i]](g.station) ? clock.now + read - Math.log(1 - rnd()) * 6000 : null;
           m.learned = learned;
+          // Laget ser att dess ort inte finns bland de sex biljetterna, och vet att den är fel.
+          m.lost = Boolean(sixAt(g.trip, g.station)) && Boolean(g.tickets[id]?.id) && !g.trip.six.includes(g.tickets[id].id);
+          if (m.lost) m.go ??= clock.now + read - Math.log(1 - rnd()) * 6000;
         });
       }
     }
     if (g.step === 'ride') {
       const { kind } = g.trip;
       const crossed = (id) => crossedAt(g.trip, g.tickets[id].station);
-      const wrong = (id) => (kind === 'barn' ? g.trip.tickets.find((x) => x !== g.trip.id && !crossed(id).has(x)) ?? g.trip.id : g.trip.id === 'rom' ? 'paris' : 'rom');
+      const wrong = (id) => (sixAt(g.trip, g.tickets[id].station) ? g.trip.six.find((x) => x !== g.trip.id) : kind === 'barn' ? g.trip.tickets.find((x) => x !== g.trip.id && !crossed(id).has(x)) ?? g.trip.id : g.trip.id === 'rom' ? 'paris' : 'rom');
       ids.forEach((id) => {
         const m = mind[id];
         const k = g.tickets[id];
         if (!k && m.go != null && clock.now >= m.go) { if (send(id, { t: 'brake' }) === null) { if (g.stop?.at === clock.now) out.stops += 1; m.pickAt = null; } }
         // Laget chansade tidigare och har nu kommit på svaret: det bokar om, om det inte redan har gjort det i kväll.
-        else if (k?.done && m.learned && k.id !== g.trip.id && m.right && !g.rebooked[id] && clock.now >= m.go && POINTS[g.station] > 2 && send(id, { t: 'brake', re: true }) === null) { m.learned = false; m.pickAt = null; }
+        else if (k?.done && ((m.learned && m.right) || m.lost) && k.id !== g.trip.id && !g.rebooked[id] && clock.now >= m.go && POINTS[g.station] > 2 && send(id, { t: 'brake', re: true }) === null) { m.learned = m.lost = false; m.pickAt = null; }
+        // Laget är klart och vill komma fram: det tutar en stund efter att tåget har börjat rulla.
+        else if (k?.done && m.toot != null && !g.stop && !g.rush && clock.now >= (g.resumed?.station === g.station ? g.resumed.at : g.since) + m.toot) { if (send(id, { t: 'toot' }) === null) out.toots += 1; m.toot = null; }
         else if (k && !k.done) {
           m.pickAt ??= between(4000, 10_000);
           if (clock.now >= m.pickAt) {
@@ -172,7 +186,7 @@ console.log(`Slutstation, ${N} kvällar per uppställning. Siffrorna visar hur r
 console.log('\nHur lång är kvällen, och hur länge väntar ett lag på de andra?');
 for (const [teams, resor] of [[2, 2], [2, 4], [2, 6], [4, 4], [6, 4]]) {
   const list = run({ styles: Array(teams).fill('chansar'), levels: Array(teams).fill(1), resor }, Math.ceil(N / 2));
-  console.log(`  ${teams} lag, ${resor} resor: ${fix(mean(list.map((e) => e.minutes)))} minuter, varav varje lag väntar ${fix(mean(list.map((e) => e.idle)) / 60_000)}. Nödbroms ${fix(mean(list.map((e) => e.stops)) / resor)} gånger per resa.`);
+  console.log(`  ${teams} lag, ${resor} resor: ${fix(mean(list.map((e) => e.minutes)))} minuter, varav varje lag väntar ${fix(mean(list.map((e) => e.idle)) / 60_000)}. Nödbroms ${fix(mean(list.map((e) => e.stops)) / resor)} och tuta ${fix(mean(list.map((e) => e.toots)) / resor)} gånger per resa.`);
 }
 const base = run({ styles: ['chansar', 'chansar'], levels: [1, 1] });
 console.log('\nVarifrån kommer poängen? Två lag, fyra resor.');

@@ -36,7 +36,7 @@ function game(teams = 2, { settings = {}, seed = 1, phones = teams } = {}) {
   return g;
 }
 
-test('laget med minst poäng väljer ett av tre kort, ett av varje sort', () => {
+test('laget på tur väljer ett av tre kort, ett av varje sort', () => {
   const g = game(3);
   g.admin({ t: 'next' });
   assert.equal(g.s.step, 'choose');
@@ -46,18 +46,53 @@ test('laget med minst poäng väljer ett av tre kort, ett av varje sort', () => 
   assert.equal(g.as(g.s.chooser, { t: 'card', id: 'finns inte' }), 'okänt kort');
   assert.equal(g.as(g.s.chooser, { t: 'card', id: g.s.cards[1] }), null);
   assert.equal(g.s.step, 'lot');
-  // Med poäng på tavlan är det laget som ligger sist som väljer, och vid lika det som har valt minst.
-  g.s.scores = { rod: 5, bla: 0, gron: 0 };
-  g.s.chosen = { rod: 0, bla: 1, gron: 0 };
-  Object.assign(g.s, { step: 'verdict', bid: { team: 'rod', value: 6 }, points: {}, made: false });
-  g.admin({ t: 'next' });
-  assert.equal(g.s.chooser, 'gron');
 });
 
-test('vem som helst får trycka på kortet på surfplattan, men inget annat än det som ligger framme', () => {
+test('på kortet står det vad man gör, på alla skärmar', () => {
+  for (const x of TASKS) {
+    assert.ok(x.short?.length <= 26, `${x.id}: ${x.short}`);
+    assert.match(x.short, /^[A-ZÅÄÖ][^.!?]*$/, x.id);
+  }
+  assert.equal(new Set(TASKS.map((x) => x.short)).size, TASKS.length, 'inga två kort säger samma sak');
   const g = game(2);
+  g.admin({ t: 'next' });
+  const [mine, other] = [g.s.chooser, g.ids.find((id) => id !== g.s.chooser)];
+  for (const html of [V.stage(viewFor(g.room, null, 'stage'), g.now), V.player(viewFor(g.room, `tok-${mine}`, 'player'), g.now), V.player(viewFor(g.room, `tok-${other}`, 'player'), g.now)]) for (const id of g.s.cards) assert.ok(html.includes(taskById(id).short), id);
+});
+
+test('lagen turas om att välja, och bara det sista numret väljer laget som ligger under', () => {
+  for (const [teams, seed] of [[2, 1], [2, 2], [3, 3], [4, 4], [6, 5]]) {
+    const g = game(teams, { seed });
+    const order = [];
+    // Det första laget i listan vinner varje nummer. Det ska inte ge de andra fler val än det självt får.
+    const close = () => { Object.assign(g.s, { step: 'verdict', bid: { team: g.ids[0], value: 6 }, points: { [g.ids[0]]: 3 }, made: true }); g.admin({ t: 'next' }); };
+    g.admin({ t: 'next' });
+    while (g.s.step === 'choose' && g.s.lot < g.s.lots - 1) { order.push(g.s.chooser); close(); }
+    const times = g.ids.map((id) => order.filter((x) => x === id).length);
+    assert.ok(Math.max(...times) - Math.min(...times) <= 1, `${teams} lag: ${order}`);
+    for (let i = 0; i + teams <= order.length; i += teams) assert.equal(new Set(order.slice(i, i + teams)).size, teams, `alla har valt innan någon väljer igen: ${order}`);
+    assert.equal(g.s.step, 'choose');
+    assert.notEqual(g.s.chooser, g.ids[0], 'laget som leder väljer inte det sista numret');
+    const l = line(g.view(), g.room.teams);
+    if (teams === 2) assert.match(l.text, /Kvällens sista nummer\. Nu gäller det 9 poäng! Lag Blå ligger under och får välja\./);
+    else assert.match(l.text, /väljer\.$/, 'flera ligger lika sist, och då pekas ingen ut');
+  }
+});
+
+test('ett lag med mobil väljer bara i den. Ett lag utan väljer på surfplattan, och bara det som ligger framme', () => {
+  const g = game(2);
+  const stage = () => V.stage(viewFor(g.room, null, 'stage', new Set(g.room.online ? Object.keys(g.room.devices).filter((k) => g.room.online.includes(g.room.devices[k].id)) : Object.keys(g.room.devices))), g.now);
   assert.equal(g.admin({ t: 'lok' }), null); // introt
   assert.equal(g.admin({ t: 'lok' }), 'det går inte nu');
+  // Någon annan runt bordet kan inte välja åt laget, och korten ser inte ut som knappar.
+  assert.equal(g.admin({ t: 'lok', id: g.s.cards[2] }), 'laget väljer i sin mobil');
+  assert.equal(g.s.step, 'choose');
+  assert.doesNotMatch(stage(), /data-stage="card:/);
+  // Mobilen har somnat: då går korten att trycka på.
+  g.room.online = Object.values(g.room.devices).filter((d) => d.team !== g.s.chooser).map((d) => d.id);
+  assert.match(stage(), /väljer\u00A0här/);
+  assert.equal(stage().match(/data-stage="card:/g).length, 3);
+  assert.equal(g.admin({ t: 'lok', id: 'finns inte' }), 'det går inte nu');
   assert.equal(g.admin({ t: 'lok', id: g.s.cards[2] }), null);
   assert.equal(g.s.task, g.s.cards[2]);
   assert.equal(g.admin({ t: 'lok' }), 'det går inte nu');
@@ -361,8 +396,10 @@ test('värden kan byta nummer före första budet', () => {
   const g = game(2);
   g.open('grodhopp');
   assert.equal(g.as('rod', { t: 'redeal' }), 'bara värden får byta nummer');
+  const [who, times] = [g.s.chooser, { ...g.s.chosen }];
   assert.equal(g.admin({ t: 'redeal' }), null);
   assert.deepEqual([g.s.step, g.s.lot], ['choose', 0]);
+  assert.deepEqual([g.s.chooser, g.s.chosen], [who, times], 'samma lag får välja igen, och det räknas en gång');
   g.open('grodhopp');
   g.as('rod', { t: 'raise', value: 6 });
   assert.equal(g.admin({ t: 'redeal' }), 'numret går bara att byta före första budet');
@@ -597,4 +634,125 @@ test('laget ser vilka som redan har varit uppe på scenen', () => {
   assert.match(html, /Signe<\/b><small[^>]*>★<\/small>/);
   assert.match(html, /Bo<\/b><small[^>]*><\/small>/);
   assert.match(html, /★ har redan varit uppe/);
+});
+
+test('alla mobiler i laget röstar om kortet, med ansikten, och mer än hälften avgör', () => {
+  const g = game(2);
+  g.admin({ t: 'next' });
+  const [mine, other] = [g.s.chooser, g.ids.find((id) => id !== g.s.chooser)];
+  second(g, mine, 'Viggo');
+  addDevice(g.room, 'tok-tre', 'dev-tre');
+  apply(g.room, 'tok-tre', { t: 'choose', role: 'team', team: mine });
+  g.as(mine, { t: 'person', name: 'Signe' });
+  const [one, two, three] = g.s.cards;
+  assert.equal(g.as(mine, { t: 'card', id: one }), null);
+  g.wait(100);
+  assert.equal(g.as(`${mine}2`, { t: 'card', id: two }), null);
+  assert.equal(g.s.step, 'choose', 'en av tre räcker inte');
+  const html = (who) => V.player(viewFor(g.room, who ? `tok-${who}` : null, who ? 'player' : 'stage'), g.now);
+  assert.match(html(mine), /Ni är inte överens!/);
+  assert.match(html(mine), new RegExp(`data-id="${one}" class="pa"[\\s\\S]*?sp-roster[\\s\\S]*?data-id="${two}" class=""`));
+  assert.match(html('tre'), /Ni är inte överens!/);
+  assert.equal((html(other).match(/sp-roster/g) ?? []).length, 2, 'de andra ser också vem som vill vad');
+  assert.doesNotMatch(html(other), /data-do="card"/);
+  assert.equal((V.stage(viewFor(g.room, null, 'stage'), g.now).match(/sy-roster/g) ?? []).length, 2);
+  // En röst går att ändra, och när två av tre vill samma sak är kortet valt.
+  assert.equal(g.as(`${mine}2`, { t: 'card', id: three }), null);
+  assert.equal(g.as('tre', { t: 'card', id: three }), null);
+  assert.deepEqual([g.s.step, g.s.task], ['lot', three]);
+});
+
+test('är laget oense när tiden är ute vinner det flest vill ha, och vid lika den senaste rösten', () => {
+  const split = (after) => {
+    const g = game(2);
+    g.admin({ t: 'next' });
+    second(g, g.s.chooser, 'Viggo');
+    const [one, two] = g.s.cards;
+    g.as(g.s.chooser, { t: 'card', id: one });
+    g.wait(500);
+    g.as(`${g.s.chooser}2`, { t: 'card', id: two });
+    after?.(g);
+    g.wait(syna.CHOOSE_MS);
+    return [g.s.task, one, two];
+  };
+  const [task, , two] = split();
+  assert.equal(task, two);
+  // Rösten från en mobil som har gått ur laget räknas inte.
+  const [left, one] = split((g) => g.as(`${g.s.chooser}2`, { t: 'leave' }));
+  assert.equal(left, one);
+  // Värden får välja åt laget från sin egen sida.
+  const g = game(2);
+  g.admin({ t: 'next' });
+  second(g, g.s.chooser, 'Viggo');
+  assert.equal(g.admin({ t: 'card', id: g.s.cards[2] }), null);
+  assert.equal(g.s.step, 'lot');
+});
+
+test('spelet kastar bara rosor: tomaterna kommer från någon i rummet', () => {
+  const flying = (g, what) => (V.stage(viewFor(g.room, null, 'stage'), g.now).match(new RegExp(`<i class="${what}"`, 'g')) ?? []).length;
+  const g = game(2);
+  g.open('grodhopp');
+  sell(g, 6);
+  g.admin({ t: 'next' }); g.wait(syna.COUNTDOWN_MS); g.admin({ t: 'verdict', made: false });
+  assert.deepEqual([flying(g, 'rose'), flying(g, 'tomato')], [0, 0], 'ingen har kastat, och då är det tomt');
+  g.as('rod', { t: 'throw', what: 'tomato' });
+  assert.deepEqual([flying(g, 'rose'), flying(g, 'tomato')], [0, 1]);
+  g.admin({ t: 'lok', id: 'flip' }); // de klarade det visst
+  assert.deepEqual([flying(g, 'rose'), flying(g, 'tomato')], [4, 1]);
+});
+
+test('efter domen kastar alla rosor och tomater: sex var, utan poäng, och ridån väntar in dem', () => {
+  const g = game(3, { phones: 2 });
+  addDevice(g.room, 'tok-aud', 'dev-aud');
+  apply(g.room, 'tok-aud', { t: 'choose', role: 'audience' });
+  addDevice(g.room, 'tok-ny', 'dev-ny');
+  g.open('grodhopp');
+  assert.equal(g.as('rod', { t: 'throw', what: 'rose' }), 'det finns inget att kasta på nu');
+  sell(g, 6);
+  g.admin({ t: 'next' }); g.wait(syna.COUNTDOWN_MS); g.admin({ t: 'verdict', made: false });
+  const [scores, points] = [{ ...g.s.scores }, { ...g.s.points }];
+  assert.equal(g.as('rod', { t: 'throw', what: 'sten' }), 'det där går inte att kasta');
+  assert.equal(g.as('ny', { t: 'throw', what: 'rose' }), 'bara den som är med kan kasta');
+  assert.equal(g.admin({ t: 'throw', what: 'rose' }), 'bara den som är med kan kasta');
+  assert.equal(g.as('aud', { t: 'throw', what: 'rose' }), null);
+  for (let i = 0; i < syna.THROWS; i++) assert.equal(g.as('rod', { t: 'throw', what: 'tomato' }), null);
+  assert.equal(g.as('rod', { t: 'throw', what: 'rose' }), 'du har inget kvar att kasta');
+  assert.deepEqual([g.s.scores, g.s.points], [scores, points], 'det som kastas ger inga poäng');
+  const v = g.view();
+  assert.deepEqual(v.thrown, [['rose', null], ...Array(6).fill(['tomato', 'rod'])]);
+  assert.equal(v.throws, undefined, 'surfplattan har inget i handen');
+  assert.deepEqual([g.view('rod').throws, g.view('bla').throws, viewFor(g.room, 'tok-aud', 'player').syna.throws], [0, 6, 5]);
+  const html = (who) => V.player(viewFor(g.room, `tok-${who}`, 'player'), g.now);
+  assert.match(html('bla'), /data-what="rose"[\s\S]*data-what="tomato"[\s\S]*6 kvar att kasta/);
+  assert.match(html('rod'), /data-what="rose"[^>]* disabled[\s\S]*Slut på saker att kasta!/);
+  // Det som är kastat syns på alla skärmar: rosen från publiken och de sex tomaterna, och några som kommer av sig själva.
+  for (const page of [V.stage(viewFor(g.room, null, 'stage'), g.now), html('bla'), html('aud')]) assert.equal((page.match(/data-k="k:\d+"/g) ?? []).length, 7);
+  assert.ok(['Akta hatten!', 'Vem ska städa det här?', 'Inte på ridån!'].includes(line(v, g.room.teams).bubble), 'klubban säger något om tomaterna');
+  assert.equal(line(v, g.room.teams).key, line({ ...v, thrown: [] }, g.room.teams).key, 'rösten säger inte domen en gång till');
+  // Kastar någon i sista sekunden väntar ridån tre sekunder, men aldrig för evigt.
+  const end = g.s.at + syna.VERDICT_MS;
+  assert.equal(g.s.endsAt, end);
+  g.now = end - 500;
+  assert.equal(g.as('bla', { t: 'throw', what: 'rose' }), null);
+  assert.equal(g.s.endsAt, g.now + 3_000);
+  g.now = end + 7_900; g.s.endsAt = g.now + 50;
+  g.as('bla', { t: 'throw', what: 'rose' });
+  assert.equal(g.s.endsAt, end + 8_000);
+  g.admin({ t: 'next' });
+  assert.deepEqual(g.s.thrown, [], 'scenen är städad till nästa nummer');
+});
+
+test('de yngsta får bara rosor', () => {
+  const g = game(2);
+  g.admin({ t: 'next' });
+  Object.assign(g.s, { step: 'verdict', bid: { team: 'rod', value: 6 }, points: {}, made: false });
+  g.admin({ t: 'next' });
+  assert.ok(g.view().young);
+  g.open('kims');
+  sell(g, 5);
+  g.admin({ t: 'next' }); g.wait(syna.COUNTDOWN_MS); g.admin({ t: 'next' }); g.admin({ t: 'verdict', made: false });
+  assert.equal(g.as('bla', { t: 'throw', what: 'tomato' }), 'de yngsta får bara rosor');
+  assert.equal(g.as('bla', { t: 'throw', what: 'rose' }), null);
+  const page = V.stage(viewFor(g.room, null, 'stage'), g.now) + V.player(viewFor(g.room, 'tok-bla', 'player'), g.now);
+  assert.doesNotMatch(page, /tomat/);
 });

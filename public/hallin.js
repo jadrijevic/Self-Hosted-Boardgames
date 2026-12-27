@@ -1,6 +1,6 @@
 // Knappar som ska hållas in: nödbromsen i Slutstation och domen i Syna. Ingen ska kunna dra eller fälla av misstag.
 // Knappen har data-hold, och en rad <em> som visas efter ett för kort tryck: "Håll kvar längre!".
-import { buzz } from './kit.js';
+import { buzz, grip } from './kit.js';
 
 const HINT_MS = 1600; // så länge står raden efter ett för kort tryck
 let job = null; // { ms, done } för spelet som visas
@@ -22,6 +22,7 @@ export function holdable(app, ms, done) {
 }
 
 function wire(app) {
+  grip(app, '[data-hold]');
   const stop = () => {
     if (!hold) return;
     clearTimeout(hold.timer);

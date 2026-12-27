@@ -17,15 +17,17 @@ export const HAZ = {
   fire: { name: 'Eld', first: 'Eld i grottan!', woke: 'Nu är den vaken.', again: 'Elden igen!', next: 'eld en gång till' },
   water: { name: 'Vatten', first: 'Vattnet stiger!', woke: 'Nu är det vaket.', again: 'Vattnet igen!', next: 'vatten en gång till' },
 };
+// Det som den som är hemma kan ropa ner: ordet på knappen, och det som ropas.
+export const CALL = { gems: { name: 'Skatt', what: 'en skatt' }, hazard: { name: 'Fara', what: 'en fara' }, statue: { name: 'Staty', what: 'statyn' } };
 export const SCARE = { ghost: { name: 'Spöke', shout: 'Bu!' }, bats: { name: 'Fladdermus', shout: 'Fladdermöss!' }, stones: { name: 'Stenar', shout: 'Akta huvudet!' } };
 
 export const HOW = [
   ['down', 'Skatten delas av dem som är kvar.'],
   ['choice', 'Djupare, eller hem med det du har?'],
   ['twice', 'Samma fara två gånger: allt rasar!'],
-  ['lie', 'Hemma får du skrämmas. Och ljuga!'],
+  ['lie', 'Hemma får du ropa ner. Och ljuga!'],
 ];
-const INTRO = 'Välkomna till grottan. Alla kryper ner tillsammans, och skatterna delas mellan er som är kvar. Efter varje fynd väljer du: djupare, eller hem med det du bär. Samma fara två gånger, och då rasar allt.';
+const INTRO = 'Välkomna till grottan. Alla kryper ner tillsammans, och skatterna delas mellan er som är kvar. Efter varje fynd väljer du: djupare, eller hem med det du bär. Samma fara två gånger, och då rasar allt. Den som är hemma såg något på vägen upp, och får ropa ner vad det var. Sant, eller lögn.';
 
 // Hundarna som följer med när ett lag är för få.
 export const DOGS = ['Karo', 'Rufus', 'Ludde', 'Tassen', 'Sixten', 'Molly', 'Bamse', 'Fido', 'Sickan', 'Rocky', 'Zorro', 'Smulan', 'Pricken', 'Plutten', 'Knyttet', 'Taxen', 'Buster', 'Lufsen'];
@@ -72,8 +74,10 @@ export function tell(g, s) {
       return { big: `${list(s, g, ids)} springer hem`, small: crowd ? `Trängsel i tunneln! Statyn ligger kvar. ${rest}`.trim() : `${stones(got)} är i säkerhet. ${rest}`.trim() };
     }
     case 'bust': {
+      const { ids, saved } = g.bust;
       const lost = sum(g.bust.lost);
-      return { big: HAZ[g.bust.hazard].again, small: lost ? `${list(s, g, g.bust.ids)} tappar ${stones(lost)}.` : `${list(s, g, g.bust.ids)} springer för livet.` };
+      const kept = !saved ? '' : ids.length > 1 ? ` Men alla har ${saved} i fickan.` : ` Men ${saved} finns kvar i fickan.`;
+      return { big: HAZ[g.bust.hazard].again, small: `${list(s, g, ids)} ${lost ? `tappar ${stones(lost)}` : 'springer för livet'}.${kept}` };
     }
     default: return { big: '', small: '' };
   }
@@ -85,6 +89,7 @@ export function winners(g, s) {
   return { names, score: top[0]?.score ?? 0, text: names.length > 1 ? `${names.slice(0, -1).join(', ')} och ${names.at(-1)} delar segern` : `${names[0]} vinner` };
 }
 
+const FOUND_MS = 4500; // så lång tid tar det att säga vad som hittades
 // Det husets röst säger, en gång per händelse. delay är hur länge den väntar, så att den inte säger det före bilden.
 export function speechLine(g, s) {
   const key = `${g.cave}:${g.step}:${g.path.length}`;
@@ -93,10 +98,15 @@ export function speechLine(g, s) {
   switch (g.step) {
     case 'intro': return { key: 'intro', text: INTRO };
     case 'enter': return { key, text: `${t.big}. ${t.small}`, delay: 600 };
-    case 'walk': case 'choose': return { key, delay: 900, text: card.kind === 'gems' ? `${t.big} ${t.small}.` : `${t.big} ${t.small}` };
+    case 'walk': case 'choose': {
+      // Ett rop sägs högt om det nya fyndet har hunnit läsas upp. Annars hörs det bara på surfplattan.
+      const e = g.step === 'choose' && g.crew.find((x) => x.id === g.call);
+      if (e?.call && e.call.at - g.at > FOUND_MS) return { key: `rop:${key}:${e.id}`, delay: 700, text: `${nameOf(s, e)} ropar: Jag såg ${CALL[e.call.say].what}!` };
+      return { key, delay: 900, text: card.kind === 'gems' ? `${t.big} ${t.small}.` : `${t.big} ${t.small}` };
+    }
     case 'turn': return { key, delay: 1500, text: `${t.big}. ${t.small}`.replace('!.', '!').trim() };
     case 'bust': return { key, delay: 300, text: `${t.big} ${t.small}` };
-    case 'camp': return { key, delay: 500, text: `${s.teams.map((x) => `Lag ${x.name} har ${g.tent[x.id]}`).join('. ')}.${g.crew.some((e) => e.saw) ? ' Och nu får vi se vem som ljög.' : ''}` };
+    case 'camp': return { key, delay: 500, text: `${s.teams.map((x) => `Lag ${x.name} har ${g.tent[x.id]}`).join('. ')}.${g.crew.some((e) => e.call) ? ' Och nu får vi se vem som ljög.' : ''}` };
     case 'end': { const w = winners(g, s); return { key: 'end', delay: 800, text: `Grottan är tömd. ${w.text} med ${stones(w.score)}.` }; }
     default: return null;
   }

@@ -1,6 +1,6 @@
 // Föraren för Rummet svarar i masstestet: hur kvällen förs framåt, hur någon krånglar och vad som alltid ska gälla.
 import { LAST, questionById } from '../../../games/rummet/questions.js';
-import { PEOPLE, PROGRAM } from '../../../games/rummet/game.js';
+import { PEOPLE, PROGRAM, middle } from '../../../games/rummet/game.js';
 
 const CLOCKED = ['card', 'guess', 'try', 'countdown'];
 const kindOf = (g) => questionById(g.questions[g.round]).kind;
@@ -10,7 +10,7 @@ export default {
     admin({ t: 'setLage', lage: pick(['blandat', 'blandat', 'vuxen', 'barn']) });
   },
   play(ctx) {
-    const { room, send, admin, teamDev, chance, pick, rnd } = ctx;
+    const { room, send, admin, chance, pick, rnd } = ctx;
     const g = room.rummet;
     const ids = room.teams.map((t) => t.id);
     // Det mesta sker med ett tryck på surfplattan, annars på värdens sida.
@@ -20,12 +20,12 @@ export default {
         return chance(0.4) ? tap(pick(['more', 'less']), { t: 'people', value: 2 + Math.floor(rnd() * 39) }) : tap('', { t: 'next' });
       case 'guess': {
         if (chance(0.08)) return tap('swap', { t: 'swap' });
-        const open = ids.filter((id) => !g.guesses[id]?.locked);
-        const id = pick(open);
+        const id = pick(ids.filter((x) => !g.guesses[x]?.locked)) ?? pick(ids);
         const value = kindOf(g) === 'point' ? pick(ids) : Math.floor(rnd() * (g.people + 1));
-        const dev = teamDev(id);
-        // Alla låser inte. Klockan tar då det tal som står i mobilen.
-        const act = (msg) => (dev && chance(0.85) ? send(dev.token, msg) : admin({ ...msg, team: id }));
+        // Vem som helst av lagets mobiler. Alla låser inte, och klockan tar då det tal som står i mobilen.
+        const own = Object.keys(room.devices).filter((k) => room.devices[k].role === 'team' && room.devices[k].team === id);
+        const token = chance(0.88) ? pick(own) : null;
+        const act = (msg) => (token ? send(token, msg) : admin({ ...msg, team: id }));
         act({ t: 'guess', value });
         return chance(0.8) ? act({ t: 'lock' }) : null;
       }
@@ -48,7 +48,7 @@ export default {
     const g = room.rummet;
     const ids = room.teams.map((t) => t.id);
     const kind = kindOf(g);
-    if (g.v !== 2) out.push('versionen saknas i läget');
+    if (g.v !== 3) out.push('versionen saknas i läget');
     if (g.questions.length !== PROGRAM.length || new Set(g.questions).size !== PROGRAM.length) out.push('en fråga saknas eller kommer två gånger');
     if (g.questions.at(-1) !== LAST.id) out.push('sista frågan är inte den om att spela igen');
     if (g.questions.some((id, i) => questionById(id)?.kind !== PROGRAM[i])) out.push('en fråga är av fel sort');
@@ -60,6 +60,17 @@ export default {
     for (const [id, x] of Object.entries(g.guesses)) {
       if (!ids.includes(id)) out.push(`okänt lag har gissat: ${id}`);
       if (kind === 'point' ? !ids.includes(x.value) : !(Number.isInteger(x.value) && x.value >= 0 && x.value <= g.people)) out.push(`ogiltig gissning: ${x.value}`);
+    }
+
+    for (const [dev, m] of Object.entries(g.marks)) {
+      if (!ids.includes(m.team) || (!dev.startsWith('host:') && !Object.values(room.devices).some((d) => d.id === dev))) out.push(`okänd mobil har gissat: ${dev}`);
+      if (kind === 'point' ? !ids.includes(m.value) : !(Number.isInteger(m.value) && m.value >= 0 && m.value <= g.people)) out.push(`ogiltig gissning i en mobil: ${m.value}`);
+    }
+    // När gissningen stänger har laget talet i mitten av sina mobiler, och i Peka något som någon av dem har valt.
+    if (before?.step === 'guess' && ['try', 'countdown'].includes(g.step)) for (const id of ids) {
+      const list = Object.entries(g.marks).filter(([dev, m]) => m.team === id && (dev === `host:${id}` || Object.values(room.devices).some((d) => d.id === dev && d.role === 'team' && d.team === id))).map(([, m]) => m.value);
+      const got = g.guesses[id];
+      if (Boolean(got) !== list.length > 0 || (got && !(got.locked && (kind === 'point' ? list.includes(got.value) : got.value === middle(list))))) out.push(`${id} fick ${got?.value} av ${list.join(', ')}`);
     }
 
     // Poängen: närmast 2, prick 3, rätt lag i Peka 2, och dubbelt i sista frågan. De läggs till när frågan lämnas.
@@ -85,6 +96,11 @@ export default {
       if (hidden) for (const [id, x] of Object.entries(s.guesses ?? {})) if (x.value !== null && !(dev?.role === 'team' && dev.team === id)) out.push(`${id}s gissning syns för ${who}`);
       if (g.step === 'count' && kind === 'secret' && (dev ? s.count !== null : s.count !== g.count)) out.push(`antalet händer är ${s.count} för ${who} medan alla blundar`);
       if (g.step === 'card' && s.question) out.push(`frågan syns för tidigt för ${who}`);
+      const own = dev?.role === 'team' ? Object.values(g.marks).filter((m) => m.team === dev.team).length : 0;
+      if ((s.marks?.length ?? 0) > own) out.push(`${who} ser vad någon i ett annat lag har gissat`);
+      // Högst två mobiler väntas in, eller ett helt lag när något annat lag är klart.
+      const slow = new Set(s.waits?.map((w) => w.team));
+      if (s.waits && (g.step !== 'guess' || (s.waits.length > 2 && (slow.size > 1 || !Object.entries(s.guesses).some(([id, x]) => x.locked && !slow.has(id)))))) out.push(`${s.waits.length} väntas in i steget ${g.step}`);
     }
     if (g.step === 'end') {
       if (new Set(g.standings.map((r) => r.team)).size !== ids.length) out.push('ett lag saknas i slutställningen');

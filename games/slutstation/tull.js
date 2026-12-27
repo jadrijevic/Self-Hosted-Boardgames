@@ -6,6 +6,7 @@ import { draw, pick, remember, shuffle } from '../kit.js';
 import { BAGS, JUNK, isFlag } from './vaska.js';
 
 export const HIDE_MS = 20_000; // så länge har lagen på sig att gömma
+export const LAST_HIDE_MS = 10_000; // och så länge har det sista laget kvar när de andra är klara: det räcker med ett tryck
 export const SEARCH_MS = 30_000; // så länge har de på sig att fråga ut varandra och välja väska
 export const STARE_MS = 9000; // så länge väntar väskorna minst, så att det blir ett förhör och inte bara ett tryck
 

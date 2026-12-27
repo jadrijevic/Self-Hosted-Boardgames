@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { addDevice, apply, tick } from '../server/room.js';
 import { barnen, game, vuxna } from './slutstation-spel.js';
+import { SIX_STATION } from '../games/slutstation/ledtradar.js';
 import { RESMAL } from '../games/slutstation/resmal.js';
 import * as V from '../public/slutstation.js';
 import * as D from '../public/slutstation-delar.js';
@@ -166,6 +167,73 @@ test('den som byter biljett måste välja en ny ort: den gamla går inte att bli
   assert.match(klar(), / disabled>Välj en ny ort$/);
   g.as(a, { t: 'pick', id: 'rom' });
   assert.match(klar(), /[^d]>Klara! Rom$/);
+});
+
+test('ångvisslan: knappen finns hos laget med biljett medan tåget rullar, och ångan med lagets namn syns för alla', () => {
+  const g = game({ teams: 3, folk: folk.slice(0, 3), set: vuxna });
+  const [a, b, c] = g.ids;
+  g.until((s) => s.step === 'ride');
+  g.clock.add(2000);
+  assert.doesNotMatch(phone(g, a), /data-do="toot"/, 'ingen biljett än');
+  g.ticket(a);
+  assert.doesNotMatch(phone(g, a), /data-do="toot"/, 'tåget står stilla');
+  g.until((s) => !s.stop);
+  assert.match(phone(g, a), /data-do="toot"/);
+  assert.match(plain(phone(g, a)), /Tuta! De andra får mindre tid/);
+  for (const who of [b, c, 'aud']) assert.doesNotMatch(phone(g, who), /data-do="toot"/, who);
+  assert.equal(g.as(a, { t: 'toot' }), null);
+  const name = g.room.teams[0].name;
+  for (const html of [stage(g), phone(g, a), phone(g, b), phone(g, 'aud')]) assert.match(plain(html), new RegExp(`Tuuut! .*${name}.* Tåget gasar!`));
+  assert.match(phone(g, a), /class="tm-tuta vald"[^>]* disabled/);
+  assert.match(plain(phone(g, a)), /Tuta igen vid nästa station/);
+  // Ångan skingras, och den syns inte över ett stopp.
+  g.clock.add(1000);
+  g.ticket(b);
+  assert.doesNotMatch(stage(g), /tg-tut/);
+  g.until((s) => !s.stop);
+  assert.match(plain(phone(g, b)), /Tåget gasar redan\. Tuta ändå!/);
+  g.clock.add(500);
+  g.as(b, { t: 'toot' });
+  assert.match(plain(stage(g)), /tutar också!/);
+  g.clock.add(3000);
+  assert.doesNotMatch(stage(g), /tg-tut/);
+});
+
+test('de sex biljetterna i allas resa: på plattan och i mobilen, med flagga, ort och röster', () => {
+  const g = game({ folk: [folk[0], folk[1]], set: vuxna });
+  const [a, b] = g.ids;
+  g.until((s) => s.step === 'ride' && s.station === SIX_STATION - 1);
+  for (const html of [stage(g), phone(g, a)]) assert.doesNotMatch(html, /tg-sex /);
+  g.ticket(b, false);
+  g.until((s) => !s.stop && s.station === SIX_STATION);
+  const { six } = g.see(null).trip;
+  for (const html of [stage(g), phone(g, a), phone(g, b), phone(g, 'aud')]) {
+    assert.match(html, /class="tg-sex flaggor"/);
+    for (const t of six) assert.ok(plain(html).includes(t.name) && html.includes(`/saker/${t.flag}.webp`), t.name);
+  }
+  // Laget som redan har en biljett ser om den är kvar bland de sex. Det är det enda laget som får veta det.
+  const lost = !six.some((t) => t.id === g.s.tickets[b].id);
+  assert.equal(plain(phone(g, b)).includes('Den finns inte bland de sex'), lost);
+  assert.ok(![stage(g), phone(g, a), host(g)].some((html) => plain(html).includes('bland de sex')));
+  // Laget som bromsar trycker på en biljett i stället för att stava.
+  g.as(a, { t: 'brake' });
+  const html = phone(g, a);
+  assert.equal([...html.matchAll(/data-do="pick" data-id="([^"]+)"/g)].length, 6);
+  assert.doesNotMatch(html, /tm-bokstaver/);
+  g.as(a, { t: 'pick', id: six[2].id });
+  assert.match(plain(phone(g, a)), new RegExp(`Klara! ${six[2].name}`));
+});
+
+test('perrongen säger hur många resor som är kvar, och att den sista ger dubbelt', () => {
+  const g = game({ set: [...vuxna, { t: 'setResor', n: 4 }] });
+  const [a] = g.ids;
+  for (const left of [3, 2]) {
+    g.until((s) => s.step === 'platform' && s.journeys - s.journey === left);
+    for (const html of [stage(g), phone(g, a)]) assert.match(plain(html), new RegExp(`${left} resor kvar\\. Den sista ger dubbelt\\.`));
+  }
+  g.until((s) => s.step === 'platform' && s.journey === 3);
+  for (const html of [stage(g), phone(g, a)]) assert.match(plain(html), /Sista resan: dubbla poäng!/);
+  assert.match(plain(phone(g, a)), /Bromsar ni vid 10 poäng får ni 20\./);
 });
 
 test('mobilen läser bara upp de meningar som har visats', () => {

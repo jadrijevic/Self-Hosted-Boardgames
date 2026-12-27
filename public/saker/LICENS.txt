@@ -1,5 +1,6 @@
 Bilderna i den här mappen är Fluent Emoji från Microsoft, i 3D-stilen, hämtade ur npm-paketet @lobehub/fluent-emoji-3d 1.1.0.
 Filerna är oförändrade men har fått svenska namn. Källa: https://github.com/microsoft/fluentui-emoji
+Den gula ubåten (ubat.webp) är ritad för Låtlinjen i samma stil och hör till det här repot.
 
 MIT License
 

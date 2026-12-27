@@ -3,7 +3,7 @@
 import { BARNMAL } from '../../games/slutstation/barn.js';
 import { RESMAL } from '../../games/slutstation/resmal.js';
 import { VASKA } from '../../games/slutstation/vaska.js';
-import { adultLadder, drawable } from '../../games/slutstation/ledtradar.js';
+import { adultLadder, drawable, sixAt } from '../../games/slutstation/ledtradar.js';
 import { drawnQuestion } from '../../games/slutstation/plats.js';
 import { rows } from '../../public/slutstation-delar.js';
 import { addDevice } from '../../server/room.js';
@@ -25,26 +25,35 @@ const longWhy = Object.values(VASKA).flat().map((x) => x.why).sort((a, b) => row
 // Barnens resmål med de längsta orden: de ska få plats på var sin biljett.
 const word = (b) => Math.max(...b.name.split(/[ -]/).map((w) => w.length));
 const LONG_TICKETS = [...BARNMAL].sort((a, b) => word(b) - word(a)).slice(0, 6).map((b) => b.id);
+// Orterna med de längsta namnen, för de sex biljetterna i allas resa.
+const LONG_SIX = ['sankt-petersburg', 'helsingfors', 'san-francisco', 'mexico-city', 'kopenhamn'];
+const longSix = (id, but) => [...LONG_SIX.filter((x) => x !== id && x !== but), 'barcelona', 'buenos-aires'].slice(0, 5).toSpliced(3, 0, id);
 // Sakerna med de längsta namnen.
 const LONG_THINGS = ['forstoringsglas', 'frihetsgudinnan', 'solglasogon', 'bergodalbana', 'spelkontroll'];
 
 // Det sista lagets mobiler har tappat kontakten.
 const tyst = (g, on) => { const last = g.room.teams.at(-1).id; g.room.online = on ? Object.values(g.room.devices).filter((d) => d.team !== last).map((d) => d.id) : undefined; };
 
-// Laget har fyra mobiler som vill olika: två på samma biljett längst till höger, och en på en annan. Ansiktena och
-// namnen står vid förslagen. Mobilerna går sedan sin väg igen.
-function roster(g, team, kind, look) {
-  const { room } = g; const { trip } = room.slutstation;
+// Laget har fyra mobiler för en stund, med var sin person. De tre extra går sedan sin väg igen.
+function four(g, team, play) {
+  const { room } = g;
   const more = [2, 3, 4].map((k) => `${team}${k}`);
   for (const who of more) { addDevice(room, `tok-${who}`, `dev-${who}`); g.as(who, { t: 'choose', role: 'team', team }); }
   const own = room.people.filter((p) => p.team === team); const was = own.map((p) => p.dev);
   [team, ...more].forEach((who, i) => { own[i].dev = room.devices[`tok-${who}`].id; });
-  const [a, b] = kind === 'barn' ? [trip.tickets[2], trip.tickets[4]] : ['sankt-petersburg', 'rom'];
-  for (const [who, id] of [[more[0], a], [more[1], a], [more[2], b]]) g.as(who, { t: 'pick', id });
-  look();
-  for (const who of more) { g.as(who, { t: 'pick', id: '' }); delete room.devices[`tok-${who}`]; }
+  play(more);
+  for (const who of more) delete room.devices[`tok-${who}`];
   own.forEach((p, i) => { p.dev = was[i]; });
 }
+// De fyra vill olika: två på samma biljett längst till höger, och en på en annan. Ansiktena och namnen står vid förslagen.
+const roster = (g, team, look) => four(g, team, (more) => {
+  const { trip, station } = g.room.slutstation;
+  const list = trip.tickets ?? sixAt(trip, station);
+  const [a, b] = list ? [list[2], list[4]] : ['sankt-petersburg', 'rom'];
+  for (const [who, id] of [[more[0], a], [more[1], a], [more[2], b]]) g.as(who, { t: 'pick', id });
+  look();
+  for (const who of more) g.as(who, { t: 'pick', id: '' });
+});
 
 export function slutstation({ setup, snap, longNames }) {
   // Två lag är det vanliga: en barnresa och en resa för alla, med tullen och musiken emellan. Lagen har långa namn, för
@@ -84,7 +93,7 @@ export function slutstation({ setup, snap, longNames }) {
       if (n === 6) for (const id of ids.slice(1, 4)) g.as(id, { t: 'brake' });
       g.as(ids[0], { t: 'pick', id: wrong });
       look(`${kind}-valjer`, 2600);
-      if (n === 2) roster(g, ids[0], kind, () => look(`${kind}-roster`));
+      if (n === 2) roster(g, ids[0], () => look(`${kind}-roster`));
       for (const id of n === 6 ? ids.slice(0, 4) : ids.slice(0, 1)) { g.as(id, { t: 'pick', id: id === ids[2] ? s.trip.id : wrong }); g.as(id, { t: 'done' }); }
       look(`${kind}-kontroll`, 1200);
       g.as(ids.at(-1), { t: 'stamp', on: ids[0], ok: k === 0 });
@@ -92,8 +101,20 @@ export function slutstation({ setup, snap, longNames }) {
       look(`${kind}-vidare`, 2500);
       g.admin({ t: 'next' });
       look(`${kind}-station2`, 6000);
+      // Från den tredje stationen ligger det sex biljetter framme i allas resa. Med två lag är orten som det första laget
+      // har på sin biljett inte med bland dem.
+      if (kind === 'vuxen') s.trip.six = longSix(s.trip.id, n === 2 ? wrong : null);
       g.admin({ t: 'next' });
       look(`${kind}-station3`, 6000);
+      // Två av fyra i laget vill ha nästa sak: först två andra, sedan den här mobilen och en till.
+      if (n === 2) four(g, ids[1], (more) => {
+        for (const who of more.slice(1)) g.as(who, { t: 'hurry' });
+        look(`${kind}-nasta`);
+        s.hurry = {};
+        for (const who of [ids[1], more[0]]) g.as(who, { t: 'hurry' });
+        look(`${kind}-nasta-jag`);
+        s.hurry = {};
+      });
       if (kind === 'vuxen') {
         const { sky } = s.trip;
         s.trip.sky = 'skymning';
@@ -102,7 +123,22 @@ export function slutstation({ setup, snap, longNames }) {
         s.trip.sky = sky;
         tyst(g, false);
       }
-      if (n !== 6) {
+      // Laget som redan har sin biljett tutar, och det andra väljer.
+      if (n === 2 && kind === 'vuxen') {
+        g.admin({ t: 'next' });
+        look('vuxen-station4', 6000);
+        g.as(ids[0], { t: 'toot' });
+        look('vuxen-tutar', 700);
+        g.clock.add(3000);
+        g.as(ids[1], { t: 'brake' });
+        look('vuxen-sex-broms', 900);
+        roster(g, ids[1], () => look('vuxen-sex-roster', 2000));
+        g.as(ids[1], { t: 'pick', id: s.trip.id });
+        g.as(ids[1], { t: 'done' });
+        look('vuxen-sex-kontroll', 1200);
+        g.as(ids[0], { t: 'stamp', on: ids[1], ok: true });
+        while (s.step === 'ride') g.admin({ t: 'next' });
+      } else if (n !== 6) {
         g.as(ids[1], { t: 'brake' });
         g.as(ids[1], { t: 'pick', id: s.trip.id });
         g.as(ids[1], { t: 'done' });

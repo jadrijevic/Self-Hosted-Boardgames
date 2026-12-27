@@ -142,6 +142,9 @@ MEASURE = """
   }
   // Text på storbilden ska gå att läsa hela. Varje rad provas på fem ställen, upptill, i mitten och nedtill på bokstäverna,
   // och inget annat får ligga framför två av dem på samma höjd.
+  // data-over är en ruta som med flit läggs över resten när det andra har lästs, som tågracet i Slutstation. Med värdet
+  // utanfor får den täcka allt utom det som står i samma ruta som den själv.
+  const lies = (top, el) => { const o = top.closest('[data-over]'); return Boolean(o) && !(o.dataset.over === 'utanfor' && o.parentElement.contains(el)); };
   const seen = (el) => { let o = 1; for (let e = el; e && o > 0.2; e = e.parentElement) o *= getComputedStyle(e).opacity; return o > 0.2; };
   for (const el of big ? root.querySelectorAll('*') : []) {
     if (el.ownerSVGElement || el.closest('[aria-hidden=true], [data-clip]') || getComputedStyle(el).pointerEvents === 'none' || !seen(el)) continue;
@@ -154,8 +157,7 @@ MEASURE = """
         const over = [0.3, 0.5, 0.7].map((h) => [0.1, 0.3, 0.5, 0.7, 0.9].map((k) => {
           const [x, y] = [r.left + r.width * k, r.top + r.height * h];
           const top = document.elementFromPoint(x, y);
-          // data-over är en ruta som med flit läggs över resten när det andra har lästs, som tågracet i Slutstation.
-          if (!top || el.contains(top) || top.contains(el) || !seen(top) || !paints(top) || top.closest('[data-over]')) return null;
+          if (!top || el.contains(top) || top.contains(el) || !seen(top) || !paints(top) || lies(top, el)) return null;
           // Stora siffror tar emot tryck en bit utanför sin egen ruta. Där finns inget att se.
           const t = top.getBoundingClientRect();
           return x < t.left || x > t.right || y < t.top || y > t.bottom ? null : top;
@@ -163,6 +165,18 @@ MEASURE = """
         if (over.length > 1) bad.add(`${label(el)} (${n.textContent.trim().slice(0, 20)}): ${label(over[0])} ligger framför texten`);
       }
     }
+  }
+  // Ett ansikte på storbilden får inte gömmas bakom en ruta. En bild räknas bara om den ligger i en: hjälmen i Grottan är
+  // genomskinlig nedtill.
+  const cover = (top, el) => { for (let e = top; e && !e.contains(el); e = e.parentElement) if (panel(e)) return e; return null; };
+  for (const el of big ? root.querySelectorAll('.ans') : []) {
+    const r = el.getBoundingClientRect();
+    if (r.width < 4 || el.closest('[aria-hidden=true], [data-over]') || r.top < 0 || r.bottom > vh || r.left < 0 || r.right > vw || !seen(el)) continue;
+    const over = [0.25, 0.5, 0.75].flatMap((h) => [0.2, 0.5, 0.8].map((k) => {
+      const top = document.elementFromPoint(r.left + r.width * k, r.top + r.height * h);
+      return !top || el.contains(top) || !seen(top) || top.closest('.ans, [aria-hidden=true]') || lies(top, el) ? null : cover(top, el);
+    })).filter(Boolean);
+    if (over.length > 3) bad.add(`${label(el)} i ${label(el.parentElement)}: ${label(over[0])} ligger framför ansiktet`);
   }
   // Ett ord får inte brytas mitt i utan bindestreck, som när ett lagnamn har fått för lite plats bredvid sin poäng.
   for (const el of root.querySelectorAll('*')) {
@@ -479,6 +493,14 @@ def part(kind, w, h, statefile):
         browser.close()
     failures += [f"fel i sidan: {e}" for e in errors]
     print(json.dumps({"failures": failures, "lobby": [lobby.get(True), lobby.get(False)], "codes": codes, "tightest": tightest, "tall": [[size, label, name, height] for label, (name, height) in tall.items()]}))
+
+
+def swipe(page, points):
+    """Ett riktigt finger som dras genom punkterna och lyfts i farten."""
+    finger = page.context.new_cdp_session(page)
+    for k, (x, y) in enumerate(points):
+        finger.send("Input.dispatchTouchEvent", {"type": "touchMove" if k else "touchStart", "touchPoints": [{"x": x, "y": y}]})
+    finger.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
 
 
 def fingers(browser, open_page, errors, tmp, data):
@@ -804,22 +826,21 @@ def fingers(browser, open_page, errors, tmp, data):
     for stroke in range(2):
         y = box["y"] + box["height"] * (0.3 + 0.3 * stroke)
         phone.tap(f"[data-ink='{stroke + 1}']")
-        phone.mouse.move(box["x"] + 20, y)
-        phone.mouse.down()
-        for k in range(1, 20):
-            phone.mouse.move(box["x"] + 20 + k * (box["width"] - 40) / 19, y + (k % 4) * 6)
-        phone.mouse.up()
+        swipe(phone, [(box["x"] + 20 + k * (box["width"] - 40) / 19, y + (k % 4) * 6) for k in range(20)])
         phone.wait_for_function(f"{drawn} === {stroke + 1}")
     inks = phone.evaluate("[...document.querySelectorAll('[data-pad] .ink path')].map((p) => p.getAttribute('stroke'))")
     if len(set(inks)) != 2:
-        failures.append(f"mobilen: de två strecken i Kludd har färgerna {inks}")
+        failures.append(f"mobilen: trycket på en färg direkt efter ett streck i Kludd försvann, och strecken har färgerna {inks}")
+    # Ett tryck direkt efter ett streck som avslutas i farten får inte försvinna.
     phone.tap("[data-undo]")
-    phone.wait_for_function(f"{drawn} === 1")
+    phone.wait_for_timeout(400)
+    if phone.evaluate(drawn) != 1:
+        failures.append("mobilen: trycket på Ångra direkt efter ett streck i Kludd försvann")
     failures += [f"mobilen när Kludd ritas: {b}" for b in phone.evaluate(PAGE)["bad"]]
     if SHOTS:
         phone.screenshot(path=str(SHOTS / "mobil-kludd-ritar.png"), full_page=True)
     phone.tap("button[data-do=done]")
-    phone.wait_for_selector("text=Väntar på de andra")
+    phone.wait_for_selector(".kp-smyg")  # den som är klar smygtittar på motståndarna
 
     # Svaren: frågan byts mitt under fingret. Ett tryck till direkt efteråt får inte bli ett svar på nästa fråga.
     for _ in range(12):
@@ -841,6 +862,24 @@ def fingers(browser, open_page, errors, tmp, data):
         failures.append(f"mobilen: ett tryck i samma ögonblick som frågan i Kludd byttes blev ett svar på nästa fråga ({asked})")
     phone.touchscreen.tap(*spot)
     phone.wait_for_function(f"{question} !== {json.dumps(asked)}", timeout=3000)
+
+    # Rummet svarar: fingret dras över figurerna och lyfts i farten, och sedan trycker man på Lås med en gång.
+    host.click("button[data-do=endGame]")
+    host.click("button[data-do=endGame]")
+    host.click("button[data-do=setGame][data-game=rummet]")
+    host.wait_for_selector("button.game.on[data-game=rummet]")
+    host.click("button[data-do=start]")
+    for _ in range(2):  # början och kortet
+        host.wait_for_selector("button[data-do=next]")
+        host.click("button[data-do=next]")
+        host.wait_for_timeout(200)
+    phone.wait_for_selector("[data-dra] [data-i='4']")
+    people = [phone.locator(f"[data-dra] [data-i='{i}']").bounding_box() for i in range(1, 5)]
+    swipe(phone, [(p["x"] + p["width"] / 2, p["y"] + p["height"] / 2) for p in people])
+    phone.tap(".rp-las-fast")
+    phone.wait_for_timeout(400)
+    if phone.query_selector(".rp-las-fast"):
+        failures.append("mobilen: trycket på Lås direkt efter att fingret har dragits i Rummet svarar försvann")
     phone.context.close()
     host.context.close()
     return failures

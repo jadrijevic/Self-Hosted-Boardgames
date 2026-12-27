@@ -2,13 +2,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { viewFor, tick, apply, addDevice, normalize, logEntry } from '../server/room.js';
-import { ANSWER_MS, BLOT_MS, CARD_MS, DRAW_MS, FIRST_MS, FRAME_MS, GALLERY, GUESS_MS, LEND_MS, LOOK_MS, MAX_POINTS, MAX_STROKE, OPEN_MS, OPTIONS, REGRET_MS, ROUNDS, SPLAT_MS, STAMP, effect } from '../games/kludd/game.js';
+import { ANSWER_MS, BLOT_MS, CARD_MS, DRAW_MS, FIRST_MS, FRAME_MS, GALLERY, GUESS_LEAST_MS, GUESS_MS, HELP_MS, LEND_MS, LOOK_MS, MAX_POINTS, MAX_STROKE, OPEN_MS, OPTIONS, REGRET_MS, ROUNDS, SPLAT_MS, STAMP, effect, guessMs } from '../games/kludd/game.js';
 import { ASK, CATS, SAKER, describe, nameOf, picture } from '../public/kludd-bilder.js';
-import { BLOTS, QUIPS, blotById, line, plaque } from '../public/kludd-repliker.js';
+import { BLOTS, QUIPS, TEASES, blotById, line, plaque } from '../public/kludd-repliker.js';
 import { EXAMPLE } from '../public/kludd-exempel.js';
 import { CUES, MOODS } from '../server/hemma.js';
 import * as V from '../public/kludd.js';
-import { GONE_MS } from '../games/kit.js';
+import { GONE_MS, LAST_MS } from '../games/kit.js';
 import { setup } from './helpers.js';
 
 const stroke = (n = 10, y = 300) => Array.from({ length: n * 2 }, (_, i) => (i % 2 ? y : 100 + ((i * 5) % 800)));
@@ -99,6 +99,11 @@ test('titta och rita: bilden syns bara i mobilen som håller den, i fem sekunder
   assert.ok(!leaks(g.stage()) && !leaks(viewFor(g.room, null, 'admin').kludd));
   assert.equal(g.as('rod', { t: 'done' }), 'det är inte din tur att rita', 'först ska man titta');
   assert.equal(g.as('rod', { t: 'choose', role: 'team', team: 'bla' }), 'medan lagen ritar går det inte att byta lag');
+  // Publiken ser alla lags teckningar växa fram. Den får inte sätta sig i ett lag och gissa på dem, men en ny mobil får det.
+  assert.equal(g.as('aud', { t: 'choose', role: 'team', team: 'bla' }), 'medan lagen ritar går det inte att byta lag');
+  assert.equal(g.as('aud', { t: 'leave' }), 'medan lagen ritar går det inte att byta lag');
+  addDevice(g.room, 'tok-ny', 'dev-ny');
+  assert.equal(g.as('ny', { t: 'choose', role: 'team', team: 'bla' }), null);
 
   assert.equal(g.wait(LOOK_MS), true);
   assert.equal(g.phone('rod').mine.state, 'draw');
@@ -307,7 +312,7 @@ test('svaret: bara det egna laget ser vad det har svarat, det går att ändra, o
   assert.ok(g.stage().papers.every((x) => x.sheet.strokes.length && !x.options && !x.answers), 'surfplattan visar teckningen men inget facit');
   assert.ok(!JSON.stringify(g.phone('bla')).includes(JSON.stringify(p.options.who)));
   assert.ok(!('picture' in g.phone('rod').papers[0]));
-  assert.equal(g.phone('rod').papers[0].knows, true, 'mobilen som visade bilden vet svaret');
+  assert.deepEqual([g.phone('rod').papers[0].quiet, g.phone('rod').papers[0].asks.who.may], [false, true], 'lagets enda mobil svarar på allt, också om den visade bilden');
   assert.equal(g.as('rod', { t: 'answer', paper: q.id, cat: 'who', id: q.options.who[0] }), 'det är inte er bild');
   assert.equal(g.as('rod', { t: 'answer', paper: p.id, cat: 'thing', id: 'x' }), 'okänd fråga', 'saken finns inte i första rundan');
   assert.equal(g.as('rod', { t: 'answer', paper: p.id, cat: 'who', id: 'drake-som-inte-finns' }), 'okänt svar');
@@ -714,4 +719,267 @@ test('facit pekar på saken som försvann och aldrig på den som ritade', () => 
   for (const text of seen.rod) { assert.match(text, /I vilken bild försvann/); assert.doesNotMatch(text, /skyldig/i); }
   assert.match(seen.bla[0], /fotografiskt minne/);
   assert.doesNotMatch(seen.bla[1], /försvann/);
+});
+
+// Ett sällskap: namnen sätter sig vid mobilerna i den ordning som sägs, { mobil: [namn] }.
+function seat(g, phones) {
+  for (const [who, list] of Object.entries(phones)) for (const name of list) assert.equal(g.as(who, { t: 'person', name }), null, name);
+  return (name) => g.room.people.find((p) => p.name === name).id;
+}
+const FOLK = { rod: ['Signe'], rod2: ['Viggo'], rod3: ['Tyra', 'Bo'], bla: ['Tage'], bla2: ['Yasmin'], bla3: ['Oskar', 'Astrid'] };
+
+test('de som väntar utan mobil får ett uppdrag för varje tecknare, och inget kommer tillbaka samma kväll', () => {
+  assert.equal(new Set(TEASES.map((x) => x.id)).size, TEASES.length);
+  assert.ok(TEASES.length >= ROUNDS * 4, 'räcker till fyra tecknare i varje runda');
+  // En mobil per lag: tecknaren håller i den, och de andra har inget att titta på.
+  const g = kludd(2, { drawers: 4 });
+  const seen = [];
+  for (let i = 0; i < 400 && g.s.step !== 'end'; i++) {
+    if (g.s.step === 'draw') {
+      const at = `${g.s.round}:${g.s.link}`;
+      if (seen.at(-1)?.at !== at) seen.push({ at, id: g.stage().tease });
+      for (const id of ['rod', 'bla']) if (g.stage().papers.some((p) => p.team === id && p.state === 'wait')) g.as(id, { t: 'open' });
+      const said = line(g.stage(), g.room.teams).text;
+      assert.ok(said.includes(TEASES.find((x) => x.id === g.s.tease).text), said);
+      g.clock.add(LOOK_MS); tick(g.room, g.clock.now, g.rng);
+      const html = V.stage(viewFor(g.room, null, 'stage'), g.clock.now);
+      assert.ok(html.includes('kl-bus') && html.includes(TEASES.find((x) => x.id === g.s.tease).text));
+      for (const id of ['rod', 'bla']) { g.as(id, { t: 'stroke', points: [0, 0, 500, 500], c: 0 }); g.as(id, { t: 'done' }); }
+    } else g.admin({ t: 'next' });
+  }
+  assert.equal(seen.length, ROUNDS * 4);
+  assert.equal(new Set(seen.map((x) => x.id)).size, seen.length, 'inget uppdrag två gånger');
+  // Har alla var sin mobil smygtittar de som väntar i stället. Delar två på en är det någon som inte ser.
+  const h = kludd(2, { phones: 2 });
+  h.admin({ t: 'next' }); h.admin({ t: 'next' });
+  assert.equal(h.s.step, 'draw');
+  assert.equal(h.stage().tease, undefined);
+  assert.match(V.stage(viewFor(h.room, null, 'stage'), h.clock.now), /Smygtitta på de andra i din mobil/);
+  for (const name of ['Signe', 'Viggo']) h.as('rod', { t: 'person', name });
+  assert.ok(h.stage().tease);
+});
+
+test('Bara prata kräver två för varje bild som är i gång, och ges bara till lag som är tillräckligt många', () => {
+  const offers = (people, phones) => {
+    let hit = 0;
+    for (let seed = 1; seed <= 40; seed++) {
+      const g = kludd(2, { seed, phones });
+      for (let i = 0; i < people; i++) g.room.people.push({ id: `p${i}`, name: `Person ${i}`, fig: i, team: 'rod', dev: `dev-rod${phones > 1 && i % 2 ? 2 : ''}` });
+      g.admin({ t: 'next' }); g.admin({ t: 'next' });
+      for (const who of phones > 1 ? ['rod', 'rod2', 'bla', 'bla2'] : ['rod', 'bla']) g.as(who, { t: 'open' });
+      g.clock.add(LOOK_MS); tick(g.room, g.clock.now, g.rng);
+      for (const who of phones > 1 ? ['rod', 'rod2', 'bla', 'bla2'] : ['rod', 'bla']) { g.as(who, { t: 'stroke', points: [0, 0, 500, 500], c: 0 }); g.as(who, { t: 'done' }); }
+      assert.equal(g.s.step, 'blot');
+      const { offer } = Object.values(g.s.blots).find((b) => b.to === 'rod');
+      assert.equal(offer.length, 3);
+      assert.ok(offer.some((id) => blotById(id).body) && offer.some((id) => !blotById(id).body));
+      if (offer.includes('voice')) hit += 1;
+    }
+    return hit;
+  };
+  assert.equal(offers(3, 2), 0, 'tre personer räcker inte till två bilder');
+  assert.ok(offers(4, 2) > 0);
+  assert.ok(offers(0, 1) > 0, 'en mobil utan namn: minst två i laget');
+  // Vid staffliet och under bilden står det att den berättade, inte att den ritade.
+  const g = kludd(2);
+  g.as('rod', { t: 'person', name: 'Signe' });
+  g.admin({ t: 'next' }); g.admin({ t: 'next' });
+  g.s.papers.forEach((p) => { p.blot = 'voice'; });
+  g.as('rod', { t: 'open', person: g.room.people[0].id });
+  g.clock.add(LOOK_MS); tick(g.room, g.clock.now, g.rng);
+  assert.match(V.stage(viewFor(g.room, null, 'stage'), g.clock.now), /Signe berättar/);
+  g.as('rod', { t: 'stroke', points: [0, 0, 500, 500], c: 0 });
+  while (g.s.step !== 'show') g.admin({ t: 'next' });
+  while (g.stage().show.kind !== 'sheet') g.admin({ t: 'next' });
+  assert.match(V.stage(viewFor(g.room, null, 'stage'), g.clock.now), /Signe berättade/);
+  while (g.stage().show.kind !== 'answer') g.admin({ t: 'next' });
+  assert.match(V.stage(viewFor(g.room, null, 'stage'), g.clock.now), /💬 Signe/);
+});
+
+test('smygtitta: den som väntar ser de andra lagens teckningar växa fram, aldrig det egna lagets och aldrig bilden', () => {
+  const g = kludd(2, { phones: 3 });
+  g.begin();
+  for (const who of ['rod', 'rod2', 'bla', 'bla2']) assert.equal(g.as(who, { t: 'open' }), null);
+  const sheets = (who) => g.phone(who).papers.map((p) => p.sheet?.strokes.length ?? null);
+  const secret = (v) => ['"picture"', '"options"'].some((x) => JSON.stringify(v).includes(x));
+  assert.deepEqual(sheets('rod3'), [null, null, null, null], 'medan den första tittar finns inget att se, och bilden är hemlig');
+  assert.ok(!secret(g.phone('rod3')) && !secret(g.phone('aud')));
+  g.wait(LOOK_MS);
+  g.as('rod', { t: 'stroke', points: stroke(200, 400) }); g.as('bla', { t: 'stroke', points: stroke() }); g.as('bla', { t: 'stroke', points: stroke(10, 600) });
+  assert.deepEqual(sheets('rod3'), [null, null, 2, 0], 'motståndarnas två teckningar, streck för streck');
+  assert.deepEqual(sheets('bla3'), [1, 0, null, null]);
+  assert.deepEqual(sheets('aud'), [1, 0, 2, 0], 'publiken tillhör inget lag och ser alla');
+  assert.deepEqual(sheets('rod'), [null, null, null, null], 'den som ritar har nog med sitt');
+  assert.ok(!JSON.stringify(g.stage().papers).includes('"sheet"') && !JSON.stringify(viewFor(g.room, null, 'admin').kludd.papers).includes('"sheet"'));
+  // Dragen glesas ut på vägen, men början och slutet är med. Det egna originalet är orört.
+  const [all, few] = [g.s.papers[0].drawing.strokes[0].p, g.phone('bla3').papers[0].sheet.strokes[0].p];
+  assert.ok(few.length < all.length * 0.6, `${few.length} av ${all.length}`);
+  assert.deepEqual([few.slice(0, 2), few.slice(-2)], [all.slice(0, 2), all.slice(-2)]);
+  const text = plain(V.player(viewFor(g.room, 'tok-rod3', 'player'), g.clock.now));
+  assert.match(text, /Smygtitta! Visa inte lag Blå!.*Ert lag:/);
+  // När nästa ska titta syns den förra teckningen, tills den nya börjar.
+  for (const who of ['rod', 'rod2', 'bla', 'bla2']) { g.as(who, { t: 'stroke', points: stroke() }); g.as(who, { t: 'done' }); }
+  g.wait(BLOT_MS); g.wait(SPLAT_MS);
+  assert.deepEqual(sheets('aud'), [2, 1, 3, 1]);
+  assert.deepEqual(sheets('rod3'), [null, null, 3, 1]);
+  g.as('bla3', { t: 'open' });
+  g.wait(LOOK_MS);
+  assert.equal(sheets('aud')[g.s.papers.findIndex((p) => p.holder === 'dev-bla3')], 0, 'ett nytt papper');
+});
+
+test('svaret: var och en får en egen fråga i sin mobil, och den som såg bilden håller tyst', () => {
+  const g = kludd(2, { phones: 3 });
+  const id = seat(g, FOLK);
+  g.room.online = Object.values(g.room.devices).map((d) => d.id);
+  g.begin();
+  // Signe och Viggo ser var sin bild. Sedan ritar Tyra och Bo.
+  for (const [who, name] of [['rod', 'Signe'], ['rod2', 'Viggo'], ['bla', 'Tage'], ['bla2', 'Yasmin']]) { assert.equal(g.as(who, { t: 'open', person: id(name) }), null); }
+  g.wait(LOOK_MS);
+  for (const who of ['rod', 'rod2', 'bla', 'bla2']) { g.as(who, { t: 'stroke', points: stroke() }); g.as(who, { t: 'done' }); }
+  while (g.s.step !== 'guess') g.admin({ t: 'next' });
+  const [first, second] = g.s.papers.filter((p) => p.team === 'rod');
+  const asked = (p) => Object.values(p.asks).map((a) => a.person);
+  assert.ok(!asked(first).includes(id('Signe')) && !asked(second).includes(id('Viggo')), 'den som såg bilden får ingen fråga om den');
+  const count = [...asked(first), ...asked(second)].reduce((n, x) => ({ ...n, [x]: (n[x] ?? 0) + 1 }), {});
+  assert.deepEqual(Object.keys(count).sort(), ['Bo', 'Signe', 'Tyra', 'Viggo'].map(id).sort(), 'sex frågor på fyra personer: alla får minst en');
+  assert.ok(Math.max(...Object.values(count)) <= 2);
+  // Bara den som fick frågan kan svara på den.
+  const home = Object.fromEntries(Object.entries(FOLK).flatMap(([who, list]) => list.map((name) => [id(name), who])));
+  const [cat] = Object.keys(first.asks);
+  const owner = home[first.asks[cat].person];
+  const [other] = ['rod', 'rod2', 'rod3'].filter((who) => who !== owner);
+  assert.equal(g.as(other, { t: 'answer', paper: first.id, cat, id: first.options[cat][0] }), 'den frågan har någon annan i laget');
+  assert.equal(g.as(owner, { t: 'answer', paper: first.id, cat, id: first.picture[cat] }), null);
+  const page = (who) => plain(V.player(viewFor(g.room, `tok-${who}`, 'player'), g.clock.now));
+  for (const c of Object.keys(first.asks)) {
+    const who = home[first.asks[c].person];
+    const v = g.phone(who).papers.find((p) => p.id === first.id);
+    assert.deepEqual([v.asks[c].may, v.asks[c].help], [true, false]);
+    assert.equal(g.phone(who).papers.find((p) => p.id === second.id).quiet, who === 'rod2');
+  }
+  // Signes mobil har bara frågor om den andra bilden. När de är besvarade håller den tyst och ser på.
+  for (const p of [first, second]) for (const [c, a] of Object.entries(p.asks)) if (home[a.person] === 'rod' && p === second) { assert.match(page('rod'), /Signe svarar/); assert.equal(g.as('rod', { t: 'answer', paper: p.id, cat: c, id: p.options[c][0] }), null); }
+  assert.match(page('rod'), /Håll tyst! .*Du såg .*bilden/);
+  assert.match(plain(V.stage(viewFor(g.room, null, 'stage'), g.clock.now)), /Den som såg bilden håller tyst!|Nu väntar vi på/);
+  // På slutet får alla hjälpa till med det som är kvar, utom den som vet.
+  const open = Object.keys(first.asks).find((c) => !first.answers[c]);
+  assert.equal(g.wait(guessMs(0) - HELP_MS), true);
+  const helper = ['rod2', 'rod3'].find((who) => who !== home[first.asks[open].person]);
+  assert.equal(g.phone(helper).papers.find((p) => p.id === first.id).asks[open].help, true);
+  assert.equal(g.as('rod', { t: 'answer', paper: first.id, cat: open, id: first.options[open][0] }), 'den frågan har någon annan i laget', 'Signe vet svaret');
+  assert.equal(g.as(helper, { t: 'answer', paper: first.id, cat: open, id: first.options[open][0] }), null);
+  // Den som hjälper till svarar där det är tomt. Ett svar som redan finns kan bara den ändra som fick frågan.
+  const late = home[first.asks[open].person];
+  const second2 = ['rod2', 'rod3'].find((who) => who !== late);
+  assert.equal(g.as(second2, { t: 'answer', paper: first.id, cat: open, id: first.options[open][1] }), 'den frågan har någon annan i laget');
+  assert.equal(first.answers[open], first.options[open][0]);
+  assert.equal(g.as(late, { t: 'answer', paper: first.id, cat: open, id: first.options[open][1] }), null);
+  assert.equal(first.answers[open], first.options[open][1]);
+});
+
+test('svaret: en mobil som försvinner släpper sin fråga, och en ensam mobil går runt i laget', () => {
+  const g = kludd(2, { phones: 3 });
+  const id = seat(g, FOLK);
+  const all = Object.values(g.room.devices).map((d) => d.id);
+  g.room.online = all;
+  g.begin();
+  for (const [who, name] of [['rod', 'Signe'], ['rod2', 'Viggo'], ['bla', 'Tage'], ['bla2', 'Yasmin']]) g.as(who, { t: 'open', person: id(name) });
+  g.wait(LOOK_MS);
+  for (const who of ['rod', 'rod2', 'bla', 'bla2']) { g.as(who, { t: 'stroke', points: stroke() }); g.as(who, { t: 'done' }); }
+  while (g.s.step !== 'guess') g.admin({ t: 'next' });
+  const first = g.s.papers[0];
+  const cat = Object.keys(first.asks).find((c) => ['Tyra', 'Bo'].map(id).includes(first.asks[c].person));
+  const say = (who) => g.as(who, { t: 'answer', paper: first.id, cat, id: first.options[cat][0] });
+  assert.equal(say('rod2'), 'den frågan har någon annan i laget');
+  g.room.online = all.filter((x) => x !== 'dev-rod3');
+  assert.equal(say('rod2'), null, 'Tyras och Bos mobil är borta: Viggo svarar');
+  assert.equal(say('rod'), 'den frågan har någon annan i laget', 'men inte Signe, som såg bilden');
+  g.room.online = ['dev-rod', 'dev-bla'];
+  assert.equal(say('rod'), null, 'är bara en mobil kvar svarar den på allt');
+  // En mobil i laget: den säger vems tur det är, och vem som såg bilden.
+  const h = kludd(2);
+  const pid = seat(h, { rod: ['Signe', 'Viggo', 'Tyra', 'Bo'] });
+  h.begin();
+  h.as('rod', { t: 'open', person: pid('Signe') });
+  h.wait(LOOK_MS);
+  h.as('rod', { t: 'stroke', points: stroke() }); h.as('rod', { t: 'done' });
+  h.paint('bla');
+  while (h.s.step !== 'guess') h.admin({ t: 'next' });
+  const names = [];
+  const p = h.s.papers[0];
+  for (const c of Object.keys(p.asks)) {
+    const text = plain(V.player(viewFor(h.room, 'tok-rod', 'player'), h.clock.now));
+    assert.match(text, /Signe såg bilden och håller tyst/);
+    names.push(text.match(/(\S+) svarar/)[1]);
+    h.as('rod', { t: 'answer', paper: p.id, cat: c, id: p.options[c][0] });
+  }
+  assert.deepEqual(names.sort(), ['Bo', 'Tyra', 'Viggo']);
+});
+
+test('svaret: frågorna fördelas över kvällen, och först till den som inte har ritat i rundan', () => {
+  const g = kludd(2, { drawers: 2 });
+  const id = seat(g, { rod: ['Signe', 'Viggo', 'Tyra', 'Bo', 'Inger', 'Olle'] });
+  for (let r = 0; r < ROUNDS; r++) {
+    if (r === 0) g.begin(); else g.wait(CARD_MS);
+    for (const name of ['Signe', 'Viggo']) { g.as('rod', { t: 'open', person: id(name) }); g.wait(LOOK_MS); g.as('rod', { t: 'stroke', points: stroke() }); g.as('rod', { t: 'done' }); g.paint('bla'); while (['blot', 'splat'].includes(g.s.step)) g.admin({ t: 'next' }); }
+    assert.equal(g.s.step, 'guess');
+    if (r === 0) assert.ok(Object.values(g.s.papers[0].asks).every((a) => !['Signe', 'Viggo'].map(id).includes(a.person)));
+    while (g.s.step !== 'score') g.admin({ t: 'next' });
+    g.wait(14_000);
+  }
+  const n = ['Viggo', 'Tyra', 'Bo', 'Inger', 'Olle'].map((name) => g.s.asked[id(name)]);
+  assert.equal(g.s.asked[id('Signe')], undefined, 'Signe såg bilden i varje runda');
+  assert.deepEqual([n.reduce((a, b) => a + b, 0), Math.max(...n) - Math.min(...n)], [12, 1], n.join(' '));
+});
+
+test('svaret: är bara ett lag kvar går klockan fortare, men aldrig före 25 sekunder, och den som svarade rätt får sitt ansikte där', () => {
+  const g = kludd(2);
+  const id = seat(g, { rod: ['Signe', 'Viggo'], bla: ['Tage', 'Tyra'] });
+  g.begin();
+  for (const [who, name] of [['rod', 'Signe'], ['bla', 'Tage']]) { g.as(who, { t: 'open', person: id(name) }); g.wait(LOOK_MS); g.as(who, { t: 'stroke', points: stroke() }); g.as(who, { t: 'done' }); }
+  while (g.s.step !== 'guess') g.admin({ t: 'next' });
+  assert.equal(g.s.endsAt - g.clock.now, GUESS_MS);
+  g.right('bla');
+  assert.equal(g.wait(1), true);
+  assert.equal(g.s.endsAt, g.s.at + GUESS_LEAST_MS, 'det sista laget har alltid 25 sekunder');
+  g.wait(15_000);
+  assert.ok(g.s.open);
+  assert.match(plain(V.stage(viewFor(g.room, null, 'stage'), g.clock.now)), /Bara lag Röd kvar\. Alla i laget får hjälpa till!/);
+  g.right('rod', 1);
+  g.wait(REGRET_MS);
+  while (g.stage().show?.kind !== 'answer') g.tap();
+  assert.deepEqual(g.stage().show.by, { ride: id('Viggo'), hat: id('Viggo') }, 'den som svarade fel nämns inte');
+  // Svarar det första laget sent har det sista laget 15 sekunder.
+  const h = kludd(2);
+  h.begin(); h.toGuess();
+  h.wait(20_000);
+  h.right('bla');
+  h.wait(1);
+  assert.equal(h.s.endsAt, h.clock.now + LAST_MS);
+});
+
+test('plumpen: flera mobiler i laget röstar, mer än hälften räcker, och oense avgör det senaste trycket när tiden är ute', () => {
+  const g = kludd(2, { phones: 3 });
+  const id = seat(g, FOLK);
+  g.begin();
+  for (const who of ['rod', 'rod2', 'bla', 'bla2']) g.as(who, { t: 'open' });
+  g.wait(LOOK_MS);
+  for (const who of ['rod', 'rod2', 'bla', 'bla2']) { g.as(who, { t: 'stroke', points: stroke() }); g.as(who, { t: 'done' }); }
+  assert.equal(g.s.step, 'blot');
+  const [a, b] = g.phone('rod').blots.rod.offer;
+  g.as('rod', { t: 'blot', id: a });
+  assert.equal(g.s.blots.rod.pick, null, 'en av tre räcker inte');
+  assert.deepEqual(g.phone('rod3').blots.rod.votes, [{ id: a, by: [id('Signe')], mine: false }]);
+  assert.equal(g.phone('bla').blots.rod.votes, undefined, 'motståndarna ser inte rösterna');
+  assert.equal(g.stage().blots.rod.votes, undefined);
+  g.as('rod2', { t: 'blot', id: b });
+  assert.match(plain(V.player(viewFor(g.room, 'tok-rod3', 'player'), g.clock.now)), /Ni är inte överens!/);
+  g.as('rod3', { t: 'blot', id: b });
+  assert.equal(g.s.blots.rod.pick, b);
+  // Lag Blå är oense när tiden är ute.
+  const [c, d] = g.phone('bla').blots.bla.offer;
+  g.as('bla', { t: 'blot', id: c }); g.clock.add(1000); g.as('bla2', { t: 'blot', id: d });
+  g.wait(BLOT_MS);
+  assert.equal(g.s.step, 'splat');
+  assert.equal(g.s.blots.bla.pick, d);
 });

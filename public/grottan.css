@@ -72,6 +72,15 @@ body[data-spel=grottan]{--titel:"Grottan Titel",Impact,sans-serif;--svart:#12060
 .gr-uppe i,.gm-med i,.gm-ansikten i{display:block;line-height:0}
 .gr .fler,.gm .fler{display:grid;place-items:center;width:var(--a);height:var(--a);border-radius:50%;background:#fff;color:#12060F;font-size:max(calc(3.5*var(--u)),calc(var(--a)*.44));font-weight:900;line-height:1}
 .gr-uppe i{animation:gr-hoppin .45s cubic-bezier(.3,1.6,.5,1) both}
+/* Det som den hemma har ropat sitter vid ansiktet, så länge det kan stämma. */
+.gr-uppe i{position:relative}
+.gr-uppe .ropat{z-index:1;margin-right:calc(2*var(--u))}
+.gr-uppe .ropat+i{margin-left:0}
+.n3 .gr-uppe .ropat,.n4 .gr-uppe .ropat,.n5 .gr-uppe .ropat,.n6 .gr-uppe .ropat{margin-right:calc(1*var(--u))}
+.n3 .gr-uppe u,.n4 .gr-uppe u,.n5 .gr-uppe u,.n6 .gr-uppe u{right:calc(-1.4*var(--u));width:calc(4.4*var(--u));height:calc(4.4*var(--u))}
+.n3 .gr-uppe u img,.n4 .gr-uppe u img,.n5 .gr-uppe u img,.n6 .gr-uppe u img{width:calc(3.8*var(--u));height:calc(3.8*var(--u))}
+.gr-uppe u{position:absolute;right:calc(-2*var(--u));bottom:calc(-1.4*var(--u));display:grid;place-items:center;width:calc(5*var(--u));height:calc(5*var(--u));border-radius:50%;background:#FFFDF2;box-shadow:0 0 0 calc(.4*var(--u)) #12060F;text-decoration:none;animation:gr-hoppin .4s 2.9s both}
+.gr-uppe u img{width:calc(4.2*var(--u));height:calc(4.2*var(--u));object-fit:contain}
 @keyframes gr-hoppin{from{opacity:0;transform:translateY(60%) scale(.3)}to{opacity:1;transform:none}}
 .gr-byt{display:inline-grid;font:inherit}
 .gr-byt i{grid-area:1/1;justify-self:center}
@@ -111,6 +120,7 @@ body[data-spel=grottan]{--titel:"Grottan Titel",Impact,sans-serif;--svart:#12060
 .gr-fraga{display:grid;grid-template-columns:auto auto auto;align-items:center;gap:calc(2.6*var(--u));padding:calc(1.2*var(--u)) calc(3*var(--u));border-radius:calc(9*var(--u));background:var(--papper);color:#2A0F12;box-shadow:0 calc(.9*var(--u)) 0 #7A3A22;animation:gr-in .45s 1.7s both}
 .gr-fraga .ring{--ring:calc(13*var(--u));--ringc:#D8352A}
 .gr-fraga>p{font-family:var(--titel);font-size:calc(7*var(--u));line-height:.95;font-weight:400;text-align:left;white-space:nowrap}
+.gr-fraga>p.vantar{font-size:calc(5.8*var(--u));line-height:1.1;color:#A8341F}
 .gr-risk{display:grid;justify-items:center;padding-left:calc(2.4*var(--u));border-left:calc(.5*var(--u)) solid rgba(42,15,18,.25);line-height:1.05}
 .gr-risk b{font-size:calc(7*var(--u));font-weight:900;white-space:nowrap;color:#C3241B}
 .gr-risk small{font-size:calc(3.7*var(--u));font-weight:800;white-space:nowrap}
@@ -128,6 +138,7 @@ body[data-spel=grottan]{--titel:"Grottan Titel",Impact,sans-serif;--svart:#12060
 .manga .gr-fraga{gap:calc(2*var(--u));padding:calc(.7*var(--u)) calc(2.4*var(--u))}
 .manga .gr-fraga .ring{--ring:calc(9.6*var(--u))}
 .manga .gr-fraga>p{font-size:calc(5.4*var(--u))}
+.manga .gr-fraga>p.vantar{font-size:calc(4.8*var(--u))}
 .manga .gr-risk b{font-size:calc(5.4*var(--u))}
 .manga .gr-svar h2{font-size:calc(9*var(--u))}.manga .gr-svar img{height:calc(24*var(--u))}
 
@@ -187,6 +198,20 @@ body[data-spel=grottan]{--titel:"Grottan Titel",Impact,sans-serif;--svart:#12060
 .gr-skram p>b{font-family:var(--titel);font-size:calc(17*var(--u));font-weight:400;line-height:1;color:#fff;text-shadow:0 .05em 0 #A33A2A,0 .09em 0 #12060F,0 0 .3em #12060F}
 .gr-skram p span:not(.ans){--a:calc(9*var(--u));display:flex;align-items:center;gap:calc(1.4*var(--u));padding:calc(.8*var(--u)) calc(3*var(--u)) calc(.8*var(--u)) calc(1.2*var(--u));border-radius:calc(7*var(--u));background:#fff;color:#12060F;font-size:calc(5.4*var(--u));font-weight:900}
 
+/* ---- någon ropar ner från lägret ---- */
+.gr-rop{position:absolute;z-index:7;left:0;right:0;top:19%;display:grid;justify-items:center;pointer-events:none;animation:gr-ropar 3.4s both}
+@keyframes gr-ropar{0%{opacity:0;transform:translateY(calc(-20*var(--u))) scale(.4)}8%{opacity:1;transform:scale(1.07)}13%,90%{opacity:1;transform:none}to{opacity:0;visibility:hidden;transform:translateY(calc(-14*var(--u))) scale(.5)}}
+.gr-rop p{--s:12;position:relative;display:grid;grid-template-columns:auto auto auto;align-items:center;gap:calc(2*var(--u));padding:calc(1.4*var(--u)) calc(2.6*var(--u)) calc(1.4*var(--u)) calc(2*var(--u));border-radius:calc(6*var(--u));background:#FFFDF2;box-shadow:0 calc(1*var(--u)) 0 #7A3A22;color:#2A0F12}
+.gr-rop p::after{content:"";position:absolute;top:calc(-7*var(--u));left:calc(8*var(--u));width:calc(11*var(--u));height:calc(8*var(--u));background:#FFFDF2;-webkit-clip-path:polygon(0 0,100% 100%,34% 100%);clip-path:polygon(0 0,100% 100%,34% 100%)}
+.gr-rop.h p::after{left:auto;right:calc(8*var(--u));-webkit-clip-path:polygon(100% 0,66% 100%,0 100%);clip-path:polygon(100% 0,66% 100%,0 100%)}
+.gr-rop p>i{position:absolute;z-index:-1;top:0;right:0;bottom:0;left:0;border:calc(.9*var(--u)) solid #FFF1D0;border-radius:calc(6*var(--u));animation:gr-eko 1.1s .2s ease-out both}
+.gr-rop p>i+i{animation-delay:.5s}
+@keyframes gr-eko{from{opacity:.8;transform:none}to{opacity:0;transform:scale(1.35,1.9)}}
+.gr-rop span:not(.gr-fig):not(.ans){display:grid;gap:calc(.6*var(--u))}
+.gr-rop small{font-size:calc(4.6*var(--u));font-weight:900;line-height:1}
+.gr-rop b{font:400 calc(7.6*var(--u))/1 var(--titel);color:#A8341F;white-space:nowrap}
+.gr-rop p>img{width:calc(12*var(--u));height:calc(13*var(--u));object-fit:contain;animation:gr-lockar .3s 4 ease-in-out alternate}
+
 /* ---- papper och trä ---- */
 /* Den klippta kanten ligger på en egen yta bakom. Det som både klipps och rör sig ritas inte alltid. */
 .gr-sa li,.gr-ljog,.gr-skylt{position:relative;z-index:0}
@@ -244,19 +269,42 @@ body[data-spel=grottan]{--titel:"Grottan Titel",Impact,sans-serif;--svart:#12060
 .n4 .gr-bar-hem b,.n5 .gr-bar-hem b,.n6 .gr-bar-hem b{font-size:calc(3.6*var(--u))}
 
 .gr-camp{position:relative;z-index:2;grid-row:1/4;display:flex;flex-direction:column;align-items:center;justify-content:space-evenly;gap:calc(1.4*var(--u));padding:calc(2*var(--u)) calc(3*var(--u)) calc(2*var(--u))}
-.gr-ljog{display:grid;justify-items:center;gap:calc(.8*var(--u));padding:calc(2*var(--u)) calc(4.6*var(--u)) calc(2.4*var(--u));color:#2A0F12;animation:gr-in .5s .4s both}
+.gr-ljog{display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;gap:calc(1*var(--u));padding:calc(2*var(--u)) calc(4*var(--u)) calc(2.6*var(--u));color:#2A0F12;animation:gr-in .5s .4s both}
 .gr-ljog header{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:center;gap:0 calc(3*var(--u))}
 .gr-ljog h2{font-size:calc(8*var(--u));color:#A8341F}
 .gr-ljog header p{font-size:calc(4.4*var(--u))}
-.gr-ljog .gr-fig{--s:9}
-.gr-ljog ol{display:flex;flex-wrap:wrap;justify-content:center;gap:calc(.8*var(--u)) calc(2.4*var(--u))}
-.gr-ljog li{display:grid;grid-template-columns:auto auto auto;align-items:center;gap:calc(1.2*var(--u))}
+.gr-ljog ol{display:grid;grid-template-columns:minmax(0,1fr);gap:calc(1*var(--u)) calc(4*var(--u));width:100%}
 .gr-ljog li,.gm-ljog li{animation:gr-hoppin .4s var(--d) both}
-.gr-ljog li p span,.gr-ljog li>img,.gm-ljog li p span,.gm-ljog li>img{animation:gr-smack .35s var(--saw) cubic-bezier(.2,1.5,.4,1) both}
-.gr-ljog li p{display:grid;gap:calc(.3*var(--u));font-size:calc(4.2*var(--u));line-height:1.05}
+/* En rad för var och en som ropade: vem, ropet i en pratbubbla, det den såg, och stämpeln. */
+.gr-ljog li{--s:10;display:grid;grid-template-columns:auto minmax(0,1fr) calc(10.6*var(--u)) calc(10.6*var(--u)) calc(18.4*var(--u));align-items:center;gap:calc(1.5*var(--u))}
+.gr-ljog li p{display:grid;gap:calc(.3*var(--u));font-size:calc(4.6*var(--u));line-height:1.05}
 .gr-ljog li p b{font-weight:900}
-.gr-ljog li p span{font-size:calc(4*var(--u))}
-.gr-ljog li>img{height:calc(9*var(--u));width:calc(9.4*var(--u));object-fit:contain}
+.gr-ljog .sa{position:relative;order:0;display:grid;place-items:center;height:calc(9.4*var(--u));border-radius:calc(3.4*var(--u));background:#fff;box-shadow:0 0 0 calc(.45*var(--u)) #2A0F12}
+.gr-ljog .sa::before{content:"";position:absolute;left:calc(-2.2*var(--u));top:calc(3.4*var(--u));width:calc(2.6*var(--u));height:calc(3*var(--u));background:#2A0F12;-webkit-clip-path:polygon(0 50%,100% 0,100% 100%);clip-path:polygon(0 50%,100% 0,100% 100%)}
+.gr-ljog .sa img{width:calc(8.6*var(--u));height:calc(7.8*var(--u));object-fit:contain}
+.gr-ljog .sag{display:grid;place-items:center;height:calc(9.4*var(--u))}
+.gr-ljog .sag img{width:calc(10.6*var(--u));height:calc(9.4*var(--u));object-fit:contain}
+.gr-ljog .sag,.gm-ljog .sag{animation:gr-smack .35s var(--saw) cubic-bezier(.2,1.5,.4,1) both}
+.gr-ljog strong,.gm-ljog strong{justify-self:center;padding:calc(.9*var(--u)) calc(1.8*var(--u)) calc(.7*var(--u));border:calc(.8*var(--u)) solid;border-radius:calc(1.8*var(--u));font:400 calc(7*var(--u))/1 var(--titel);white-space:nowrap;transform:rotate(-7deg);animation:gr-stampla .32s var(--st) cubic-bezier(.3,1.3,.5,1) both}
+.gr-ljog .ljog,.gm-ljog .ljog{color:#C3241B}
+.gr-ljog .sant,.gm-ljog .sant{color:#1D7A46}
+@keyframes gr-stampla{from{opacity:0;transform:rotate(-16deg) scale(2.8)}to{opacity:1;transform:rotate(-7deg)}}
+.gr-ljog .lurade{--a:calc(4.8*var(--u));display:flex;align-items:center;color:#A8341F;font-size:calc(4*var(--u));white-space:pre;animation:gr-in .4s calc(var(--st) + .25s) both}
+/* Fyra ansikten ska få plats bredvid pratbubblan, så de ligger omlott. */
+.gr-ljog .lurade i{display:block;line-height:0}
+.gr-ljog .lurade i+i{margin-left:calc(-1.6*var(--u))}
+.gr-ljog .lurade .ans{box-shadow:0 0 0 calc(.3*var(--u)) var(--papper)}
+/* De som höll tyst, och vad de såg. */
+.gr-tysta{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:calc(.8*var(--u)) calc(2*var(--u));font-size:calc(4.2*var(--u))}
+.gr-tysta>span{animation:gr-in .4s var(--d) both}
+.gr-tysta>i{--a:calc(6*var(--u));display:flex;align-items:center;gap:calc(.3*var(--u));animation:gr-hoppin .4s var(--d) both}
+.gr-tysta>i>img{width:calc(6.4*var(--u));height:calc(6*var(--u));object-fit:contain}
+/* Ropade ingen står det bara vad de såg. */
+.gr-ljog.tysta ol{display:flex;flex-wrap:wrap;justify-content:center;gap:calc(.8*var(--u)) calc(2.4*var(--u))}
+.gr-ljog li.tyst{--s:9;grid-template-columns:auto auto auto;gap:calc(1.2*var(--u))}
+.gr-ljog li.tyst p{font-size:calc(4.2*var(--u))}
+.gr-ljog li.tyst p span{font-size:calc(4*var(--u))}
+.gr-ljog li.tyst>img{height:calc(9*var(--u));width:calc(9.4*var(--u));object-fit:contain}
 .gr-nasta{display:flex;align-items:center;justify-content:center;gap:calc(3*var(--u))}
 .gr-nasta .ring{--ring:calc(12*var(--u));color:#fff;--ringc:var(--guld)}
 
@@ -282,8 +330,44 @@ body[data-spel=grottan]{--titel:"Grottan Titel",Impact,sans-serif;--svart:#12060
 .gr-pris li b,.gm-alla li b{font:400 calc(5.4*var(--u))/1 var(--titel);color:#A8341F}
 .gr-pris li p span,.gm-alla li p span{font-size:calc(4*var(--u));text-wrap:balance}
 
+@media (orientation:landscape){
+  .n5 .ras p,.n6 .ras p{max-width:calc(88*var(--u))}
+  /* Två lag: tälten står på var sin sida om dem som ropade. */
+  .n2 .gr-camp.vem{display:grid;grid-template-columns:calc(29*var(--u)) minmax(0,1fr) calc(29*var(--u));grid-template-rows:minmax(0,1fr) auto;align-items:center;justify-items:center;gap:calc(1.6*var(--u)) calc(2*var(--u));padding:calc(1.4*var(--u)) calc(2.4*var(--u)) calc(1.8*var(--u))}
+  .n2 .vem .gr-by{display:contents}
+  .n2 .vem .gr-by li{--t:calc(28*var(--u));grid-row:1/3;width:100%;min-width:0}
+  .n2 .vem .gr-by li:last-child{grid-column:3}
+  .n2 .vem .gr-by h3{min-width:0;width:100%;padding-left:calc(1*var(--u));padding-right:calc(1*var(--u));font-size:calc(4.4*var(--u))}
+  .n2 .vem .gr-ljog{grid-column:2;grid-row:1;width:100%;padding-left:calc(3*var(--u));padding-right:calc(3*var(--u))}
+  .n2 .vem .gr-ljog.tysta{width:auto}
+  .n2 .vem .gr-nasta{grid-column:2;grid-row:2}
+  .n2 .vem .gr-knapp{padding-left:calc(4*var(--u));padding-right:calc(4*var(--u));font-size:calc(7.4*var(--u));white-space:nowrap}
+  .n2 .r1 li,.n2 .r2 li,.n2 .r3 li{--s:12;padding:calc(1*var(--u)) 0}
+  .n2 .r5 ol,.n2 .r6 ol{gap:calc(.8*var(--u))}
+  .n2 .r5 li,.n2 .r6 li{--s:9}
+  .n2 .r5 .sa,.n2 .r5 .sag,.n2 .r6 .sa,.n2 .r6 .sag{height:calc(8.4*var(--u))}
+  .n2 .r5 .sa img,.n2 .r6 .sa img{height:calc(7*var(--u))}.n2 .r5 .sag img,.n2 .r6 .sag img{height:calc(8.4*var(--u))}
+  .n2 .r5 strong,.n2 .r6 strong{font-size:calc(6.2*var(--u))}
+  /* Fler lag: tälten överst, och raderna i två spalter. */
+  .gr:not(.n2) .gr-ljog:not(.tysta){width:100%;padding:calc(1.4*var(--u)) calc(3.4*var(--u)) calc(2*var(--u))}
+  .gr:not(.n2) .gr-ljog:not(.tysta):not(.r1) ol{grid-template-columns:repeat(2,minmax(0,1fr));gap:calc(.7*var(--u)) calc(3*var(--u))}
+  .gr:not(.n2) .gr-ljog.r1{width:auto}.gr:not(.n2) .gr-ljog.r1 ol{width:calc(90*var(--u))}
+  .gr:not(.n2) .gr-ljog:not(.r1) li:not(.tyst){--s:8.8;grid-template-columns:auto minmax(0,1fr) calc(9.4*var(--u)) calc(9.4*var(--u)) calc(15.6*var(--u));gap:calc(1.1*var(--u))}
+  .gr:not(.n2) .gr-ljog:not(.r1) li:not(.tyst) p{font-size:calc(4.2*var(--u))}
+  .gr:not(.n2) .gr-ljog:not(.r1) .sa,.gr:not(.n2) .gr-ljog:not(.r1) .sag{height:calc(8.4*var(--u))}
+  .gr:not(.n2) .gr-ljog:not(.r1) .sa img{width:calc(7.4*var(--u));height:calc(7*var(--u))}
+  .gr:not(.n2) .gr-ljog:not(.r1) .sag img{width:calc(9.4*var(--u));height:calc(8.4*var(--u))}
+  .gr:not(.n2) .gr-ljog:not(.r1) strong{padding:calc(.8*var(--u)) calc(1.2*var(--u)) calc(.6*var(--u));font-size:calc(5.8*var(--u))}
+  .gr:not(.n2) .lurade{--a:calc(4.2*var(--u));font-size:calc(3.7*var(--u))}
+}
+
 /* ---- surfplattan på höjden ---- */
 @media (orientation:portrait){
+  .gr-rop{top:30%}
+  .gr-rop b{font-size:calc(9*var(--u))}
+  .gr-rop p>img{width:calc(15*var(--u));height:calc(15*var(--u))}
+  .gr-rop p{--s:14;grid-template-columns:auto auto;justify-items:center;gap:calc(1.4*var(--u)) calc(2*var(--u));padding:calc(2.4*var(--u)) calc(4*var(--u)) calc(3*var(--u))}
+  .gr-rop span:not(.gr-fig):not(.ans){grid-column:1/3;grid-row:2;justify-items:center}
   .gr-skram.bats p>b,.gr-skram.stones p>b{font-size:calc(12.4*var(--u))}
   .gr{grid-template-rows:auto auto minmax(0,1fr) auto}
   /* Gången ligger lägre, bakom fyndet i mitten. */
@@ -334,13 +418,22 @@ body[data-spel=grottan]{--titel:"Grottan Titel",Impact,sans-serif;--svart:#12060
   .n4 .gr-by li{--t:calc(28*var(--u));flex-basis:calc(42*var(--u))}
   .n5 .gr-by li,.n6 .gr-by li{--t:calc(18*var(--u));flex-basis:calc(26.6*var(--u))}
   .n4 .gr-by h3,.n5 .gr-by h3,.n6 .gr-by h3{font-size:calc(3.8*var(--u))}
-  .gr-ljog{width:100%;padding:calc(2.2*var(--u)) calc(2.4*var(--u)) calc(2.8*var(--u))}
-  .gr-ljog ol{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:calc(1*var(--u)) calc(1.6*var(--u));width:100%}
-  .gr-ljog li{grid-template-columns:auto minmax(0,1fr) auto;gap:calc(1*var(--u))}
-  .gr-ljog li:last-child:nth-child(odd){grid-column:1/3;justify-self:center}
-  .gr-ljog .gr-fig{--s:8}
-  .gr-ljog li p{font-size:calc(3.8*var(--u))}.gr-ljog li p span{font-size:calc(3.7*var(--u))}
-  .gr-ljog li>img{height:calc(7.6*var(--u));width:calc(8*var(--u))}
+  .gr-ljog{width:100%;padding:calc(2.2*var(--u)) calc(2.6*var(--u)) calc(2.8*var(--u))}
+  .gr-ljog li{--s:9.4;grid-template-columns:auto minmax(0,1fr) calc(10.4*var(--u)) calc(10.4*var(--u)) calc(18.4*var(--u));gap:calc(1.3*var(--u))}
+  .gr-ljog strong{font-size:calc(6.6*var(--u))}
+  .gr-ljog .lurade{--a:calc(4.6*var(--u));font-size:calc(3.8*var(--u))}
+  .r5 li,.r6 li{--s:9}.r5 ol,.r6 ol{gap:calc(.6*var(--u))}
+  .r5 .sa,.r5 .sag,.r6 .sa,.r6 .sag{height:calc(8.8*var(--u))}.r5 .sag img,.r6 .sag img{height:calc(8.8*var(--u))}
+  .n5 .gr-ljog,.n6 .gr-ljog{padding-top:calc(1.4*var(--u));padding-bottom:calc(2*var(--u))}
+  .n5 .gr-ljog li:not(.tyst),.n6 .gr-ljog li:not(.tyst){--s:8.4}
+  .n5 .gr-ljog ol,.n6 .gr-ljog ol{gap:calc(.6*var(--u))}
+  .n5 .sa,.n5 .sag,.n6 .sa,.n6 .sag{height:calc(8.4*var(--u))}
+  .n5 .sa img,.n6 .sa img{height:calc(7*var(--u))}.n5 .sag img,.n6 .sag img{height:calc(8.4*var(--u))}
+  .gr-ljog.tysta ol{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:calc(1*var(--u)) calc(1.6*var(--u))}
+  .gr-ljog li.tyst{--s:8;grid-template-columns:auto minmax(0,1fr) auto;gap:calc(1*var(--u))}
+  .gr-ljog li.tyst:last-child:nth-child(odd){grid-column:1/3;justify-self:center}
+  .gr-ljog li.tyst p{font-size:calc(3.8*var(--u))}.gr-ljog li.tyst p span{font-size:calc(3.7*var(--u))}
+  .gr-ljog li.tyst>img{height:calc(7.6*var(--u));width:calc(8*var(--u))}
   .gr-slut{padding:calc(4*var(--u)) calc(2*var(--u)) 0}
   .langa .gr-slut h1{font-size:calc(9.2*var(--u))}
   .gr-nasta .gr-knapp{padding:calc(2*var(--u)) calc(4*var(--u)) calc(1.8*var(--u));font-size:calc(7*var(--u))}
@@ -379,6 +472,7 @@ body[data-spel=grottan]{--titel:"Grottan Titel",Impact,sans-serif;--svart:#12060
 .gm-topp>b{flex:1;min-width:0;padding:calc(1.4*var(--u)) calc(2.4*var(--u)) calc(1.2*var(--u));border-radius:calc(2.4*var(--u));background:var(--c);color:#fff;font-size:calc(5.6*var(--u));font-weight:900;line-height:1.05;text-align:center;overflow-wrap:anywhere}
 .gm-topp>b.langt{padding-left:calc(1.4*var(--u));padding-right:calc(1.4*var(--u));font-size:calc(4.6*var(--u))}
 .gm-topp>span{display:flex;align-items:center;gap:calc(1*var(--u));padding:calc(1.2*var(--u)) calc(2.2*var(--u)) calc(1.2*var(--u)) calc(1.6*var(--u));border-radius:calc(5*var(--u));background:rgba(18,6,15,.82);color:var(--guld);font-size:calc(7*var(--u));font-weight:900;line-height:1;font-variant-numeric:tabular-nums}
+.gm-topp.trangt>span{gap:calc(.7*var(--u));padding-left:calc(1.2*var(--u));padding-right:calc(1.6*var(--u));font-size:calc(6*var(--u))}
 .gm-topp .gr-ikon .f{fill:var(--c)}.gm-topp .gr-ikon .s{stroke:#FFE9C9}
 .gm-topp span+span{color:#fff}.gm-topp span+span .f{fill:#D9782F}.gm-topp span+span .m{fill:#FFC98A}
 .gm-titel{font-size:calc(15*var(--u))!important;color:var(--guld);text-align:center;text-shadow:0 .04em 0 #A33A2A,0 .08em 0 #12060F,0 0 .3em #12060F;text-wrap:balance}
@@ -415,6 +509,16 @@ body[data-spel=grottan]{--titel:"Grottan Titel",Impact,sans-serif;--svart:#12060
 .gm-klocka{display:flex;align-items:center;justify-content:center;gap:calc(2.6*var(--u));min-height:calc(13*var(--u));animation:gr-in .4s 1.6s both}
 .gm-klocka .ring{--ring:calc(13*var(--u));--ringc:var(--guld);flex:none}
 .gm-klocka p{font-size:calc(5.6*var(--u));text-wrap:balance}
+
+/* Det som de hemma har ropat. */
+.gm-rop{display:grid;gap:calc(1.2*var(--u))}
+.gm-rop p{--s:10;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:calc(2*var(--u));padding:calc(1*var(--u)) calc(2.6*var(--u)) calc(1*var(--u)) calc(1.8*var(--u));border-radius:calc(4*var(--u));background:#FFFDF2;color:#2A0F12;font-size:calc(5*var(--u));line-height:1.1;animation:gr-skylt .5s cubic-bezier(.3,1.3,.5,1) both}
+.gm-rop p>span:not(.gr-fig){text-wrap:balance}
+.gm-rop p b{font-weight:900}
+.gm-rop p>img{width:calc(11*var(--u));height:calc(10*var(--u));object-fit:contain}
+.gm-rop ul{display:flex;flex-wrap:wrap;justify-content:center;gap:calc(1*var(--u)) calc(1.8*var(--u))}
+.gm-rop li{--s:8;display:flex;align-items:center;gap:calc(.6*var(--u));padding:calc(.5*var(--u)) calc(1.4*var(--u)) calc(.5*var(--u)) calc(1*var(--u));border-radius:calc(4*var(--u));background:rgba(255,253,242,.9)}
+.gm-rop li>img{width:calc(7.4*var(--u));height:calc(7*var(--u));object-fit:contain}
 
 /* De två valen: hålet ner i mörkret, och tältet uppe i natten. */
 .gm-rader{display:grid;gap:calc(2.2*var(--u));animation:gr-in .4s 1.7s both}
@@ -455,13 +559,23 @@ body[data-spel=grottan]{--titel:"Grottan Titel",Impact,sans-serif;--svart:#12060
 .gm-sag p{display:grid;gap:calc(.6*var(--u));font-size:calc(4.6*var(--u))}
 .gm-sag b{font:400 calc(8*var(--u))/1 var(--titel);color:#A8341F}
 .gm-sag small{font-size:calc(4.4*var(--u))}
-.gm-sag em,.gm-tips em{font-style:normal;color:#5A2A7A}
 .gm-sag.flera li{--s:12;grid-template-columns:auto minmax(0,1fr) auto;gap:calc(2.2*var(--u));padding:calc(1.4*var(--u)) calc(2.4*var(--u))}
 .gm-sag.flera img{order:3;width:calc(14*var(--u));height:calc(13*var(--u))}
 .gm-sag.flera p{gap:calc(.3*var(--u));font-size:calc(4.2*var(--u))}
 .gm-sag.flera b{font-size:calc(6*var(--u))}
-.gm-tips{font-size:calc(4.6*var(--u));text-align:center;text-wrap:balance}
-.gm-tips em{color:#FFD25A}
+/* Ropa ner: skatt, fara eller staty. På knappen står det om det är sant eller lögn. */
+.gm-ropa{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:calc(2*var(--u))}
+.gm-ropa.k2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.gm-ropa p{grid-column:1/-1;font:400 calc(7*var(--u))/1 var(--titel);color:var(--guld);text-align:center;text-shadow:0 .05em 0 #A33A2A,0 .09em 0 #12060F}
+.gm-ropa button{display:grid;justify-items:center;align-content:center;gap:calc(.6*var(--u));min-height:calc(29*var(--u));padding:calc(1.6*var(--u)) calc(.8*var(--u));border-radius:calc(4*var(--u));background:#FFFDF2;color:#2A0F12;box-shadow:0 calc(1.2*var(--u)) 0 #B98A4A}
+.gm-ropa button:active{transform:translateY(calc(.9*var(--u)))}
+.gm-ropa button:disabled{opacity:.5}
+.gm-ropa img{width:calc(17*var(--u));height:calc(14*var(--u));object-fit:contain}
+.gm-ropa b{font:400 calc(6.4*var(--u))/1 var(--titel)}
+.gm-ropa small{padding:calc(.5*var(--u)) calc(2*var(--u));border-radius:calc(2*var(--u));background:#C3241B;color:#fff;font-size:calc(4*var(--u));font-weight:900;line-height:1.1}
+.gm-ropa .sant{background:#1D7A46}
+.gm-ropat{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:0 calc(1.6*var(--u));font-size:calc(4.8*var(--u));text-align:center}
+.gm-ropat img{width:calc(8*var(--u));height:calc(7.4*var(--u));object-fit:contain}
 .gm-skram{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:calc(2*var(--u))}
 .gm-skram p{grid-column:1/4;font-size:calc(5*var(--u));text-align:center}
 .gm-skram button{display:grid;justify-items:center;align-content:center;gap:calc(.8*var(--u));min-height:calc(24*var(--u));padding:calc(1.6*var(--u)) calc(.6*var(--u));border-radius:calc(3.6*var(--u));background:linear-gradient(180deg,#5B2A8C,#34165A);color:#fff;font-size:calc(3.9*var(--u));font-weight:900;box-shadow:0 calc(1.1*var(--u)) 0 rgba(0,0,0,.55)}
@@ -481,6 +595,7 @@ body[data-spel=grottan]{--titel:"Grottan Titel",Impact,sans-serif;--svart:#12060
 .gm-blev{position:relative;z-index:5;display:grid;gap:calc(1.6*var(--u));animation:gr-in .4s 1.9s both}
 .gm-blev li{--s:12;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:calc(2.4*var(--u));padding:calc(1.4*var(--u)) calc(3.4*var(--u)) calc(1.4*var(--u)) calc(2*var(--u));border-radius:calc(4*var(--u));background:rgba(18,6,15,.84);font-size:calc(5.8*var(--u))}
 .gm-blev strong{font-size:calc(9*var(--u));font-weight:900;font-variant-numeric:tabular-nums}
+.gm-blev b small{display:block;margin-top:calc(.4*var(--u));font-size:calc(4.4*var(--u));font-weight:800;color:#FFD9A8}
 .gm-blev .hem{background:var(--papper);color:#2A0F12}.gm-blev .hem strong{color:#B4570A}
 .gm-blev .tappat{background:#5E0F16}.gm-blev .tappat strong{text-decoration:line-through;text-decoration-thickness:calc(.6*var(--u));opacity:.8}
 .gm-kort{padding:calc(2.8*var(--u)) calc(3*var(--u)) calc(3.2*var(--u));border-radius:calc(3.4*var(--u));background:var(--papper);color:#2A0F12}
@@ -491,12 +606,18 @@ body[data-spel=grottan]{--titel:"Grottan Titel",Impact,sans-serif;--svart:#12060
 .gm-stall li b{font-weight:900;overflow-wrap:anywhere}
 .gm-stall li em{font-style:normal;font-size:calc(4.8*var(--u))}
 .gm-stall li strong{min-width:2em;font-size:calc(7.6*var(--u));font-weight:900;text-align:right;font-variant-numeric:tabular-nums}
-.gm-ljog ol{display:grid;gap:calc(1.4*var(--u))}
-.gm-ljog li{--s:11;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:calc(2.4*var(--u))}
-.gm-ljog li p{display:grid;font-size:calc(5*var(--u))}
+.gm-ljog ol{display:grid;gap:calc(1.6*var(--u))}
+.gm-ljog li{--s:12;position:relative;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:calc(2.4*var(--u))}
+.gm-ljog li p{display:grid;font-size:calc(5*var(--u));line-height:1.12}
 .gm-ljog li p b{font-weight:900}
 .gm-ljog li p span{font-size:calc(4.4*var(--u))}
-.gm-ljog li>img{width:calc(13*var(--u));height:calc(11*var(--u));object-fit:contain}
+.gm-ljog li p .sag{animation-name:gr-in}
+.gm-ljog li p em{font-style:normal;font-size:calc(4.4*var(--u));color:#A8341F;animation:gr-in .4s calc(var(--st) + .25s) both}
+.gm-ljog li>.sag{width:calc(20*var(--u));height:calc(15*var(--u))}
+.gm-ljog li>.sag img{display:block;width:calc(12*var(--u));height:calc(11*var(--u));object-fit:contain}
+.gm-ljog li strong{position:absolute;right:0;top:50%;margin-top:calc(-.4*var(--u));padding:calc(.5*var(--u)) calc(1.4*var(--u)) calc(.3*var(--u));border-width:calc(.7*var(--u));background:#FFFDF2;font-size:calc(5.6*var(--u))}
+.gm-ljog li.tyst{--s:10.4}
+.gm-ljog li.tyst>img{object-fit:contain;width:calc(12*var(--u));height:calc(10*var(--u))}
 .gm-pris{display:grid;gap:calc(1.6*var(--u))}
 .gm-pris li{--s:17;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:calc(3*var(--u));padding:calc(2*var(--u)) calc(3.4*var(--u)) calc(2*var(--u)) calc(2.4*var(--u));border-radius:calc(4*var(--u));background:linear-gradient(135deg,#FFE9A6,#F0B93A 60%,#D99A1E);color:#3A1E06;animation:gr-in .5s 1s both}
 .gm-pris li p{gap:calc(.8*var(--u))}

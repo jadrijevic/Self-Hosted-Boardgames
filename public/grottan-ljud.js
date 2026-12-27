@@ -1,7 +1,7 @@
 // Grottans egna ljud på surfplattan: droppar med eko, repet ner, farornas läten och det som skräms. Gjorda i webbläsaren,
 // utan ljudfiler, och byggda på samma ljudkälla som de andra spelen.
 import { hiss, tone } from './slutstation-ljud.js';
-import { running, thump } from './ljud.js';
+import { gasp, gems, gold, running, stamp, thump } from './ljud.js';
 
 export { applause, clack, coins, drumroll, fanfare, gasp, gems, gold, rumble, steps, stone, thump, tick, trombone, whoosh } from './ljud.js';
 
@@ -73,6 +73,28 @@ export function spook(at = 0, kind = 'ghost') {
   }
   for (const [f, g] of [[520, 0.2], [532, 0.16], [780, 0.08]]) tone(f, at, 1.1, { type: 'sawtooth', gain: g, to: f * 0.42, attack: 0.02, filter: { freq: 1800 } });
   hiss(at, 1.0, { gain: 0.12, type: 'bandpass', freq: 900, q: 0.8, attack: 0.05 });
+}
+
+// Någon ropar uppifrån lägret: fyra stavelser, och ekot som rullar neråt. En skatt ropas glatt, en fara skarpt och statyn
+// högtidligt.
+const CRY = { gems: [262, 294, 330, 494], hazard: [415, 415, 415, 311], statue: [294, 370, 440, 587] };
+export function call(at = 0, say = 'gems', gain = 1) {
+  if (!running()) return;
+  for (const [d, g, freq] of [[0, 0.62, 1300], [0.36, 0.24, 900], [0.72, 0.1, 640]]) CRY[say].forEach((f, i) => {
+    const long = i === 3;
+    tone(f, at + d + i * 0.14, long ? 0.52 : 0.13, { type: 'sawtooth', gain: g * gain, attack: 0.02, to: f * (!long ? 1 : say === 'hazard' ? 0.78 : 1.06), filter: { type: 'bandpass', freq, q: 0.9 } });
+  });
+}
+// Vid tälten: det som den som ropade såg på riktigt, och så stämpeln. En lögn får en trombon, och en suck av dem som gick på den.
+export function see(at, card) {
+  if (card.kind === 'hazard') beast(at, card.hazard); else if (card.kind === 'statue') gold(at); else gems(at, 5);
+}
+export function verdict(at = 0, honest = true, fooled = 0) {
+  if (!running()) return;
+  stamp(at, honest);
+  if (honest) return;
+  for (const [f, d, len] of [[233, 0.06, 0.3], [185, 0.34, 0.75]]) tone(f, at + d, len, { type: 'sawtooth', gain: 0.22, attack: 0.04, to: f * 0.92, filter: { freq: 1100 } });
+  if (fooled) gasp(at + 0.25, true);
 }
 
 // Uppe igen: elden sprakar och en liten melodi.

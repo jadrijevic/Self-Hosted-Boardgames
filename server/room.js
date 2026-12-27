@@ -36,7 +36,7 @@ export function newRoom(teamCount = MIN_TEAMS) {
     phase: 'lobby',
     teams: TEAM_PRESETS.slice(0, n).map((t) => ({ ...t })),
     devices: {}, // hemlig token -> { id, role, team, name }
-    settings: { resor: 4, hogtalare: '', lage: 'blandat', konduktor: true, ljus: false, ljusrum: [], mal: 8, steal: true, tempo: 'lugn', kort: 'latar', drawers: 3 },
+    settings: { resor: 4, hogtalare: '', lage: 'blandat', konduktor: true, ljus: false, ljusrum: [], mal: 8, turns: null, tempo: 'lugn', kort: 'latar', drawers: 3 },
     records: {}, // rekordboken: uppdrag -> { value, team, date }. Följer med mellan kvällarna.
     gallery: [], // galleriet: tavlorna från Kludd, och gubbarna från Gubben som fanns förut. Följer med mellan kvällarna.
     spelat: {}, // det som har varit framme i varje spel, så att inget upprepas i onödan (games/kit.js)
@@ -79,7 +79,10 @@ export function normalize(room) {
   room.settings.ljusrum ??= []; // rummen vars lampor är med. Tomt: högtalarens rum
   room.settings.mal ??= 8; // Låtlinjen: så många låtar i linjen vinner
   room.settings.tempo ??= 'lugn'; // Låtlinjen: hur bråttom laget i tur har
-  room.settings.steal ??= false; // Låtlinjen: en i taget, med stöld
+  // Låtlinjen: en i taget med stöld, eller alla samtidigt. null: det beror på hur många lagen är. Hette förut steal, och var
+  // då på från början.
+  if (room.settings.turns === undefined) room.settings.turns = room.settings.steal === false ? false : null;
+  delete room.settings.steal;
   if (!['latar', 'foton'].includes(room.settings.kort)) room.settings.kort = 'latar'; // Låtlinjen: låtar eller familjens foton
   room.settings.drawers ??= 3; // Kludd: så många ritar varje bild
   room.foton ??= {}; // foton som värden har lagt upp på servern
@@ -98,9 +101,9 @@ export function normalize(room) {
   room.fun ??= null;
   // Ett spel som inte finns längre, eller ett läge från före valet av spel, får förvalt spel.
   if (!Object.hasOwn(GAMES, room.game)) { room.phase = 'lobby'; room.game = DEFAULT_GAME; }
-  if (room.syna && room.syna.v !== 3) room.syna = null; // ett spel som sparats i en äldre form går inte att spela vidare
+  if (room.syna && room.syna.v !== 4) room.syna = null; // ett spel som sparats i en äldre form går inte att spela vidare
   if (room.rummet && !GAMES.rummet.readable(room.rummet)) room.rummet = null; // och inte Rummet svarar från före seriestilen, eller med en fråga som är borttagen
-  if (room.kludd && room.kludd.v !== 2) room.kludd = null; // Kludd från före ansiktena
+  if (room.kludd && room.kludd.v !== 3) room.kludd = null; // Kludd från när den som var snabbast svarade för laget
   if (room.slutstation && room.slutstation.v !== 2) room.slutstation = null; // och Slutstation från före resväskan
   if (room.grottan && room.grottan.v !== 2) room.grottan = null; // och Grottan från när laget valde som ett
   if (room.latlinjen && room.latlinjen.v !== 2) room.latlinjen = null; // och Låtlinjen från när första trycket i laget gällde
@@ -369,7 +372,7 @@ function handle(room, token, msg, isAdmin, now, rng) {
       if (!isAdmin) return 'bara värden får göra det';
       if (room.phase !== 'lobby') return 'inställningen kan bara ändras i lobbyn';
       if (typeof msg.on !== 'boolean') return 'välj på eller av';
-      room.settings.steal = msg.on;
+      room.settings.turns = msg.on;
       return null;
     }
     case 'setTempo': {

@@ -111,6 +111,19 @@ body[data-spel=slutstation]{--natt:#0E1B2E;--vin:#6B1D2A;--massing:#E0B25A;--lju
 .tg-flaggor.n3 i,.tg-flaggor.n4 i{width:calc(4.8*var(--u));height:calc(4.8*var(--u));margin:0 calc(-1.3*var(--u));font-size:calc(3.5*var(--u))}
 .tg-flaggor.n5 i,.tg-flaggor.n6 i{width:calc(4.6*var(--u));height:calc(4.6*var(--u));margin:0 calc(-1.6*var(--u));font-size:calc(3.5*var(--u))}
 
+/* Någon tutar i ångvisslan: ångan väller fram över tavlan, puff för puff från loket, och laget som tutade står i den. */
+.tg-tut{position:absolute;z-index:4;left:0;top:0;right:0;bottom:0;display:grid;place-items:center;pointer-events:none;animation:tg-tut 2.6s var(--d) both}
+.tg-anga,.tg-anga::before{position:absolute;left:0;right:0;top:0;bottom:0}
+.tg-anga::before{content:"";left:7%;right:7%;top:4%;bottom:-6%;border-radius:calc(8*var(--u));background:#fff;box-shadow:0 calc(1*var(--u)) calc(3*var(--u)) rgba(0,0,0,.5);animation:tg-anga .35s var(--d) ease-out both}
+.tg-anga i{--s:17;position:absolute;left:var(--x);top:var(--y);width:calc(var(--s)*var(--u));height:calc(var(--s)*var(--u));margin:calc(var(--s)*var(--u)/-2) 0 0 calc(var(--s)*var(--u)/-2);border-radius:50%;background:radial-gradient(circle at 42% 34%,#fff 0 46%,#E3EBF5 74%,#C6D3E3);animation:tg-puff 2.6s calc(var(--d) + var(--v)*45ms) both}
+.tg-tut p{position:relative;display:flex;align-items:center;gap:calc(2.4*var(--u));animation:tg-tutar .5s calc(var(--d) + 180ms) cubic-bezier(.3,1.7,.5,1) both}
+.tg-tut p>b{color:var(--c);font:900 calc(12*var(--u))/.9 var(--skylt);letter-spacing:.04em;text-transform:uppercase;-webkit-text-stroke:calc(.35*var(--u)) #1C130D}
+.tg-tut p>span{display:flex;align-items:center;gap:calc(1.2*var(--u));color:var(--svart);font-size:calc(5*var(--u));font-weight:900;white-space:nowrap}
+@keyframes tg-tut{0%{opacity:0;visibility:hidden}4%,84%{opacity:1;visibility:visible}100%{opacity:0;visibility:hidden}}
+@keyframes tg-anga{from{opacity:0;transform:scaleX(.3)}}
+@keyframes tg-puff{0%{opacity:0;transform:scale(.2)}14%{opacity:1;transform:scale(1.12)}22%,72%{opacity:1;transform:none}100%{opacity:0;transform:translateY(calc(-7*var(--u))) scale(1.5)}}
+@keyframes tg-tutar{from{opacity:0;transform:scale(.4)}}
+
 /* Telegrammet: ledtråden. */
 .tg-brev{position:absolute;z-index:2;left:calc(8*var(--u));right:calc(69.4*var(--u));top:calc(23.4*var(--u));padding:calc(2.4*var(--u)) calc(4*var(--u)) calc(2*var(--u));border-radius:calc(.8*var(--u));background:repeating-linear-gradient(180deg,rgba(150,110,50,0) 0 calc(1.5*var(--u)),rgba(150,110,50,.05) calc(1.5*var(--u)) calc(1.7*var(--u))),linear-gradient(100deg,#FBF1D6,#F3E1B6);color:var(--svart);box-shadow:0 calc(1.4*var(--u)) calc(3.4*var(--u)) rgba(0,0,0,.45);transform:rotate(-.8deg)}
 .tg-brev header{display:flex;align-items:center;min-height:calc(6*var(--u));padding-right:calc(19*var(--u));border-bottom:calc(.35*var(--u)) solid rgba(107,29,42,.5)}
@@ -206,6 +219,25 @@ body[data-spel=slutstation]{--natt:#0E1B2E;--vin:#6B1D2A;--massing:#E0B25A;--lju
 .tg-sex .struken>div{background:#39414F;color:#8D97A6;box-shadow:none}
 .tg-sex .struken .pic{filter:grayscale(1);opacity:.4}
 .tg-sex .struken>div::after{content:"";position:absolute;left:6%;right:6%;top:46%;height:calc(1.2*var(--u));border-radius:calc(1*var(--u));background:var(--rod);transform:rotate(-24deg)}
+
+/* I allas resa har biljetterna landets flagga. De ligger på bordet från den fjärde stationen, och väskan blir lägre. */
+.tg-sex.flaggor{--bg:#F8EBCB}
+.tg-sex.flaggor .pic{height:calc(6.4*var(--u))}
+.tg-sex.flaggor .tg-sak{width:calc(8.6*var(--u));height:calc(6.4*var(--u));object-fit:cover}
+.tg-sex.flaggor b{font-size:calc(4.4*var(--u));line-height:.92}
+.tg-sex.flaggor b.lang{font-size:calc(4*var(--u))}
+.tg-sex.flaggor b.langst,.tg-sex.flaggor b.tva{font-size:calc(3.6*var(--u));letter-spacing:-.02em}
+.tg-sexrad{position:absolute;z-index:2;left:calc(8*var(--u));right:calc(8*var(--u));bottom:calc(20% + calc(3.4*var(--u)));height:calc(14.2*var(--u));display:flex}
+.tg-sexrad .tg-sex{grid-template-columns:repeat(6,minmax(0,1fr))}
+.sexan .tg-vaska{height:20%}
+.sexan .tg-fram{height:calc(10*var(--u))}
+.sexan .tg-saker li>span{bottom:calc(5.4*var(--u));width:calc(12*var(--u));margin-left:calc(-6*var(--u))}
+.sexan .tg-saker .tg-sak{height:calc(12*var(--u))}
+.sexan .tg-saker .ny>span{transform:scale(1.08)}
+.sexan .tg-saker .tom i{bottom:calc(8*var(--u));font-size:calc(9*var(--u))}
+.sexan .tg-sida .tg-fraga{gap:calc(.6*var(--u));padding:calc(.8*var(--u)) calc(1*var(--u)) calc(.7*var(--u))}
+.sexan .tg-sida .tg-fraga p{font-size:calc(5*var(--u))}
+.sexan .tg-sida .tg-stopp{gap:calc(.8*var(--u))}
 
 /* ---- resväskan ---- */
 .tg-vaska{position:absolute;z-index:2;left:calc(7*var(--u));right:calc(7*var(--u));bottom:calc(1.6*var(--u));height:37%}
@@ -504,7 +536,8 @@ body[data-spel=slutstation]{--natt:#0E1B2E;--vin:#6B1D2A;--massing:#E0B25A;--lju
 .tg-avgang{grid-area:avgang;display:flex;flex-direction:column;border:calc(1*var(--u)) solid var(--massing);border-radius:calc(2.4*var(--u));background:linear-gradient(180deg,#2A221C,#120D0A);box-shadow:0 calc(1.4*var(--u)) calc(4*var(--u)) rgba(0,0,0,.6)}
 .tg-avgang header{display:flex;align-items:baseline;justify-content:space-between;gap:calc(2*var(--u));padding:calc(1.6*var(--u)) calc(2.6*var(--u)) calc(.8*var(--u));border-bottom:calc(.4*var(--u)) solid #5B4726}
 .tg-avgang header b{color:var(--ljus);font:900 calc(7.4*var(--u))/1 var(--skylt);text-transform:uppercase}
-.tg-avgang header span{font-size:calc(4.2*var(--u));color:#D9C9A6}
+.tg-avgang header span{font-size:calc(4.2*var(--u));line-height:1.1;color:#D9C9A6;text-align:right}
+.tg-avgang header i{display:block;font-style:normal}
 .tg-spar{flex:1;display:flex;flex-direction:column;justify-content:space-evenly;padding:calc(1*var(--u)) calc(2.6*var(--u))!important}
 .tg-spar li{display:grid;grid-template-columns:calc(21*var(--u)) minmax(0,1fr) calc(15*var(--u));align-items:center;gap:calc(1.4*var(--u))}
 .tg-spar b{overflow:hidden;padding:calc(.3*var(--u)) calc(1.2*var(--u));border-radius:calc(1*var(--u));background:var(--c);color:#fff;font-size:calc(4.8*var(--u));font-weight:900;text-overflow:ellipsis;white-space:nowrap}
@@ -617,7 +650,7 @@ body[data-spel=slutstation]{--natt:#0E1B2E;--vin:#6B1D2A;--massing:#E0B25A;--lju
 .tg-fonster .tg-world{--ww:calc(170*var(--u));top:50%}
 .tg-bord{height:16%}
 .tg-tavla{grid-template-columns:calc(16*var(--u)) minmax(0,1fr)}
-.tg-tavla>p:last-child{display:none}
+.tg-tavla>p:nth-of-type(2){display:none}
 .tg-tavla>p b{font-size:calc(5.4*var(--u))}
 .tg-tavla.sista>p:first-child{padding:0 calc(.6*var(--u))}
 .tg-tavla.sista>p:first-child>*{display:none}
@@ -683,6 +716,22 @@ body[data-spel=slutstation]{--natt:#0E1B2E;--vin:#6B1D2A;--massing:#E0B25A;--lju
 .tg-saker li:last-child b{left:auto;right:0;transform:none}
 .tg-fram{height:calc(14.4*var(--u))}
 .tg-lock{left:calc(2*var(--u));right:calc(2*var(--u))}
+.sexan .tg-fram{height:calc(14.4*var(--u))}
+.sexan .tg-saker li>span{bottom:calc(10*var(--u))}
+.sexan .tg-saker .tom i{bottom:calc(12*var(--u))}
+.sexan .tg-sida{height:calc(30.6*var(--u));bottom:calc(20% + calc(20*var(--u)))}
+.sexan .tg-brev{top:calc(24*var(--u));padding-bottom:calc(1.4*var(--u))}
+.sexan .tg-brev.m p,.sexan .tg-brev.s p{--f:calc(4.7*var(--u));padding-top:calc(1.2*var(--u))}
+.sexan .tg-sida .tg-stopp .tg-har.n1 li{padding-top:calc(.3*var(--u));padding-bottom:calc(.1*var(--u))}
+.tg-sexrad{left:calc(5*var(--u));right:calc(5*var(--u));bottom:calc(20% + calc(1.6*var(--u)));height:calc(17*var(--u))}
+.tg-sexrad .tg-sex{grid-template-columns:repeat(3,minmax(0,1fr));gap:calc(1*var(--u))}
+.tg-sexrad .tg-sex li>div{grid-template-columns:calc(8.4*var(--u)) minmax(0,1fr);justify-items:start;gap:calc(.8*var(--u))}
+.tg-sexrad .tg-sex.flaggor b{font-size:calc(4.2*var(--u))}
+.tg-sexrad .tg-sex.flaggor b.lang{font-size:calc(3.6*var(--u))}
+.tg-sexrad .tg-sex.flaggor b.langst,.tg-sexrad .tg-sex.flaggor b.tva{font-size:calc(3.5*var(--u));letter-spacing:-.04em}
+.tg-tut p{flex-direction:column;gap:calc(.4*var(--u))}
+.tg-tut p>b{font-size:calc(8*var(--u))}
+.tg-tut p>span{font-size:calc(4*var(--u))}
 /* avgången */
 .s-intro{justify-content:space-evenly;padding:calc(11*var(--u)) calc(4*var(--u)) calc(21*var(--u))}
 .tg-titel{font-size:calc(16.4*var(--u))!important}
@@ -781,6 +830,7 @@ body[data-spel=slutstation]{--natt:#0E1B2E;--vin:#6B1D2A;--massing:#E0B25A;--lju
 .tg-uppdrag ul li .tg-lag{margin-right:calc(1*var(--u))}
 .tg-avgang header span{font-size:calc(3.6*var(--u));white-space:nowrap}
 .tg-avgang header b{font-size:calc(6.6*var(--u))}
+.s-platform.n6 .tg-avgang header i{display:none}
 .tg-spar.stort li{--a:calc(7*var(--u))}
 .tg-utrop{margin-right:0;min-height:calc(15*var(--u))}
 .tg-utrop p{font-size:calc(4.6*var(--u))}
@@ -907,6 +957,13 @@ body[data-spel=slutstation]{--natt:#0E1B2E;--vin:#6B1D2A;--massing:#E0B25A;--lju
 .tm-valj .tg-sex{grid-auto-rows:calc(25*var(--u));gap:calc(1.6*var(--u));margin:calc(2*var(--u)) 0}
 .tm-valj .tg-sex .pic{font-size:calc(11*var(--u))}
 .tm-valj .tg-sex b,.tm-valj .tg-sex b.lang{font-size:calc(4.8*var(--u));text-align:center}
+.tm .tg-sex.flaggor{grid-auto-rows:minmax(calc(17*var(--u)),auto)}
+.tm .tg-sex.flaggor li>div{grid-template-columns:minmax(0,1fr);justify-items:center;gap:calc(.8*var(--u))}
+.tm .tg-sex.flaggor b{font-size:calc(4.6*var(--u));text-align:center}
+.tm .tg-sex.flaggor b.langst,.tm .tg-sex.flaggor b.tva{font-size:calc(4.2*var(--u))}
+.tm-valj .tg-sex.flaggor{grid-auto-rows:calc(23*var(--u))}
+.tm-valj .tg-sex.flaggor .pic{height:calc(10*var(--u))}
+.tm-valj .tg-sex.flaggor .tg-sak{width:calc(13.4*var(--u));height:calc(10*var(--u))}
 .tm-valj .tg-sex li>div{grid-template-columns:minmax(0,1fr);justify-items:center}
 .tm-sager{display:flex;flex-wrap:wrap;gap:calc(.4*var(--u)) calc(2*var(--u));margin:0 0 calc(2*var(--u))!important;font-size:calc(4.4*var(--u));line-height:1.25}
 .tm-valj .tg-sex .vald button{box-shadow:0 0 0 calc(1.3*var(--u)) var(--gron),0 calc(.7*var(--u)) calc(1.6*var(--u)) rgba(0,0,0,.4)}
@@ -974,10 +1031,26 @@ body[data-spel=slutstation]{--natt:#0E1B2E;--vin:#6B1D2A;--massing:#E0B25A;--lju
 .tm-broms.haller{animation:tm-darr .13s linear infinite}
 @keyframes tm-hall{to{transform:scaleX(1)}}
 @keyframes tm-darr{25%{transform:translate(calc(.4*var(--u)),calc(-.3*var(--u)))}75%{transform:translate(calc(-.4*var(--u)),calc(.3*var(--u)))}}
+/* Ångvisslan, där bromsen satt: laget har sin biljett och vill komma fram. */
+.tm-tuta{position:relative;overflow:hidden;flex:1;display:flex;align-items:center;gap:calc(2.6*var(--u));min-width:0;height:calc(21*var(--u));padding:0 calc(3*var(--u)) 0 calc(2*var(--u));border:calc(1*var(--u)) solid #FFF3DC;border-radius:calc(3.4*var(--u));background:linear-gradient(180deg,#FFE7A6,#E9B548 52%,#C98F2B);color:var(--svart);box-shadow:0 calc(1*var(--u)) calc(2.6*var(--u)) rgba(0,0,0,.5);text-align:left}
+.tm-tuta i{flex:none;position:relative;width:calc(17*var(--u));height:calc(17*var(--u))}
+.tm-tuta .tg-sak{position:absolute;left:0;bottom:0;width:calc(15*var(--u));height:calc(15*var(--u));transform:scaleX(-1)}
+.tm-tuta i::before,.tm-tuta i::after{content:"";position:absolute;right:calc(3.4*var(--u));top:calc(-.8*var(--u));width:calc(5.4*var(--u));height:calc(5.4*var(--u));border-radius:50%;background:#fff;opacity:.85}
+.tm-tuta i::after{right:calc(.2*var(--u));top:calc(-3.4*var(--u));width:calc(6.8*var(--u));height:calc(6.8*var(--u));opacity:.7}
+.tm-tuta b{display:block;font:900 calc(9.6*var(--u))/.95 var(--skylt);text-transform:uppercase;white-space:nowrap}
+.tm-tuta small{font-size:calc(3.9*var(--u));font-weight:800;line-height:1.12}
+.tm-tuta:active{transform:translateY(calc(.8*var(--u)))}
+.tm-tuta.vald{border-color:#B9AD93;background:linear-gradient(180deg,#E9DFC6,#CFC09A);color:#4A3C28}
+.tm-tuta.vald i{animation:tm-darr .13s linear 9}
+.tm-tuta.vald i::before,.tm-tuta.vald i::after{animation:tm-anga 1.3s ease-out both}
+@keyframes tm-anga{from{opacity:1;transform:scale(.6)}40%{opacity:1;transform:scale(2.6)}}
 .tm-nasta{flex:none;display:grid;place-items:center;align-content:center;gap:calc(.6*var(--u));width:calc(19*var(--u));height:calc(21*var(--u));padding:0;border:calc(.8*var(--u)) solid var(--massing);border-radius:calc(3*var(--u));background:linear-gradient(180deg,#24508A,#12294A);color:#fff}
 .tm-nasta b{font-size:calc(7*var(--u));line-height:1}
 .tm-nasta small{padding:0 calc(2*var(--u));font-size:calc(3.6*var(--u));font-weight:800;line-height:1.05}
-.tm-nasta.vald{opacity:.6}
+.tm-nasta small i{display:block;color:#FFE9AE;font-style:normal;white-space:nowrap}
+.tm-nasta.fler b{font-size:calc(5*var(--u))}
+.tm-nasta.vald{border-color:#7F8FA8;background:#1A2A44}
+.tm-nasta.vald b{opacity:.5}
 .tm-foto .tg-foto,.tm-foto{border-radius:calc(1.2*var(--u))}
 .tm-foto{overflow:hidden;border:calc(1.2*var(--u)) solid #fff;background:#0E1B2E;box-shadow:0 calc(1*var(--u)) calc(2.6*var(--u)) rgba(0,0,0,.5)}
 .tm-foto:empty{display:none} /* bilden gick inte att hämta */

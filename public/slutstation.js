@@ -51,6 +51,7 @@ const SOUNDS = {
       if (k?.done && !k.auto) once(`klar:${team}:${k.at}`, null, now, () => L.clack());
     }
     for (const by of Object.keys(g.stamp.done)) once(`stampel:${g.departed}:${by}:${g.stop?.at}`, null, now, () => { if (g.stop) L.thud(); });
+    s.teams.forEach((t, i) => { const at = g.tooted?.[t.id]; if (at) once(`tut:${t.id}:${at}`, at, now, (k) => L.horn(k(), i)); });
     if (g.stop?.final) once(`sista:${key}`, g.stop.at, now, (t) => L.dingdong(t()));
     if (g.resumed) once(`vidare:${g.resumed.at}`, g.resumed.at, now, (t) => L.whistle(t()));
   },

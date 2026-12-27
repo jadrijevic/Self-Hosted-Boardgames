@@ -6,6 +6,7 @@ import { connect } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import QRCode from 'qrcode';
+import { apply, tick } from '../server/room.js';
 import { startServer } from '../server/server.js';
 import { voice } from '../server/rost.js';
 import { wifiPayload } from '../server/wifi.js';
@@ -283,6 +284,54 @@ test('servern tål en klient som bråkar: ett hej per förbindelse, och en flod 
     const adminStates = admin.seen.filter((m) => m.t === 'state');
     assert.equal(adminStates.at(-1).state.unseated, 0);
     for (const c of [admin, stage, ghost]) c.ws.close();
+  } finally {
+    await app.close();
+  }
+});
+
+test('Kludd: dragen från en penna går ut samlade, och allt annat går ut direkt', async () => {
+  let room = null;
+  const logic = { apply: (r, ...rest) => { room = r; return apply(r, ...rest); }, tick };
+  const app = await startServer({ port: 0, dataDir: mkdtempSync(path.join(tmpdir(), 'boardgames-')), adminPin: '4321', logic });
+  try {
+    const admin = client(app.port, { kind: 'admin', pin: '4321' });
+    await admin.next((m) => m.t === 'state');
+    const phones = [];
+    for (const team of ['rod', 'rod', 'bla', 'bla']) {
+      const c = client(app.port, { kind: 'player' });
+      await c.next((m) => m.t === 'welcome');
+      c.send({ t: 'choose', role: 'team', team });
+      await c.next((m) => m.state?.me?.role === 'team');
+      phones.push(c);
+    }
+    const [artist, , rival] = phones;
+    admin.send({ t: 'setGame', game: 'kludd' });
+    admin.send({ t: 'start' });
+    for (const step of ['intro', 'card']) { await artist.next((m) => m.state?.kludd?.step === step); admin.send({ t: 'next' }); }
+    await artist.next((m) => m.state?.kludd?.step === 'draw');
+    artist.send({ t: 'open' });
+    await artist.next((m) => m.state?.kludd?.mine?.state === 'look');
+    room.kludd.papers.find((p) => p.state === 'look').ends = Date.now(); // titten är slut
+    await artist.next((m) => m.state?.kludd?.mine?.state === 'draw');
+    const states = (c) => c.seen.filter((m) => m.t === 'state');
+    const before = states(rival).length;
+    const drawn = (n, state) => rival.next((m) => m.state?.kludd?.papers.some((p) => p.state === state && p.sheet?.strokes.length === n));
+    // Tio drag på en halv sekund blir några få uppdateringar, och motståndaren ser alla dragen.
+    const ten = drawn(10, 'draw');
+    for (let i = 0; i < 10; i++) {
+      artist.send({ t: 'stroke', points: [100 + i * 50, 100, 120 + i * 50, 700], c: 0 });
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    await ten;
+    assert.ok(states(rival).length - before <= 4, `${states(rival).length - before} uppdateringar`);
+    // Klar går ut direkt, också när ett drag nyss har kommit.
+    artist.send({ t: 'stroke', points: [500, 100, 500, 700], c: 0 });
+    const sent = Date.now();
+    const finished = drawn(11, 'done');
+    artist.send({ t: 'done' });
+    await finished;
+    assert.ok(Date.now() - sent < 200, `det tog ${Date.now() - sent} ms`);
+    for (const c of [admin, ...phones]) c.ws.close();
   } finally {
     await app.close();
   }

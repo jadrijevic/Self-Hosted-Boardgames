@@ -1,32 +1,44 @@
 // Vyerna för Syna: teaterscenen på surfplattan, spaden och knapparna i mobilen, och värdens sida.
 // Varje funktion tar hela läget och ger tillbaka HTML. Klubban är auktionsutroparen: det den säger står i
 // syna-repliker.js, som servern också läser när husets högtalare är vald.
-import { face, inTeam, medal, names, person } from './ansikten.js';
+import { face, inTeam, medal, names, person, voters } from './ansikten.js';
 import { esc } from './common.js';
 import { buzz, konfetti, onceAt, pall, ring } from './kit.js';
 import { holdable } from './hallin.js';
-import { endButton, mute } from './vy.js';
+import { endButton, mute, tall, wide } from './vy.js';
 import { line, units } from './syna-repliker.js';
 import * as L from './ljud.js';
 
 export const css = true; // stilmallen ligger i syna.css
 const CALLS_MS = 3600; // första, andra och tredje kommer i slutet av klockan
-const KIND = { body: 'Kropp', voice: 'Röst', mind: 'Huvud' };
 
 const teamOf = (s, id) => s.teams.find((t) => t.id === id);
 const lag = (s, id) => esc(teamOf(s, id)?.name ?? '');
 const col = (s, id) => esc(teamOf(s, id)?.color ?? '#8A93A5');
 const chip = (s, id, extra = '') => `<b class="sy-lag ${extra}" style="--c:${col(s, id)}">Lag ${lag(s, id)}</b>`;
 // De långa namnen får brytas på mitten, så att de ryms på korten.
-const bryt = (name) => esc(name).replace(/^(.{4,})(skrivaren|maskinen|sångaren|spelaren|ansiktet|vrickaren|jakten|kastet|golvet|gården|kvarnen|lappen|smeden|dagen)$/, '$1&shy;$2');
-// Publiken kastar rosor när det gick vägen och tomater när det inte gjorde det. De yngsta får alltid rosor.
-// De landar längst fram på scenkanten, bakom lagens spadar, så att de aldrig skymmer domen.
+const bryt = (name) => esc(name).replace(/^(.{4,})(skrivaren|maskinen|sångaren|spelaren|ansiktet|vrickaren|jakten|kastet|golvet|gården|kvarnen|lappen|smeden|dagen|ordet)$/, '$1&shy;$2');
 const longest = (text) => Math.max(1, ...text.split(/[\s-]+/).map((w) => w.length)); // så ryms det längsta ordet på en rad
-const kast = (g) => {
-  const what = g.made || g.young ? ['🌹', '💐', '🌹'] : ['🍅', '🍅', '🍅'];
-  return `<div class="sy-kast" data-fix="kast:${g.lot}:${g.made}" data-clip aria-hidden="true">${Array.from({ length: KAST }, (_, i) => `<i style="--fran:${(i * 37) % 90 + 5}vw;--till:${(i * 53 + 11) % 91 + 2}vw;--d:${(0.5 + i * 0.23).toFixed(2)}s"><b style="--ner:${(i * 29) % 3 + 12.6}">${what[i % 3]}</b></i>`).join('')}</div>`;
+// Efter domen kastar alla från sina mobiler. Rosorna landar på scengolvet, och tomaterna träffar ridån och rinner. Allt
+// ligger bakom domen, så att den går att läsa. Några rosor kommer av sig själva när det gick vägen, och alltid till de
+// yngsta. Tomater kommer bara från någon i rummet.
+const THING = { rose: ['🌹', '💐', '🌷'], tomato: ['🍅'] };
+const FLIGHT = { rose: 1050, tomato: 700 }; // så länge är den i luften
+const AUTO = 4;
+const auto = (g) => (g.made || g.young ? AUTO : 0);
+const part = (x) => x - Math.floor(x);
+// Lagets saker kommer från lagets spade, och publikens från mitten.
+const spot = (s, id) => {
+  const [n, i] = [s.teams.length, s.teams.findIndex((t) => t.id === id)];
+  if (i < 0) return 50;
+  if (tall()) return n > 4 ? ((i % 3) + 0.5) * 33.3 : ((i + 0.5) * 100) / n;
+  return { 2: [19, 53], 3: [22, 50, 78] }[n]?.[i] ?? ((i + 0.5) * 100) / n;
 };
-const KAST = 11;
+const thing = (key, what, i, style) => `<i class="${what}" data-k="${key}" data-fix="${key}" style="--h:${part(i * 0.414 + 0.37).toFixed(2)};--r:${(i * 47) % 50 - 25}deg;--s:${(0.8 + part(i * 0.27) * 0.5).toFixed(2)};${style}"><b>${THING[what][i % THING[what].length]}</b>${what === 'tomato' ? '<u></u>' : ''}</i>`;
+function kast(s, g) {
+  const fly = (key, what, i, from, d = 0) => thing(key, what, i, `--fran:${from.toFixed(1)}vw;--till:${(4 + part(i * 0.618 + 0.2) * 92).toFixed(1)}vw;--d:${d.toFixed(2)}s`);
+  return `<div class="sy-kast${g.thrown.length > 36 ? ' manga' : ''}" data-k="kast:${g.lot}" data-clip aria-hidden="true">${Array.from({ length: auto(g) }, (_, i) => fly(`a:${i}`, 'rose', i, part(i * 0.37 + 0.1) * 100, 0.5 + i * 0.23)).join('')}${g.thrown.map(([what, team], i) => fly(`k:${i}`, what, i + AUTO, spot(s, team))).join('')}</div>`;
+}
 const total = (g, id) => (g.scores[id] ?? 0) + (g.points?.[id] ?? 0);
 const LENGTH = { choose: 15_000, vote: 9_000, look: 8_000 };
 const steps = (g) => (g.step === 'play' ? (g.task.mode === 'hold' ? g.bid.value * 1000 : g.task.seconds * 1000) : LENGTH[g.step] ?? 8_000);
@@ -34,6 +46,7 @@ const steps = (g) => (g.step === 'play' ? (g.task.mode === 'hold' ? g.bid.value 
 export function action(d) {
   switch (d.do) {
     case 'card': return { t: 'card', id: d.id };
+    case 'throw': return hand.left-- > 0 ? { t: 'throw', what: d.what } : null;
     case 'raise': case 'call': return { t: d.do, value: Number(d.value), ...(d.team ? { team: d.team } : {}) };
     case 'believe': return { t: 'believe', yes: d.yes === '1', ...(d.team ? { team: d.team } : {}) };
     case 'go': return { t: 'go', ...(d.team ? { team: d.team } : {}) };
@@ -91,6 +104,8 @@ function klubba(g, now) {
 }
 
 // ---------------- surfplattan ----------------
+// Det klubban säger när inget har hänt på en stund: publiken väntar på att någon går upp, och hur man kastar.
+const LATER = { ready: [35_000, 'Publiken väntar …'], verdict: [3_500, 'Kasta från mobilen, eller tryck på scenen!'] };
 const OPEN = { intro: 'stangd', choose: 'glipa', lot: 'oppen', auction: 'oppen', sold: 'oppen', vote: 'oppen', end: 'oppen' };
 export function stage(s, now) {
   const g = s.syna;
@@ -102,8 +117,8 @@ export function stage(s, now) {
     <div class="sy-bakgrund ${OPEN[g.step] ?? 'vidoppen'}" data-k="bakgrund" data-clip aria-hidden="true"><i class="sy-kon"></i><i class="sy-golv"></i><i class="sy-gardin v"></i><i class="sy-gardin h"></i><i class="sy-kappa"></i><i class="sy-ramp"></i></div>
     <div class="sy-topp" data-k="topp" data-solo>${g.step === 'intro' ? '' : g.step === 'end' ? '<span>Applåder!</span>' : `<span>Nummer ${g.lot + 1} av ${g.lots}</span>${g.young ? '<em>De yngsta!</em>' : ''}${g.last ? `<em>${g.stake} poäng!</em>` : ''}`}</div>
     <div class="sy-mitt" data-k="mitt:${g.step}:${g.lot}" data-solo>${mitt}</div>
-    ${g.step === 'verdict' ? kast(g) : ''}
-    ${g.step === 'end' ? '' : `<div class="sy-ropare" data-k="ropare" data-solo>${klubba(g, now)}<div class="sy-sagt" data-k="sagt">${said ? `<p class="sy-pratar" data-k="prat:${esc(said)}">${esc(said)}</p>` : ''}${knappar(s, g)}</div></div>`}
+    ${g.step === 'verdict' ? `${kast(s, g)}<div class="sy-kast sy-egna" data-k="egna" data-fix="${g.lot}" data-clip aria-hidden="true"></div>` : ''}
+    ${g.step === 'end' ? '' : `<div class="sy-ropare" data-k="ropare" data-solo>${klubba(g, now)}<div class="sy-sagt" data-k="sagt">${said ? `<p class="sy-pratar" data-k="prat:${esc(said)}">${esc(said)}</p>` : ''}${LATER[g.step] ? `<p class="sy-pratar sen" data-k="sen:${g.step}">${LATER[g.step][1]}</p>` : ''}${knappar(s, g)}</div></div>`}
     ${g.step === 'end' ? '' : spadar(s, g)}</div>`;
 }
 
@@ -130,8 +145,17 @@ const HOW = [['🙋', 'Bjud på vad ni klarar'], ['✋', 'Höj, eller syna'], ['
 const intro = () => `<h1 class="sy-titel">Syna</h1><div class="sy-hur">${HOW.map(([i, t]) => `<p><i>${i}</i><b>${t}</b></p>`).join('')}</div>
   <p class="sy-poang">Klarar de det får de 3 poäng. Annars får den som synade dem.</p><button class="sy-knapp" data-stage="go">Upp med ridån</button>`;
 
-const choosing = (s, g, now) => `<div class="sy-rad"><h2>${chip(s, g.chooser)} väljer</h2>${ring(g.endsAt, steps(g), now, 'liten')}</div>
-  <div class="sy-kort">${g.cards.map((c, i) => `<button data-stage="card:${esc(c.id)}" style="--i:${i}"><i>${c.icon}</i><b>${bryt(c.name)}</b><small>${KIND[c.kind]}</small></button>`).join('')}</div>`;
+// De i laget som har röstat på kortet. Inget är hemligt i Syna, så ansiktena syns på surfplattan också.
+const onCard = (s, g, c, cls) => voters(s, g.picks.filter((v) => v.id === c.id), cls);
+// Kortet: bilden, namnet och vad man gör, så att ingen behöver känna till Kims lek för att välja.
+const kort = (c) => `<i>${c.icon}</i><b>${bryt(c.name)}</b><small>${esc(c.short)}</small>`;
+// Laget väljer i mobilen. Har det ingen går korten att trycka på här.
+function choosing(s, g, now) {
+  const here = mute(teamOf(s, g.chooser));
+  const tag = (c) => (here ? `button data-stage="card:${esc(c.id)}"` : 'div');
+  return `<div class="sy-rad"><h2>${chip(s, g.chooser)} ${here ? 'väljer\u00A0här' : 'väljer'}</h2>${ring(g.endsAt, steps(g), now, 'liten')}</div>
+  <div class="sy-kort" style="--rost:${col(s, g.chooser)}">${g.cards.map((c, i) => `<${tag(c)} class="kort" style="--i:${i}">${kort(c)}${onCard(s, g, c, 'sy-roster')}</${here ? 'button' : 'div'}>`).join('')}</div>`;
+}
 
 const lot = (s, g) => `<i class="sy-ikon">${g.task.icon}</i><h1 class="sy-namn">${bryt(g.task.name)}</h1><p class="sy-fraga">${esc(g.task.ask)}</p>
   ${g.best ? `<p class="sy-rekord">Rekord: ${g.best.value} (${esc(g.best.team)})</p>` : ''}`;
@@ -191,7 +215,7 @@ function verdict(s, g) {
   const tight = g.task.mode === 'memory' || said.length; // då behövs höjden till sakerna eller orden, och poängen står på spaden
   return `${g.made ? konfetti(`${g.lot}`, [teamOf(s, g.bid.team)?.color ?? '#F2C14E', '#F2C14E', '#FFF3DC']) : ''}
     <div class="sy-domen${tight ? ' rad' : ''}">${stars(s, g, tight ? 'rad' : '')}<p class="sy-stampel ${g.made ? 'guld' : 'dov'}${tight ? ' liten' : ''}" data-k="dom:${g.made}">${g.made ? 'Bravo!' : 'Inte i kväll'}</p></div>
-    <p class="sy-fraga">${g.task.mode === 'hold' ? (g.made ? `${who(s, g) || 'Laget'} höll ut i ${esc(units(g.task, g.bid.value))}` : esc(g.task.broke)) : `${g.count} av ${esc(units(g.task, g.bid.value))}`}${g.record ? ' · <b class="sy-nytt">Nytt rekord!</b>' : ''}</p>
+    <p class="sy-fraga">${g.task.mode === 'hold' ? (g.made ? `${who(s, g) || 'Laget'} höll ut i ${esc(units(g.task, g.bid.value))}` : esc(g.task.broke)) : `${g.count} av ${esc(units(g.task, g.bid.value))}`}${g.record ? '<i class="prick"> · </i><b class="sy-nytt">Nytt rekord!</b>' : ''}</p>
     ${g.task.mode === 'memory' ? saker(g) : words}${main && tight ? '' : `<p class="sy-vem sy-fick">${main ? `${chip(s, main)} <span>+${g.points[main]}</span>` : '<span>Ingen synade. Inga poäng.</span>'}</p>`}`;
 }
 
@@ -216,8 +240,42 @@ let skew = 0;
 let timer = null;
 const at = () => Date.now() + skew;
 // Det som hör till klockan och inte till ett nytt läge: slagen i slutet av auktionen och de sista fem sekunderna.
+let landed = 0; // när den senaste rosen eller tomaten hördes, så att tjugo på en gång inte blir ett brus
+// Något landar om delay sekunder. Den på scenen duckar för en tomat och bockar för en ros.
+function land(delay, what) {
+  const [turn, down] = what === 'tomato' ? [-11, 9] : [0, 5];
+  document.querySelector('.s-verdict .sy-stjarnor')?.animate?.([{ transform: 'none' }, { transform: `translateY(${down}%) rotate(${turn}deg)` }, { transform: `translateY(${down / 2}%) rotate(${-turn / 2}deg)` }, { transform: 'none' }], { duration: 420, delay: delay * 1000 });
+  const now = Date.now() / 1000;
+  const when = Math.max(now + delay, landed + 0.07);
+  if (when > now + delay + 0.7) return;
+  landed = when;
+  if (what === 'tomato') L.splat(when - now, 0.7); else L.plopp(when - now, 0.8);
+}
+// Ett tryck på scenen kastar också, och det landar där fingret var. Då kan den som inte har någon mobil vara med. Det
+// syns bara på den surfplattan.
+let taps = 0;
+function tap(e) {
+  const g = cur;
+  const own = g?.step === 'verdict' && e.target.closest?.('.sy')?.querySelector('.sy-egna');
+  if (!own || e.target.closest('button')) return;
+  const box = own.getBoundingClientRect();
+  const what = g.made || g.young ? 'rose' : 'tomato';
+  taps += 1;
+  own.insertAdjacentHTML('beforeend', thing(`t:${taps}`, what, taps, `--fran:${Math.round(box.width / 2)}px;--till:${Math.round(e.clientX - box.left)}px;--d:0s${what === 'tomato' ? `;--ner:${(((box.bottom - e.clientY) * wide()) / box.width).toFixed(1)}` : ''}`));
+  if (own.children.length > 24) own.firstElementChild.remove();
+  land(FLIGHT[what] / 1000, what);
+}
 function pulse() {
   const g = cur;
+  const wait = g && LATER[g.step]?.[0];
+  if (wait) {
+    const late = at() - g.at - wait;
+    // Hur man kastar står bara i de två första numren, och bara tills någon har gjort det.
+    document.querySelector('.sy')?.classList.toggle('drojer', late > 0 && (g.step === 'ready' || (g.lot < 2 && !g.thrown.length && !document.querySelector('.sy-egna')?.childElementCount)));
+    const beat = Math.floor(late / 640);
+    if (g.step === 'ready' && late > 0 && beat % 14 < 7) once(`takt:${g.lot}:${beat}`, null, 0, () => L.clap());
+    return;
+  }
   if (!g?.endsAt || !['auction', 'play'].includes(g.step)) return;
   const left = g.endsAt - at();
   if (g.step === 'auction') {
@@ -233,7 +291,7 @@ export function onStage(s, now = Date.now()) {
   if (!g || typeof window === 'undefined') return;
   cur = s.paus ? null : g;
   skew = now - Date.now();
-  timer ??= setInterval(pulse, 100);
+  if (!timer) { timer = setInterval(pulse, 100); document.addEventListener('pointerdown', tap); }
   const k = `${g.lot}`;
   if (g.step === 'choose') once(`choose:${k}`, g.at, now, (t) => L.chime(t()));
   if (g.step === 'lot') once(`lot:${k}`, g.at, now, (t) => L.curtain(t()));
@@ -248,9 +306,12 @@ export function onStage(s, now = Date.now()) {
     if (g.count) once(`antal:${k}:${g.count}`, null, now, (t) => L.plopp(t(), g.count / g.bid.value));
   }
   if (g.step === 'verdict') once(`dom:${k}:${g.made}`, g.at, now, (t) => {
-    for (let i = 0; i < KAST; i++) L.plopp(t(500 + i * 230 + 1050), g.made || g.young ? 0.8 : 0.1);
     if (g.made) { L.fanfare(t(100)); L.applause(t(500), 3.2); } else if (g.young) { L.gasp(t(), true); L.applause(t(700), 2.4); } else { L.trombone(t(100)); L.applause(t(2300), 1.6, 0.04); }
   });
+  if (g.step === 'verdict') {
+    for (let i = 0; i < auto(g); i++) once(`auto:${k}:${i}`, g.at, now, (t) => land(t(500 + i * 230 + FLIGHT.rose), 'rose'));
+    g.thrown.forEach(([w], i) => once(`kast:${k}:${i}`, null, now, (t) => land(t(FLIGHT[w]), w)));
+  }
   if (g.step === 'end') once('slut', g.at, now, (t) => { L.fanfare(t(200)); L.applause(t(700), 5); });
 }
 
@@ -266,13 +327,16 @@ export function player(s, now) {
   const sub = g.step === 'intro' ? 'Auktionen börjar snart' : g.step === 'end' ? 'Ridån har gått ner' : `Nummer ${g.lot + 1} av ${g.lots}${g.young ? ' · de yngstas' : ''}${g.last ? ` · ${g.stake} poäng` : ''}`;
   return `<div class="sp s-${g.step}${lead ? ' ledare' : ''}" style="--c:${mine ? col(s, mine) : '#5B0A1C'};--lead:${g.bid ? col(s, g.bid.team) : '#F2C14E'}">
     <header class="sp-topp" data-k="topp"><b>${mine ? `Lag ${lag(s, mine)}` : 'Publik'}</b><span>${sub}</span></header>
-    <section class="sp-mitt" data-k="m:${g.step}:${g.lot}">${mid}</section>${g.step === 'end' ? '' : pboard(s, g)}</div>`;
+    <section class="sp-mitt" data-k="m:${g.step}:${g.lot}">${mid}</section>${g.step === 'verdict' ? kast(s, g) : ''}${g.step === 'end' ? '' : pboard(s, g)}</div>`;
 }
 
 const pintro = () => `<div class="sp-hur">${HOW.map(([i, t]) => `<p><i>${i}</i><b>${t}</b></p>`).join('')}</div><p class="sp-text">Klarar laget med högsta budet det får de 3 poäng. Annars får den som synade dem.</p>`;
-const pchoose = (s, g, now, mine) => (mine === g.chooser
-  ? `<h2>Välj nummer</h2><div class="sp-kort">${g.cards.map((c) => `<button data-do="card" data-id="${esc(c.id)}"><i>${c.icon}</i><b>${bryt(c.name)}</b></button>`).join('')}</div>`
-  : `<h2>${chip(s, g.chooser)} väljer</h2><div class="sp-kort bara">${g.cards.map((c) => `<p><i>${c.icon}</i><b>${bryt(c.name)}</b></p>`).join('')}</div>`);
+function pchoose(s, g, now, mine) {
+  if (mine !== g.chooser) return `<h2>${chip(s, g.chooser)} väljer</h2><div class="sp-kort bara" style="--rost:${col(s, g.chooser)}">${g.cards.map((c) => `<p>${kort(c)}${onCard(s, g, c, 'sp-roster')}</p>`).join('')}</div>`;
+  const split = new Set(g.picks.map((v) => v.id)).size > 1;
+  return `<h2>Välj nummer</h2>${g.many ? `<p class="sp-text">${split ? '<b>Ni är inte överens!</b> Enas innan tiden är ute.' : 'Rösta, var och en på sin mobil.'}</p>` : ''}
+    <div class="sp-kort" style="--rost:${col(s, mine)}">${g.cards.map((c) => `<button data-do="card" data-id="${esc(c.id)}" class="${g.picks.some((v) => v.mine && v.id === c.id) ? 'pa' : ''}">${kort(c)}${onCard(s, g, c, 'sp-roster')}</button>`).join('')}</div>`;
+}
 const plot = (s, g) => `<i class="sp-ikon">${g.task.icon}</i><h1>${bryt(g.task.name)}</h1><p class="sp-fraga">${esc(g.task.ask)}</p>${g.best ? `<p class="sp-text">Rekordet är ${g.best.value}, satt av ${esc(g.best.team)}.</p>` : ''}`;
 
 function pauction(s, g, now, mine, lead) {
@@ -331,12 +395,14 @@ function pplay(s, g, now, mine) {
   return `${what(g)}${mode === 'hold' ? `<div class="sp-hall">${clock}</div>` : big}${cheer ? `<p class="sp-heja">${esc(cheer)}</p>` : ''}${mode === 'memory' ? saker(g) : ''}`;
 }
 
+// Kasta från mobilen. De yngsta får bara rosor.
+const kasta = (g) => (g.throws == null ? '' : `<div class="sp-kasta">${(g.young ? ['rose'] : ['rose', 'tomato']).map((w) => `<button data-do="throw" data-what="${w}" data-k="kast:${w}"${g.throws ? '' : ' disabled'}><i>${THING[w][0]}</i><b>${w === 'rose' ? 'Kasta en ros' : 'Kasta en tomat'}</b></button>`).join('')}</div><p class="sp-text sp-kvar">${g.throws ? `${g.throws} kvar att kasta` : 'Slut på saker att kasta!'}</p>`);
 function pverdict(s, g, now, mine) {
   const got = mine ? g.points?.[mine] : 0;
   const words = g.guessed?.length ? `<p class="sy-ordlista">${g.guessed.map((w) => `<span class="${w.ok ? 'ratt' : 'hopp'}">${w.pic ? `${w.pic} ` : ''}${esc(w.hint ?? w.text)}</span>`).join('')}</p>` : '';
   const vote = g.votes && mine && typeof g.votes[mine] === 'boolean' ? `<p class="sp-text">Ni trodde ${g.votes[mine] ? 'ja' : 'nej'}.</p>` : '';
   return `<p class="sp-stampel ${g.made ? 'guld' : 'dov'}" data-k="dom:${g.made}">${g.made ? 'Bravo!' : 'Inte i kväll'}</p>${g.record ? '<p class="sp-fraga"><b class="sy-nytt">Nytt rekord!</b></p>' : ''}
-    ${got ? `<p class="sp-fick" data-k="fick">+${got}</p>` : `<p class="sp-text">${Object.entries(g.points ?? {}).map(([id, p]) => `${chip(s, id)} +${p}`).join(' ') || 'Inga poäng den här gången.'}</p>`}${vote}${words}`;
+    ${got ? `<p class="sp-fick" data-k="fick">+${got}</p>` : `<p class="sp-text">${Object.entries(g.points ?? {}).map(([id, p]) => `${chip(s, id)} +${p}`).join(' ') || 'Inga poäng den här gången.'}</p>`}${vote}${words}${kasta(g)}`;
 }
 
 const pend = (s, g, now, mine) => {
@@ -348,9 +414,28 @@ const pend = (s, g, now, mine) => {
 // Mobilen skakar till när det gäller det egna laget.
 const HOLD_MS = 900; // så länge hålls domen in, så att ingen fälls av misstag
 const felt = onceAt();
+const hand = { left: 0 }; // det som är kvar att kasta. Räknas ner direkt, eftersom svaret från servern kommer lite senare
+const bound = new WeakSet();
 export function after(app, s, link) {
   holdable(app, HOLD_MS, () => link.send({ t: 'broke' }));
   const g = s.syna;
+  hand.left = g?.throws ?? 0;
+  if (!bound.has(app)) {
+    bound.add(app);
+    // Det som kastas flyger iväg från fingret, ut ur mobilen.
+    app.addEventListener('pointerdown', (e) => {
+      const b = e.target.closest?.('[data-do=throw]:not([disabled])');
+      if (!b || !hand.left) return;
+      const x = document.createElement('span');
+      x.className = 'sp-flyg';
+      x.textContent = b.querySelector('i').textContent;
+      x.style.left = `${e.clientX}px`;
+      x.style.top = `${e.clientY}px`;
+      x.addEventListener('animationend', () => x.remove());
+      document.body.append(x);
+      buzz(25);
+    });
+  }
   const mine = s.me?.role === 'team' ? s.me.team : null;
   if (!g || !mine || s.phase !== 'game') return;
   const now = link.now();

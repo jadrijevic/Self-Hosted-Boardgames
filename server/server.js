@@ -44,6 +44,8 @@ const KINDS = ['stage', 'player', 'admin'];
 const STAGE_MAY = new Set(['endGame', 'setGame', 'setTeamCount', 'start', 'again', 'toLobby', 'voteClose', 'voteReset']);
 const MAX_DEVICES = 300;
 const CAST_MS = 20; // ändringar som kommer tätare än så går ut som en enda uppdatering
+const CALM_MS = 250; // ett drag med pennan får vänta så länge. Den som ritar ser det direkt, och de som smygtittar får flera på en gång
+const CALM = ['stroke', 'throw']; // rosorna och tomaterna i Syna gör likadant
 const SLOW_BYTES = 1_000_000; // en mobil som inte läser får vänta på nästa uppdatering
 const PIN_QUEUE = 5; // fler samtidiga försök på pinkoden än så nekas direkt
 const PIN_MAX_MS = 30_000; // längsta pausen efter många fel försök i rad
@@ -128,6 +130,7 @@ export async function startServer({ port = 8080, dataDir = './data', adminPin, p
   const conns = new Map(); // ws -> { token, kind, isAdmin, skarm }
   let saveTimer = null;
   let castTimer = null;
+  let castAt = 0; // när nästa uppdatering går ut
   let lastChange = Date.now();
   const store = saver(file); // en sparning i taget, också när servern stängs medan en pågår
 
@@ -169,7 +172,12 @@ export async function startServer({ port = 8080, dataDir = './data', adminPin, p
     } catch (e) {
       console.error('Fel i händelseloggen:', e); // loggen får aldrig stoppa spelet
     }
-    if (!castTimer) castTimer = setTimeout(cast, CAST_MS);
+    const wait = CALM.includes(by) ? CALM_MS : CAST_MS;
+    if (!castTimer || lastChange + wait < castAt) {
+      clearTimeout(castTimer);
+      castAt = lastChange + wait;
+      castTimer = setTimeout(cast, wait);
+    }
     if (!saveTimer) saveTimer = setTimeout(save, 150);
     effects();
   }

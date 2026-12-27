@@ -10,8 +10,8 @@
 //   wait (vem ritar?) -> look (fem sekunder) -> draw -> done
 
 import { CATS, SAKER } from '../../public/kludd-bilder.js';
-import { BLOTS, QUIPS, blotById, line } from '../../public/kludd-repliker.js';
-import { draw as lottery, online, phones, pick, ranking, remember, seatedIn, shuffle, skipGone } from '../kit.js';
+import { BLOTS, QUIPS, TEASES, blotById, line } from '../../public/kludd-repliker.js';
+import { ballots, draw as lottery, elected, hurryLast, online, phones, pick, ranking, remember, seatedIn, shuffle, skipGone, voices, vote } from '../kit.js';
 import { ljus } from '../ljus.js';
 
 export const meta = {
@@ -29,7 +29,10 @@ export const LOOK_MS = 5_000;
 export const DRAW_MS = 35_000;
 export const BLOT_MS = 15_000;
 export const SPLAT_MS = 5_000;
-export const GUESS_MS = 45_000;
+export const GUESS_MS = 54_000;
+export const GUESS_MORE_MS = 12_000; // varje runda har en sak till att svara på, och en mobil till att lämna över
+export const GUESS_LEAST_MS = 25_000; // så länge har det sista laget alltid på sig
+export const HELP_MS = 15_000; // så länge före slutet får hela laget svara på det som är kvar
 export const REGRET_MS = 3_000; // när allt är svarat finns det tid att ändra sig
 export const FIRST_MS = 4_500; // bilden som kedjan började med
 export const FRAME_MS = 7_000; // varje teckning: den ritas upp, och sedan säger konstkritikern sitt
@@ -52,17 +55,19 @@ const ofTeam = (s, team) => s.papers.filter((p) => p.team === team);
 const nameOf = (room, id) => (id ? room.people?.find((x) => x.id === id)?.name ?? null : null); // tecknaren ur sällskapet
 const last = (p) => p.drawings.filter(Boolean).at(-1) ?? null; // teckningen som nästa får se
 const drawn = (s) => s.papers.filter((p) => last(p)); // bilderna som någon hann rita av
+export const guessMs = (round) => GUESS_MS + round * GUESS_MORE_MS;
 
 export function start(room, now = Date.now()) {
   const ids = teamIds(room);
   if (ids.length < meta.teams[0] || ids.length > meta.teams[1]) return 'Kludd spelas med 2–6 lag';
   room.kludd = {
-    v: 2,
+    v: 3,
     round: 0,
     link: 0, // tecknaren i ordningen, från 0
     links: Math.min(DRAWERS.max, Math.max(DRAWERS.min, room.settings?.drawers ?? DRAWERS.start)),
     papers: [],
     blots: {}, // laget som ger -> { to, offer, pick }
+    tease: null, // vad de som väntar utan mobil gör medan den här tecknaren ritar
     given: {}, // laget som har fått -> plumparna hittills, så att ingen kommer tillbaka
     show: { paper: 0, frame: 0 },
     points: {}, // rundans poäng
@@ -72,6 +77,7 @@ export function start(room, now = Date.now()) {
     wall: [], // kedjorna till galleriet, en per lag och runda
     love: {}, // hjärtana till var och en i sällskapet
     turns: {}, // hur många gånger var och en i sällskapet har ritat, så att alla får prova
+    asked: {}, // och hur många frågor var och en har fått, eller mobilen om ingen har sagt vem den är
     date: new Date(now).toISOString().slice(0, 10),
   };
   enter(room.kludd, 'intro', now);
@@ -96,21 +102,30 @@ function begin(room, now, rng) {
       const wrong = shuffle(SAKER[c].map((o) => o.id).filter((o) => o !== picture[c]), rng).slice(0, OPTIONS - 1);
       return [c, shuffle([picture[c], ...wrong], rng)];
     }));
-    return { ...x, picture, options, answers: {}, drawings: [], drawing: null, blot: null, seen: [], eyes: [], first: null, holder: null, state: 'wait', ends: null };
+    return { ...x, picture, options, answers: {}, asks: null, by: {}, drawings: [], drawing: null, blot: null, seen: [], eyes: [], told: { people: [], phones: [] }, holder: null, state: 'wait', ends: null };
   });
   Object.assign(s, { link: 0, blots: {}, points: Object.fromEntries(ids.map((id) => [id, 0])), favs: [] });
   enter(s, 'card', now, CARD_MS);
 }
 
-function beginLink(room, link, now) {
+function beginLink(room, link, now, rng) {
   const s = room.kludd;
   s.link = link;
+  s.tease = lottery(room, 'kludd-tease', TEASES, 1, rng)[0].id;
+  remember(room, 'kludd-tease', s.tease);
   for (const p of s.papers) {
     Object.assign(p, { state: 'wait', holder: null, drawing: null, ends: now + (phones(room, p.team).length ? OPEN_MS : LEND_MS) });
     if (link !== 1) p.blot = null;
   }
   enter(s, 'draw', now);
 }
+
+// Finns det någon i ett lag som inte har något att titta på medan de andra ritar? Då har laget bara en mobil, eller så
+// delar flera på en.
+const idle = (room) => teamIds(room).some((id) => {
+  const devs = phones(room, id);
+  return devs.length < 2 || devs.some((d) => seatedIn(room, id).filter((p) => p.dev === d.id).length > 1);
+});
 
 // Någon i laget tar bilden. Finns det flera väljs den som mobilen, eller den som ritar, inte redan har sett.
 // artist är den i sällskapet som ritar, om laget har sagt vilka de är.
@@ -125,7 +140,7 @@ function open(room, team, who, artist, now) {
   const p = free.find((x) => (by ? !x.eyes.includes(by) : !x.seen.includes(who))) ?? free[0];
   if (!p) return 'någon annan i laget har redan tagit bilden';
   Object.assign(p, { holder: who, state: 'look', ends: now + LOOK_MS, drawing: { strokes: [], blot: p.blot, hearts: [], by } });
-  if (!last(p)) p.first = who;
+  if (!last(p)) (by ? p.told.people : p.told.phones).push(by ?? who); // den såg den riktiga bilden
   if (!p.seen.includes(who)) p.seen.push(who);
   if (by) { if (!p.eyes.includes(by)) p.eyes.push(by); s.turns[by] = (s.turns[by] ?? 0) + 1; }
   return null;
@@ -142,8 +157,8 @@ function put(room, p, now, rng) {
 function closeLink(room, now, rng) {
   const s = room.kludd;
   if (s.link === 0 && s.links > 1 && drawn(s).length) beginBlots(room, now, rng);
-  else if (s.link < s.links - 1) beginLink(room, s.link + 1, now);
-  else if (drawn(s).length) enter(s, 'guess', now, GUESS_MS);
+  else if (s.link < s.links - 1) beginLink(room, s.link + 1, now, rng);
+  else if (drawn(s).length) beginGuess(room, now, rng);
   else score(room, now); // ingen ritade något
 }
 
@@ -174,24 +189,27 @@ function pen(room, who, msg, now, rng) {
 
 // ---------------- plumparna ----------------
 // Varje lag väljer en av tre till ett annat lag. Vem som ger till vem flyttar sig för varje runda.
+// Bara prata kräver två för varje bild som är i gång: en som berättar och en som ritar. Räcker laget inte till det får
+// det aldrig den plumpen. Vet spelet inte hur många de är räknar det med två, som är det minsta ett lag kan vara.
+const pairs = (room, team) => Math.floor(Math.max(2, seatedIn(room, team).length, phones(room, team).length) / 2);
 function beginBlots(room, now, rng) {
   const s = room.kludd;
   const ids = teamIds(room);
   const step = 1 + (s.round % (ids.length - 1));
   s.blots = Object.fromEntries(ids.map((id, i) => {
     const to = ids[(i + step) % ids.length];
-    const left = shuffle(BLOTS.filter((b) => !(s.given[to] ?? []).includes(b.id)), rng);
+    const left = shuffle(BLOTS.filter((b) => !(s.given[to] ?? []).includes(b.id) && (b.id !== 'voice' || pairs(room, to) >= ofTeam(s, to).length)), rng);
     // Alltid minst en som görs med kroppen och en som mobilen sköter.
     const two = [left.find((b) => b.body), left.find((b) => !b.body)].filter(Boolean);
     const offer = shuffle([...two, ...left.filter((b) => !two.includes(b))].slice(0, 3), rng);
-    return [id, { to, offer: offer.map((b) => b.id), pick: null }];
+    return [id, { to, offer: offer.map((b) => b.id), votes: {}, pick: null }];
   }));
   enter(s, 'blot', now, BLOT_MS);
 }
 function closeBlots(room, now, rng) {
   const s = room.kludd;
   for (const b of Object.values(s.blots)) {
-    b.pick ??= pick(b.offer, rng); // den som inte hann välja får en lottad
+    b.pick ??= elected(b.votes ?? {}, voices(room)) ?? pick(b.offer, rng); // den som inte hann välja får en lottad
     (s.given[b.to] ??= []).push(b.pick);
     for (const p of ofTeam(s, b.to)) p.blot = b.pick;
   }
@@ -199,15 +217,67 @@ function closeBlots(room, now, rng) {
 }
 
 // ---------------- svaret ----------------
+// Varje fråga går till en person i laget, så att alla får svara och ingen hinner före. Den som har fått minst frågor i
+// kväll står på tur, och före den som ritade i rundan kommer den som inte gjorde det. Den som såg den riktiga bilden
+// står över. En mobil där ingen har sagt vem den är räknas som en person.
+function beginGuess(room, now, rng) {
+  const s = room.kludd;
+  for (const team of teamIds(room)) {
+    const own = drawn(s).filter((p) => p.team === team);
+    const folk = seatedIn(room, team);
+    const all = shuffle([
+      ...folk.map((x) => ({ person: x.id, dev: null })),
+      ...phones(room, team).filter((d) => !folk.some((x) => x.dev === d.id)).map((d) => ({ person: null, dev: d.id })),
+    ], rng);
+    const id = (x) => x.person ?? x.dev;
+    const drew = (x) => own.some((p) => p.eyes.includes(x.person) || p.seen.includes(x.dev));
+    for (const p of own) {
+      const free = all.filter((x) => !p.told.people.includes(x.person) && !p.told.phones.includes(x.dev));
+      p.asks = {};
+      for (const c of cats(s)) {
+        const next = (free.length ? free : all).toSorted((a, b) => (s.asked[id(a)] ?? 0) - (s.asked[id(b)] ?? 0) || drew(a) - drew(b))[0];
+        if (!next) continue; // ingen är där. Värden svarar åt laget
+        p.asks[c] = next;
+        s.asked[id(next)] = (s.asked[id(next)] ?? 0) + 1;
+      }
+    }
+  }
+  s.open = false;
+  enter(s, 'guess', now, guessMs(s.round));
+}
+// Den som såg bilden håller tyst, så länge det finns en annan mobil i laget som kan svara.
+const knows = (room, p, dev) => {
+  const here = seatedIn(room, p.team).filter((x) => x.dev === dev);
+  return here.length ? here.every((x) => p.told.people.includes(x.id)) : p.told.phones.includes(dev);
+};
+const quiet = (room, p, dev) => knows(room, p, dev) && phones(room, p.team).some((d) => d.id !== dev && !knows(room, p, d.id));
+// Mobilen som frågan hör till: den där personen sitter just nu. Ingen, om den inte är med eller om den ska hålla tyst.
+function askedDev(room, p, c) {
+  const a = p.asks?.[c];
+  const dev = a?.person ? room.people?.find((x) => x.id === a.person && x.team === p.team)?.dev : a?.dev;
+  return dev && phones(room, p.team).some((d) => d.id === dev) && !quiet(room, p, dev) ? dev : null;
+}
+// Vem får svara? Den som fick frågan. Finns den inte svarar vem som helst i laget, och på slutet får alla hjälpa till med
+// det som ingen har svarat på. En ensam mobil går runt i laget och svarar på allt.
+function mayAnswer(room, p, c, who) {
+  if (who === HOST || phones(room, p.team).length < 2) return true;
+  if (quiet(room, p, who)) return false;
+  const dev = askedDev(room, p, c);
+  return !dev || dev === who || Boolean(room.kludd.open && !p.answers[c]);
+}
 const complete = (s, p) => cats(s).every((c) => p.answers[c]);
-function answer(room, team, msg, now) {
+function answer(room, team, who, msg, now) {
   const s = room.kludd;
   if (s.step !== 'guess') return 'det är inte dags att svara';
   const p = s.papers.find((x) => x.id === msg.paper);
   if (!p || p.team !== team || !last(p)) return 'det är inte er bild';
   if (typeof msg.cat !== 'string' || !cats(s).includes(msg.cat)) return 'okänd fråga';
   if (!p.options[msg.cat].includes(msg.id)) return 'okänt svar';
+  if (!mayAnswer(room, p, msg.cat, who)) return 'den frågan har någon annan i laget';
   p.answers[msg.cat] = msg.id;
+  // Vem som svarade: den som fick frågan, eller den som sitter vid mobilen om det var någon som hjälpte till.
+  const here = phones(room, team).length > 1 && askedDev(room, p, msg.cat) !== who ? seatedIn(room, team).filter((x) => x.dev === who) : null;
+  p.by[msg.cat] = here ? (here.length === 1 ? here[0].id : null) : p.asks?.[msg.cat]?.person ?? null;
   if (drawn(s).every((x) => complete(s, x))) s.endsAt = Math.min(s.endsAt, now + REGRET_MS);
   return null;
 }
@@ -299,12 +369,12 @@ function advance(room, now, rng) {
   const s = room.kludd;
   switch (s.step) {
     case 'intro': begin(room, now, rng); return null;
-    case 'card': beginLink(room, 0, now); return null;
+    case 'card': beginLink(room, 0, now, rng); return null;
     case 'draw': // värden bryter: det som är ritat gäller
       for (const p of s.papers.filter((x) => x.state !== 'done')) put(room, p, now, rng);
       return null;
     case 'blot': closeBlots(room, now, rng); return null;
-    case 'splat': beginLink(room, 1, now); return null;
+    case 'splat': beginLink(room, 1, now, rng); return null;
     case 'guess': beginFrame(room, 0, 0, now, rng); return null;
     case 'show': {
       const { paper, frame } = s.show;
@@ -326,9 +396,10 @@ function drawers(room, n) {
   return null;
 }
 
-// Medan bilderna är hemliga kan en mobil inte byta till ett annat lag och se dess bild.
+// Medan bilderna är hemliga kan en mobil inte byta till ett annat lag och se dess bild. Publiken har sett dem växa fram
+// och får inte heller sätta sig i ett lag. En mobil som är ny har inte sett något.
 export function seatLocked(room, dev) {
-  return ['draw', 'blot', 'guess'].includes(room.kludd?.step) && dev?.role === 'team' ? 'medan lagen ritar går det inte att byta lag' : null;
+  return ['draw', 'blot', 'guess'].includes(room.kludd?.step) && dev?.role ? 'medan lagen ritar går det inte att byta lag' : null;
 }
 
 export function apply(room, ctx, msg, now = Date.now(), rng = Math.random) {
@@ -357,11 +428,11 @@ export function apply(room, ctx, msg, now = Date.now(), rng = Math.random) {
       const b = s.blots[team];
       if (b.pick) return 'ni har redan valt';
       if (!b.offer.includes(msg.id)) return 'okänd plump';
-      b.pick = msg.id;
+      b.pick = who === HOST ? msg.id : vote(room, team, b.votes, who, msg.id, now);
       if (Object.values(s.blots).every((x) => x.pick)) closeBlots(room, now, rng);
       return null;
     }
-    case 'answer': return team ? answer(room, team, msg, now) : 'bara ett lag kan svara';
+    case 'answer': return team ? answer(room, team, who, msg, now) : 'bara ett lag kan svara';
     case 'heart': return heart(room, ctx.device, msg);
     default: return 'okänt meddelande';
   }
@@ -382,15 +453,35 @@ export function tick(room, now = Date.now(), rng = Math.random) {
   // Har alla lag med mobil valt eller svarat väntar de inte ut klockan på ett lag utan.
   const ready = { blot: (id) => Boolean(s.blots[id].pick), guess: (id) => drawn(s).every((p) => p.team !== id || complete(s, p)) }[s.step];
   if (ready && skipGone(room, s, ready, now)) return true;
+  if (s.step === 'guess') {
+    // Är bara ett lag kvar går klockan fortare. På slutet får alla i laget svara på det som ingen har svarat på.
+    const hurried = hurryLast(room, s, ready, now, { least: s.at + GUESS_LEAST_MS });
+    const opens = !s.open && s.endsAt - now <= HELP_MS;
+    if (opens) s.open = true;
+    if (hurried || (opens && now < s.endsAt)) return true;
+  }
   if (s.endsAt == null || now < s.endsAt) return false;
   advance(room, now, rng);
   return true;
 }
 
 // ---------------- vyn ----------------
-// Bilden och teckningarna är hemliga för alla utom den som håller i dem, tills laget ska säga vad det ser. Då syns den
-// sista teckningen för alla, och resten av kedjan visas steg för steg. Lagets svar syns för laget självt tills dess.
+// Bilden är hemlig för alla utom den som håller i den. Teckningarna är hemliga för laget som ritar dem och för
+// surfplattan, tills laget ska säga vad det ser. Motståndarna och publiken får smygtitta under tiden. Sedan visas resten
+// av kedjan steg för steg. Lagets svar syns för laget självt tills dess.
 const sheet = (d) => (d ? { strokes: d.strokes, blot: d.blot } : null);
+// Teckningen för den som smygtittar: samma drag med glesare punkter, eftersom den ritas liten och skickas ofta.
+const PEEK_STEP = 24;
+const thinned = new WeakMap(); // ett drag ändras aldrig när det är ritat
+function thin(x) {
+  if (!thinned.has(x)) {
+    const p = x.p.slice(0, 2);
+    for (let i = 2; i < x.p.length; i += 2) if (i === x.p.length - 2 || Math.hypot(x.p[i] - p.at(-2), x.p[i + 1] - p.at(-1)) >= PEEK_STEP) p.push(x.p[i], x.p[i + 1]);
+    thinned.set(x, { c: x.c, p });
+  }
+  return thinned.get(x);
+}
+const peek = (p) => { const d = p.state === 'draw' ? p.drawing : last(p); return d ? { strokes: d.strokes.map(thin), blot: d.blot } : null; };
 export function view(room, ctx) {
   const s = room.kludd;
   if (!s) return null;
@@ -400,10 +491,17 @@ export function view(room, ctx) {
   if (s.step === 'intro') return out;
   if (s.step === 'end') return { ...out, standings: s.standings, awards: s.awards, wall: s.wall, star: s.star };
   out.cats = cats(s);
+  if (own) out.many = phones(room, own).length > 1; // laget har flera mobiler och röstar
   if (s.step === 'card') out.each = s.papers.length / room.teams.length; // så många i varje lag ritar samtidigt
   if (s.step === 'draw') {
-    out.papers = s.papers.map((p) => ({ id: p.id, team: p.team, state: p.state, ends: p.ends, blot: p.blot, strokes: p.drawing?.strokes.length ?? 0, by: p.drawing?.by ?? null }));
+    if (s.tease && idle(room)) out.tease = s.tease;
     const mine = who ? s.papers.find((p) => p.holder === who && ['look', 'draw'].includes(p.state)) : null;
+    // Den som inte ritar smygtittar på de andra lagens teckningar. Det egna lagets syns aldrig.
+    const peeks = !mine && !ctx.isAdmin && !ctx.stage && ['team', 'audience'].includes(ctx.device?.role);
+    out.papers = s.papers.map((p) => ({
+      id: p.id, team: p.team, state: p.state, ends: p.ends, blot: p.blot, strokes: p.drawing?.strokes.length ?? 0, by: p.drawing?.by ?? null,
+      ...(peeks && p.team !== own ? { sheet: peek(p) } : {}),
+    }));
     if (mine) {
       out.mine = { id: mine.id, team: mine.team, state: mine.state, ends: mine.ends, blot: mine.blot, strokes: mine.drawing.strokes };
       if (mine.state === 'look') out.mine.look = sheet(last(mine)) ?? { picture: mine.picture };
@@ -411,12 +509,17 @@ export function view(room, ctx) {
     const free = own ? ofTeam(s, own).filter((p) => p.state === 'wait') : [];
     out.free = free.length ? { ends: Math.min(...free.map((p) => p.ends)), blot: free[0].blot, seen: free.every((p) => p.seen.includes(who)), eyes: seatedIn(room, own).filter((x) => free.every((p) => p.eyes.includes(x.id))).map((x) => x.id), turns: Object.fromEntries(seatedIn(room, own).map((x) => [x.id, s.turns[x.id] ?? 0])), busy: ofTeam(s, own).map((p) => p.drawing?.by).filter(Boolean) } : null;
   }
-  if (s.step === 'blot') out.blots = Object.fromEntries(Object.entries(s.blots).map(([id, b]) => [id, { to: b.to, done: Boolean(b.pick), ...(id === own || (ctx.isAdmin && !ctx.stage) ? { offer: b.offer, pick: b.pick } : {}) }]));
+  if (s.step === 'blot') {
+    out.blots = Object.fromEntries(Object.entries(s.blots).map(([id, b]) => [id, { to: b.to, done: Boolean(b.pick), ...(id === own || (ctx.isAdmin && !ctx.stage) ? { offer: b.offer, pick: b.pick, votes: ballots(room, id, b.votes, who) } : {}) }]));
+  }
   if (s.step === 'splat') out.splat = Object.fromEntries(Object.entries(s.blots).map(([id, b]) => [b.to, { from: id, blot: b.pick }]));
   if (s.step === 'guess') {
+    out.open = Boolean(s.open);
+    const ask = (p, c) => { const a = p.asks?.[c]; const dev = askedDev(room, p, c); return { person: a?.person ?? null, may: mayAnswer(room, p, c, who), help: phones(room, p.team).length > 1 && Boolean(dev) && dev !== who }; };
     out.papers = drawn(s).map((p) => ({
       id: p.id, team: p.team, sheet: sheet(last(p)), done: cats(s).filter((c) => p.answers[c]).length,
-      ...(p.team === own || (ctx.isAdmin && !ctx.stage) ? { options: p.options, answers: p.answers, knows: p.first === who } : {}),
+      left: [...new Set(cats(s).filter((c) => !p.answers[c]).map((c) => p.asks?.[c]?.person).filter(Boolean))], // de som inte har svarat än
+      ...(p.team === own || (ctx.isAdmin && !ctx.stage) ? { options: p.options, answers: { ...p.answers }, asks: Object.fromEntries(cats(s).map((c) => [c, ask(p, c)])), told: p.told.people, quiet: Boolean(own) && quiet(room, p, who) } : {}),
     }));
   }
   if (s.step === 'show') {
@@ -428,7 +531,8 @@ export function view(room, ctx) {
       paper: s.show.paper, papers: drawn(s).length, round: s.round, frame: s.show.frame, frames: frames.length, kind: kind === 'answer' || kind === 'start' ? kind : 'sheet',
       team: p.team, picture: p.picture, cats: cats(s),
       sheets: seen.map((i) => ({ i, ...sheet(p.drawings[i]), quip: p.drawings[i].quip, by: p.drawings[i].by ?? null, hearts: p.drawings[i].hearts.length, mine: ctx.device ? p.drawings[i].hearts.includes(ctx.device.id) : false })),
-      ...(kind === 'answer' ? { answers: p.answers, right: right(s, p) } : {}),
+      // Den som svarade rätt får sitt ansikte vid svaret. Vem som svarade fel sägs inte.
+      ...(kind === 'answer' ? { answers: { ...p.answers }, right: right(s, p), by: Object.fromEntries(cats(s).filter((c) => p.by?.[c] && p.answers[c] === p.picture[c]).map((c) => [c, p.by[c]])) } : {}),
     };
   }
   if (s.step === 'score') {

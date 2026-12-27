@@ -56,11 +56,13 @@ function ride(s, g) {
   const list = kids ? D.tickets(t.tickets) : own ? `<div class="tg-bildkarta">${own}${map}</div>` : map ? `<div class="tg-kartram ${cover}">${map}${pic}</div>`
     : g.journey < 2 && !g.station && s.teams.length < 5 ? '<p class="tg-tips">Vet ni redan? Dra i nödbromsen!</p>' : '';
   const tight = Boolean(kids || map || own); // då finns bara plats för en rad om lagen, och bara om de är två
-  return `<div class="tg s-ride n${s.teams.length} ${t.kind}${g.stop ? ' stopp' : ''}${flash ? ` skak${last % 2}` : ''}">${wood}
+  // Mot slutet av allas resa ligger det sex biljetter med flaggor på bordet, och väskan tar mindre plats.
+  const six = t.six ? `<section class="tg-sexrad" data-solo>${D.tickets(t.six)}</section>` : '';
+  return `<div class="tg s-ride n${s.teams.length} ${t.kind}${six ? ' sexan' : ''}${g.stop ? ' stopp' : ''}${flash ? ` skak${last % 2}` : ''}">${wood}
     <div class="tg-fonster" data-clip>${kids && g.foto ? `<div class="tg-bak">${D.photo(g, 'fyll')}</div>` : D.rideView(g)}<i class="tg-gardin v"></i><i class="tg-gardin h"></i></div><i class="tg-bord"></i>
     ${g.stop ? alarm(s, g) : board(s, g)}${kids && stop ? stop : letter}${kids ? pic : ''}
     <section class="tg-sida${list || stop ? '' : ' bara'}" data-solo>${!kids && stop ? stop : `${list}${tight && s.teams.length > 2 ? '' : status(s, g, tight)}`}</section>
-    <section class="tg-vaska" data-solo>${D.suitcase(t.things, { fresh: t.things.length - 1, at: THING_AT - done, key: g.departed })}</section>
+    ${six}<section class="tg-vaska" data-solo>${D.suitcase(t.things, { fresh: t.things.length - 1, at: THING_AT - done, key: g.departed })}</section>
     ${flash ? `<i class="tg-blixt" data-fix="blixt:${last}" style="--c:${col(s, Object.entries(g.tickets).find(([, k]) => k?.at === last)[0])}"></i>` : ''}</div>`;
 }
 
@@ -77,7 +79,7 @@ export function telegram(g, more = '') {
 const SKY = { dag: 'Där är det dag', skymning: 'Där skymmer det', natt: 'Där är det natt' };
 // På en stående skärm får bara en av rutorna plats, och då går de dubbla poängen före resans nummer.
 const DOUBLE = '<b class="dubbel">Dubbla poäng</b>';
-const board = (s, g) => `<header class="tg-tavla${g.double ? ' sista' : ''}" data-k="tavla" data-solo><p><small>Resa</small><b>${g.journey + 1} av ${g.journeys}</b>${g.double ? DOUBLE : ''}</p>${D.track(s, g)}<p>${g.double ? DOUBLE : g.lage === 'blandat' ? `<b>${kindName(g.kind)}</b>` : ''}<small>${SKY[g.trip.sky] ?? ''}</small></p></header>`;
+const board = (s, g) => `<header class="tg-tavla${g.double ? ' sista' : ''}" data-k="tavla" data-solo><p><small>Resa</small><b>${g.journey + 1} av ${g.journeys}</b>${g.double ? DOUBLE : ''}</p>${D.track(s, g)}<p>${g.double ? DOUBLE : g.lage === 'blandat' ? `<b>${kindName(g.kind)}</b>` : ''}<small>${SKY[g.trip.sky] ?? ''}</small></p>${D.toot(s, g)}</header>`;
 
 // Biljetterna som det här stoppet gäller.
 const atStop = (s, g) => s.teams.map((t) => t.id).filter((id) => g.tickets[id] && (g.stop.final ? g.tickets[id].auto : g.tickets[id].at >= g.stop.at));
@@ -285,7 +287,7 @@ function platform(s, g) {
     return b ? `<li style="--c:${esc(t.color)}">${chip(s, t.id)}<span>${esc(b.name)} bromsar${!k ? '' : b.id === k.id ? ' och stämplar' : `, ${esc(k.name)} stämplar`}</span></li>` : '';
   }).join('') : '';
   return `<div class="tg s-platform n${s.teams.length}"><i class="tg-hall kvall"></i>
-    <section class="tg-avgang" data-solo><header><b>Ställningen</b>${g.double ? '<span class="tg-dubbelt">Sista resan: <br>dubbla poäng!</span>' : `<span>Resa ${g.journey + 1} av ${g.journeys} går strax</span>`}</header>${race(s, g, steady(`race:${g.since}`, 700 - (g.now - g.since)))}</section>
+    <section class="tg-avgang" data-solo><header><b>Ställningen</b>${g.double ? '<span class="tg-dubbelt">Sista resan: <br>dubbla poäng!</span>' : `<span>${g.journeys - g.journey} resor kvar. <i>Den sista ger dubbelt.</i></span>`}</header>${race(s, g, steady(`race:${g.since}`, 700 - (g.now - g.since)))}</section>
     <section class="tg-uppdrag" data-solo>${p ? `<div class="tg-forare">${face(p)}<p><small>Lokförare</small><b>${esc(p.name)}</b></p></div>` : `<div class="tg-forare">${saker('lok')}<p><small>Lokförare</small><b>Den som vill</b></p></div>`}${g.lage === 'blandat' ? `<p class="tg-regel"><b>${kindName(g.kind)}</b>${kindRule(g.kind)}</p>` : ''}${jobs ? `<ul>${jobs}</ul>` : ''}</section>
     <section class="tg-utrop" data-solo><i class="tg-tratt"></i><p>${esc(CALLS[g.call] ?? CALLS[0])}</p></section>${lokButton(g, 'Avgång!')}</div>`;
 }

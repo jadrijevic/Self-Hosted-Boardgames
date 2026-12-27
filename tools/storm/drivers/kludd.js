@@ -8,11 +8,12 @@ const last = (p) => p.drawings.filter(Boolean).at(-1);
 
 export default {
   play(ctx) {
-    const { room, send, admin, teamDev, chance, pick, rnd } = ctx;
+    const { room, send, admin, chance, pick, rnd } = ctx;
     const g = room.kludd;
     const ids = room.teams.map((t) => t.id);
     const tap = (id) => admin(chance(0.7) ? { t: 'lok', ...(id ? { id } : {}) } : id ? { t: 'drawers', value: Number(id.slice(8)) } : { t: 'next' });
-    const act = (team, msg) => { const dev = teamDev(team); return dev && chance(0.9) ? send(dev.token, msg) : admin({ ...msg, team }); };
+    // Vilken som helst av lagets mobiler: de röstar om plumpen och har egna frågor. Ibland är det värdens.
+    const act = (team, msg) => { const own = Object.entries(room.devices).filter(([, d]) => d.role === 'team' && d.team === team); return own.length && chance(0.9) ? send(pick(own)[0], msg) : admin({ ...msg, team }); };
     const points = () => Array.from({ length: 2 * (2 + Math.floor(rnd() * 40)) }, () => Math.floor(rnd() * (SIZE + 1)));
     switch (g.step) {
       case 'intro': return chance(0.4) ? tap(`drawers:${2 + Math.floor(rnd() * 3)}`) : tap('');
@@ -52,7 +53,7 @@ export default {
     const g = room.kludd;
     const ids = room.teams.map((t) => t.id);
     const n = 3 + g.round;
-    if (g.v !== 2) out.push('versionen saknas i läget');
+    if (g.v !== 3) out.push('versionen saknas i läget');
     if (g.links < DRAWERS.min || g.links > DRAWERS.max || g.link >= g.links) out.push(`tecknare ${g.link + 1} av ${g.links}`);
     if (g.round >= ROUNDS) out.push(`runda ${g.round + 1}`);
     if (CLOCKED.includes(g.step) !== (g.endsAt != null)) out.push(`klockan i steget ${g.step} är ${g.endsAt}`);
@@ -84,6 +85,12 @@ export default {
         if (got > n) out.push(`${id} fick ${got} poäng på en gång`);
       }
     }
+    // Så länge en mobil i laget är med går varje fråga att svara på.
+    if (g.step === 'guess') for (const p of g.papers.filter((x) => last(x))) {
+      const here = phones.filter(({ dev }) => dev?.role === 'team' && dev.team === p.team && (!room.online || room.online.includes(dev.id)));
+      const mine = here.map(({ view }) => view.kludd.papers.find((x) => x.id === p.id).asks);
+      for (const c of Object.keys(p.picture)) if (mine.length && !mine.some((a) => a[c].may)) out.push(`ingen i laget får svara på ${c} för ${p.id}`);
+    }
     if (g.favs.some((f) => !g.papers.find((p) => p.id === f.paper)?.drawings[f.i]?.hearts.length)) out.push('rundans tavla har inget hjärta');
 
     // Hemligheter: bilden, teckningarna, svaren och de andras plump.
@@ -92,13 +99,18 @@ export default {
       const holds = g.papers.find((p) => p.holder && p.holder === dev?.id && ['look', 'draw'].includes(p.state));
       if (g.step === 'draw') {
         if (s.mine && !holds) out.push(`en bild syns i fel mobil: ${who}`);
-        const text = JSON.stringify({ ...s, mine: undefined });
+        // Den som inte ritar smygtittar på de andra lagens teckningar. Bilden syns aldrig, och inte det egna lagets papper.
+        const text = JSON.stringify({ ...s, mine: undefined, papers: s.papers.map((p) => ({ ...p, sheet: null })) });
         if (text.includes('"picture"') || text.includes('"p":[')) out.push(`en bild syns medan lagen ritar för ${who}`);
+        for (const p of s.papers) if (p.sheet && (!dev?.role || holds || (dev.role === 'team' && dev.team === p.team))) out.push(`teckningen ${p.id} syns i förväg för ${who}`);
         if (s.mine?.state === 'draw' && s.mine.look) out.push('förlagan syns medan mobilen ritar');
       }
+      // Varje fråga har någon som får svara på den, om laget har en mobil som är med.
+      if (g.step === 'guess' && dev?.role === 'team') for (const p of s.papers) if (p.team === dev.team && Object.values(p.asks).some((a) => a.may && p.quiet)) out.push(`${who} såg bilden och får ändå svara`);
       if (g.step === 'guess') for (const p of s.papers) if (p.picture || ((p.options || p.answers) && !(dev?.role === 'team' && dev.team === p.team))) out.push(`svaret syns i förväg för ${who}`);
       if (g.step === 'blot') for (const [id, b] of Object.entries(s.blots)) if (b.offer && !(dev?.role === 'team' && dev.team === id)) out.push(`${id}s plump syns för ${who}`);
-      if (g.step === 'show' && s.show.kind !== 'answer' && s.show.answers) out.push(`lagets svar syns för tidigt för ${who}`);
+      if (g.step === 'show' && s.show.kind !== 'answer' && (s.show.answers || s.show.by)) out.push(`lagets svar syns för tidigt för ${who}`);
+      if (g.step === 'show') for (const c of Object.keys(s.show.by ?? {})) if (s.show.answers[c] !== s.show.picture[c]) out.push('den som svarade fel nämns');
       if (g.step === 'show' && s.show.sheets.some((x) => !QUIPS.some((q) => q.id === x.quip && (q.blot ?? null) === x.blot))) out.push('konstkritikern har inget att säga');
     }
     if (g.step === 'end') {

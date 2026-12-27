@@ -10,6 +10,7 @@ import { slutstation } from './slutstation.js';
 import { grottan } from './grottan.js';
 import { latlinjen } from './latlinjen.js';
 import { CATS, SAKER } from '../../public/kludd-bilder.js';
+import { QUIPS, TEASES } from '../../public/kludd-repliker.js';
 import { STEG } from '../../public/foto.js';
 
 const LONG = ['Mormors gänget', 'Kusinerna Berg', 'Farfars pojkar', 'Tomtenissarna', 'Glöggmästarna', 'Pepparkakorna'];
@@ -39,8 +40,8 @@ function snap(g, name, more = {}) {
   const phones = { publik: viewFor(room, 'tok-aud', 'player', online), lag: as(room.teams[0].id) };
   // Låtlinjen en i taget: också ett lag som inte står i tur, och ett som står utan pollett.
   if (room.latlinjen?.steal) { phones.rival = as(room.teams[1].id); if (room.teams[2]) phones.pank = as(room.teams[2].id); }
-  // Kludd: lagets andra mobil, och en mobil i det andra laget.
-  if (room.kludd) { phones.rival = as(room.teams[1].id); if (room.devices[`tok-${room.teams[0].id}2`]) phones.andra = as(`${room.teams[0].id}2`); }
+  // Kludd: lagets andra och tredje mobil, och en mobil i det andra laget.
+  if (room.kludd) { phones.rival = as(room.teams[1].id); for (const [label, k] of [['andra', 2], ['tredje', 3]]) if (room.devices[`tok-${room.teams[0].id}${k}`]) phones[label] = as(`${room.teams[0].id}${k}`); }
   // Slutstation: också laget som inte bromsade eller som öppnar väskan, och en mobil till i laget.
   if (room.slutstation) phones.rival = as(room.teams[1].id);
   // Grottan: också en mobil med en enda grottkrypare.
@@ -73,6 +74,7 @@ function nummer(g, id, look, { value, made = false, called = true, at = 0.4 } = 
   const ids = g.room.teams.map((t) => t.id);
   if (s.step === 'intro') { look('intro'); g.admin({ t: 'next' }); }
   look('choose');
+  ballot(g, look);
   s.cards[0] = id;
   g.admin({ t: 'card', id });
   if (task.topics) s.topic = [...task.topics].sort((a, b) => phrase(task.ask, { topic: b }).length - phrase(task.ask, { topic: a }).length || b.length - a.length)[0];
@@ -130,6 +132,39 @@ function nummer(g, id, look, { value, made = false, called = true, at = 0.4 } = 
   g.admin({ t: 'verdict', made });
   g.clock.add(1500);
   look('verdict');
+  // Fem mobiler har kastat allt de har, och de flesta från samma lag.
+  const what = made || s.youngLots.includes(s.lot) ? ['rose', 'rose', 'tomato'] : ['tomato', 'rose', 'tomato'];
+  s.thrown = Array.from({ length: 30 }, (_, i) => ({ dev: `dev-${i % 5}`, team: i % 3 ? ids[0] : ids[i % ids.length], what: s.youngLots.includes(s.lot) ? 'rose' : what[i % 3] }));
+  g.clock.add(2500);
+  look('verdict-kast');
+  s.thrown = [];
+}
+// Laget röstar om kortet från fyra mobiler: två vill samma sak, en vill något annat och en har inte sagt vem den är.
+function ballot(g, look) {
+  const { room } = g;
+  const s = room.syna;
+  const own = room.people.filter((p) => p.team === s.chooser);
+  const more = ['x', 'y', 'z'].map((k) => `${s.chooser}${k}`);
+  for (const who of more) { addDevice(room, `tok-${who}`, `dev-${who}`); g.as(who, { t: 'choose', role: 'team', team: s.chooser }); }
+  own.slice(0, 3).forEach((p, i) => { p.dev = room.devices[`tok-${[s.chooser, ...more][i]}`].id; });
+  g.as(s.chooser, { t: 'card', id: s.cards[1] });
+  g.as(more[0], { t: 'card', id: s.cards[0] });
+  g.as(more[1], { t: 'card', id: s.cards[1] });
+  g.as(more[2], { t: 'card', id: s.cards[2] });
+  if (s.step === 'choose') look('choose-röst');
+  // Korten med längst namn och längst förklaring. Har laget ingen mobil väljer det på plattan.
+  const was = [...s.cards];
+  s.picks = {};
+  const long = (key) => ['body', 'voice', 'mind'].map((kind) => TASKS.filter((t) => t.kind === kind).sort((a, b) => b[key].length - a[key].length)[0].id);
+  s.cards = long('name'); look('choose-namn');
+  s.cards = long('short'); look('choose-text');
+  room.online = Object.values(room.devices).filter((d) => d.team !== s.chooser).map((d) => d.id);
+  look('choose-utan');
+  delete room.online;
+  s.cards = was;
+  own.forEach((p) => { p.dev = null; });
+  for (const who of more) delete room.devices[`tok-${who}`];
+  s.picks = {};
 }
 
 // Varje nummer med fyra lag: på bordet, i auktionen, på scenen och efter domen.
@@ -155,10 +190,10 @@ for (const teams of [2, 6]) {
   g.admin({ t: 'next' });
   s.lot = 0; g.room.syna.step = 'verdict'; Object.assign(s, { bid: { team: s.chooser, value: 6, at: 0 }, points: {}, made: false, task: 'kims' });
   g.admin({ t: 'next' });
-  nummer(g, 'skattjakten', (step) => { if (['choose', 'lot', 'ready'].includes(step)) snap(g, `yngsta-${teams}-${step}`); }, { made: true });
+  nummer(g, 'skattjakten', (step) => { if (['choose', 'lot', 'ready', 'verdict-kast'].includes(step)) snap(g, `yngsta-${teams}-${step}`); }, { made: true });
   s.lot = s.lots - 2;
   g.admin({ t: 'next' });
-  nummer(g, 'stenansiktet', (step) => { if (['choose', 'auction', 'verdict'].includes(step)) snap(g, `sista-${teams}-${step}`); }, { value: 35, made: true });
+  nummer(g, 'stenansiktet', (step) => { if (['choose', 'auction', 'verdict', 'verdict-kast'].includes(step)) snap(g, `sista-${teams}-${step}`); }, { value: 35, made: true });
   const ids = g.room.teams.map((t) => t.id);
   const top = 21;
   ids.forEach((id, i) => { s.scores[id] = [top, teams === 2 ? 17 : top, 14, 9, 5, 2][i]; });
@@ -222,10 +257,81 @@ grottan({ setup, snap, longNames });
   }
 }
 
+// Rummet svarar när var och en har en mobil: gissningarna syns på figurerna, laget får talet i mitten, och en eller två är
+// kvar. Med två lag har alla tio varsin mobil, med fyra och sex lag är de tre i laget. Det sista laget har inte sagt
+// vilka de är.
+{
+  const { QUESTIONS } = await import('../../games/rummet/questions.js');
+  const longest = (kind) => QUESTIONS.filter((q) => q.kind === kind).sort((a, b) => b.text.length - a.text.length)[0].id;
+  for (const [name, teams, people, each] of [['två', 2, 14, 5], ['fyra', 4, 16, 3], ['sex', 6, 24, 3]]) {
+    const g = setup(teams, 3);
+    if (teams !== 4) longNames(g);
+    const ids = g.room.teams.map((t) => t.id);
+    const phone = (id, k) => (k ? `${id}${k + 1}` : id);
+    for (const id of ids) for (let k = 0; k < each; k++) {
+      if (k) { addDevice(g.room, `tok-${phone(id, k)}`, `dev-${phone(id, k)}`); g.as(phone(id, k), { t: 'choose', role: 'team', team: id }); }
+      const p = g.room.people.filter((x) => x.team === id)[k];
+      if (p) p.dev = `dev-${phone(id, k)}`;
+    }
+    g.admin({ t: 'setGame', game: 'rummet' });
+    g.room.settings.people = people;
+    g.admin({ t: 'start' });
+    const s = g.room.rummet;
+    s.questions = s.questions.map((id, i) => (i === s.questions.length - 1 ? id : longest(['hands', 'point', 'try', 'secret', 'point', 'hands', 'secret'][i])));
+    g.admin({ t: 'next' });
+    const roles = { andra: phone(ids[0], 1), sist: phone(ids[1], each - 1) };
+    const everyone = ids.flatMap((id) => Array.from({ length: each }, (_, k) => [id, k]));
+    const guess = (id, k, v, lock = true) => { g.as(phone(id, k), { t: 'guess', value: v }); if (lock) g.as(phone(id, k), { t: 'lock' }); };
+    while (s.step !== 'end') {
+      const last = s.round === s.questions.length - 1;
+      const kind = last ? 'sista' : ['händer', 'peka', 'prova', 'blunda', 'peka-lika', 'händer-prick'][s.round];
+      const look = (step) => { if (s.round < 2 || step === 'result' || (last && step === 'en-kvar')) snap(g, `flera-${name}-${kind}-${step}`, roles); };
+      g.admin({ t: 'next' });
+      const point = [1, 4].includes(s.round);
+      // Hur långt från svaret var och en gissar. Den som är närmast sitter i ett lag utan poäng (händer), i ett lag med poäng
+      // (prova, sista), i två lag med poäng (blunda, med långa namn) eller två i samma lag (händer-prick).
+      const off = {
+        prova: (i, k) => (i ? 2 + (i % 3) : [1, 0, -1, 1, -1][k]), blunda: (i, k) => (i > 1 ? 3 : [0, -1, 1, 2, -2][k]),
+        'händer-prick': (i, k) => (i ? 2 + (i % 2) : [0, 0, 2, 2, -1][k]), sista: (i, k) => (i ? -2 - (i % 3) : [1, -1, 0, 1, -1][k]),
+      }[kind] ?? ((i, k) => [-3, 0, -5, 0, -2][k] + (i % 3));
+      const answer = Math.round(s.people * 0.4) + 2;
+      const value = (i, k) => (point ? ids[(i + k) % 2] : Math.min(s.people, Math.max(0, answer + off(i, k))));
+      // Först har den första i laget låst, och två andra drar.
+      g.clock.add(6_000);
+      guess(ids[0], 0, value(0, 0));
+      if (!point) for (const k of [1, 2]) guess(ids[0], k, value(0, k), false);
+      look('drar');
+      for (const [id, k] of everyone) if (id !== ids[1]) guess(id, k, value(ids.indexOf(id), k));
+      g.clock.add(1_000);
+      tick(g.room, g.clock.now, g.rng);
+      if (s.round === 0) look('ett-lag-kvar');
+      for (let k = 0; k < each - 2; k++) guess(ids[1], k, value(1, k));
+      look('två-kvar');
+      guess(ids[1], each - 2, value(1, each - 2));
+      look('en-kvar');
+      guess(ids[1], each - 1, value(1, each - 1));
+      if (point) g.admin({ t: 'next' });
+      if (s.step === 'try') g.admin({ t: 'next' });
+      g.admin({ t: 'next' });
+      if (point) g.admin({ t: 'who', id: ids[1] }); else { for (let i = 0; i < answer; i++) g.admin({ t: 'count', d: 1 }); g.admin({ t: 'next' }); }
+      g.clock.add(6_000);
+      look('result');
+      g.admin({ t: 'next' });
+    }
+    g.clock.add(8_000);
+    snap(g, `flera-${name}-slut`, roles);
+  }
+}
+
 // 7. Kludd med två, fyra och sex lag: varje steg, bilderna med de längsta orden, teckningar som fyller hela papperet
-// och den längsta kedjan. Med två lag har lagen två mobiler var, så att två bilder är i gång samtidigt i varje lag.
+// och den längsta kedjan. Med två lag har lagen två mobiler var, så att två bilder är i gång samtidigt i varje lag. Det
+// första laget har dessutom en mobil till, som aldrig ritar: den smygtittar, röstar och får egna frågor.
 {
   const longest = Object.fromEntries(CATS.map((c) => [c, [...SAKER[c]].sort((a, b) => b.name.length - a.name.length).slice(0, 6).map((x) => x.id)]));
+  const said = QUIPS.filter((q) => !q.blot);
+  const word = (q) => Math.max(...q.text.split(/[^\p{L}]+/u).map((x) => x.length));
+  const [wordy] = [...said].sort((a, b) => word(b) - word(a));
+  const [lengthy] = [...said].sort((a, b) => b.text.length - a.text.length);
   // En teckning: ett huvud, en kropp, två hjul och ett streck som går kant till kant.
   const wheel = (x, y, r, k) => Array.from({ length: 42 }, (_, i) => Math.round(i % 2 ? y + (r + k) * Math.sin(i / 6.2) : x + r * Math.cos(i / 6.2)));
   const sketch = (k) => [
@@ -238,7 +344,10 @@ grottan({ setup, snap, longNames });
     const g = setup(teams, 3);
     if (teams !== 4) longNames(g);
     const ids = g.room.teams.map((t) => t.id);
-    if (phones === 2) for (const id of ids) { addDevice(g.room, `tok-${id}2`, `dev-${id}2`); g.as(`${id}2`, { t: 'choose', role: 'team', team: id }); }
+    const extra = `${ids[0]}${phones + 1}`;
+    for (const [id, tok] of [...(phones === 2 ? ids.map((id) => [id, `${id}2`]) : []), [ids[0], extra]]) { addDevice(g.room, `tok-${tok}`, `dev-${tok}`); g.as(tok, { t: 'choose', role: 'team', team: id }); }
+    // De som ritar först sitter vid var sin mobil, och resten delar på den som är över.
+    for (const id of ids) g.room.people.filter((p) => p.team === id).forEach((p, k) => { p.dev = `dev-${k === 0 ? id : phones === 2 && k === 2 ? `${id}2` : id === ids[0] ? extra : id}`; });
     const all = phones === 2 ? ids.flatMap((id) => [id, `${id}2`]) : ids;
     g.admin({ t: 'setGame', game: 'kludd' });
     g.admin({ t: 'start' });
@@ -268,7 +377,11 @@ grottan({ setup, snap, longNames });
         g.clock.add(3500);
         tick(g.room, g.clock.now, g.rng);
         for (const [i, id] of all.entries()) for (const x of sketch(i + k)) g.as(id, { t: 'stroke', ...x });
+        // De som väntar får det längsta uppdraget. Har alla var sin mobil står det något annat där.
+        s.tease = [...TEASES].sort((a, b) => b.text.length - a.text.length)[0].id;
         if (k < 2) show(`ritar${k + 1}`);
+        s.tease = null;
+        if (k < 2) show(`ritar${k + 1}-var-sin`);
         for (const id of all.slice(1)) g.as(id, { t: 'done' });
         if (k === 1) show('en-kvar');
         g.as(all[0], { t: 'done' });
@@ -277,21 +390,38 @@ grottan({ setup, snap, longNames });
           // Den plump som har längst namn och den som har längst text, och en till.
           Object.values(s.blots).forEach((b, i) => { b.offer = i % 2 ? ['line', 'nose', 'ghost'] : ['voice', 'ghost', 'line']; });
           show('plump');
+          // Mobilerna i det första laget är inte överens, och sedan är de det.
           g.as(ids[0], { t: 'blot', id: s.blots[ids[0]].offer[0] });
+          g.as(extra, { t: 'blot', id: s.blots[ids[0]].offer[1] });
+          show('plump-oense');
+          for (const id of [ids[0], extra, ...(phones === 2 ? [`${ids[0]}2`] : [])]) g.as(id, { t: 'blot', id: s.blots[ids[0]].offer[0] });
           show('plump-vald');
-          for (const id of ids) g.as(id, { t: 'blot', id: s.blots[id].offer[0] });
+          for (const id of [...ids, ...(phones === 2 ? ids.map((x) => `${x}2`) : [])]) g.as(id, { t: 'blot', id: s.blots[id.replace(/2$/, '')].offer[0] });
           show('plask');
           g.admin({ t: 'next' });
         }
       }
       show('guess');
-      s.papers.forEach((p, i) => { for (const [j, c] of Object.keys(p.picture).entries()) if (i || j) p.answers[c] = longest[c][(i + (j % 2)) % 6]; });
+      // Var och en har svarat på sin fråga, utom en i det första laget. Sedan får alla hjälpa till, och till sist är allt klart.
+      s.papers.forEach((p, i) => { for (const [j, c] of Object.keys(p.picture).entries()) { if (i || j) p.answers[c] = longest[c][(i + (j % 2)) % 6]; if (i || j) p.by[c] = p.asks[c]?.person ?? null; } });
       show('guess-svarat');
+      s.open = true;
+      show('guess-hjälp');
+      s.open = false;
+      const [first] = Object.keys(s.papers[0].picture);
+      s.papers[0].answers[first] = longest[first][0];
+      show('guess-klart');
+      delete s.papers[0].answers[first];
       g.admin({ t: 'next' });
       for (let i = 0; i < 60 && s.step === 'show'; i++) {
         const last = g.room.kludd.show.paper === 0;
         const v = viewFor(g.room, null, 'stage').kludd.show;
-        if (v.kind === 'sheet') g.as(ids.find((id) => id !== v.team), { t: 'heart', i: v.sheets.at(-1).i });
+        if (v.kind === 'sheet') {
+          g.as(ids.find((id) => id !== v.team), { t: 'heart', i: v.sheets.at(-1).i });
+          // Konstkritikern säger det som har längst ord och det som är längst.
+          const d = s.papers.find((p) => p.team === v.team && p.drawings.some(Boolean) && p.drawings[v.sheets.at(-1).i]?.quip === v.sheets.at(-1).quip)?.drawings[v.sheets.at(-1).i];
+          if (d && d.blot === null) d.quip = (v.frame % 2 ? wordy : lengthy).id;
+        }
         g.clock.add(3000);
         if (last && (v.kind !== 'sheet' || v.frame === 1 || v.frame === v.frames - 2)) show(v.kind === 'sheet' ? `bild${v.frame}` : v.kind);
         g.admin({ t: 'next' });

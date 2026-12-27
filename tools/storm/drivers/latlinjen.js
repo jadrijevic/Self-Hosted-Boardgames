@@ -7,7 +7,7 @@ export default {
   lobby({ room, admin, chance, pick }) {
     admin({ t: 'setLage', lage: pick(['blandat', 'vuxen', 'barn']) });
     admin({ t: 'setMal', n: pick([6, 8, 10]) });
-    admin({ t: 'setSteal', on: chance(0.5) });
+    if (chance(0.7)) admin({ t: 'setSteal', on: chance(0.5) }); // annars beror det på hur många lagen är
     admin({ t: 'setTempo', tempo: pick(['lugn', 'snabb', 'hets']) });
     // Var tredje kväll med familjens foton, några utan plats. Då spelar ingen högtalare.
     if (chance(0.33)) {
@@ -62,6 +62,7 @@ export default {
       return dev && chance(0.85) ? as(room.devices[dev.token].team, m) : admin(m);
     }
     if (g.step === 'reveal' && chance(0.2)) return admin({ t: pick(['lok', 'replay']) });
+    if (g.step === 'reveal' && g.steal && chance(0.5)) return as(pick(Object.keys(g.picks)), { t: 'ready' }); // rätt lag och fel lag, också för tidigt
     if (g.step === 'intro' && chance(0.3)) return admin({ t: 'lok' });
     return admin({ t: 'next' });
   },
@@ -72,6 +73,9 @@ export default {
     const year = (i) => (g.cards ?? LATAR)[i].year;
     const fits = (line, slot, y) => slot != null && (slot === 0 || year(line[slot - 1]) <= y) && (slot === line.length || y <= year(line[slot]));
     if (before && before.steal !== g.steal) out.push('sättet att spela ändrades mitt i spelet');
+    // Bildfrågan: fyra bilder, den rätta är med, och bara när barnen är med och musiken går att höra.
+    if (g.pics && g.song != null && (g.foto || !g.music || room.settings.lage === 'vuxen' || g.options.length !== 4 || !g.options.includes(LATAR[g.song].bild))) out.push(`bildfrågan är fel: ${g.options.join(', ')}`);
+    if (g.step === 'reveal') for (const [id, r] of Object.entries(g.result)) if (r.token && (!r.artist || (g.steal && !r.quiz))) out.push(`${id} fick en pollett utan att ha svarat rätt på en fråga som gav en`);
     if (g.steal && g.step !== 'intro' && g.step !== 'end') {
       const ids = room.teams.map((t) => t.id);
       if (!ids.includes(g.spot)) out.push(`laget i tur finns inte: ${g.spot}`);
@@ -84,17 +88,19 @@ export default {
       const slots = ids.map((id) => g.picks[id]?.slot).filter(Number.isInteger);
       // Hetsen: varje lag och publiken högst en gång per tur, aldrig laget i tur självt.
       if (new Set(g.rushed).size !== g.rushed.length || g.rushed.includes(g.spot)) out.push(`hetsen är fel: ${g.rushed.join(', ')}`);
+      if (g.rushes > 2) out.push(`hetsad ${g.rushes} gånger på samma låt`);
       if (g.endsAt != null && !(g.total > 0)) out.push('klockan går utan att ha en hel tid');
       // Lagets plats är den flest har röstat på, om laget inte köper låten.
       const sp = g.picks[g.spot];
-      const votes = Object.values(sp?.votes ?? {});
-      if (g.step === 'listen' && !sp.buy && votes.length && votes.filter((v) => v.id === sp.slot).length < Math.max(...votes.map((v) => votes.filter((x) => x.id === v.id).length))) out.push('platsen är inte den som flest har röstat på');
+      const votes = Object.entries(sp?.votes ?? {});
+      const want = (id) => votes.filter(([, v]) => v.id === id).reduce((n, [dev]) => n + Math.max(1, room.people.filter((p) => p.team && p.dev === dev).length), 0);
+      if (g.step === 'listen' && !sp.buy && votes.length && want(sp.slot) < Math.max(...votes.map(([, v]) => want(v.id)))) out.push('platsen är inte den som flest har röstat på');
       if (sp?.locking && sp.locked) out.push('en låst plats är på väg att låsas');
       if (g.step === 'steal' && new Set(slots).size !== slots.length) out.push('två lag ligger på samma plats');
       for (const id of ids) {
         const p = g.picks[id] ?? {};
         if (g.step === 'listen' && id !== g.spot && (p.slot != null || p.buy || p.locked)) out.push(`${id} lade fast det inte står i tur`);
-        if (p.artist != null && !p.quiz) out.push(`${id} gissade artisten utan att få`);
+        if (p.artist != null && !p.quiz && !g.pics) out.push(`${id} gissade artisten utan att få`);
       }
       if (g.step === 'listen' || g.step === 'steal') {
         for (const v of [...Object.values(views), stage]) {
